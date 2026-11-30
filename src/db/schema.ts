@@ -59,6 +59,8 @@ export const stores = pgTable('stores', {
   theme: text('theme'),
   businessType: text('business_type').default('shopping').notNull(), // 'shopping' or 'food'
   status: text('status').default('APPROVED').notNull(),
+  /** Date d'ouverture de la vitrine : base de la grâce Starter de 30 jours. */
+  storefrontEnabledAt: timestamp('storefront_enabled_at', { withTimezone: true }).defaultNow(),
   views: integer('views').default(0).notNull(),
   // Part des vues apportée par le panneau admin : permet de « débooster »
   // sans jamais ramener le compteur sous la valeur réelle.
@@ -67,6 +69,7 @@ export const stores = pgTable('stores', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
 }, (t) => [
   { userIdIdx: { columns: [t.userId], name: 'stores_user_id_idx' } as const },
+  { storefrontEnabledAtIdx: { columns: [t.storefrontEnabledAt], name: 'stores_storefront_enabled_at_idx' } as const },
 ]);
 
 export const categories = pgTable('categories', {

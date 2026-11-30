@@ -230,6 +230,13 @@
       "when": 1794210000000,
       "tag": "0038_add_perf_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796000000000,
+      "tag": "0039_storefront_grace_period",
+      "breakpoints": true
     }
   ]
 }

@@ -160,6 +160,7 @@ export async function getAllStores() {
         boostedViews: stores.boostedViews,
         settings: stores.settings,
         createdAt: stores.createdAt,
+        storefrontEnabledAt: stores.storefrontEnabledAt,
       })
       .from(stores)
       .orderBy(desc(stores.createdAt));

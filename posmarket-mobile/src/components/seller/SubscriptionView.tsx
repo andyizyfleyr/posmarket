@@ -30,6 +30,7 @@ import {
   Award,
   Check,
   Info,
+  Lock,
   Shield,
   Star,
   Users,
@@ -73,24 +74,27 @@ const PLAN_ICONS = {
 } as const;
 
 /**
- * Fonctionnalités disponibles dans toutes les formules, identiques au web :
- * aucun verrou de plan n'est appliqué dessus. Seules les limites de boutiques
- * et de produits changent.
+ * Fonctionnalités par formule, identiques au web : le socle gestion est
+ * inclus partout ; la vente en ligne, les paiements en ligne, les codes
+ * promos et les transferts entre boutiques sont réservés aux formules Pro
+ * et Entreprise.
  */
-const PLAN_FEATURES = [
-  'Caisse POS & reçus (80 mm ou PDF)',
-  'Scan des codes-barres',
-  'Stocks, variantes & alertes de rupture',
-  'Import / export du catalogue',
-  'Clients & historique d’achats',
-  'Commandes & export CSV',
-  'Tableau de bord des ventes',
-  'Équipe, rôles & permissions',
-  'Boutique en ligne 24h/24',
-  'Paiement Mobile Money & à la livraison',
-  'Codes promo',
-  'Transferts entre boutiques',
-] as const;
+type PlanFeature = { label: string; locked: boolean };
+
+const PLAN_FEATURES: PlanFeature[] = [
+  { label: 'Caisse POS & reçus (80 mm ou PDF)', locked: false },
+  { label: 'Scan des codes-barres', locked: false },
+  { label: 'Stocks, variantes & alertes de rupture', locked: false },
+  { label: 'Import / export du catalogue', locked: false },
+  { label: 'Clients & historique d’achats', locked: false },
+  { label: 'Commandes & export CSV', locked: false },
+  { label: 'Tableau de bord des ventes', locked: false },
+  { label: 'Équipe, rôles & permissions', locked: false },
+  { label: 'Boutique en ligne 24h/24', locked: true },
+  { label: 'Paiement Mobile Money & à la livraison', locked: true },
+  { label: 'Codes promo', locked: true },
+  { label: 'Transferts entre boutiques', locked: true },
+];
 
 const PROVIDER_NAMES: Record<PaymentProvider, string> = {
   kkiapay: 'Kkiapay',
@@ -713,8 +717,9 @@ export function SellerSubscriptionView({
         <View style={styles.header}>
           <Text style={styles.headerTitle}>Choisissez votre formule</Text>
           <Text style={styles.headerSubtitle}>
-            Toutes les fonctionnalités sont incluses dans chaque formule. Seules
-            les limites de boutiques et de produits changent.
+            Tout le socle gestion est inclus dans chaque formule. La vente en
+            ligne, les paiements en ligne, les codes promos et les transferts
+            entre boutiques sont réservés aux formules Pro et Entreprise.
           </Text>
 
           {isSeller ? (
@@ -860,12 +865,30 @@ export function SellerSubscriptionView({
                 </View>
 
                 <View style={styles.featuresBlock}>
-                  {PLAN_FEATURES.map((feature) => (
-                    <View key={feature} style={styles.featureRow}>
-                      <Check size={12} color="#22C55E" />
-                      <Text style={styles.featureText}>{feature}</Text>
-                    </View>
-                  ))}
+                  {PLAN_FEATURES.map((feature) => {
+                    const unlocked =
+                      !feature.locked ||
+                      plan.tier === 'PRO' ||
+                      plan.tier === 'ENTERPRISE';
+                    return (
+                      <View key={feature.label} style={styles.featureRow}>
+                        {unlocked ? (
+                          <Check size={12} color="#22C55E" />
+                        ) : (
+                          <Lock size={12} color="#CBD5E1" />
+                        )}
+                        <Text
+                          style={[
+                            styles.featureText,
+                            !unlocked && styles.featureTextMuted,
+                          ]}
+                        >
+                          {feature.label}
+                          {!unlocked && ' (Pro+)'}
+                        </Text>
+                      </View>
+                    );
+                  })}
                 </View>
 
                 <Pressable
@@ -1154,6 +1177,7 @@ const styles = StyleSheet.create({
   featuresBlock: { gap: 8, marginBottom: 20, flexGrow: 1 },
   featureRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   featureText: { fontSize: 11, color: '#475569' },
+  featureTextMuted: { color: '#CBD5E1' },
 
   ctaBtn: {
     width: '100%',

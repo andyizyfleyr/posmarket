@@ -1,8 +1,10 @@
 import { db } from "@/db";
-import { stores, products, productStats } from "@/db/schema";
+import { stores, products, productStats, profiles } from "@/db/schema";
 import { eq, or, and, sql } from "drizzle-orm";
 import { unstable_cache } from "next/cache";
 import { generateProductSlug } from "@/utils/slug";
+import { isStorefrontPubliclyVisible } from "@/lib/subscription";
+import type { SubscriptionTier, SubscriptionTierStatus } from "@/types";
 
 const SITE =
     process.env.NEXT_PUBLIC_SITE_URL || "https://posmarket-eight.vercel.app";
@@ -72,9 +74,14 @@ async function getProductSeoUncached(
                 storeName: stores.name,
                 storeSlug: stores.slug,
                 storePhone: stores.phone,
+                subTier: profiles.subscriptionTier,
+                subStatus: profiles.subscriptionStatus,
+                subEndDate: profiles.subscriptionEndDate,
+                storefrontEnabledAt: stores.storefrontEnabledAt,
             })
             .from(products)
             .innerJoin(stores, eq(products.storeId, stores.id))
+            .leftJoin(profiles, eq(stores.userId, profiles.id))
             .leftJoin(productStats, eq(productStats.productId, products.id))
             .where(
                 and(
@@ -93,6 +100,18 @@ async function getProductSeoUncached(
                 generateProductSlug({ id: r.id, name: r.name }) === wanted,
         );
         if (!row) return null;
+
+        // Une vitrine non publique ne doit pas exposer de métadonnées produit.
+        if (
+            !isStorefrontPubliclyVisible({
+                tier: (row.subTier || 'NONE') as SubscriptionTier,
+                status: (row.subStatus || 'NONE') as SubscriptionTierStatus,
+                endDate: row.subEndDate,
+                storefrontEnabledAt: row.storefrontEnabledAt,
+            })
+        ) {
+            return null;
+        }
 
         return {
             product: {
@@ -138,11 +157,29 @@ async function getStoreSeoUncached(slugOrId: string) {
                 description: stores.description,
                 settings: stores.settings,
                 hasLogo: sql<boolean>`TRIM(COALESCE(${stores.settings}->>'logo','')) <> ''`,
+                subTier: profiles.subscriptionTier,
+                subStatus: profiles.subscriptionStatus,
+                subEndDate: profiles.subscriptionEndDate,
+                storefrontEnabledAt: stores.storefrontEnabledAt,
             })
             .from(stores)
+            .leftJoin(profiles, eq(stores.userId, profiles.id))
             .where(or(eq(stores.slug, s), sql`${stores.id}::text = ${s}`))
             .limit(1);
         if (!row) return null;
+
+        // Vitrine publique réservée aux formules Pro+ (30 jours de grâce pour
+        // les boutiques Starter existantes).
+        if (
+            !isStorefrontPubliclyVisible({
+                tier: (row.subTier || 'NONE') as SubscriptionTier,
+                status: (row.subStatus || 'NONE') as SubscriptionTierStatus,
+                endDate: row.subEndDate,
+                storefrontEnabledAt: row.storefrontEnabledAt,
+            })
+        ) {
+            return null;
+        }
 
         const prodRows = await db
             .select({

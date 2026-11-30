@@ -17,7 +17,8 @@ import {
   buyerProfileUpdateSchema,
   reviewPayloadSchema,
 } from '@/lib/schemas'
-import { StoreData, BusinessVertical, ProductOption, ProductVariant, WholesaleTier } from '@/types'
+import { StoreData, BusinessVertical, ProductOption, ProductVariant, WholesaleTier, SubscriptionTier, SubscriptionTierStatus } from '@/types'
+import { isStorefrontPubliclyVisible } from '@/lib/subscription'
 
 const CATALOG_TAG = 'marketplace'
 
@@ -81,8 +82,15 @@ async function fetchMarketplaceDataUncached(): Promise<StoreData[]> {
             Record<string, unknown> | null
           >`${stores.settings} - 'logo'`,
           hasLogo: sql<boolean>`TRIM(COALESCE(${stores.settings}->>'logo','')) <> ''`,
+          // Abonnement du propriétaire : utilisé pour masquer la vitrine
+          // publique des boutiques Starter hors grâce.
+          subTier: profiles.subscriptionTier,
+          subStatus: profiles.subscriptionStatus,
+          subEndDate: profiles.subscriptionEndDate,
+          storefrontEnabledAt: stores.storefrontEnabledAt,
         })
-        .from(stores),
+        .from(stores)
+        .leftJoin(profiles, eq(stores.userId, profiles.id)),
       db
         .select({
           id: products.id,
@@ -188,7 +196,16 @@ async function fetchMarketplaceDataUncached(): Promise<StoreData[]> {
       productsByStoreMap[p.storeId].push(p);
     });
 
-    const marketplaceStores: StoreData[] = (storesData || []).map((s) => {
+    const marketplaceStores: StoreData[] = (storesData || [])
+      .filter((s) =>
+        isStorefrontPubliclyVisible({
+          tier: (s.subTier || 'NONE') as SubscriptionTier,
+          status: (s.subStatus || 'NONE') as SubscriptionTierStatus,
+          endDate: s.subEndDate,
+          storefrontEnabledAt: s.storefrontEnabledAt,
+        }),
+      )
+      .map((s) => {
       const settingsObj: Record<string, unknown> = { ...(s.settings || {}) };
       if (s.hasLogo) {
         settingsObj.logo = `/api/image/s${s.id}`;
@@ -293,8 +310,13 @@ async function fetchHomeMarketplaceDataUncached(): Promise<StoreData[]> {
           views: stores.views,
           settings: sql<Record<string, unknown> | null>`${stores.settings} - 'logo'`,
           hasLogo: sql<boolean>`TRIM(COALESCE(${stores.settings}->>'logo','')) <> ''`,
+          subTier: profiles.subscriptionTier,
+          subStatus: profiles.subscriptionStatus,
+          subEndDate: profiles.subscriptionEndDate,
+          storefrontEnabledAt: stores.storefrontEnabledAt,
         })
-        .from(stores),
+        .from(stores)
+        .leftJoin(profiles, eq(stores.userId, profiles.id)),
       db
         .select({
           id: products.id,
@@ -371,6 +393,14 @@ async function fetchHomeMarketplaceDataUncached(): Promise<StoreData[]> {
     });
 
     return (storesData || [])
+      .filter((s) =>
+        isStorefrontPubliclyVisible({
+          tier: (s.subTier || 'NONE') as SubscriptionTier,
+          status: (s.subStatus || 'NONE') as SubscriptionTierStatus,
+          endDate: s.subEndDate,
+          storefrontEnabledAt: s.storefrontEnabledAt,
+        }),
+      )
       .map((s) => {
         const settingsObj: Record<string, unknown> = { ...(s.settings || {}) };
         if (s.hasLogo) settingsObj.logo = `/api/image/s${s.id}`;

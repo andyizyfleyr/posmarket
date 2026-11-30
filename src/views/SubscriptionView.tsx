@@ -2,7 +2,7 @@
 import React, { useState, useMemo } from 'react';
 import { SUBSCRIPTION_PLANS, getSubscriptionPlan } from '@/constants';
 import { UserSubscription, SubscriptionDuration, SubscriptionTier, SubscriptionPlan, NotificationType, StaffRole } from '@/types';
-import { Check, X as XIcon, Info, Award, Star, Zap, Users, Shield } from 'lucide-react';
+import { Check, Lock, X as XIcon, Info, Award, Star, Zap, Users, Shield } from 'lucide-react';
 import { formatCurrency, getDaysRemaining } from '@/utils';
 import { useRouter } from '@/components/RouterPolyfill';
 
@@ -23,25 +23,31 @@ const SUBSCRIPTION_PLAN_LIST = [
     SUBSCRIPTION_PLANS.ENTERPRISE,
 ];
 
+/** Vitrine publique réservée aux formules Pro et Entreprise. */
+const isStorefrontTier = (tier: SubscriptionTier): boolean =>
+    tier === 'PRO' || tier === 'ENTERPRISE';
+
 /**
- * Fonctionnalités disponibles dans toutes les formules : le code n'applique
- * aucun verrou de plan dessus. Seules les limites de boutiques et de produits
- * changent d'une formule à l'autre.
+ * Fonctionnalités par formule. Le socle gestion est inclus partout ;
+ * la vente en ligne, les paiements en ligne, les codes promos et les
+ * transferts entre boutiques sont réservés aux formules Pro et Entreprise.
  */
-const PLAN_FEATURES = [
-    'Caisse POS & reçus (80 mm ou PDF)',
-    'Scan des codes-barres',
-    'Stocks, variantes & alertes de rupture',
-    'Import / export du catalogue',
-    'Clients & historique d’achats',
-    'Commandes & export CSV',
-    'Tableau de bord des ventes',
-    'Équipe, rôles & permissions',
-    'Boutique en ligne 24h/24',
-    'Paiement Mobile Money & à la livraison',
-    'Codes promo',
-    'Transferts entre boutiques',
-] as const;
+type PlanFeature = { label: string; locked: boolean };
+
+const PLAN_FEATURES: PlanFeature[] = [
+    { label: 'Caisse POS & reçus (80 mm ou PDF)', locked: false },
+    { label: 'Scan des codes-barres', locked: false },
+    { label: 'Stocks, variantes & alertes de rupture', locked: false },
+    { label: 'Import / export du catalogue', locked: false },
+    { label: 'Clients & historique d’achats', locked: false },
+    { label: 'Commandes & export CSV', locked: false },
+    { label: 'Tableau de bord des ventes', locked: false },
+    { label: 'Équipe, rôles & permissions', locked: false },
+    { label: 'Boutique en ligne 24h/24', locked: true },
+    { label: 'Paiement Mobile Money & à la livraison', locked: true },
+    { label: 'Codes promo', locked: true },
+    { label: 'Transferts entre boutiques', locked: true },
+];
 
 export const SubscriptionView: React.FC<SubscriptionViewProps> = ({ currentSubscription, onUpdateSubscription, onPay, notify, userRole, saspayDirect = false }) => {
     const router = useRouter();
@@ -189,7 +195,9 @@ export const SubscriptionView: React.FC<SubscriptionViewProps> = ({ currentSubsc
                     Choisissez votre formule
                 </h1>
                 <p className="text-slate-500 text-sm md:text-base">
-                    Toutes les fonctionnalités sont incluses dans chaque formule. Seules les limites de boutiques et de produits changent.
+                    Tout le socle gestion est inclus dans chaque formule. La vente en
+                    ligne, les paiements en ligne, les codes promos et les transferts
+                    entre boutiques sont réservés aux formules Pro et Entreprise.
                 </p>
 
                 {isSeller && (
@@ -308,14 +316,24 @@ export const SubscriptionView: React.FC<SubscriptionViewProps> = ({ currentSubsc
 
                             {/* Features */}
                             <div className="space-y-2 mb-5 md:mb-6 flex-grow">
-                                {PLAN_FEATURES.map((feature) => (
-                                    <div key={feature} className="flex items-center gap-2">
-                                        <Check size={12} className="text-green-500 shrink-0" />
-                                        <span className="text-[11px] md:text-xs text-slate-600 font-normal">
-                                            {feature}
-                                        </span>
-                                    </div>
-                                ))}
+                                {PLAN_FEATURES.map((feature) => {
+                                    const unlocked = !feature.locked || isStorefrontTier(plan.tier);
+                                    return (
+                                        <div key={feature.label} className="flex items-center gap-2">
+                                            {unlocked ? (
+                                                <Check size={12} className="text-green-500 shrink-0" />
+                                            ) : (
+                                                <Lock size={12} className="text-slate-300 shrink-0" />
+                                            )}
+                                            <span className={`text-[11px] md:text-xs ${unlocked ? 'text-slate-600 font-normal' : 'text-slate-300'}`}>
+                                                {feature.label}
+                                                {!unlocked && (
+                                                    <span className="text-[10px] font-normal ml-1"> (Pro+)</span>
+                                                )}
+                                            </span>
+                                        </div>
+                                    );
+                                })}
                             </div>
 
                             {/* CTA */}
