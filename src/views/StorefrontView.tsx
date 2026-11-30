@@ -4430,8 +4430,13 @@ const WHOLESALE_FILTER = "wholesale";
                                           }
                                           if (selectedStoreParam) {
                                             setSelectedCategory(cat);
-                                            window.history.pushState(
-                                              null,
+                                            // On met à jour l'URL sans créer une
+                                            // entrée d'historique « nue » : un
+                                            // pushState(null) sortait du routeur
+                                            // Next et un retour/avant pouvait
+                                            // déclencher un rechargement complet.
+                                            window.history.replaceState(
+                                              window.history.state,
                                               "",
                                               `/store/${selectedStoreParam}?cat=${encodeURIComponent(cat)}`,
                                             );
@@ -4749,7 +4754,14 @@ const WHOLESALE_FILTER = "wholesale";
                                           return;
                                         }
                                         setSelectedCategory(cat);
-                                        window.history.pushState(null, "", `${location.pathname}?cat=${encodeURIComponent(cat)}`);
+                                        // Même raison que plus haut : on garde
+                                        // l'état d'historique posé par Next pour
+                                        // éviter une navigation dure au retour.
+                                        window.history.replaceState(
+                                          window.history.state,
+                                          "",
+                                          `${location.pathname}?cat=${encodeURIComponent(cat)}`,
+                                        );
                                         window.scrollTo({ top: 0 });
                                       }}
                                       onMouseEnter={() => {

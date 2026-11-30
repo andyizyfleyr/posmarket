@@ -242,7 +242,9 @@ export const BuyerView: React.FC<BuyerViewProps> = ({
     const def = ALL_TABS.find((t) => t.id === tab);
     const newPath = `/mon-compte/${def?.path || tab}`;
     if (typeof window !== 'undefined') {
-      window.history.replaceState(null, '', newPath);
+      // Conserver l'état interne de Next : replaceState(null) effaçait son
+      // marqueur et pouvait provoquer un rechargement dur au retour/avant.
+      window.history.replaceState(window.history.state, '', newPath);
     }
   };
 

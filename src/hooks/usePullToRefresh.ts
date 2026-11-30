@@ -33,7 +33,19 @@ export function usePullToRefresh(
         '[data-no-pull-refresh], [role="dialog"], [aria-modal="true"]',
       );
 
+    const reset = () => {
+      gesture.current = false;
+      pullRef.current = 0;
+      setPull(0);
+    };
+
     const onTouchStart = (e: TouchEvent) => {
+      // Un geste interrompu (touchcancel, navigation, changement d'onglet)
+      // pouvait laisser `gesture` à true avec un `startY` périmé. Le geste
+      // suivant était alors mesuré depuis cette ancienne position et pouvait
+      // déclencher un pull-to-refresh — donc un rechargement complet — sans
+      // que l'utilisateur ait réellement tiré la page.
+      reset();
       if (refreshing || !atTop() || insideOverlay(e.target)) return;
       startY.current = e.touches[0].clientY;
       startX.current = e.touches[0].clientX;
@@ -73,14 +85,20 @@ export function usePullToRefresh(
       }
     };
 
+    // Le navigateur peut annuler le geste (scroll repris par le navigateur,
+    // navigation, appel entrant…). Sans ce reset, l'état restait bloqué.
+    const onTouchCancel = () => reset();
+
     window.addEventListener('touchstart', onTouchStart, { passive: true });
     // Non-passif : nécessaire pour preventDefault ci-dessus (anti double déclenchement).
     window.addEventListener('touchmove', onTouchMove, { passive: false });
     window.addEventListener('touchend', onTouchEnd, { passive: true });
+    window.addEventListener('touchcancel', onTouchCancel, { passive: true });
     return () => {
       window.removeEventListener('touchstart', onTouchStart);
       window.removeEventListener('touchmove', onTouchMove);
       window.removeEventListener('touchend', onTouchEnd);
+      window.removeEventListener('touchcancel', onTouchCancel);
     };
   }, [enabled, refreshing, onRefresh, threshold]);
 
