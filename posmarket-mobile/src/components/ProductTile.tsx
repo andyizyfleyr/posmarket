@@ -194,47 +194,6 @@ function ProductTileComponent({
           </View>
         ) : null}
 
-        {!isOutOfStock && (
-          <Pressable
-            style={({ pressed }) => [
-              styles.quickAdd,
-              added && styles.quickAddAdded,
-              pressed && styles.quickAddPressed,
-            ]}
-            onPress={hasOptions ? handlePress : handleAdd}
-            hitSlop={12}
-            accessibilityRole="button"
-            accessibilityLabel={
-              hasOptions
-                ? 'Choisir les options'
-                : added
-                  ? 'Ajouté au panier'
-                  : 'Ajouter au panier'
-            }
-          >
-            {({ pressed }) =>
-              added ? (
-                <Check
-                  size={12}
-                  strokeWidth={3}
-                  color={pressed ? '#FFFFFF' : COLORS.brand}
-                />
-              ) : hasOptions ? (
-                <ChevronRight
-                  size={13}
-                  strokeWidth={2.8}
-                  color={pressed ? '#FFFFFF' : '#111827'}
-                />
-              ) : (
-                <Plus
-                  size={12}
-                  strokeWidth={2.6}
-                  color={pressed ? '#FFFFFF' : '#111827'}
-                />
-              )
-            }
-          </Pressable>
-        )}
       </View>
 
       <View style={styles.info}>
@@ -294,23 +253,66 @@ function ProductTileComponent({
         </View>
 
         <View style={styles.priceRow}>
-          <Text
-            style={styles.price}
-            numberOfLines={1}
-            maxFontSizeMultiplier={1.2}
-          >
-            {priceLabel}
-          </Text>
-          {product.unit ? (
+          <View style={styles.priceContent}>
             <Text
-              style={styles.unitText}
+              style={styles.price}
               numberOfLines={1}
               maxFontSizeMultiplier={1.2}
             >
-              {' / '}
-              {product.unit}
+              {priceLabel}
             </Text>
-          ) : null}
+            {product.unit ? (
+              <Text
+                style={styles.unitText}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.2}
+              >
+                {' / '}
+                {product.unit}
+              </Text>
+            ) : null}
+          </View>
+          {!isOutOfStock && (
+            <Pressable
+              style={({ pressed }) => [
+                styles.quickAdd,
+                added && styles.quickAddAdded,
+                pressed && styles.quickAddPressed,
+              ]}
+              onPress={hasOptions ? handlePress : handleAdd}
+              hitSlop={12}
+              accessibilityRole="button"
+              accessibilityLabel={
+                hasOptions
+                  ? 'Choisir les options'
+                  : added
+                    ? 'Ajouté au panier'
+                    : 'Ajouter au panier'
+              }
+            >
+              {({ pressed }) =>
+                added ? (
+                  <Check
+                    size={12}
+                    strokeWidth={3}
+                    color={pressed ? '#FFFFFF' : COLORS.brand}
+                  />
+                ) : hasOptions ? (
+                  <ChevronRight
+                    size={13}
+                    strokeWidth={2.8}
+                    color={pressed ? '#FFFFFF' : '#111827'}
+                  />
+                ) : (
+                  <Plus
+                    size={12}
+                    strokeWidth={2.6}
+                    color={pressed ? '#FFFFFF' : '#111827'}
+                  />
+                )
+              }
+            </Pressable>
+          )}
         </View>
       </View>
     </Pressable>
@@ -388,9 +390,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   quickAdd: {
-    position: 'absolute',
-    right: 5,
-    bottom: 5,
     width: 22,
     height: 22,
     borderRadius: 11,
@@ -481,9 +480,15 @@ const styles = StyleSheet.create({
   },
   priceRow: {
     flexDirection: 'row',
-    alignItems: 'baseline',
-    minHeight: 19,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 24,
     marginTop: 3,
+  },
+  priceContent: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 4,
   },
   price: {
     flexShrink: 1,

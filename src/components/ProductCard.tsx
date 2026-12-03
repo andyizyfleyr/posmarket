@@ -139,32 +139,6 @@ const ProductCard: React.FC<ProductCardProps> = memo(
 
           </a>
 
-          {/* Ajout rapide posé sur l'image : la carte garde une hauteur unique. */}
-          {!isOutOfStock && (
-            <button
-              onClick={hasOptions ? handleClick : handleAddToCart}
-              aria-label={
-                hasOptions
-                  ? `Choisir les options de ${product.name}`
-                  : adding
-                    ? 'Ajouté au panier'
-                    : `Ajouter ${product.name} au panier`
-              }
-              className={`absolute bottom-1.5 right-1.5 z-20 flex h-[22px] w-[22px] items-center justify-center rounded-full border shadow-sm transition-all duration-200 active:scale-90 after:absolute after:-inset-2 after:content-[''] ${
-                adding
-                  ? 'border-brand/30 bg-brand-soft text-brand'
-                  : 'border-gray-100 bg-white/95 text-gray-900 hover:border-brand hover:bg-brand hover:text-white'
-              }`}
-            >
-              {adding ? (
-                <Check size={12} strokeWidth={3} className="text-brand" />
-              ) : hasOptions ? (
-                <ChevronRight size={13} strokeWidth={2.8} className="text-gray-900" />
-              ) : (
-                <Plus size={12} strokeWidth={2.6} className="text-gray-900" />
-              )}
-            </button>
-          )}
         </div>
 
         {/* Informations : titre, ventes / note, prix */}
@@ -208,21 +182,48 @@ const ProductCard: React.FC<ProductCardProps> = memo(
 
           </div>
 
-          <div className="mt-auto flex items-baseline gap-1 pt-1">
-            {pricePrefix ? (
-              <span className="text-[9px] font-semibold text-gray-400">{pricePrefix}</span>
-            ) : null}
-            <span className="truncate text-[12px] font-bold text-[#1a1a1a] md:text-[13px]">
-              {formatCurrency(displayPrice)}
-            </span>
-            {product.originalPrice && product.originalPrice > product.price && (
-              <span className="text-[9px] text-gray-400 line-through">
-                {formatCurrency(product.originalPrice)}
+          <div className="mt-auto flex items-baseline pt-1">
+            <div className="flex items-baseline gap-1">
+              {pricePrefix ? (
+                <span className="text-[9px] font-semibold text-gray-400">{pricePrefix}</span>
+              ) : null}
+              <span className="truncate text-[12px] font-bold text-[#1a1a1a] md:text-[13px]">
+                {formatCurrency(displayPrice)}
               </span>
+              {product.originalPrice && product.originalPrice > product.price && (
+                <span className="text-[9px] text-gray-400 line-through">
+                  {formatCurrency(product.originalPrice)}
+                </span>
+              )}
+              {product.unit ? (
+                <span className="truncate text-[9px] text-gray-400">/ {product.unit}</span>
+              ) : null}
+            </div>
+            {!isOutOfStock && (
+              <button
+                onClick={hasOptions ? handleClick : handleAddToCart}
+                aria-label={
+                  hasOptions
+                    ? `Choisir les options de ${product.name}`
+                    : adding
+                      ? 'Ajouté au panier'
+                      : `Ajouter ${product.name} au panier`
+                }
+                className={`ml-auto flex h-[22px] w-[22px] items-center justify-center rounded-full border shadow-sm transition-all duration-200 active:scale-90 after:absolute after:-inset-2 after:content-[''] ${
+                  adding
+                    ? 'border-brand/30 bg-brand-soft text-brand'
+                    : 'border-gray-100 bg-white/95 text-gray-900 hover:border-brand hover:bg-brand hover:text-white'
+                }`}
+              >
+                {adding ? (
+                  <Check size={12} strokeWidth={3} className="text-brand" />
+                ) : hasOptions ? (
+                  <ChevronRight size={13} strokeWidth={2.8} className="text-gray-900" />
+                ) : (
+                  <Plus size={12} strokeWidth={2.6} className="text-gray-900" />
+                )}
+              </button>
             )}
-            {product.unit ? (
-              <span className="truncate text-[9px] text-gray-400">/ {product.unit}</span>
-            ) : null}
           </div>
         </a>
       </div>
