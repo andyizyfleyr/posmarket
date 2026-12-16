@@ -3172,36 +3172,37 @@ const WHOLESALE_FILTER = "wholesale";
           {/* Les chiffres restent ceux de la boutique, sans abonnés fictifs. */}
           <dl className="col-span-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-y border-gray-100 py-3 text-xs md:col-span-1 md:col-start-2 md:justify-start md:gap-x-8 md:border-0 md:py-0">
             <div className="flex items-center gap-1.5 whitespace-nowrap">
-              <dt><ShoppingBasketIcon size={15} className="text-gray-600" aria-hidden="true" /><span className="sr-only">Produits</span></dt>
+              <dt className="flex items-center gap-1 text-gray-600"><ShoppingBasketIcon size={15} aria-hidden="true" />Produit{onlineProductsCount > 1 ? "s" : ""}</dt>
               <dd className="font-semibold text-gray-950">{formatNumber(onlineProductsCount)}</dd>
             </div>
             <div className="flex items-center gap-1.5 whitespace-nowrap">
-              <dt><Eye size={15} className="text-gray-600" aria-hidden="true" /><span className="sr-only">Vues</span></dt>
+              <dt className="flex items-center gap-1 text-gray-600"><Eye size={15} aria-hidden="true" />Vues</dt>
               <dd className="font-semibold text-gray-950">{formatNumber(totalViews)}</dd>
             </div>
             <div className="flex items-center gap-1.5 whitespace-nowrap">
-              <dt><Star size={15} className="text-amber-500" fill="currentColor" aria-hidden="true" /><span className="sr-only">Note</span></dt>
+              <dt className="flex items-center gap-1 text-gray-600"><Star size={15} className="text-amber-500" fill="currentColor" aria-hidden="true" />Note</dt>
               <dd className="font-semibold text-gray-950">{(selectedStore.rating || 0).toFixed(1)}/5</dd>
             </div>
             <div className="flex items-center gap-1.5 whitespace-nowrap">
-              <dt><MessageCircle size={15} className="text-gray-600" aria-hidden="true" /><span className="sr-only">Avis</span></dt>
+              <dt className="flex items-center gap-1 text-gray-600"><MessageCircle size={15} aria-hidden="true" />Avis</dt>
               <dd className="font-semibold text-gray-950">{formatNumber(reviewCountTotal)}</dd>
             </div>
           </dl>
 
           {(descriptionText || countryValue) && <div className="col-span-2 min-w-0 text-sm leading-5 text-gray-900 md:col-span-1 md:col-start-2">
             {descriptionText && (
-              <p className="mt-0.5 whitespace-pre-line break-words">{descriptionText}</p>
+              <div>
+                <h2 className="font-semibold text-gray-900">Description</h2>
+                <p className="mt-1 whitespace-pre-line break-words">{descriptionText}</p>
+              </div>
             )}
             {countryValue && (
-              <p className="mt-1 flex items-start gap-1 text-gray-500">
+              <p className="mt-2 flex items-start gap-1 text-gray-600">
                 <MapPin size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
-                <span className="break-words">{countryValue}</span>
+                <span className="break-words"><span className="font-semibold text-gray-900">Pays / adresse :</span> {countryValue}</span>
               </p>
             )}
           </div>}
-
-
         </div>
       </section>
     );
