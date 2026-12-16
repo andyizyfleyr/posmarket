@@ -3145,11 +3145,11 @@ const WHOLESALE_FILTER = "wholesale";
     const storeName = selectedStore.settings.name || selectedStore.name || "Boutique";
 
     return (
-      <section aria-label={`Profil de ${storeName}`} className="-mx-4 mb-5 bg-white px-4 pb-5 pt-5 md:mx-0 md:mb-6 md:px-8 md:pb-8 md:pt-8">
-        <div className="mx-auto grid max-w-[935px] grid-cols-[80px_minmax(0,1fr)] gap-x-5 gap-y-4 sm:grid-cols-[100px_minmax(0,1fr)] md:grid-cols-[minmax(150px,1fr)_minmax(0,2fr)] md:gap-x-12 md:gap-y-5">
+      <section aria-label={`Profil de ${storeName}`} className="-mx-4 mb-5 border-b border-gray-200 bg-white px-4 pb-5 pt-6 sm:px-6 md:mx-0 md:mb-6 md:rounded-2xl md:border md:px-12 md:py-10">
+        <div className="mx-auto grid max-w-[880px] grid-cols-[80px_minmax(0,1fr)] items-center gap-x-5 gap-y-5 sm:grid-cols-[96px_minmax(0,1fr)] md:grid-cols-[190px_minmax(0,1fr)] md:items-start md:gap-x-12 md:gap-y-5">
           {/* Photo de profil : pas de cercle de story sans story disponible. */}
-          <div className="row-span-2 flex justify-center md:row-span-3">
-            <div className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-gray-200 bg-gray-50 sm:h-[100px] sm:w-[100px] md:h-[150px] md:w-[150px]">
+          <div className="flex justify-center md:row-span-4 md:pt-1">
+            <div className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-gray-200 bg-gray-50 sm:h-24 sm:w-24 md:h-[150px] md:w-[150px]">
               {selectedStore.settings?.logo ? (
                 <Image
                   src={selectedStore.settings.logo}
@@ -3165,8 +3165,9 @@ const WHOLESALE_FILTER = "wholesale";
             </div>
           </div>
 
-          <div className="flex min-w-0 items-center md:min-h-9">
-            <h1 className="flex min-w-0 items-center gap-1.5 text-xl font-normal leading-tight text-gray-950 md:text-2xl">
+          <div className="min-w-0 md:pt-1">
+            <p className="mb-1 text-[13px] font-medium text-gray-500">Boutique sur PosMarket</p>
+            <h1 className="flex min-w-0 items-center gap-1.5 text-xl font-semibold leading-tight tracking-tight text-gray-950 md:text-2xl">
               <span className="min-w-0 break-words">{storeName}</span>
               {selectedStore.isVerified && (
                 <ShieldCheck size={17} className="shrink-0 text-[#0095f6]" aria-label="Boutique vérifiée" />
@@ -3175,23 +3176,22 @@ const WHOLESALE_FILTER = "wholesale";
           </div>
 
           {/* Les chiffres restent ceux de la boutique, sans abonnés fictifs. */}
-          <dl className="grid grid-cols-3 gap-1 text-center md:flex md:gap-10 md:text-left">
+          <dl className="col-span-2 grid grid-cols-3 gap-2 border-y border-gray-100 py-4 text-center md:col-span-1 md:col-start-2 md:flex md:gap-10 md:border-0 md:py-0 md:text-left">
             <div className="flex min-w-0 flex-col-reverse md:flex-row md:gap-1">
-              <dt className="text-xs text-gray-500 md:order-2 md:text-base md:text-gray-900">produits</dt>
-              <dd className="text-sm font-semibold text-gray-950 md:order-1 md:text-base">{formatNumber(onlineProductsCount)}</dd>
+              <dt className="text-[13px] text-gray-600 md:order-2 md:text-sm md:text-gray-700">produits</dt>
+              <dd className="text-base font-semibold leading-6 text-gray-950 md:order-1 md:text-sm">{formatNumber(onlineProductsCount)}</dd>
             </div>
             <div className="flex min-w-0 flex-col-reverse md:flex-row md:gap-1">
-              <dt className="text-xs text-gray-500 md:order-2 md:text-base md:text-gray-900">vues</dt>
-              <dd className="text-sm font-semibold text-gray-950 md:order-1 md:text-base">{formatNumber(totalViews)}</dd>
+              <dt className="text-[13px] text-gray-600 md:order-2 md:text-sm md:text-gray-700">vues</dt>
+              <dd className="text-base font-semibold leading-6 text-gray-950 md:order-1 md:text-sm">{formatNumber(totalViews)}</dd>
             </div>
             <div className="flex min-w-0 flex-col-reverse md:flex-row md:gap-1">
-              <dt className="text-xs text-gray-500 md:order-2 md:text-base md:text-gray-900">note</dt>
-              <dd className="text-sm font-semibold text-gray-950 md:order-1 md:text-base">{(selectedStore.rating || 0).toFixed(1)}/5</dd>
+              <dt className="text-[13px] text-gray-600 md:order-2 md:text-sm md:text-gray-700">note</dt>
+              <dd className="text-base font-semibold leading-6 text-gray-950 md:order-1 md:text-sm">{(selectedStore.rating || 0).toFixed(1)}/5</dd>
             </div>
           </dl>
 
           <div className="col-span-2 min-w-0 text-sm leading-5 text-gray-900 md:col-span-1 md:col-start-2">
-            <p className="font-semibold break-words">{storeName}</p>
             {descriptionText && (
               <p className="mt-0.5 whitespace-pre-line break-words">{descriptionText}</p>
             )}
@@ -3201,7 +3201,11 @@ const WHOLESALE_FILTER = "wholesale";
                 <span className="break-words">{countryValue}</span>
               </p>
             )}
-            <p className="mt-1 text-gray-500">{formatNumber(reviewCountTotal)} avis</p>
+            <p className="mt-1 flex items-center gap-1.5 text-gray-600">
+              <Star size={14} className="text-amber-500" fill="currentColor" aria-hidden="true" />
+              <span className="font-semibold text-gray-900">{(selectedStore.rating || 0).toFixed(1)}</span>
+              <span>· {formatNumber(reviewCountTotal)} avis</span>
+            </p>
           </div>
 
           {waDigits && (
@@ -3210,7 +3214,7 @@ const WHOLESALE_FILTER = "wholesale";
                 href={`https://wa.me/${waDigits}?text=${encodeURIComponent(`Bonjour ${storeName}, je vous contacte depuis PosMarket.`)}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-[#efefef] px-4 text-sm font-semibold text-gray-900 transition-colors hover:bg-[#dbdbdb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-600 focus-visible:ring-offset-2 md:w-fit"
+                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#efefef] px-6 text-sm font-semibold text-gray-900 transition-colors hover:bg-[#dbdbdb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-600 focus-visible:ring-offset-2 md:w-fit"
               >
                 <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" className="text-[#25D366]" aria-hidden="true">
                   <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z" />
@@ -4550,26 +4554,23 @@ const WHOLESALE_FILTER = "wholesale";
               <>
                 {renderStoreProfile()}
 
-                {/* Tabs Switcher - Native App Style */}
-                <div className={`grid grid-cols-2 gap-1 p-1 bg-white rounded-[20px] mb-5 max-w-full md:max-w-fit md:flex md:items-center md:mx-0 border border-gray-100/60 sticky top-0 md:static z-30 shadow-sm md:shadow-none ${tabsHidden ? "-translate-y-full opacity-0 pointer-events-none" : "translate-y-0 opacity-100"} transition-all duration-300`}>
+                {/* Navigation de la boutique : onglets sobres comme un profil. */}
+                <div className={`sticky top-0 z-30 -mx-4 mb-5 grid grid-cols-2 border-b border-gray-200 bg-white md:static md:mx-0 ${tabsHidden ? "-translate-y-full opacity-0 pointer-events-none" : "translate-y-0 opacity-100"} transition-all duration-300`}>
                   <button
+                    type="button"
                     onClick={() => setStoreTab("products")}
-                    className={`px-6 py-3 rounded-[16px] font-bold text-[13px] md:text-sm transition-all flex items-center justify-center gap-2 ${storeTab === "products" ? "bg-white text-gray-900 shadow-md shadow-gray-200/50" : "text-gray-500 active:bg-gray-200/50"}`}
+                    aria-pressed={storeTab === "products"}
+                    className={`flex min-h-12 items-center justify-center gap-2 border-b-2 px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-600 ${storeTab === "products" ? "border-gray-900 text-gray-900" : "border-transparent text-gray-500 hover:text-gray-900"}`}
                   >
-                    <ShoppingBasketIcon size={14} /> Produits
+                    <ShoppingBasketIcon size={16} aria-hidden="true" /> Produits
                   </button>
                   <button
+                    type="button"
                     onClick={() => setStoreTab("reviews")}
-                    className={`px-6 py-3 rounded-[16px] font-bold text-[13px] md:text-sm transition-all flex items-center justify-center gap-2 ${storeTab === "reviews" ? "bg-white text-gray-900 shadow-md shadow-gray-200/50" : "text-gray-500 active:bg-gray-200/50"}`}
+                    aria-pressed={storeTab === "reviews"}
+                    className={`flex min-h-12 items-center justify-center gap-2 border-b-2 px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-600 ${storeTab === "reviews" ? "border-gray-900 text-gray-900" : "border-transparent text-gray-500 hover:text-gray-900"}`}
                   >
-                    <Star
-                      size={14}
-                      className={
-                        storeTab === "reviews" ? "text-yellow-500" : ""
-                      }
-                      fill={storeTab === "reviews" ? "currentColor" : "none"}
-                    />{" "}
-                    Avis
+                    <Star size={16} aria-hidden="true" /> Avis
                   </button>
                 </div>
 
