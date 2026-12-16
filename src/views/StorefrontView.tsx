@@ -3140,11 +3140,11 @@ const WHOLESALE_FILTER = "wholesale";
     const storeName = selectedStore.settings.name || selectedStore.name || "Boutique";
 
     return (
-      <section aria-label={`Profil de ${storeName}`} className="-mx-4 mb-5 border-b border-gray-200 bg-white px-4 pb-5 pt-6 sm:px-6 md:mx-0 md:mb-6 md:rounded-2xl md:border md:px-12 md:py-10">
+      <section aria-label={`Profil de ${storeName}`} className="-mx-4 mb-5 border-b border-gray-100 bg-white px-4 pb-6 pt-6 sm:px-6 md:mx-0 md:mb-6 md:rounded-3xl md:border md:px-12 md:py-10 md:shadow-sm">
         <div className="mx-auto grid max-w-[880px] grid-cols-[80px_minmax(0,1fr)] items-center gap-x-5 gap-y-5 sm:grid-cols-[96px_minmax(0,1fr)] md:grid-cols-[190px_minmax(0,1fr)] md:items-start md:gap-x-12 md:gap-y-5">
           {/* Photo de profil : pas de cercle de story sans story disponible. */}
           <div className="flex justify-center md:row-span-3 md:pt-1">
-            <div className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-gray-200 bg-gray-50 sm:h-24 sm:w-24 md:h-[150px] md:w-[150px]">
+            <div className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-brand-soft shadow-[0_0_0_1px_#e5e7eb] sm:h-24 sm:w-24 md:h-[150px] md:w-[150px]">
               {selectedStore.settings?.logo ? (
                 <Image
                   src={selectedStore.settings.logo}
@@ -3155,7 +3155,7 @@ const WHOLESALE_FILTER = "wholesale";
                   unoptimized={needsNoOptimization(selectedStore.settings.logo)}
                 />
               ) : (
-                <Store size={32} strokeWidth={1.5} className="text-gray-400 md:h-12 md:w-12" aria-hidden="true" />
+                <Store size={32} strokeWidth={1.5} className="text-brand md:h-12 md:w-12" aria-hidden="true" />
               )}
             </div>
           </div>
@@ -3172,30 +3172,30 @@ const WHOLESALE_FILTER = "wholesale";
           {(descriptionText || countryValue) && <div className="col-span-2 min-w-0 text-sm leading-5 text-gray-900 md:col-span-1 md:col-start-2">
             {descriptionText && (
               <div>
-                <h2 className="font-semibold text-gray-900">Description</h2>
-                <p className="mt-1 whitespace-pre-line break-words">{descriptionText}</p>
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-500">Description</h2>
+                <p className="mt-2 max-w-prose whitespace-pre-line break-words leading-relaxed text-gray-700">{descriptionText}</p>
               </div>
             )}
             {countryValue && (
-              <p className="mt-2 flex items-start gap-1 text-gray-600">
-                <MapPin size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <p className="mt-3 flex items-start gap-2 text-gray-600">
+                <MapPin size={14} className="mt-0.5 shrink-0 text-brand" aria-hidden="true" />
                 <span className="break-words"><span className="font-semibold text-gray-900">Pays :</span> {countryValue}</span>
               </p>
             )}
           </div>}
 
           {/* Les chiffres restent ceux de la boutique, sans abonnés fictifs. */}
-          <dl className="col-span-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-y border-gray-100 py-3 text-xs md:col-span-1 md:col-start-2 md:justify-start md:gap-x-8 md:border-0 md:py-0">
-            <div className="flex items-center gap-1.5 whitespace-nowrap">
-              <dt className="flex items-center gap-1 text-gray-600"><ShoppingBasketIcon size={15} aria-hidden="true" />Produit{onlineProductsCount > 1 ? "s" : ""}</dt>
+          <dl className="col-span-2 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-4 text-xs md:col-span-1 md:col-start-2">
+            <div className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-gray-50 px-3 py-2">
+              <dt className="flex items-center gap-1 text-gray-600"><ShoppingBasketIcon size={15} className="text-brand" aria-hidden="true" />Produit{onlineProductsCount > 1 ? "s" : ""}</dt>
               <dd className="font-semibold text-gray-950">{formatNumber(onlineProductsCount)}</dd>
             </div>
-            <div className="flex items-center gap-1.5 whitespace-nowrap">
-              <dt className="flex items-center gap-1 text-gray-600"><Eye size={15} aria-hidden="true" />Vues</dt>
+            <div className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-gray-50 px-3 py-2">
+              <dt className="flex items-center gap-1 text-gray-600"><Eye size={15} className="text-brand" aria-hidden="true" />Vues</dt>
               <dd className="font-semibold text-gray-950">{formatNumber(totalViews)}</dd>
             </div>
-            <div className="flex items-center gap-1.5 whitespace-nowrap">
-              <dt className="flex items-center gap-1 text-gray-600"><MessageCircle size={15} aria-hidden="true" />Avis</dt>
+            <div className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-gray-50 px-3 py-2">
+              <dt className="flex items-center gap-1 text-gray-600"><MessageCircle size={15} className="text-brand" aria-hidden="true" />Avis</dt>
               <dd className="font-semibold text-gray-950">{formatNumber(reviewCountTotal)}</dd>
             </div>
           </dl>
