@@ -22,7 +22,7 @@ export function validateDescriptionBlocks(value: unknown, allowDraft = false): {
       if (!Array.isArray(block.items) || block.items.length > 30 || block.items.some(item => typeof item !== 'string' || item.length > 500)) return { blocks: [], error: 'Liste de description invalide.' };
       blocks.push({ type: 'list', items: block.items });
     } else if (block.type === 'image') {
-      if (typeof block.src !== 'string' || block.src.length > (allowDraft ? 7_000_100 : 2048) || typeof block.alt !== 'string' || block.alt.length > 250) return { blocks: [], error: 'Image de description invalide.' };
+      if (typeof block.src !== 'string' || block.src.length > (allowDraft ? 2_796_300 : 2048) || typeof block.alt !== 'string' || block.alt.length > 250) return { blocks: [], error: 'Image de description invalide.' };
       const internal = /^\/api\/image\/[a-zA-Z0-9_-]+$/.test(block.src);
       let external = false;
       try { const u = new URL(block.src); external = u.protocol === 'https:' && !u.username && !u.password && !u.port; } catch { /* référence interne */ }

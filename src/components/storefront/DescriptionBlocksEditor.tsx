@@ -37,11 +37,11 @@ export function DescriptionBlocksEditor({ value, onChange }: Props) {
       {block.type === 'paragraph' && <label className="block text-xs font-semibold">Texte<textarea className={inputClass} rows={4} value={block.text} maxLength={4000} onChange={e => replace(i, { ...block, text: e.target.value })} /></label>}
       {block.type === 'list' && <label className="block text-xs font-semibold">Un élément par ligne<textarea className={inputClass} rows={4} value={block.items.join('\n')} onChange={e => replace(i, { ...block, items: e.target.value.split('\n') })} /></label>}
       {block.type === 'image' && <>
-        <label className="block text-xs font-semibold">Choisir une image ou un GIF (5 Mo maximum)
+        <label className="block text-xs font-semibold">Choisir une image ou un GIF (2 Mo maximum)
           <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" className="mt-2 block w-full text-sm" onChange={async e => {
             const file = e.target.files?.[0];
             if (!file) return;
-            if (file.size > 5 * 1024 * 1024) { e.target.value = ''; window.alert('Image trop volumineuse (5 Mo maximum).'); return; }
+            if (file.size > 2 * 1024 * 1024) { e.target.value = ''; window.alert('Image trop volumineuse (2 Mo maximum).'); return; }
             const src = await fileToBase64(file);
             replace(i, { ...block, src });
           }} />

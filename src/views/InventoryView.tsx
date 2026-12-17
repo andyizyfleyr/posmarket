@@ -563,7 +563,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
           return;
         }
         description = encodeDescription(descriptionBlocks);
-        if (description.length > 20_000_000) {
+        if (description.length > 3_000_000) {
           setSubmitError('La description dépasse la taille totale autorisée. Réduisez la taille des images.');
           setIsSubmitting(false);
           return;
