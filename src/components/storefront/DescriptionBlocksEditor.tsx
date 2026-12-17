@@ -44,7 +44,7 @@ export function DescriptionBlocksEditor({ value, onChange }: Props) {
           <div className="flex items-center justify-between gap-2 border-b border-stone-100 bg-stone-50/70 px-3 py-3 sm:px-4">
             <div className="flex min-w-0 items-center gap-2.5">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-100 text-orange-600"><Icon size={17} /></span>
-              <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-wider text-stone-400">Bloc {String(i + 1).padStart(2, '0')}</p><p className="truncate text-sm font-bold text-stone-800">{label}</p></div>
+              <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-wider text-stone-400">Bloc {String(i + 1).padStart(2, '0')}</p><p className="break-words text-xs font-bold text-stone-800 sm:truncate sm:text-sm">{label}</p></div>
             </div>
             <div className="flex shrink-0 gap-1.5">
               <button type="button" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Monter le bloc ${i + 1}`} title="Monter" className={iconButtonClass}><ArrowUp size={15} /></button>

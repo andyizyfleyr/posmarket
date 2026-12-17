@@ -530,7 +530,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
   };
 
   return (
-    <div className={`flex-grow flex flex-col relative ${formPage ? "min-h-0 overflow-y-auto bg-[#f8f7f4] p-4 sm:p-6 xl:p-8" : "min-h-0 overflow-y-auto bg-[#f8f7f4] p-4 sm:p-6 xl:p-8"}`}>
+    <div className={`flex-grow flex flex-col relative ${formPage ? "min-h-0 overflow-y-auto bg-[#f8f7f4] p-3 sm:p-6 xl:p-8" : "min-h-0 overflow-y-auto bg-[#f8f7f4] p-3 sm:p-6 xl:p-8"}`}>
       {/* Success Toast */}
       {showSuccessToast && (
         <div className="fixed top-4 right-4 z-[200] bg-green-600 text-white px-6 py-4 rounded-2xl shadow-2xl flex items-center gap-3 animate-in fade-in slide-in-from-top-4 duration-300">
@@ -621,11 +621,11 @@ const InventoryView: React.FC<InventoryViewProps> = ({
         </div>
       )}
 
-      <div className="mx-auto w-full max-w-[1440px] space-y-5 pb-24">
-        <header className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
+      <div className="mx-auto w-full max-w-[1440px] space-y-3 sm:space-y-5 pb-24">
+        <header className="flex flex-col gap-3 sm:gap-5 xl:flex-row xl:items-end xl:justify-between">
           <div>
             <p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-orange-600"><span className="h-px w-5 bg-orange-400" /> Gestion du catalogue</p>
-            <h1 className="text-2xl font-extrabold tracking-tight text-stone-900 sm:text-3xl">Inventaire</h1>
+            <h1 className="text-xl font-extrabold tracking-tight text-stone-900 sm:text-3xl">Inventaire</h1>
             <p className="mt-1.5 text-sm text-stone-500">Tous vos produits et vos stocks, au même endroit.</p>
           </div>
           {permissions.canManageInventory && <div className="flex flex-wrap gap-2">
@@ -635,7 +635,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
         </header>
 
         <section className="rounded-2xl border border-stone-200/80 bg-white shadow-[0_8px_28px_rgba(41,37,36,0.04)] sm:rounded-3xl" aria-label="Catalogue de produits">
-          <div className="flex flex-col gap-4 border-b border-stone-100 p-4 sm:p-6">
+          <div className="flex flex-col gap-3 border-b border-stone-100 p-3 sm:gap-4 sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div><h2 className="text-base font-extrabold text-stone-900">Vos produits <span className="ml-1 rounded-full bg-stone-100 px-2 py-1 text-xs font-bold text-stone-600">{totalProductsCount}</span></h2><p className="mt-1 text-xs text-stone-500">Retrouvez et gérez vos références.</p></div>
               <div className="flex flex-wrap gap-1.5" aria-label="Outils du catalogue">
@@ -664,9 +664,9 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                 const lowStock = product.stock < lowStockOf(product);
                 return <article key={product.id} className={viewType === 'grid' ? `relative flex min-w-0 flex-col rounded-2xl border p-3 transition ${isSelected ? 'border-orange-400 bg-orange-50/40' : 'border-stone-200 hover:border-orange-200 hover:shadow-sm'}` : `flex flex-wrap items-center gap-3 px-4 py-4 transition sm:gap-4 sm:px-6 ${isSelected ? 'bg-orange-50/50' : 'hover:bg-stone-50/70'}`}>
                   <label className={viewType === 'grid' ? 'absolute left-4 top-4 z-10 rounded-md bg-white/90 p-1 shadow-sm' : 'shrink-0'}><span className="sr-only">Sélectionner {product.name}</span><input type="checkbox" checked={isSelected} onChange={() => toggleSelect(product.id)} className="h-4 w-4 rounded border-stone-300 accent-orange-600" /></label>
-                  <div className={viewType === 'grid' ? 'relative mb-3 aspect-square w-full' : 'relative h-16 w-16 shrink-0 sm:h-20 sm:w-20'}><ProductImage src={product.image} alt={product.name} sizes={IMAGE_SIZES.inventoryGrid} containerClassName="rounded-xl border border-stone-100 bg-stone-50" /></div>
-                  <div className="min-w-0 flex-1"><h3 className="truncate text-sm font-bold text-stone-900" title={product.name}>{product.name}</h3><p className="mt-1 truncate text-xs text-stone-500">{product.category || 'Sans catégorie'}</p><div className="mt-2 flex flex-wrap items-center gap-2"><span className={`rounded-md px-2 py-1 text-[10px] font-bold ${product.isOnline !== false ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700'}`}>{product.isOnline !== false ? 'En ligne et caisse' : 'Caisse uniquement'}</span>{!!product.rating && <span className="inline-flex items-center gap-1 text-xs text-stone-500"><Star size={12} className="fill-amber-400 text-amber-400" /> {product.rating.toFixed(1)} ({formatNumber(product.reviewCount || 0)})</span>}</div></div>
-                  <div className={viewType === 'grid' ? 'mt-4 flex items-end justify-between gap-2' : 'ml-[76px] flex flex-1 items-center justify-between gap-4 sm:ml-0 sm:flex-none sm:justify-end'}><div className="sm:min-w-28"><p className="text-sm font-extrabold text-stone-900">{formatCurrency(product.price)}{product.unit && product.unit !== 'pièce' && <span className="text-xs font-normal text-stone-500"> / {product.unit}</span>}</p>{!!product.wholesalePrice && <p className="mt-1 text-[11px] text-stone-500">Gros : {formatCurrency(product.wholesalePrice)}</p>}<p className={`mt-1 text-xs font-semibold ${lowStock ? 'text-red-600' : 'text-stone-500'}`}>{lowStock && <AlertCircle size={12} className="mr-1 inline" />}Stock : {product.stock}</p></div>
+                  <div className={viewType === 'grid' ? 'relative mb-3 aspect-square w-full' : 'relative h-12 w-12 shrink-0 sm:h-20 sm:w-20'}><ProductImage src={product.image} alt={product.name} sizes={IMAGE_SIZES.inventoryGrid} containerClassName="rounded-xl border border-stone-100 bg-stone-50" /></div>
+                  <div className="min-w-0 flex-1"><h3 className="break-words text-xs font-bold text-stone-900 sm:truncate sm:text-sm" title={product.name}>{product.name}</h3><p className="mt-1 break-words text-xs text-stone-500 sm:truncate">{product.category || 'Sans catégorie'}</p><div className="mt-2 flex flex-wrap items-center gap-2"><span className={`rounded-md px-2 py-1 text-[10px] font-bold ${product.isOnline !== false ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700'}`}>{product.isOnline !== false ? 'En ligne et caisse' : 'Caisse uniquement'}</span>{!!product.rating && <span className="inline-flex items-center gap-1 text-xs text-stone-500"><Star size={12} className="fill-amber-400 text-amber-400" /> {product.rating.toFixed(1)} ({formatNumber(product.reviewCount || 0)})</span>}</div></div>
+                  <div className={viewType === 'grid' ? 'mt-4 flex items-end justify-between gap-2' : 'ml-[60px] flex flex-1 items-center justify-between gap-4 sm:ml-0 sm:flex-none sm:justify-end'}><div className="sm:min-w-28"><p className="text-sm font-extrabold text-stone-900">{formatCurrency(product.price)}{product.unit && product.unit !== 'pièce' && <span className="text-xs font-normal text-stone-500"> / {product.unit}</span>}</p>{!!product.wholesalePrice && <p className="mt-1 text-[11px] text-stone-500">Gros : {formatCurrency(product.wholesalePrice)}</p>}<p className={`mt-1 text-xs font-semibold ${lowStock ? 'text-red-600' : 'text-stone-500'}`}>{lowStock && <AlertCircle size={12} className="mr-1 inline" />}Stock : {product.stock}</p></div>
                     {permissions.canManageInventory && <div className="flex shrink-0 gap-1"><button type="button" onClick={() => handleOpenModal(product)} aria-label={`Modifier ${product.name}`} className="rounded-lg p-2.5 text-stone-500 hover:bg-orange-50 hover:text-orange-600"><Edit size={16} /></button><button type="button" onClick={() => handleDelete(product.id, product.name)} aria-label={`Supprimer ${product.name}`} className="rounded-lg p-2.5 text-stone-400 hover:bg-red-50 hover:text-red-600"><Trash2 size={16} /></button></div>}</div>
                 </article>;
               })}
@@ -696,15 +696,15 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                           setCurrentStep(step.s); setSubmitError(null);
                         }
                       }}
-                      className={`flex min-w-0 items-center gap-2 rounded-xl p-1.5 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 sm:gap-3 sm:p-2 ${isActive ? 'bg-orange-50/80' : 'hover:bg-stone-50'}`}>
+                      className={`flex min-w-0 flex-col items-center gap-1 rounded-xl p-1.5 text-center sm:flex-row sm:text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 sm:gap-3 sm:p-2 ${isActive ? 'bg-orange-50/80' : 'hover:bg-stone-50'}`}>
                       <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold sm:h-9 sm:w-9 ${isActive ? 'bg-orange-600 text-white' : isCompleted ? 'bg-emerald-100 text-emerald-700' : 'bg-stone-100 text-stone-400'}`}>{isCompleted ? <Check size={15} /> : String(step.s).padStart(2, '0')}</span>
-                      <span className="min-w-0"><span className={`block truncate text-xs font-bold sm:text-sm ${isActive ? 'text-stone-900' : 'text-stone-500'}`}>{step.label}</span><span className="hidden truncate text-[11px] text-stone-400 sm:block">{step.detail}</span></span>
+                      <span className="min-w-0"><span className={`block break-words text-[10px] leading-tight font-bold sm:truncate sm:text-sm ${isActive ? 'text-stone-900' : 'text-stone-500'}`}>{step.label}</span><span className="hidden truncate text-[11px] text-stone-400 sm:block">{step.detail}</span></span>
                     </button>;
                   })}
                 </div>
               </nav>
               <div className="p-4 sm:p-7 md:p-8">
-                <div className="mb-7 border-b border-stone-100 pb-5">
+                <div className="mb-4 border-b border-stone-100 pb-3 sm:mb-7 sm:pb-5">
                   <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-orange-600">Étape {currentStep} sur 3</p>
                   <h2 className="mt-1.5 text-lg font-extrabold tracking-tight text-stone-900 sm:text-xl">{currentStep === 1 ? 'Présentez votre produit' : currentStep === 2 ? 'Définissez vos conditions de vente' : 'Personnalisez vos variantes'}</h2>
                   <p className="mt-1.5 text-sm leading-relaxed text-stone-500">{currentStep === 1 ? 'Les informations essentielles qui permettront de le reconnaître.' : currentStep === 2 ? 'Renseignez le prix, le stock et les options de vente.' : 'Ajoutez des options si votre produit existe en plusieurs versions.'}</p>

@@ -341,10 +341,10 @@ const SettingsView: React.FC<SettingsViewProps> = ({
     };
 
     return (
-        <div className="flex min-h-0 flex-grow flex-col overflow-y-auto bg-[#f8f7f4] p-4 sm:p-6 xl:p-8">
+        <div className="flex min-h-0 flex-grow flex-col overflow-y-auto bg-[#f8f7f4] p-3 sm:p-6 xl:p-8">
             <div className="mx-auto w-full max-w-[1440px] pb-16">
-                <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-                    <div><p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-orange-600"><span className="h-px w-5 bg-orange-400" /> Votre espace</p><h1 className="text-2xl font-extrabold tracking-tight text-stone-900 sm:text-3xl">Réglages</h1><p className="mt-1.5 text-sm text-stone-500">Gérez votre boutique, votre compte et vos préférences.</p></div>
+                <header className="mb-6 flex flex-wrap items-end justify-between gap-2 sm:gap-4">
+                    <div><p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-orange-600"><span className="h-px w-5 bg-orange-400" /> Votre espace</p><h1 className="text-xl font-extrabold tracking-tight text-stone-900 sm:text-3xl">Réglages</h1><p className="mt-1.5 text-sm text-stone-500">Gérez votre boutique, votre compte et vos préférences.</p></div>
                     {activeTab === 'store' && <button onClick={handleSave} disabled={isSaving} className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold text-white shadow-sm transition disabled:opacity-60 ${saveFeedback ? 'bg-emerald-600' : 'bg-orange-600 hover:bg-orange-700'}`}>{isSaving ? <Loader2 size={17} className="animate-spin" /> : saveFeedback ? <ShieldCheck size={17} /> : <Save size={17} />}{isSaving ? 'Enregistrement...' : saveFeedback ? 'Enregistré' : 'Enregistrer'}</button>}
                 </header>
                 <div className="grid items-start gap-4 lg:grid-cols-[230px_minmax(0,1fr)] lg:gap-6">
@@ -357,9 +357,9 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                             { id: 'payments', label: 'Paiements', detail: 'Moyens de paiement', icon: <CreditCard size={18} /> },
                         ].filter(tab => !tab.hidden).map(tab => <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} aria-current={activeTab === tab.id ? 'page' : undefined} className={`flex min-h-11 shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 lg:w-full ${activeTab === tab.id ? 'bg-orange-50 text-orange-700' : 'text-stone-500 hover:bg-stone-50 hover:text-stone-900'}`}><span className="shrink-0">{tab.icon}</span><span><span className="block whitespace-nowrap text-sm font-bold">{tab.label}</span><span className="mt-0.5 hidden text-[11px] font-medium text-stone-400 lg:block">{tab.detail}</span></span></button>)}
                     </nav>
-                    <main className="min-w-0 rounded-2xl border border-stone-200/80 bg-white p-4 shadow-[0_8px_28px_rgba(41,37,36,0.04)] sm:rounded-3xl sm:p-6 lg:p-8">
+                    <main className="min-w-0 rounded-2xl border border-stone-200/80 bg-white p-3 shadow-[0_8px_28px_rgba(41,37,36,0.04)] sm:rounded-3xl sm:p-6 lg:p-8">
                     {activeTab === 'store' && (
-                        <div className="space-y-8">
+                        <div className="space-y-5 sm:space-y-8">
                             <div>
                                 <SectionHeader title="Informations de la Boutique" icon={<Store />} />
                                 <div className="mb-6 flex items-center gap-4">
@@ -581,7 +581,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                 </div>
 
                                 <div className="relative z-10 flex-grow space-y-1 text-center sm:text-left">
-                                    <h2 className="text-xl font-extrabold tracking-tight text-stone-900">{profileName || 'Gérant'}</h2>
+                                    <h2 className="text-base font-extrabold tracking-tight text-stone-900 sm:text-xl">{profileName || 'Gérant'}</h2>
                                     <p className="flex items-center justify-center gap-2 break-all text-sm text-stone-500 sm:justify-start">
                                         <Mail size={14} className="md:size-4" /> {userEmail}
                                     </p>
@@ -658,12 +658,12 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                                     <User size={20} />
                                                 </div>
                                                 <div className="min-w-0">
-                                                     <h4 className="font-bold text-gray-900 text-xs md:text-sm tracking-tight truncate pr-6">{(member as unknown as { fullName?: string; email?: string }).fullName || (member as unknown as { fullName?: string; email?: string }).email || member.userId?.slice(0, 8)}</h4>
+                                                     <h4 className="font-bold text-gray-900 text-xs md:text-sm tracking-tight break-words sm:truncate pr-6">{(member as unknown as { fullName?: string; email?: string }).fullName || (member as unknown as { fullName?: string; email?: string }).email || member.userId?.slice(0, 8)}</h4>
                                                     <div className="flex items-center gap-2 mt-0.5">
                                                         <span className={`text-[8px] md:text-[9px] font-bold px-1.5 md:px-2 py-0.5 rounded-full ${member.role === 'OWNER' ? 'bg-purple-100 text-purple-600' : 'bg-orange-100 text-brand'}`}>
                                                             {member.role}
                                                         </span>
-                                                        <span className="text-[9px] md:text-[10px] text-gray-400 font-semibold flex items-center gap-1 truncate">
+                                                        <span className="text-[9px] md:text-[10px] text-gray-400 font-semibold flex items-center gap-1 break-all sm:truncate">
                                                             <Store size={8} className="md:size-[10px]" />
                                                             {stores.find(s => s.id === member.storeId)?.name || 'Boutique'}
                                                         </span>
@@ -776,14 +776,14 @@ const SettingsView: React.FC<SettingsViewProps> = ({
             {isStaffModalOpen && (
                 <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-md animate-in fade-in duration-300">
                     <div className="bg-white rounded-[32px] shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[95vh] border border-white/20 animate-in zoom-in-95 duration-300">
-                        <div className="p-6 md:p-8 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
+                        <div className="p-4 md:p-8 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
                             <div>
                                 <h2 className="text-xl md:text-2xl font-bold text-gray-900 tracking-tight">Nouvel Employé</h2>
                                 <p className="text-xs text-gray-500 mt-1">Ajoutez un membre de votre équipe à cette boutique.</p>
                             </div>
                             <button onClick={() => setIsStaffModalOpen(false)} className="text-gray-400 hover:text-gray-600 p-2 hover:bg-white rounded-xl transition-all"><X size={24} /></button>
                         </div>
-                        <form onSubmit={handleSubmitStaff} className="p-6 md:p-8 space-y-5 md:space-y-6 overflow-y-auto custom-scrollbar">
+                        <form onSubmit={handleSubmitStaff} className="p-4 md:p-8 space-y-5 md:space-y-6 overflow-y-auto custom-scrollbar">
                             <div className="space-y-1.5">
                                 <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-widest px-1">Email de l&apos;employé</label>
                                 <div className="relative group">

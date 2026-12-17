@@ -301,7 +301,7 @@ export function StorePaymentsSettings({ storeId, notify }: Props) {
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-[11px] md:text-[13px] font-bold text-gray-900 truncate">{method.label}</p>
+                  <p className="text-[11px] md:text-[13px] font-bold text-gray-900 break-words sm:truncate">{method.label}</p>
                   {method.config.env === 'sandbox' && (
                     <span className="inline-flex items-center gap-1 text-[8px] md:text-[9px] font-bold uppercase tracking-wider text-amber-700 bg-amber-100 border border-amber-200 rounded-full px-1.5 py-0.5">
                       Sandbox
@@ -360,7 +360,7 @@ export function StorePaymentsSettings({ storeId, notify }: Props) {
                 {activeMeta.icon}
               </div>
               <div className="min-w-0 flex-1">
-                <h2 className="text-sm md:text-base font-bold text-gray-900 truncate">{activeMethod.label}</h2>
+                <h2 className="text-sm md:text-base font-bold text-gray-900 break-words sm:truncate">{activeMethod.label}</h2>
               </div>
               <button
                 onClick={() => setOpenProvider(null)}
@@ -528,7 +528,7 @@ export function StorePaymentsSettings({ storeId, notify }: Props) {
             <div className="p-3 md:p-4 border-t border-gray-100 bg-white flex items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 text-[8px] md:text-[9px] font-semibold text-gray-400 min-w-0">
                 <KeyRound size={11} className="shrink-0 text-green-500" />
-                <span className="truncate">Secrets chiffrés</span>
+                <span className="break-words sm:truncate">Secrets chiffrés</span>
               </span>
               <div className="flex items-center gap-2 shrink-0">
                 <button
