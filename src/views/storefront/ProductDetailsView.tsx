@@ -955,7 +955,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
 
 
     return (
-      <div className="max-w-6xl mx-auto px-4 md:px-6 pb-40 lg:pb-16 bg-[#f8f9fc] lg:bg-transparent -mx-4 lg:mx-auto">
+      <div className="max-w-6xl mx-auto px-0 lg:px-6 pb-40 lg:pb-16 bg-[#f8f9fc] lg:bg-transparent">
         {/* Breadcrumb (desktop only) */}
         <nav
           aria-label="Fil d'Ariane"
@@ -992,7 +992,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
             Desktop (lg+) garde son fil d'Ariane. */}
         <div
           aria-hidden="true"
-          className="lg:hidden sticky top-0 z-[100] -mx-4 h-[3px] border-b border-gray-100/80 bg-white/95 backdrop-blur-md"
+          className="lg:hidden sticky top-0 z-[100] h-[3px] border-b border-gray-100/80 bg-white/95 backdrop-blur-md"
           style={{ marginTop: "env(safe-area-inset-top, 0px)" }}
         />
 
@@ -1001,10 +1001,8 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
           <div className="grid grid-cols-1 lg:grid-cols-[380px_1fr] xl:grid-cols-[420px_1fr] gap-6 lg:gap-8 items-start">
             {/* ---------- Colonne Gauche: Galerie + Description (Desktop) ---------- */}
             <div className="space-y-4">
-              {/* Mobile: Swipeable Carousel inside an M3 Card
-                  Full-bleed : `-mx-4` annule le px-4 du conteneur, l'image
-                  touche donc les bords de l'écran (pas de marge gauche/droite). */}
-              <div className="lg:hidden relative bg-white overflow-hidden -mx-4 border-b border-gray-100 mb-3.5 aspect-square">
+              {/* Galerie mobile en pleine largeur. */}
+              <div className="lg:hidden relative bg-white overflow-hidden border-b border-gray-100 mb-3.5 aspect-square">
                 <div
                   ref={mobileGalleryRef}
                   className="flex overflow-x-auto no-scrollbar snap-x snap-mandatory h-full"
@@ -1445,7 +1443,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
               </div>
 
               {/* MOBILE CARD */}
-              <div className="lg:hidden bg-white rounded-[24px] border border-gray-100 shadow-[0_4px_16px_rgba(0,0,0,0.02)] p-4">
+              <div className="lg:hidden bg-white border-y border-gray-100 p-4">
                 <div className="mb-3">
                   <ProductSeller
                     product={product}
@@ -1618,7 +1616,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
               </div>
 
               {/* Mobile Description Card */}
-              <div className="lg:hidden bg-white rounded-[24px] border border-gray-100 shadow-[0_4px_16px_rgba(0,0,0,0.02)] p-4">
+              <div className="lg:hidden bg-white border-y border-gray-100 p-4">
                 <div className="flex items-center gap-2 mb-2">
                   <div className="w-1 h-3.5 bg-brand rounded-full" />
                   <h3 className="text-[11px] font-semibold text-gray-900 uppercase tracking-wider">
@@ -1656,7 +1654,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
         {/* ================= AVIS (CARD-BASED) ================= */}
         <section
           id="pd-avis"
-          className="mt-3.5 lg:mt-10 bg-white rounded-[24px] lg:rounded-2xl border border-gray-100 shadow-[0_4px_16px_rgba(0,0,0,0.02)] p-4 lg:p-10 scroll-mt-14"
+          className="mt-3.5 lg:mt-10 bg-white border-y lg:border lg:rounded-2xl border-gray-100 lg:shadow-[0_4px_16px_rgba(0,0,0,0.02)] p-4 lg:p-10 scroll-mt-14"
         >
           <div className="flex items-center justify-between mb-4 lg:mb-6 flex-wrap gap-3">
             <div className="flex items-center gap-2.5">
@@ -1818,7 +1816,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
 
         {/* ================= SIMILAIRES ================= */}
         {relatedProducts.length > 0 && (
-          <section id="pd-similaires" className="mt-3.5 lg:mt-14 scroll-mt-14">
+          <section id="pd-similaires" className="mt-3.5 lg:mt-14 px-4 lg:px-0 scroll-mt-14">
             <div className="flex items-center gap-2.5 mb-4 lg:mb-6 px-1">
               <div className="hidden md:block w-1 h-5 bg-brand rounded-full" />
               <h3 className="text-[9px] md:text-sm font-bold text-gray-900 uppercase tracking-[0.12em]">
