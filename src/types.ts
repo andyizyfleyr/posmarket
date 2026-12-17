@@ -1,3 +1,4 @@
+import type { SocialLinks } from '@/lib/social-links';
 
 export interface Review {
   id: string;
@@ -158,6 +159,7 @@ export interface StoreSettings {
   ninea: string;
   logo?: string;
   coverImage?: string;
+  socialLinks?: SocialLinks;
   currency?: string;
   language?: string;
   description?: string;

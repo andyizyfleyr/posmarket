@@ -7,6 +7,7 @@ import { db } from '@/db'
 import { stores, profiles, coupons, storeStaff } from '@/db/schema'
 import { eq } from 'drizzle-orm'
 import { StoreSettings } from '@/types'
+import { validateSocialLinks } from '@/lib/social-links'
 import { requireStoreAccess, requireSelfOrAdmin } from '@/lib/authorization'
 import { validate } from '@/lib/validation'
 import { couponInputSchema, profileUpdateSchema, staffInputSchema } from '@/lib/schemas'
@@ -49,6 +50,19 @@ export async function updateStoreSettingsAction(storeId: string, settings: Store
         const access = await requireStoreAccess(storeId)
         if (!access.ok) return { success: false, error: access.error }
 
+        // Les anciens clients peuvent ne pas envoyer ce champ : préserver les liens existants.
+        if (settings.socialLinks === undefined) {
+            const [existing] = await db.select({ settings: stores.settings }).from(stores).where(eq(stores.id, storeId)).limit(1);
+            const previous = existing?.settings as Record<string, unknown> | null;
+            if (previous?.socialLinks !== undefined) {
+                const retained = validateSocialLinks(previous.socialLinks);
+                settings = { ...settings, socialLinks: retained.links };
+            }
+        } else {
+            const validated = validateSocialLinks(settings.socialLinks);
+            if (validated.error) return { success: false, error: validated.error };
+            settings = { ...settings, socialLinks: validated.links };
+        }
         settings = await resolveCoverImage(settings);
         if (typeof settings.logo === 'string' && settings.logo.startsWith('data:')) {
             const r2Logo = await uploadDataUriToR2(settings.logo, 'logos').catch(() => null);
@@ -85,6 +99,9 @@ export async function createStoreAction(settings: StoreSettings, userId: string)
         const self = await requireSelfOrAdmin(userId)
         if (!self.ok) return { success: false, error: self.error }
 
+        const validated = validateSocialLinks(settings.socialLinks);
+        if (validated.error) return { success: false, error: validated.error };
+        settings = { ...settings, socialLinks: validated.links };
         settings = await resolveCoverImage(settings);
         const slug = settings.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
         

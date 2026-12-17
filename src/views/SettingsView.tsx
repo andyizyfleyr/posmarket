@@ -9,6 +9,8 @@ import { PhoneInput } from '@/components/PhoneInput';
 import { CountrySelect } from '@/components/CountrySelect';
 import { Store, User, ShieldCheck, Building, Mail, Save, ChevronRight, Users, Trash2, Plus, CheckSquare, Square, X, Camera, Tag, Loader2, FileText, Info, Zap, CreditCard } from 'lucide-react';
 import { StorePaymentsSettings } from '@/components/settings/StorePaymentsSettings';
+import { SOCIAL_NETWORKS, validateSocialLinks } from '@/lib/social-links';
+import { SocialIcon } from '@/components/store/SocialIcon';
 
 import { StoreSettings, Staff, StaffRole, StaffPermissions, NotificationType, StoreData, Coupon } from '@/types';
 import ConfirmationModal from '@/components/ConfirmationModal';
@@ -207,6 +209,8 @@ const SettingsView: React.FC<SettingsViewProps> = ({
         setIsSaving(true);
         setSettingsError('');
         try {
+            const socialValidation = validateSocialLinks(localSettings.socialLinks);
+            if (socialValidation.error) throw new Error(socialValidation.error);
             let result;
             if (currentStoreId) {
                 result = await updateStoreSettingsAction(currentStoreId, localSettings);
@@ -511,6 +515,28 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                         </p>
                                     </div>
                                 </div>
+                            </div>
+
+                            <div className="border-t border-gray-100 pt-6">
+                                <SectionHeader title="Réseaux sociaux" icon={<User />} />
+                                <p className="mb-4 text-sm text-gray-500">Ajoutez les liens de votre boutique. Seuls les réseaux renseignés seront visibles sur votre profil public.</p>
+                                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                    {SOCIAL_NETWORKS.map(network => (
+                                        <label key={network.key} className="block">
+                                            <span className="mb-1.5 flex items-center gap-2 text-xs font-semibold text-gray-700"><SocialIcon network={network.key} className="h-4 w-4" />{network.label}</span>
+                                            <input
+                                                type="url"
+                                                inputMode="url"
+                                                autoComplete="url"
+                                                placeholder={`https://${network.domains[0]}/...`}
+                                                value={localSettings.socialLinks?.[network.key] || ''}
+                                                onChange={e => setLocalSettings(prev => ({ ...prev, socialLinks: { ...prev.socialLinks, [network.key]: e.target.value } }))}
+                                                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-800 outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+                                            />
+                                        </label>
+                                    ))}
+                                </div>
+                                <p className="mt-3 text-xs text-gray-500">Collez une adresse HTTPS complète. Effacez un champ pour retirer son icône, puis enregistrez.</p>
                             </div>
 
                             {/* Section Vente en Gros & B2B */}
