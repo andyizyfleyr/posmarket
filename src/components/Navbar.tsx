@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Monitor, Clock, Globe, ChevronDown, Maximize2, Store, Plus, LogOut, User as UserIcon, Trash2, HelpCircle } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Check, ChevronDown, Clock, ExternalLink, Globe, HelpCircle, LogOut, Monitor, Plus, Store, Trash2, UserRound } from 'lucide-react';
 import Loader from '@/components/Loader';
 import { ViewType, StoreData, SubscriptionPlan, UserSubscription, StaffRole } from '@/types';
 import { getDaysRemaining } from '@/utils';
@@ -18,300 +18,61 @@ interface NavbarProps {
   onDeleteStore?: (id: string) => void;
   onLogout?: () => void;
   userEmail?: string;
-  /** Photo de profil reelle : prioritaire sur l avatar genere. */
   userAvatarUrl?: string | null;
   userSubscription?: UserSubscription;
   isOnline?: boolean;
   userRole?: StaffRole;
 }
 
-const Navbar: React.FC<NavbarProps> = ({
-  currentView: _currentView,
-  userAvatarUrl,
-  onViewChange,
-  stores,
-  currentStore,
-  currentPlan,
-  onStoreChange,
-  onDeleteStore,
-  onLogout,
-  userEmail,
-  userSubscription,
-  isOnline = true,
-  userRole
-}) => {
-  const isSeller = userRole === 'SELLER';
+const Navbar: React.FC<NavbarProps> = ({ onViewChange, stores = [], currentStore, currentPlan, onStoreChange, onDeleteStore, onLogout, userEmail, userAvatarUrl, userSubscription, isOnline = true, userRole }) => {
   const router = useRouter();
-  const [showStoreDropdown, setShowStoreDropdown] = useState(false);
-  const [pendingStoreId, setPendingStoreId] = useState<string | null>(null);
-  const [showProfileDropdown, setShowProfileDropdown] = useState(false);
-
-  // Le changement de boutique est « en cours » tant que la boutique demandée
-  // n'est pas celle rendue : on dérive l'état au lieu de le remettre à false
-  // dans un effet (ce qui provoquait un rendu en cascade).
-  const isSwitching = pendingStoreId !== null && pendingStoreId !== currentStore?.id;
-
   const { startTour } = useOnboarding();
+  const isSeller = userRole === 'SELLER';
+  const [openMenu, setOpenMenu] = useState<'store' | 'profile' | null>(null);
+  const [pendingStoreId, setPendingStoreId] = useState<string | null>(null);
+  const isSwitching = pendingStoreId !== null && pendingStoreId !== currentStore?.id;
+  const storeName = currentStore?.settings?.name || currentStore?.name || 'Ma boutique';
+  const canSwitch = !!currentStore && !!onStoreChange && stores.length > 0 && !(isSeller && stores.length === 1);
+  const hasNoPlan = !userSubscription || userSubscription.status === 'NONE' || !userSubscription.tier || userSubscription.tier === 'NONE' || userSubscription.tier === 'UNKNOWN';
+  const endDate = userSubscription?.endDate ? new Date(userSubscription.endDate) : null;
+  const validEndDate = endDate && !Number.isNaN(endDate.getTime()) ? endDate : null;
+  const daysLeft = validEndDate ? getDaysRemaining(userSubscription!.endDate) : null;
+  const expired = daysLeft === 0;
+  const planText = hasNoPlan ? 'S’abonner' : expired ? 'Expiré' : daysLeft !== null ? `${daysLeft} j restants` : currentPlan?.name || 'Abonnement';
+
+  useEffect(() => {
+    if (!openMenu) return;
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpenMenu(null); };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [openMenu]);
+
+  const openStore = () => {
+    const target = currentStore?.slug || currentStore?.id;
+    if (target) window.open(`/store/${encodeURIComponent(target)}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const avatar = (size: string) => <span className={`${size} flex shrink-0 items-center justify-center overflow-hidden rounded-xl bg-orange-100 text-sm font-extrabold text-orange-700`}>{userAvatarUrl ? <img src={userAvatarUrl} alt="" className="h-full w-full object-cover" /> : (userEmail?.trim().charAt(0).toUpperCase() || <UserRound size={18} />)}</span>;
 
   return (
-    <nav className="h-14 md:h-20 bg-white/80 backdrop-blur-md border-b border-gray-100 flex items-center justify-between px-3 md:px-8 sticky top-0 z-[100] shadow-sm">
-      <div className="hidden md:flex items-center gap-3">
-        <button 
-          onClick={() => {
-            const target = currentStore?.slug || currentStore?.id;
-            if (target) window.open(`/store/${target}`, '_blank');
-          }}
-          className="flex items-center gap-2 group transition-all"
-          title="Voir ma boutique"
-        >
-          <div className="w-9 h-9 bg-brand rounded-xl flex items-center justify-center text-white shadow-lg shadow-orange-100 group-hover:scale-105 transition-transform">
-            <Globe size={20} strokeWidth={3} />
-          </div>
-          <div className="flex-col text-left hidden md:flex">
-            <span className="text-xs font-bold text-slate-900 tracking-tighter leading-none">MARKETPLACE</span>
-            <span className="text-[9px] font-semibold text-brand uppercase tracking-widest leading-none mt-0.5">Voir le site</span>
-          </div>
-        </button>
+    <nav aria-label="Barre supérieure" className="relative z-[100] flex h-16 shrink-0 items-center justify-between gap-2 border-b border-stone-200/80 bg-white px-3 sm:px-5 lg:h-[72px] lg:px-8">
+      {openMenu && <div className="fixed inset-0 z-40" onClick={() => setOpenMenu(null)} aria-hidden="true" />}
+      <div id="tour-navbar-store" className="relative z-50 min-w-0">
+        {canSwitch ? <button type="button" onClick={() => setOpenMenu(openMenu === 'store' ? null : 'store')} aria-expanded={openMenu === 'store'} aria-controls="navbar-stores" className="flex min-h-11 max-w-full items-center gap-2 rounded-xl px-1.5 text-left transition hover:bg-stone-50 sm:gap-3 sm:px-2">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600"><Store size={19} /></span><span className="min-w-0"><span className="hidden text-[10px] font-bold uppercase tracking-wider text-stone-400 sm:block">Boutique active</span><span className="block max-w-[100px] truncate text-sm font-bold text-stone-900 sm:max-w-[210px]">{storeName}</span></span>{isSwitching ? <Loader size="sm" /> : <ChevronDown size={16} className={`shrink-0 text-stone-400 transition ${openMenu === 'store' ? 'rotate-180' : ''}`} />}
+        </button> : <div className="flex min-h-11 items-center gap-2"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600"><Store size={19} /></span><span className="min-w-0"><span className="hidden text-[10px] font-bold uppercase tracking-wider text-stone-400 sm:block">Boutique active</span><span className="block max-w-[110px] truncate text-sm font-bold text-stone-900 sm:max-w-[210px]">{storeName}</span></span></div>}
+        {openMenu === 'store' && <div id="navbar-stores" className="absolute left-0 top-[calc(100%+10px)] w-[min(320px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-stone-200 bg-white p-2 shadow-[0_18px_50px_rgba(28,25,23,0.15)]">
+          <div className="px-3 pb-2 pt-3"><p className="text-sm font-bold text-stone-900">Vos boutiques</p><p className="mt-0.5 text-xs text-stone-500">{stores.length} boutique{stores.length > 1 ? 's' : ''}{currentPlan?.features?.maxStores ? ` · ${currentPlan.features.maxStores} maximum` : ''}</p></div>
+          <div className="max-h-[min(40vh,320px)] space-y-1 overflow-y-auto">{stores.map(store => <div key={store.id} className="flex items-center gap-1"><button type="button" onClick={() => { if (store.id !== currentStore?.id) { setPendingStoreId(store.id); onStoreChange?.(store.id); } setOpenMenu(null); }} className={`flex min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-3 text-left ${currentStore?.id === store.id ? 'bg-orange-50 text-orange-700' : 'text-stone-700 hover:bg-stone-50'}`}><Store size={17} className="shrink-0" /><span className="min-w-0 flex-1 truncate text-sm font-semibold">{store.settings?.name || store.name || 'Boutique'}</span>{currentStore?.id === store.id && <Check size={16} className="shrink-0" />}</button>{stores.length > 1 && !isSeller && onDeleteStore && <button type="button" onClick={() => { setOpenMenu(null); onDeleteStore(store.id); }} aria-label={`Supprimer ${store.settings?.name || store.name || 'la boutique'}`} className="rounded-lg p-2.5 text-stone-400 hover:bg-red-50 hover:text-red-600"><Trash2 size={16} /></button>}</div>)}</div>
+          {stores.length < (currentPlan?.features?.maxStores || 0) && !isSeller && <div className="mt-2 border-t border-stone-100 pt-2"><button type="button" onClick={() => { setOpenMenu(null); router.push('/new-store'); }} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-orange-600 text-sm font-bold text-white hover:bg-orange-700"><Plus size={17} /> Nouvelle boutique</button></div>}
+        </div>}
       </div>
-
-      <div className="flex items-center gap-2 md:gap-6 flex-1">
-        {/* Desktop: Help Button */}
-        <button
-          onClick={startTour}
-          className="hidden md:flex p-2.5 text-gray-400 hover:text-brand hover:bg-orange-50 rounded-2xl transition-all border border-transparent hover:border-orange-100"
-          title="Visite guidée"
-        >
-          <HelpCircle size={22} />
-        </button>
-
-        {stores && stores.length > 0 && currentStore && onStoreChange && (
-          (isSeller && stores.length === 1) ? (
-            // Vendeur avec une seule boutique : le nom est affiché en badge statique.
-            <div className="flex items-center gap-2 bg-gray-50 px-2 py-1.5 md:px-4 md:py-2 rounded-2xl border border-gray-200 shadow-sm" id="tour-navbar-store">
-              <Store size={18} className="text-brand" />
-              <div className="flex flex-col">
-                <span className="hidden md:block text-[9px] font-bold text-gray-400 uppercase tracking-widest leading-none mb-0.5">Boutique Active</span>
-                <span className="text-xs md:text-sm font-bold text-gray-800 tracking-tight truncate max-w-[120px] md:max-w-[200px]">{currentStore?.settings?.name || 'Boutique'}</span>
-              </div>
-            </div>
-          ) : (
-            <div className="relative" id="tour-navbar-store">
-              <button
-                onClick={() => setShowStoreDropdown(!showStoreDropdown)}
-                className="flex items-center gap-3 px-3 py-2 hover:bg-gray-50 rounded-[22px] transition-all group"
-              >
-                <div className="w-8 h-8 md:w-10 md:h-10 bg-orange-50 text-brand rounded-2xl flex items-center justify-center shadow-inner group-hover:scale-110 transition-transform">
-                  <Store size={18} />
-                </div>
-                <div className="text-left block">
-                  <p className="text-[10px] font-bold text-brand uppercase tracking-widest leading-none mb-1 hidden sm:block">Boutique Active</p>
-                  <h2 className="text-sm font-bold text-gray-900 leading-none truncate max-w-[120px] md:max-w-[200px]">{currentStore?.settings?.name || 'Ma Boutique'}</h2>
-                </div>
-                {isSwitching ? <Loader size="sm" /> : <ChevronDown size={14} className={`text-gray-400 transition-transform ${showStoreDropdown ? 'rotate-180' : ''}`} />}
-              </button>
-
-              {showStoreDropdown && (
-                <>
-                  <div className="fixed inset-0 z-40" onClick={() => setShowStoreDropdown(false)} />
-                  <div className="fixed md:absolute left-1/2 -translate-x-1/2 md:left-auto md:right-0 md:translate-x-0 top-20 md:top-full w-[calc(100%-2rem)] md:w-72 bg-white rounded-[28px] shadow-2xl border border-gray-100 overflow-hidden z-50 animate-in fade-in slide-in-from-top-4 duration-300">
-                    <div className="p-4">
-                      <div className="flex items-center justify-between mb-4 px-2 pt-2">
-                        <div className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Boutiques ({stores.length}/{currentPlan?.features?.maxStores || 3})</div>
-                        <div className="w-8 h-8 rounded-full bg-orange-50 flex items-center justify-center">
-                          <Store size={14} className="text-brand" />
-                        </div>
-                      </div>
-                      
-                      <div className="space-y-1 max-h-[40vh] overflow-y-auto custom-scrollbar pr-1">
-                        {stores.map(store => (
-                          <div key={store.id} className="flex items-center gap-1 group">
-                              <button
-                                onClick={() => {
-                                  setPendingStoreId(store.id);
-                                  onStoreChange?.(store.id);
-                                  setShowStoreDropdown(false);
-                                }}
-                              className={`flex-grow flex items-center justify-between px-4 py-3.5 rounded-[20px] transition-all ${currentStore.id === store.id ? 'bg-orange-50 text-brand' : 'hover:bg-gray-50 text-gray-700'}`}
-                            >
-                              <div className="flex items-center gap-3">
-                                <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${currentStore.id === store.id ? 'bg-white shadow-sm' : 'bg-gray-100 group-hover:bg-white'}`}>
-                                  <Store size={14} />
-                                </div>
-                                <span className="text-sm font-bold tracking-tight truncate">{store.settings?.name || 'Boutique'}</span>
-                              </div>
-                              {currentStore.id === store.id && <div className="w-2 h-2 rounded-full bg-brand shadow-lg shadow-orange-300" />}
-                            </button>
-                            
-                            {stores.length > 1 && !isSeller && (
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  if (onDeleteStore) onDeleteStore(store.id);
-                                }}
-                                className="p-3 text-gray-300 hover:text-red-500 hover:bg-red-50 rounded-xl transition-all"
-                              >
-                                <Trash2 size={16} />
-                              </button>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-
-                      {stores.length < (currentPlan?.features.maxStores || 0) && !isSeller && (
-                        <div className="mt-4 pt-4 border-t border-gray-100">
-                          <button
-                            onClick={() => {
-                              setShowStoreDropdown(false);
-                              router.push('/new-store');
-                            }}
-                            className="w-full flex items-center justify-center gap-2 px-4 py-4 rounded-[20px] text-white bg-brand font-bold text-sm shadow-xl shadow-orange-100 hover:bg-[#d55a20] transition-all active:scale-[0.98]"
-                          >
-                            <Plus size={18} />
-                            Nouveau Magasin
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
-          )
-        )}
-
-        <div className="flex items-center gap-2 ml-auto">
-          {!isSeller && userSubscription && (() => {
-            const daysLeft = getDaysRemaining(userSubscription.endDate);
-            const isExpired = new Date(userSubscription.endDate) < new Date();
-            const isUrgent = daysLeft <= 7 && !isExpired;
-            const hasNoPlan = userSubscription.status === 'NONE' || !userSubscription.tier || userSubscription.tier === 'NONE' || userSubscription.tier === 'UNKNOWN';
-            const badgeClass = hasNoPlan
-              ? 'text-orange-600 bg-orange-50 border-orange-100 hover:bg-orange-100'
-              : isExpired
-                  ? 'text-red-600 bg-red-50 border-red-100 hover:bg-red-100'
-                  : isUrgent
-                      ? 'text-amber-600 bg-amber-50 border-amber-100 hover:bg-amber-100'
-                      : 'text-green-700 bg-green-50 border-green-100 hover:bg-green-100';
-            return (
-              <button
-                onClick={() => onViewChange('subscription')}
-                className={`flex items-center gap-2 px-2 py-1.5 md:px-4 md:py-2 rounded-2xl border shadow-sm transition-all active:scale-95 ${badgeClass}`}
-                title="Gérer l'abonnement"
-              >
-                <Clock size={16} />
-                <span className="text-[9px] md:text-[11px] font-bold uppercase tracking-wider">
-                  {hasNoPlan ? (
-                    <>S&apos;abonner</>
-                  ) : isExpired ? (
-                    <><span className="md:hidden">-</span>Expiré</>
-                  ) : (
-                    <><span className="md:hidden">-</span>{daysLeft}J<span className="hidden md:inline"> restants</span></>
-                  )}
-                </span>
-              </button>
-            );
-          })()}
-
-          <div className="flex items-center gap-2 md:gap-2 md:pl-6 md:border-l border-gray-100 relative">
-            {/* Cloche « Alertes » masquée côté vendeur, comme l'onglet du même
-                nom côté acheteur. Le composant SellerNotifications, son action
-                et NotificationsBoundary ont été supprimés : plus rien ne les
-                référençait. */}
-            <button
-              onClick={() => {
-                const target = currentStore?.slug || currentStore?.id;
-                if (target) window.open(`/store/${target}`, '_blank');
-              }}
-              className="md:hidden w-8 h-8 rounded-2xl bg-gray-50 flex items-center justify-center text-gray-400 active:scale-90 transition-all"
-              title="Voir la boutique"
-            >
-              <Globe size={16} />
-            </button>
-            <button
-              onClick={() => setShowProfileDropdown(!showProfileDropdown)}
-              className="w-8 h-8 md:w-12 md:h-12 rounded-2xl overflow-hidden border-2 border-white shadow-xl cursor-pointer hover:scale-105 transition-all active:scale-95 bg-white flex items-center justify-center group"
-            >
-              {userAvatarUrl ? (
-                <img
-                  src={userAvatarUrl}
-                  alt="Avatar"
-                  className="w-full h-full object-cover" loading="lazy" decoding="async" />
-              ) : (
-                <img
-                  src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${userEmail || 'user'}`}
-                  alt="Avatar"
-                  className="w-full h-full object-cover" loading="lazy" decoding="async" />
-              )}
-            </button>
-
-            {showProfileDropdown && (
-              <>
-                <div className="fixed inset-0 z-40" onClick={() => setShowProfileDropdown(false)} />
-                <div className="fixed md:absolute left-1/2 -translate-x-1/2 md:left-auto md:right-0 md:translate-x-0 top-20 md:top-full w-[calc(100%-2rem)] md:w-64 bg-white rounded-[28px] shadow-2xl border border-gray-100 overflow-hidden z-50 animate-in fade-in slide-in-from-top-4 duration-300">
-                  <div className="p-6 border-b border-gray-50 bg-gray-50/30">
-                    <div className="flex items-center gap-3 mb-3">
-                      <div className="w-12 h-12 rounded-2xl overflow-hidden border-2 border-white shadow-md">
-                        <img
-                          src={userAvatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${userEmail || 'user'}`}
-                          alt=""
-                          aria-hidden="true"
-                          className="w-full h-full object-cover" loading="lazy" decoding="async" />
-                      </div>
-                      <div className="flex flex-col">
-                        <span className="text-sm font-bold text-gray-900 leading-none truncate max-w-[120px]">{userEmail?.split('@')[0]}</span>
-                        <span className={`text-[10px] font-semibold mt-1 uppercase tracking-tight flex items-center gap-1.5 ${isOnline ? 'text-green-600' : 'text-red-500'}`}>
-                          <div className={`w-1.5 h-1.5 rounded-full ${isOnline ? 'bg-green-500' : 'bg-red-500 animate-pulse'}`} />
-                          {isOnline ? 'En ligne' : 'Hors-ligne'}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 opacity-60">
-                      {userSubscription?.status === 'NONE' || !userSubscription || userSubscription.tier === 'NONE' ? 'Pas d\'abonnement' : 'Abonnement Actif'}
-                    </div>
-                    <div className="text-xs font-bold text-brand flex items-center gap-1.5">
-                      <Maximize2 size={12} />
-                      {userSubscription?.status === 'NONE' || !userSubscription || userSubscription.tier === 'NONE' ? 'Souscrire' : `${currentPlan?.name}`}
-                    </div>
-                  </div>
-                  <div className="p-2">
-                    <button
-                      onClick={() => {
-                        onViewChange('dashboard');
-                        setShowProfileDropdown(false);
-                      }}
-                      className="w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl text-gray-600 hover:bg-gray-50 transition-all text-sm font-semibold"
-                    >
-                      <Monitor size={18} className="text-gray-400" />
-                      Tableau de bord
-                    </button>
-                    {!isSeller && (
-                      <button
-                        onClick={() => {
-                          onViewChange('settings');
-                          setShowProfileDropdown(false);
-                        }}
-                        className="w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl text-gray-600 hover:bg-gray-50 transition-all text-sm font-semibold"
-                      >
-                        <UserIcon size={18} className="text-gray-400" />
-                        Modifier le Profil
-                      </button>
-                    )}
-                    <div className="h-px bg-gray-100 my-2 mx-2" />
-                    <button
-                      onClick={() => {
-                        if (onLogout) onLogout();
-                        setShowProfileDropdown(false);
-                      }}
-                      className="w-full flex items-center gap-3 px-4 py-4 rounded-2xl text-red-500 hover:bg-red-50 transition-all text-sm font-bold"
-                    >
-                      <LogOut size={18} />
-                      Déconnexion
-                    </button>
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
+      <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+        <button type="button" onClick={openStore} disabled={!currentStore?.slug && !currentStore?.id} aria-label="Voir ma boutique" title="Voir ma boutique" className="inline-flex h-10 items-center justify-center gap-2 rounded-xl px-2.5 text-stone-500 transition hover:bg-stone-50 hover:text-orange-600 disabled:opacity-40 sm:px-3"><Globe size={19} /><span className="hidden text-sm font-semibold lg:inline">Voir la boutique</span><ExternalLink size={13} className="hidden lg:block" /></button>
+        <button type="button" onClick={startTour} aria-label="Visite guidée" title="Visite guidée" className="hidden h-10 w-10 items-center justify-center rounded-xl text-stone-500 transition hover:bg-stone-50 hover:text-orange-600 sm:flex"><HelpCircle size={19} /></button>
+        {!isSeller && userSubscription && <button type="button" onClick={() => onViewChange('subscription')} title="Gérer l’abonnement" className={`hidden min-h-10 items-center gap-2 rounded-xl border px-3 text-xs font-bold transition sm:inline-flex ${hasNoPlan ? 'border-orange-100 bg-orange-50 text-orange-700' : expired ? 'border-red-100 bg-red-50 text-red-700' : daysLeft !== null && daysLeft <= 7 ? 'border-amber-100 bg-amber-50 text-amber-700' : 'border-stone-200 bg-stone-50 text-stone-600'}`}><Clock size={15} />{planText}</button>}
+        <div className="relative z-50"><button type="button" aria-label="Menu du compte" aria-expanded={openMenu === 'profile'} aria-controls="navbar-profile" onClick={() => setOpenMenu(openMenu === 'profile' ? null : 'profile')} className="flex min-h-11 items-center gap-2 rounded-xl p-1 hover:bg-stone-50">{avatar('h-10 w-10')}<ChevronDown size={14} className={`hidden text-stone-400 transition sm:block ${openMenu === 'profile' ? 'rotate-180' : ''}`} /></button>
+          {openMenu === 'profile' && <div id="navbar-profile" className="absolute right-0 top-[calc(100%+10px)] w-[min(300px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-[0_18px_50px_rgba(28,25,23,0.15)]"><div className="flex items-center gap-3 border-b border-stone-100 p-4">{avatar('h-11 w-11')}<div className="min-w-0"><p className="truncate text-sm font-bold text-stone-900">{userEmail?.split('@')[0] || 'Mon compte'}</p><p className="truncate text-xs text-stone-500">{userEmail}</p><p className={`mt-1 flex items-center gap-1.5 text-[11px] font-semibold ${isOnline ? 'text-emerald-600' : 'text-red-600'}`}><span className="h-1.5 w-1.5 rounded-full bg-current" />{isOnline ? 'En ligne' : 'Hors ligne'}</p></div></div><div className="space-y-1 p-2"><button type="button" onClick={() => { setOpenMenu(null); onViewChange('dashboard'); }} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-stone-700 hover:bg-stone-50"><Monitor size={17} className="text-stone-400" /> Tableau de bord</button>{!isSeller && <><button type="button" onClick={() => { setOpenMenu(null); router.push('/settings?tab=user'); }} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-stone-700 hover:bg-stone-50"><UserRound size={17} className="text-stone-400" /> Mon profil</button><button type="button" onClick={() => { setOpenMenu(null); onViewChange('subscription'); }} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-stone-700 hover:bg-stone-50"><Clock size={17} className="text-stone-400" /> <span className="flex-1">Abonnement</span><span className="text-xs font-medium text-stone-400">{planText}</span></button></>}<button type="button" onClick={() => { setOpenMenu(null); startTour(); }} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-stone-700 hover:bg-stone-50 sm:hidden"><HelpCircle size={17} className="text-stone-400" /> Visite guidée</button><div className="my-1 border-t border-stone-100" /><button type="button" onClick={() => { setOpenMenu(null); onLogout?.(); }} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-bold text-red-600 hover:bg-red-50"><LogOut size={17} /> Déconnexion</button></div></div>}
         </div>
       </div>
     </nav>
@@ -319,4 +80,3 @@ const Navbar: React.FC<NavbarProps> = ({
 };
 
 export default Navbar;
-
