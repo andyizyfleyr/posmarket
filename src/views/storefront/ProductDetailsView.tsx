@@ -5,7 +5,7 @@ import Button from "@/components/Button";
 import ProductCard from "@/components/ProductCard";
 import { formatCurrency, formatNumber, maskName } from "@/utils";
 import { getNormalizedWholesaleTiers } from "@/utils/wholesale";
-import { ExpandableDescription } from "@/components/storefront/ExpandableDescription";
+import { ProductDescription } from "@/components/storefront/ProductDescription";
 import { generateProductSlug } from "@/utils/slug";
 import { needsNoOptimization } from "@/lib/imageOptimizer";
 import {
@@ -918,7 +918,6 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
 
     const reviewTotal =
       product.reviewCount || reviews.length || 0;
-    const accentText = isFood ? "text-green-600" : "text-brand";
 
     const openZoom = (img: string) => {
       setCurrentZoomImage(img);
@@ -1615,41 +1614,16 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                 )}
               </div>
 
-              {/* Mobile Description Card */}
-              <div className="lg:hidden bg-white border-y border-gray-100 p-4">
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="w-1 h-3.5 bg-brand rounded-full" />
-                  <h3 className="text-[11px] font-semibold text-gray-900 uppercase tracking-wider">
-                    {isFood ? 'Détails du plat' : 'Description produit'}
-                  </h3>
-                </div>
-                <ExpandableDescription
-                  key={product?.id ? `m-desc-${product.id}` : undefined}
-                  text={descriptionText}
-                  accentClass={accentText}
-                />
-              </div>
+              {/* Même présentation éditoriale sur mobile et ordinateur. */}
+              <section className="lg:hidden bg-white border-y border-gray-100 px-4 py-6">
+                <ProductDescription text={descriptionText} productName={product.name} images={galleryImages} isFood={isFood} />
+              </section>
             </div>
           </div>
         </div>
 
-        {/* Description : pleine largeur, comme la section Avis qui suit. */}
-        <section className="hidden lg:block mt-3.5 lg:mt-10 bg-white rounded-[24px] lg:rounded-2xl border border-gray-100 shadow-[0_4px_16px_rgba(0,0,0,0.02)] p-4 lg:p-10">
-          <div className="flex items-center justify-between mb-4 lg:mb-6 flex-wrap gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="hidden md:block w-1 h-5 bg-brand rounded-full" />
-              <h3 className="text-[9px] md:text-sm font-bold text-gray-900 uppercase tracking-[0.12em]">
-                {isFood ? "Détails & Préparation" : "Description du produit"}
-              </h3>
-            </div>
-          </div>
-
-          <ExpandableDescription
-            key={product?.id ? `d-desc-${product.id}` : undefined}
-            text={descriptionText}
-            accentClass={accentText}
-            buttonClassName="mt-2 font-semibold text-[10px] uppercase tracking-wider flex items-center gap-0.5 active:scale-95 transition-transform touch-manipulation select-none text-brand"
-          />
+        <section className="hidden lg:block mt-10 rounded-2xl border border-gray-100 bg-white p-10 shadow-[0_4px_16px_rgba(0,0,0,0.02)]">
+          <ProductDescription text={descriptionText} productName={product.name} images={galleryImages} isFood={isFood} />
         </section>
         {/* ================= AVIS (CARD-BASED) ================= */}
         <section
