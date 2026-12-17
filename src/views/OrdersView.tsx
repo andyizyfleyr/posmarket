@@ -50,8 +50,8 @@ const PaymentStatusBadge: React.FC<{ status?: string | null; provider?: string |
         label = 'À encaisser';
     }
     return (
-        <span className={`site-badge rounded-md border text-[11px] font-semibold ${cls}`}>
-            <span className="w-1.5 h-1.5 rounded-full bg-current opacity-70" />
+        <span className={`inline-flex min-h-6 w-fit max-w-full items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold leading-tight ${cls}`}>
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current opacity-70" />
             {label}
         </span>
     );
@@ -226,9 +226,9 @@ const OrdersView: React.FC<OrdersViewProps> = ({
     };
 
     const renderOrderBadges = (order: Order) => (
-        <div className="ml-auto grid w-[264px] max-w-full grid-cols-[minmax(0,64fr)_minmax(0,82fr)_minmax(0,106fr)] items-start gap-1.5 text-left">
-            <span className={`site-badge rounded-md text-[11px] font-semibold ${order.type === 'PICKUP' ? 'bg-blue-50 text-blue-700' : 'bg-stone-100 text-stone-600'}`}>{order.type === 'PICKUP' ? 'En ligne' : 'Caisse'}</span>
-            <span className={`site-badge rounded-md text-[11px] font-semibold ${getStatusColor(order.status || 'READY')}`}>{getStatusLabel(order.status || 'READY')}</span>
+        <div className="ml-auto grid w-[264px] max-w-full grid-cols-[minmax(0,64fr)_minmax(0,82fr)_minmax(0,106fr)] items-center gap-1.5 text-left">
+            <span className={`inline-flex min-h-6 w-fit max-w-full items-center rounded-md px-2 py-0.5 text-[11px] font-semibold leading-tight ${order.type === 'PICKUP' ? 'bg-blue-50 text-blue-700' : 'bg-stone-100 text-stone-600'}`}>{order.type === 'PICKUP' ? 'En ligne' : 'Caisse'}</span>
+            <span className={`inline-flex min-h-6 w-fit max-w-full items-center rounded-md px-2 py-0.5 text-[11px] font-semibold leading-tight ${getStatusColor(order.status || 'READY')}`}>{getStatusLabel(order.status || 'READY')}</span>
             <div className="min-w-0"><PaymentStatusBadge status={order.paymentStatus} provider={order.paymentProvider} /></div>
         </div>
     );
@@ -333,7 +333,7 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                     <div className="space-y-3 border-b border-stone-200 bg-white px-4 pb-0 pt-3 sm:space-y-4 sm:border-stone-100 sm:bg-white sm:p-6">
                         <div className="hidden flex-wrap items-center justify-between gap-3 sm:flex"><div><h2 className="text-base font-extrabold text-stone-900">Vos commandes</h2><p className="mt-1 text-xs text-stone-500">Consultez les détails et mettez à jour leur statut.</p></div><span className="rounded-full bg-stone-100 px-3 py-1.5 text-xs font-semibold text-stone-600">{filteredOrders.length} affichée{filteredOrders.length > 1 ? 's' : ''}</span></div>
                         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-                            <div className="relative min-w-0 flex-1"><Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" /><input type="search" aria-label="Rechercher une commande" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} placeholder="Rechercher une commande ou un client" className="h-11 w-full rounded-lg border-0 bg-stone-100 pl-10 pr-10 text-xs sm:rounded-xl sm:border sm:border-stone-200 sm:bg-stone-50 sm:text-sm text-stone-900 outline-none placeholder:text-stone-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-100" />{isSearching && <Loader2 size={16} className="absolute right-3 top-3.5 animate-spin text-orange-600" />}</div>
+                            <div className="relative min-w-0 flex-1"><Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" /><input type="search" aria-label="Rechercher une commande" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} placeholder="Rechercher une commande" className="h-11 w-full rounded-lg border-0 bg-stone-100 pl-10 pr-10 text-xs sm:rounded-xl sm:border sm:border-stone-200 sm:bg-stone-50 sm:text-sm text-stone-900 outline-none placeholder:text-stone-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-100" />{isSearching && <Loader2 size={16} className="absolute right-3 top-3.5 animate-spin text-orange-600" />}</div>
                             {!storeVertical && <><label htmlFor="orders-vertical" className="sr-only">Type de catalogue</label><select id="orders-vertical" value={selectedVertical} onChange={e => setSelectedVertical(e.target.value as 'all' | 'shopping' | 'food')} className="h-11 rounded-xl border border-stone-200 bg-white px-3 text-sm font-semibold text-stone-700 outline-none focus:border-orange-400"><option value="all">Tous les flux</option><option value="shopping">Shop</option><option value="food">Resto</option></select></>}
                         </div>
                         <div className="grid grid-cols-4 sm:flex sm:gap-2 sm:overflow-x-auto sm:pb-1" aria-label="Filtrer par statut">{([{ id: 'ALL', label: 'Toutes' }, { id: 'PENDING', label: 'Commandées' }, { id: 'READY', label: 'En cours' }, { id: 'COMPLETED', label: 'Livrées' }] as const).map(filter => <button key={filter.id} type="button" aria-pressed={filterStatus === filter.id} onClick={() => setFilterStatus(filter.id)} className={`min-h-11 min-w-0 border-b-2 px-1 text-[11px] font-bold leading-tight transition sm:min-h-10 sm:whitespace-nowrap sm:rounded-xl sm:border-0 sm:px-4 sm:text-xs ${filterStatus === filter.id ? 'border-orange-600 text-orange-700 sm:bg-stone-900 sm:text-white' : 'border-transparent text-stone-500 hover:text-stone-800 sm:bg-stone-50 sm:text-stone-600 sm:hover:bg-stone-100'}`}>{filter.label}</button>)}</div>
