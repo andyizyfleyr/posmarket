@@ -19,7 +19,7 @@ export function ProductDescription({
   let headingNumber = 0;
   return (
     <div className="text-[#201c18]">
-      <h2 className="text-xl font-extrabold tracking-tight text-[#201c18] lg:text-2xl">
+      <h2 className="text-lg font-bold tracking-tight text-[#201c18] lg:text-xl">
         {isFood ? 'Détails du plat' : 'Description du produit'}
       </h2>
       <div aria-hidden="true" className="mt-2.5 h-1 w-9 rounded-full bg-gradient-to-r from-[#ff8000] to-[#ff4d00]" />
@@ -30,8 +30,8 @@ export function ProductDescription({
             if (block.type === 'heading') {
               headingNumber++;
               return <div key={index} className="flex flex-wrap items-center gap-3 pt-5 first:pt-0">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-orange-200 font-serif text-base font-bold text-orange-600">{String(headingNumber).padStart(2, '0')}</span>
-                <h3 className="min-w-0 flex-1 break-words text-lg font-extrabold leading-tight tracking-tight text-[#201c18] lg:text-xl">{block.text}</h3>
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-orange-200 font-serif text-sm font-bold text-orange-600">{String(headingNumber).padStart(2, '0')}</span>
+                <h3 className="min-w-0 flex-1 break-words text-sm font-bold leading-snug tracking-tight text-[#201c18] lg:text-base">{block.text}</h3>
                 <span aria-hidden="true" className="h-px w-full bg-gradient-to-r from-orange-200 to-transparent" />
               </div>;
             }
@@ -59,8 +59,8 @@ export function ProductDescription({
               if (block.type === 'heading') {
                 headingNumber++;
                 return <div key={index} className="flex flex-wrap items-center gap-3 pt-5 first:pt-0">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-orange-200 font-serif text-base font-bold text-orange-600">{String(headingNumber).padStart(2, '0')}</span>
-                  <h3 className="min-w-0 flex-1 break-words text-lg font-extrabold leading-tight tracking-tight text-[#201c18] lg:text-xl">{block.text}</h3>
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-orange-200 font-serif text-sm font-bold text-orange-600">{String(headingNumber).padStart(2, '0')}</span>
+                  <h3 className="min-w-0 flex-1 break-words text-sm font-bold leading-snug tracking-tight text-[#201c18] lg:text-base">{block.text}</h3>
                   <span aria-hidden="true" className="h-px w-full bg-gradient-to-r from-orange-200 to-transparent" />
                 </div>;
               }
