@@ -2,7 +2,7 @@
 import React, { useState, useMemo } from 'react';
 import { SUBSCRIPTION_PLANS, getSubscriptionPlan } from '@/constants';
 import { UserSubscription, SubscriptionDuration, SubscriptionTier, SubscriptionPlan, NotificationType, StaffRole } from '@/types';
-import { Check, Lock, X as XIcon, Info, Award, Star, Zap, Users, Shield } from 'lucide-react';
+import { Check, Lock, Info, Award, Star, Zap, Users, Shield } from 'lucide-react';
 import { formatCurrency, getDaysRemaining } from '@/utils';
 import { useRouter } from '@/components/RouterPolyfill';
 
@@ -140,226 +140,45 @@ export const SubscriptionView: React.FC<SubscriptionViewProps> = ({ currentSubsc
     };
 
     return (
-        <div className="flex-grow bg-slate-50 flex flex-col items-center p-4 md:p-12 overflow-y-auto">
-            {/* Current Subscription Status */}
-            <div className="w-full max-w-2xl mb-6 md:mb-10">
-                <div className={`rounded-2xl md:rounded-3xl p-4 md:p-6 border ${
-                    isExpired
-                        ? 'bg-red-50 border-red-100'
-                        : !hasActivePlan
-                            ? 'bg-orange-50 border-orange-100'
-                            : daysLeft <= 7
-                                ? 'bg-amber-50 border-amber-100'
-                                : 'bg-white border-slate-200'
-                }`}>
-                    <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                            <div className={`w-10 h-10 md:w-12 md:h-12 rounded-xl flex items-center justify-center ${
-                                isExpired ? 'bg-red-100 text-red-500' : !hasActivePlan ? 'bg-orange-100 text-orange-500' : daysLeft <= 7 ? 'bg-amber-100 text-amber-600' : 'bg-green-100 text-green-600'
-                            }`}>
-                                {!hasActivePlan ? <Info size={20} /> : isExpired ? <XIcon size={20} /> : <Shield size={20} />}
-                            </div>
-                            <div>
-                                <p className="text-xs md:text-sm font-semibold text-slate-500">Abonnement actuel</p>
-                                <p className={`text-sm md:text-lg font-bold ${
-                                    isExpired ? 'text-red-600' : 'text-slate-900'
-                                }`}>
-                                    {currentTierPlan?.name || 'Aucun'}
-                                    {isExpired && ' (Expiré)'}
-                                </p>
-                            </div>
+        <div className="min-h-0 flex-grow overflow-y-auto bg-[#f8f7f4] p-4 sm:p-6 xl:p-8">
+            <div className="mx-auto w-full max-w-[1280px] space-y-6 pb-16">
+                <header>
+                    <p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-orange-600"><span className="h-px w-5 bg-orange-400" /> Votre abonnement</p>
+                    <h1 className="text-2xl font-extrabold tracking-tight text-stone-900 sm:text-3xl">Une formule pour votre commerce</h1>
+                    <p className="mt-2 max-w-2xl text-sm leading-relaxed text-stone-500">Comparez les formules et choisissez celle qui correspond à vos besoins, en boutique comme en ligne.</p>
+                </header>
+
+                <section aria-label="Abonnement actuel" className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-stone-200/80 bg-white p-4 shadow-[0_8px_28px_rgba(41,37,36,0.04)] sm:p-5">
+                    <div className="flex min-w-0 items-center gap-3"><span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${hasActivePlan ? 'bg-emerald-50 text-emerald-700' : 'bg-orange-50 text-orange-600'}`}>{hasActivePlan ? <Shield size={20} /> : <Info size={20} />}</span><div className="min-w-0"><p className="text-xs font-semibold text-stone-500">Votre formule actuelle</p><p className="mt-0.5 truncate text-base font-extrabold text-stone-900">{currentTierPlan?.name || 'Aucun abonnement'}</p></div></div>
+                    <div className="flex flex-wrap items-center gap-3"><span className={`rounded-full px-3 py-1.5 text-xs font-bold ${hasActivePlan ? 'bg-emerald-50 text-emerald-700' : currentTierPlan && isExpired ? 'bg-red-50 text-red-700' : 'bg-stone-100 text-stone-600'}`}>{hasActivePlan ? 'Actif' : currentTierPlan && isExpired ? 'Expiré' : 'Non actif'}</span>{hasActivePlan && <span className="text-sm text-stone-500"><strong className="font-bold text-stone-900">{daysLeft}</strong> jour{daysLeft > 1 ? 's' : ''} restant{daysLeft > 1 ? 's' : ''}</span>}</div>
+                </section>
+
+                {isSeller && <div className="flex items-start gap-3 rounded-2xl border border-orange-100 bg-orange-50 p-4 text-sm leading-relaxed text-orange-900"><Users size={19} className="mt-0.5 shrink-0 text-orange-600" /><p>L’abonnement est géré par le propriétaire de la boutique.</p></div>}
+
+                <section aria-labelledby="plans-title">
+                    <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+                        <div><h2 id="plans-title" className="text-lg font-extrabold tracking-tight text-stone-900">Choisissez votre formule</h2><p className="mt-1 text-sm text-stone-500">Les prix affichés correspondent à la durée sélectionnée.</p></div>
+                        <div className="inline-flex max-w-full rounded-xl border border-stone-200 bg-white p-1 shadow-sm" aria-label="Durée de l’abonnement">
+                            {([{ value: 'monthly', label: 'Mensuel' }, { value: 'quarterly', label: 'Trimestriel' }, { value: 'annual', label: 'Annuel' }] as const).map(option => <button key={option.value} type="button" aria-pressed={duration === option.value} onClick={() => setDuration(option.value)} className={`min-h-10 whitespace-nowrap rounded-lg px-3 text-xs font-bold transition sm:px-4 sm:text-sm ${duration === option.value ? 'bg-stone-900 text-white' : 'text-stone-500 hover:bg-stone-50'}`}>{option.label}</button>)}
                         </div>
-                        {hasActivePlan ? (
-                            <div className="text-right">
-                                <p className="text-[10px] md:text-xs font-semibold text-slate-400 uppercase">Expire dans</p>
-                                <p className={`text-lg md:text-2xl font-bold ${
-                                    daysLeft <= 7 ? 'text-amber-600' : 'text-slate-900'
-                                }`}>
-                                    {daysLeft}j
-                                </p>
-                            </div>
-                        ) : (
-                            !isExpired && (
-                                <span className="text-xs font-semibold text-orange-600 bg-orange-50 border border-orange-100 rounded-lg px-3 py-1.5">
-                                    Aucun abonnement actif
-                                </span>
-                            )
-                        )}
                     </div>
-                </div>
-            </div>
-
-            {/* Header */}
-            <div className="text-center max-w-2xl mb-6 md:mb-10">
-                <h1 className="text-2xl md:text-4xl font-bold text-slate-900 mb-2 md:mb-3">
-                    Choisissez votre formule
-                </h1>
-                <p className="text-slate-500 text-sm md:text-base">
-                    Tout le socle gestion est inclus dans chaque formule. La vente en
-                    ligne, les paiements en ligne, les codes promos et les transferts
-                    entre boutiques sont réservés aux formules Pro et Entreprise.
-                </p>
-
-                {isSeller && (
-                    <div className="mt-6 bg-orange-50 border border-orange-100 p-4 md:p-5 rounded-2xl flex items-center gap-3 max-w-md mx-auto">
-                        <Users size={20} className="text-brand shrink-0" />
-                        <p className="text-xs md:text-sm text-slate-600 text-left">
-                            En tant que vendeur, l&apos;abonnement est géré par le propriétaire de la boutique.
-                        </p>
+                    {duration !== 'monthly' && !saspayDirect && <p className="mb-4 rounded-xl border border-stone-200 bg-white px-4 py-3 text-xs leading-relaxed text-stone-600">Pour les formules trimestrielles et annuelles, la souscription se fait auprès du support commercial.</p>}
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-5">
+                        {plans.map(plan => {
+                            const isCurrent = hasActivePlan && currentTierPlan?.tier === plan.tier;
+                            const price = duration === 'monthly' ? plan.priceMonthly : duration === 'quarterly' ? plan.priceQuarterly : plan.priceAnnual;
+                            const saving = duration === 'quarterly' ? savings[plan.tier]?.quarterly : savings[plan.tier]?.annual;
+                            const iconData = planIcons[plan.tier];
+                            return <article key={plan.tier} className={`flex min-w-0 flex-col rounded-2xl border bg-white p-5 shadow-[0_8px_28px_rgba(41,37,36,0.04)] sm:p-6 ${isCurrent ? 'border-orange-400 ring-1 ring-orange-400' : 'border-stone-200/80'}`}>
+                                <div className="flex items-start justify-between gap-3"><span className={`flex h-11 w-11 items-center justify-center rounded-xl ${iconData.bgClass} ${iconData.colorClass}`}><iconData.Icon size={20} /></span>{isCurrent && <span className="rounded-full bg-orange-50 px-3 py-1.5 text-[11px] font-bold text-orange-700">Formule actuelle</span>}</div>
+                                <h3 className="mt-5 text-lg font-extrabold text-stone-900">{plan.name}</h3><p className="mt-1 min-h-10 text-sm leading-relaxed text-stone-500">{plan.description}</p>
+                                <div className="mt-5"><p className="flex flex-wrap items-baseline gap-x-1"><span className="text-2xl font-extrabold tracking-tight text-stone-900">{price > 0 ? formatCurrency(price) : 'Gratuit'}</span>{price > 0 && <span className="text-sm text-stone-500">/ {duration === 'monthly' ? 'mois' : duration === 'quarterly' ? '3 mois' : 'an'}</span>}</p>{duration !== 'monthly' && !!saving && saving > 0 && <p className="mt-1.5 text-xs font-semibold text-emerald-700">Économisez {formatCurrency(saving)} par rapport au mensuel</p>}</div>
+                                <button type="button" onClick={() => handleSubscribe(plan)} disabled={isCurrent || loading !== null || isSeller} className={`mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-60 ${isCurrent || isSeller ? 'bg-stone-100 text-stone-500' : plan.tier === 'PRO' ? 'bg-orange-600 text-white hover:bg-orange-700' : 'border border-stone-200 bg-white text-stone-800 hover:border-orange-300 hover:text-orange-600'}`}>{loading === plan.tier && <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />}{getButtonText(plan)}</button>
+                                <div className="mt-6 border-t border-stone-100 pt-5"><p className="mb-3 text-xs font-bold uppercase tracking-wider text-stone-400">Inclus dans la formule</p><ul className="space-y-2.5 text-sm text-stone-700"><li className="flex items-start gap-2"><Check size={16} className="mt-0.5 shrink-0 text-emerald-600" /><span><strong>{plan.features.maxStores === 999 ? 'Illimité' : plan.features.maxStores}</strong> boutique{plan.features.maxStores > 1 ? 's' : ''}</span></li><li className="flex items-start gap-2"><Check size={16} className="mt-0.5 shrink-0 text-emerald-600" /><span><strong>{plan.features.maxProducts === 999999 ? 'Illimité' : plan.features.maxProducts}</strong> produit{plan.features.maxProducts > 1 ? 's' : ''}</span></li>{PLAN_FEATURES.map(feature => { const unlocked = !feature.locked || isStorefrontTier(plan.tier); return <li key={feature.label} className={`flex items-start gap-2 text-[13px] leading-5 ${unlocked ? 'text-stone-600' : 'text-stone-400'}`}>{unlocked ? <Check size={16} className="mt-0.5 shrink-0 text-emerald-600" /> : <Lock size={15} className="mt-0.5 shrink-0 text-stone-300" />}<span>{feature.label}{!unlocked && <span className="ml-1 text-xs">(Pro et Entreprise)</span>}</span></li>; })}</ul></div>
+                            </article>;
+                        })}
                     </div>
-                )}
-            </div>
-
-            {/* Duration Toggle */}
-            <div className="mb-8 md:mb-12 flex justify-center">
-                <div className="bg-white p-1 rounded-xl shadow-sm border border-slate-200 inline-flex">
-                    {([
-                        { value: 'monthly' as const, label: 'Mensuel' },
-                        { value: 'quarterly' as const, label: 'Trimestriel' },
-                        { value: 'annual' as const, label: 'Annuel' },
-                    ]).map(d => (
-                        <button
-                            key={d.value}
-                            onClick={() => setDuration(d.value)}
-                            className={`px-3 py-1.5 md:px-5 md:py-2 rounded-lg font-semibold text-[11px] md:text-sm transition-all whitespace-nowrap relative ${
-                                duration === d.value
-                                    ? 'bg-brand text-white shadow-md'
-                                    : 'text-slate-500 hover:bg-slate-50'
-                            }`}
-                        >
-                            {d.label}
-                            {d.value === 'annual' && duration !== 'annual' && savings.PRO && (
-                                <span className="absolute -top-2.5 -right-2 bg-red-500 text-white text-[7px] md:text-[9px] px-1.5 py-0.5 rounded-full font-bold">
-                                    -{savings.PRO.annualPct}%
-                                </span>
-                            )}
-                        </button>
-                    ))}
-                </div>
-            </div>
-
-            {/* Plans Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6 w-full max-w-5xl mb-8">
-                {plans.map((plan) => {
-                    const isCurrent = hasActivePlan && currentTierPlan?.tier === plan.tier;
-                    const price = duration === 'monthly' ? plan.priceMonthly : duration === 'quarterly' ? plan.priceQuarterly : plan.priceAnnual;
-                    const isDowngrade = hasActivePlan && plans.findIndex(p => p.tier === plan.tier) < plans.findIndex(p => p.tier === currentTierPlan?.tier);
-                    const displayPrice = price > 0 ? formatCurrency(price) : 'Gratuit';
-                    const iconData = planIcons[plan.tier];
-                    const planSaving = savings[plan.tier];
-                    const isBestValue = plan.tier === 'PRO';
-
-                    return (
-                        <div
-                            key={plan.tier}
-                            className={`bg-white rounded-2xl md:rounded-3xl p-4 md:p-6 flex flex-col relative transition-all duration-300 ${
-                                isCurrent && !isExpired
-                                    ? 'ring-2 ring-brand shadow-lg shadow-orange-100/30'
-                                    : 'border border-slate-200 shadow-sm hover:shadow-md hover:-translate-y-1'
-                            }`}
-                        >
-                            {/* Badges */}
-                            {isCurrent && !isExpired && (
-                                <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-brand text-white px-3 py-1 rounded-full text-[9px] md:text-[10px] font-bold tracking-widest uppercase whitespace-nowrap">
-                                    Actuel
-                                </div>
-                            )}
-                            {isBestValue && !isCurrent && (
-                                <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-3 py-1 rounded-full text-[9px] md:text-[10px] font-bold tracking-widest uppercase whitespace-nowrap">
-                                    Populaire
-                                </div>
-                            )}
-
-                            {/* Plan Header */}
-                            <div className="mb-4 md:mb-5 pt-2">
-                                <div className="flex items-center gap-2.5 mb-2">
-                                    <div className={`p-2 rounded-lg ${iconData.bgClass}`}>
-                                        <iconData.Icon size={18} className={iconData.colorClass} />
-                                    </div>
-                                    <h3 className="text-base md:text-lg font-bold text-slate-900">{plan.name}</h3>
-                                </div>
-                                <p className="text-slate-400 text-xs md:text-sm">{plan.description}</p>
-                            </div>
-
-                            {/* Price */}
-                            <div className="mb-4 md:mb-5">
-                                <div className="flex items-baseline gap-1">
-                                    <span className="text-2xl md:text-3xl font-bold text-slate-900">{displayPrice}</span>
-                                    {price > 0 && (
-                                        <span className="text-slate-400 text-xs md:text-sm font-normal">
-                                            /{duration === 'monthly' ? 'mois' : duration === 'quarterly' ? '3 mois' : 'an'}
-                                        </span>
-                                    )}
-                                </div>
-                                {duration !== 'monthly' && price > 0 && planSaving && (
-                                    <p className="text-[10px] md:text-xs text-green-600 font-semibold mt-1">
-                                        Vous économisez {formatCurrency(duration === 'quarterly' ? planSaving.quarterly : planSaving.annual)} vs mensuel
-                                    </p>
-                                )}
-                            </div>
-
-                            {/* Limits */}
-                            <div className="space-y-2.5 mb-5 md:mb-6">
-                                <div className="flex items-center gap-2">
-                                    <Check size={14} className="text-green-500 shrink-0" />
-                                    <span className="text-xs md:text-sm text-slate-600">
-                                        <span className="font-semibold text-slate-900">{plan.features.maxStores === 999 ? 'Illimité' : plan.features.maxStores}</span> boutique{plan.features.maxStores > 1 ? 's' : ''}
-                                    </span>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                    <Check size={14} className="text-green-500 shrink-0" />
-                                    <span className="text-xs md:text-sm text-slate-600">
-                                        <span className="font-semibold text-slate-900">{plan.features.maxProducts === 999999 ? 'Illimité' : plan.features.maxProducts}</span> produit{plan.features.maxProducts > 1 ? 's' : ''}
-                                    </span>
-                                </div>
-                            </div>
-
-                            {/* Features */}
-                            <div className="space-y-2 mb-5 md:mb-6 flex-grow">
-                                {PLAN_FEATURES.map((feature) => {
-                                    const unlocked = !feature.locked || isStorefrontTier(plan.tier);
-                                    return (
-                                        <div key={feature.label} className="flex items-center gap-2">
-                                            {unlocked ? (
-                                                <Check size={12} className="text-green-500 shrink-0" />
-                                            ) : (
-                                                <Lock size={12} className="text-slate-300 shrink-0" />
-                                            )}
-                                            <span className={`text-[11px] md:text-xs ${unlocked ? 'text-slate-600 font-normal' : 'text-slate-300'}`}>
-                                                {feature.label}
-                                                {!unlocked && (
-                                                    <span className="text-[10px] font-normal ml-1"> (Pro+)</span>
-                                                )}
-                                            </span>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-
-                            {/* CTA */}
-                            <button
-                                onClick={() => handleSubscribe(plan)}
-                                disabled={(isCurrent && !isExpired) || loading !== null || isSeller}
-                                className={`w-full py-3 rounded-xl font-bold text-xs md:text-sm transition-all ${
-                                    isCurrent && !isExpired
-                                        ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                                        : isSeller
-                                            ? 'bg-slate-50 text-slate-300 cursor-not-allowed'
-                                            : isDowngrade
-                                                ? 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                                                : 'bg-brand text-white hover:bg-[#d55a20] hover:shadow-lg hover:-translate-y-0.5 active:scale-[0.98]'
-                                }`}
-                            >
-                                {loading === plan.tier ? (
-                                    <span className="flex items-center justify-center gap-2">
-                                        <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin spinner-always" />
-                                        Activation...
-                                    </span>
-                                ) : getButtonText(plan)}
-                            </button>
-                        </div>
-                    );
-                })}
+                </section>
             </div>
         </div>
     );
