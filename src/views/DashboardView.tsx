@@ -35,7 +35,7 @@ function SalesChart({ points, total }: SalesChartProps) {
   const lowest = Math.min(0, ...points.map(point => point.value));
   const range = highest - lowest || 1;
   const x = (index: number) => points.length === 1 ? 50 : 2 + index * 96 / (points.length - 1);
-  const y = (value: number) => 8 + (highest - value) / range * 82;
+  const y = (value: number) => highest === lowest ? 90 : 8 + (highest - value) / range * 82;
   const line = points.map((point, index) => `${x(index)},${y(point.value)}`).join(' ');
   const area = `${x(0)},90 ${line} ${x(points.length - 1)},90`;
   const selected = active === null ? null : points[active];
@@ -44,7 +44,7 @@ function SalesChart({ points, total }: SalesChartProps) {
     <div className="mt-6" aria-label={`Évolution des ventes, total ${formatCurrency(total)}`}>
       <div className="flex gap-3 sm:gap-5">
         <div aria-hidden="true" className="flex h-52 w-16 shrink-0 flex-col justify-between pb-[20px] pt-[10px] text-right text-[10px] tabular-nums text-gray-400 sm:h-60 sm:w-24 sm:text-xs">
-          {[highest, highest - range / 3, highest - 2 * range / 3, lowest].map((value, index) => <span key={index}>{formatCurrency(Math.round(value))}</span>)}
+          {[highest, highest - (highest - lowest) / 3, highest - 2 * (highest - lowest) / 3, lowest].map((value, index) => <span key={index}>{formatCurrency(Math.round(value))}</span>)}
         </div>
         <div className="min-w-0 flex-1">
           <div className="relative h-52 sm:h-60" onMouseLeave={() => setActive(null)}>
