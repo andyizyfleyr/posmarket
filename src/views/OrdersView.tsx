@@ -315,9 +315,9 @@ const OrdersView: React.FC<OrdersViewProps> = ({
     };
 
     return (
-        <div className="flex flex-grow min-h-0 flex-col overflow-y-auto bg-[#f8f7f4] p-3 sm:p-6 xl:p-8">
+        <div className="flex flex-grow min-h-0 flex-col overflow-y-auto bg-[#f8f7f4] px-0 py-3 sm:p-6 xl:p-8">
             <div className="mx-auto w-full max-w-[1440px] space-y-3 sm:space-y-5 pb-20">
-                <header className="flex flex-wrap items-end justify-between gap-2 sm:gap-4">
+                <header className="flex flex-wrap items-end justify-between gap-2 px-3 sm:gap-4 sm:px-0">
                     <div><p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-orange-600"><span className="h-px w-5 bg-orange-400" /> Gestion des ventes</p><h1 className="text-xl font-extrabold tracking-tight text-stone-900 sm:text-3xl">Commandes</h1><p className="mt-1.5 text-sm text-stone-500">Suivez vos ventes et leur progression au même endroit.</p></div>
                     <button onClick={handleExportOrdersCsv} disabled={isExportingCsv} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-200 bg-white px-4 text-sm font-bold text-stone-700 shadow-sm transition hover:border-orange-200 hover:text-orange-600 disabled:opacity-50">{isExportingCsv ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />} Exporter en CSV</button>
                 </header>

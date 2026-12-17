@@ -140,9 +140,9 @@ export const SubscriptionView: React.FC<SubscriptionViewProps> = ({ currentSubsc
     };
 
     return (
-        <div className="min-h-0 flex-grow overflow-y-auto bg-[#f8f7f4] p-3 sm:p-6 xl:p-8">
+        <div className="min-h-0 flex-grow overflow-y-auto bg-[#f8f7f4] px-0 py-3 sm:p-6 xl:p-8">
             <div className="mx-auto w-full max-w-[1280px] space-y-4 sm:space-y-6 pb-16">
-                <header>
+                <header className="px-3 sm:px-0">
                     <p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-orange-600"><span className="h-px w-5 bg-orange-400" /> Votre abonnement</p>
                     <h1 className="text-xl font-extrabold tracking-tight text-stone-900 sm:text-3xl">Une formule pour votre commerce</h1>
                     <p className="mt-2 max-w-2xl text-sm leading-relaxed text-stone-500">Comparez les formules et choisissez celle qui correspond à vos besoins, en boutique comme en ligne.</p>

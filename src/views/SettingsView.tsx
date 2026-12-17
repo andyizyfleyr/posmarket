@@ -341,9 +341,9 @@ const SettingsView: React.FC<SettingsViewProps> = ({
     };
 
     return (
-        <div className="flex min-h-0 flex-grow flex-col overflow-y-auto bg-[#f8f7f4] p-3 sm:p-6 xl:p-8">
+        <div className="flex min-h-0 flex-grow flex-col overflow-y-auto bg-[#f8f7f4] px-0 py-3 sm:p-6 xl:p-8">
             <div className="mx-auto w-full max-w-[1440px] pb-16">
-                <header className="mb-6 flex flex-wrap items-end justify-between gap-2 sm:gap-4">
+                <header className="mb-6 flex flex-wrap items-end justify-between gap-2 px-3 sm:gap-4 sm:px-0">
                     <div><p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-orange-600"><span className="h-px w-5 bg-orange-400" /> Votre espace</p><h1 className="text-xl font-extrabold tracking-tight text-stone-900 sm:text-3xl">Réglages</h1><p className="mt-1.5 text-sm text-stone-500">Gérez votre boutique, votre compte et vos préférences.</p></div>
                     {activeTab === 'store' && <button onClick={handleSave} disabled={isSaving} className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold text-white shadow-sm transition disabled:opacity-60 ${saveFeedback ? 'bg-emerald-600' : 'bg-orange-600 hover:bg-orange-700'}`}>{isSaving ? <Loader2 size={17} className="animate-spin" /> : saveFeedback ? <ShieldCheck size={17} /> : <Save size={17} />}{isSaving ? 'Enregistrement...' : saveFeedback ? 'Enregistré' : 'Enregistrer'}</button>}
                 </header>
