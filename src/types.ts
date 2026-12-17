@@ -157,6 +157,7 @@ export interface StoreSettings {
   country?: string;
   ninea: string;
   logo?: string;
+  coverImage?: string;
   currency?: string;
   language?: string;
   description?: string;

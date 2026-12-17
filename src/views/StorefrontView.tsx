@@ -3140,7 +3140,13 @@ const WHOLESALE_FILTER = "wholesale";
     const storeName = selectedStore.settings.name || selectedStore.name || "Boutique";
 
     return (
-      <section aria-label={`Profil de ${storeName}`} className="-mx-4 mb-5 border-b border-gray-100 bg-white px-4 pb-6 pt-6 sm:px-6 md:mx-0 md:mb-6 md:rounded-3xl md:border md:px-12 md:py-10 md:shadow-sm">
+      <section aria-label={`Profil de ${storeName}`} className="-mx-4 mb-5 overflow-hidden border-b border-gray-100 bg-white md:mx-0 md:mb-6 md:rounded-3xl md:border md:shadow-sm">
+        {selectedStore.settings.coverImage && (
+          <div className="relative h-32 w-full bg-gray-100 sm:h-44 md:h-56">
+            <Image src={selectedStore.settings.coverImage} alt="" fill sizes="(min-width: 768px) 1200px, 100vw" className="object-cover" unoptimized={needsNoOptimization(selectedStore.settings.coverImage)} />
+          </div>
+        )}
+        <div className="px-4 pb-6 pt-6 sm:px-6 md:px-12 md:py-10">
         <div className="mx-auto grid max-w-[880px] grid-cols-[80px_minmax(0,1fr)] items-center gap-x-5 gap-y-5 sm:grid-cols-[96px_minmax(0,1fr)] md:grid-cols-[190px_minmax(0,1fr)] md:items-start md:gap-x-12 md:gap-y-5">
           {/* Photo de profil : pas de cercle de story sans story disponible. */}
           <div className="flex justify-center md:row-span-3 md:pt-1">
@@ -3199,6 +3205,7 @@ const WHOLESALE_FILTER = "wholesale";
               <dd className="font-semibold text-gray-950">{formatNumber(reviewCountTotal)}</dd>
             </div>
           </dl>
+        </div>
         </div>
       </section>
     );
