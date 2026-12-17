@@ -336,18 +336,23 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                     </div>
                     {filteredOrders.length === 0 ? <div className="flex flex-col items-center px-6 py-20 text-center"><div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-stone-100 text-stone-400">{isSearching ? <Loader2 size={24} className="animate-spin" /> : <ShoppingBag size={24} />}</div><p className="mt-4 text-sm font-bold text-stone-800">{isSearching ? 'Recherche en cours…' : 'Aucune commande trouvée'}</p><p className="mt-1 text-sm text-stone-500">{isSearching ? 'Chargement de vos commandes.' : 'Essayez une autre recherche ou modifiez vos filtres.'}</p></div> : <div className="divide-y divide-stone-100">{filteredOrders.map(order => <div key={order.id} className={`flex items-start gap-3 px-4 py-4 transition sm:items-center sm:gap-4 sm:px-6 ${selectedOrderIds.includes(order.id) ? 'bg-orange-50/50' : 'hover:bg-stone-50/70'}`}>
                         <label className="mt-1 shrink-0 sm:mt-0"><span className="sr-only">Sélectionner la commande {order.id.slice(-6).toUpperCase()}</span><input type="checkbox" checked={selectedOrderIds.includes(order.id)} onChange={e => setSelectedOrderIds(prev => e.target.checked ? [...prev, order.id] : prev.filter(id => id !== order.id))} className="h-4 w-4 rounded border-stone-300 accent-orange-600" /></label>
-                        <button type="button" onClick={() => setSelectedOrder(order)} className="group flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-3 text-left sm:flex-nowrap sm:gap-4" aria-label={`Voir la commande ${order.id.slice(-6).toUpperCase()}`}>
+                        <button type="button" onClick={() => setSelectedOrder(order)} className="group flex min-w-0 flex-1 items-start justify-between gap-2 text-left sm:items-center sm:gap-4" aria-label={`Voir la commande ${order.id.slice(-6).toUpperCase()}`}>
                             <div className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600 sm:flex"><ShoppingBag size={20} /></div>
                             <div className="min-w-0 flex-1">
                                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1"><span className="text-sm font-extrabold text-stone-900">#{order.id.slice(-6).toUpperCase()}</span><span className="truncate text-sm text-stone-600">{order.customer?.name || 'Client de passage'}</span></div>
                                 <p className="mt-1 flex items-center gap-1 text-xs text-stone-400"><Calendar size={12} /> {new Date(order.date).toLocaleDateString('fr-FR')} · {new Date(order.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</p>
-                                <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                                    <span className={`inline-flex min-h-6 items-center rounded-md px-2 text-[11px] font-semibold ${order.type === 'PICKUP' ? 'bg-blue-50 text-blue-700' : 'bg-stone-100 text-stone-600'}`}>{order.type === 'PICKUP' ? 'En ligne' : 'Caisse'}</span>
-                                    <span className={`inline-flex min-h-6 items-center rounded-md px-2 text-[11px] font-semibold ${getStatusColor(order.status || 'READY')}`}>{getStatusLabel(order.status || 'READY')}</span>
-                                    <PaymentStatusBadge status={order.paymentStatus} provider={order.paymentProvider} />
-                                </div>
                             </div>
-                            <div className="flex w-full items-center justify-between gap-3 border-t border-stone-100 pt-3 sm:w-auto sm:min-w-[150px] sm:justify-end sm:border-0 sm:pt-0"><div className="sm:text-right"><p className="whitespace-nowrap text-sm font-extrabold text-stone-900">{formatCurrency(order.total)}</p><p className="mt-1 text-xs text-stone-400">{formatPaymentMethod(order.paymentMethod)}</p></div><ChevronRight size={18} className="shrink-0 text-stone-300 group-hover:text-orange-600" /></div>
+                            <div className="flex w-[46%] min-w-0 shrink-0 items-start justify-end gap-1 sm:w-[310px] sm:items-center sm:gap-3 lg:w-[360px]">
+                                <div className="flex min-w-0 flex-1 flex-col items-end gap-2 text-right">
+                                    <div><p className="whitespace-nowrap text-sm font-extrabold text-stone-900">{formatCurrency(order.total)}</p><p className="mt-1 text-xs text-stone-400">{formatPaymentMethod(order.paymentMethod)}</p></div>
+                                    <div className="flex max-w-full flex-wrap items-center justify-end gap-1.5">
+                                        <span className={`inline-flex min-h-6 items-center whitespace-nowrap rounded-md px-2 text-[11px] font-semibold ${order.type === 'PICKUP' ? 'bg-blue-50 text-blue-700' : 'bg-stone-100 text-stone-600'}`}>{order.type === 'PICKUP' ? 'En ligne' : 'Caisse'}</span>
+                                        <span className={`inline-flex min-h-6 items-center whitespace-nowrap rounded-md px-2 text-[11px] font-semibold ${getStatusColor(order.status || 'READY')}`}>{getStatusLabel(order.status || 'READY')}</span>
+                                        <PaymentStatusBadge status={order.paymentStatus} provider={order.paymentProvider} />
+                                    </div>
+                                </div>
+                                <ChevronRight size={18} className="mt-0.5 shrink-0 text-stone-300 group-hover:text-orange-600 sm:mt-0" />
+                            </div>
                         </button>
                     </div>)}</div>}
                     {hasMore && <div className="flex justify-center border-t border-stone-100 p-5"><button onClick={handleLoadMore} disabled={isLoadingMore} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-200 px-5 text-sm font-bold text-stone-700 hover:border-orange-300 hover:text-orange-600 disabled:opacity-50">{isLoadingMore ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}{isLoadingMore ? 'Chargement...' : 'Voir plus de commandes'}</button></div>}
