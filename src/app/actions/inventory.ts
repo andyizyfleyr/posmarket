@@ -1,5 +1,7 @@
 'use server'
 
+import { decodeDescription, encodeDescription, validateDescriptionBlocks } from '@/lib/product-description-blocks'
+
 import { unstable_cache } from 'next/cache'
 import { refreshTag } from '@/lib/revalidate'
 import { toClientProduct, toClientProducts } from '@/lib/product-image-url'
@@ -335,6 +337,25 @@ export async function saveProductAction(product: ProductInput, storeId: string) 
       imageValue = await resolveImage(primaryImage);
     }
 
+    let descriptionValue = product.description;
+    if (typeof descriptionValue === 'string') {
+      const decoded = decodeDescription(descriptionValue);
+      if (decoded.blocks) {
+        const draftCheck = validateDescriptionBlocks(decoded.blocks, true);
+        if (draftCheck.error) return { success: false, error: draftCheck.error };
+        const resolvedBlocks = [];
+        for (const block of draftCheck.blocks) {
+          if (block.type === 'image' && block.src.startsWith('data:')) {
+            const uploaded = await uploadDataUriToR2(block.src, 'products').catch(() => null);
+            if (!uploaded) return { success: false, error: 'Impossible de téléverser une image de description. Vérifiez la configuration du stockage ou utilisez une URL HTTPS.' };
+            resolvedBlocks.push({ ...block, src: uploaded });
+          } else resolvedBlocks.push(block);
+        }
+        const checked = validateDescriptionBlocks(resolvedBlocks);
+        if (checked.error) return { success: false, error: checked.error };
+        descriptionValue = encodeDescription(checked.blocks);
+      }
+    }
     const dataToSave = {
       storeId,
       name,
@@ -360,7 +381,7 @@ export async function saveProductAction(product: ProductInput, storeId: string) 
         return code ? code.slice(0, 64) : null
       })(),
       mainCategory: product.mainCategory || product.main_category,
-      description: product.description,
+      description: descriptionValue,
       isOnline: product.isOnline !== undefined ? product.isOnline : true,
       wholesalePrice: primaryWholesaleTier ? String(primaryWholesaleTier.price) : null,
       wholesaleMinQty: primaryWholesaleTier ? primaryWholesaleTier.minQty : null,

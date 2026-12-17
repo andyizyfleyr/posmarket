@@ -1,13 +1,18 @@
 import React from 'react';
 import Image from 'next/image';
 import { parseDescription } from '@/utils/product-description';
+import { decodeDescription, validateDescriptionBlocks } from '@/lib/product-description-blocks';
 import { needsNoOptimization } from '@/lib/imageOptimizer';
 
 /** Présentation éditoriale basée uniquement sur les données fournies pour le produit. */
 export function ProductDescription({
-  text, productName, images = [], isFood = false,
-}: { text: string; productName: string; images?: string[]; isFood?: boolean }) {
-  const blocks = parseDescription(text);
+  text, productName, images = [], isFood = false, preview = false,
+}: { text: string; productName: string; images?: string[]; isFood?: boolean; preview?: boolean }) {
+  const decoded = decodeDescription(text);
+  const checked = decoded.blocks ? validateDescriptionBlocks(decoded.blocks, preview) : null;
+  // L’aperçu utilise aussi des fichiers locaux avant leur enregistrement.
+  const editorial = decoded.blocks && !checked?.error ? checked?.blocks : null;
+  const blocks = parseDescription(decoded.plain);
   // La photo principale figure déjà dans la galerie au-dessus. Les photos
   // supplémentaires illustrent la description sans inventer de contenu.
   const extraImages = Array.from(new Set(images.filter(Boolean))).slice(1, 4);
@@ -19,7 +24,28 @@ export function ProductDescription({
       </h2>
       <div aria-hidden="true" className="mt-2.5 h-1 w-9 rounded-full bg-gradient-to-r from-[#ff8000] to-[#ff4d00]" />
 
-      {blocks.length === 0 ? (
+      {editorial ? (
+        <div className="mt-6 max-w-[780px] space-y-4 text-[13px] font-medium leading-[1.85] text-[#443c33]">
+          {editorial.map((block, index) => {
+            if (block.type === 'heading') {
+              headingNumber++;
+              return <div key={index} className="flex flex-wrap items-center gap-3 pt-5 first:pt-0">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-orange-200 font-serif text-base font-bold text-orange-600">{String(headingNumber).padStart(2, '0')}</span>
+                <h3 className="min-w-0 flex-1 break-words text-lg font-extrabold leading-tight tracking-tight text-[#201c18] lg:text-xl">{block.text}</h3>
+                <span aria-hidden="true" className="h-px w-full bg-gradient-to-r from-orange-200 to-transparent" />
+              </div>;
+            }
+            if (block.type === 'paragraph') return <p key={index} className="whitespace-pre-line break-words">{block.text}</p>;
+            if (block.type === 'list') return <ul key={index}>{block.items.filter(Boolean).map((item, i) => <li key={i} className="flex items-start gap-3 border-b border-[#f1ece4] py-2.5 last:border-0"><span aria-hidden="true" className="mt-[11px] h-[3px] w-2.5 shrink-0 rounded-full bg-gradient-to-r from-[#ff8000] to-[#ff4d00]" /><span className="break-words">{item}</span></li>)}</ul>;
+            if (!block.src) return null;
+            return <div key={index} className="-mx-4 overflow-hidden bg-gray-50 lg:mx-0 lg:rounded-2xl">
+              {/* Les images distantes et GIF restent animés et ne passent pas par le serveur d'optimisation. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={block.src} alt={block.alt || productName} loading="lazy" className="h-auto w-full object-contain" />
+            </div>;
+          })}
+        </div>
+      ) : blocks.length === 0 ? (
         <p className="mt-5 text-sm text-gray-500">Aucune description renseignée.</p>
       ) : (
         <>

@@ -43,6 +43,10 @@ import { Skeleton, ProductSkeleton } from '../components/Skeleton';
 import ProductImage, { IMAGE_SIZES } from '@/components/ProductImage';
 import Button from '../components/Button';
 import { saveProductAction, deleteProductAction, bulkDeleteProductsAction, getProductsAction } from '@/app/actions/inventory';
+import { DescriptionBlocksEditor } from '@/components/storefront/DescriptionBlocksEditor';
+import { ProductDescription } from '@/components/storefront/ProductDescription';
+import { decodeDescription, encodeDescription, validateDescriptionBlocks, type ProductDescriptionBlock } from '@/lib/product-description-blocks';
+import { parseDescription } from '@/utils/product-description';
 import { optimizeImage, fileToBase64 } from '@/utils/image-optimization';
 import dynamic from 'next/dynamic';
 
@@ -169,6 +173,8 @@ const InventoryView: React.FC<InventoryViewProps> = ({
     }
   }, [initialProducts, totalProducts]);
 
+  const [descriptionBlocks, setDescriptionBlocks] = useState<ProductDescriptionBlock[] | null>(null);
+  const [showDescriptionPreview, setShowDescriptionPreview] = useState(false);
   const [formData, setFormData] = useState<Partial<Product> & { isOnline: boolean, images: string[] }>({
     name: '',
     price: undefined,
@@ -378,6 +384,8 @@ const InventoryView: React.FC<InventoryViewProps> = ({
       }
     }
 
+    setShowDescriptionPreview(false);
+    setDescriptionBlocks(product ? decodeDescription(product.description || '').blocks : null);
     if (product) {
       setEditingProduct(product);
       setCurrentStep(1);
@@ -546,7 +554,23 @@ const InventoryView: React.FC<InventoryViewProps> = ({
     setIsSubmitting(true);
     setSubmitError(null);
     try {
-      const result = await saveProductAction(editingProduct ? { ...editingProduct, ...formData } : formData, currentStoreId || '');
+      let description = formData.description || '';
+      if (descriptionBlocks !== null) {
+        const checked = validateDescriptionBlocks(descriptionBlocks, true);
+        if (checked.error || descriptionBlocks.some(block => block.type === 'image' && !block.src)) {
+          setSubmitError(checked.error || 'Ajoutez une image ou supprimez le bloc image vide.');
+          setIsSubmitting(false);
+          return;
+        }
+        description = encodeDescription(descriptionBlocks);
+        if (description.length > 20_000_000) {
+          setSubmitError('La description dépasse la taille totale autorisée. Réduisez la taille des images.');
+          setIsSubmitting(false);
+          return;
+        }
+      }
+      const payload = editingProduct ? { ...editingProduct, ...formData, description } : { ...formData, description };
+      const result = await saveProductAction(payload, currentStoreId || '');
       if (result.success && result.product) {
         const saved = { ...result.product, price: Number(result.product.price) || 0, originalPrice: result.product.originalPrice ? Number(result.product.originalPrice) : undefined } as unknown as Product;
         setLocalProducts(prev => {
@@ -1239,13 +1263,24 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                       </label>
                       <span className="text-[10px] text-gray-400 font-medium">Recommandé pour la boutique</span>
                     </div>
-                    <textarea
-                      value={formData.description || ''}
-                      onChange={e => setFormData({ ...formData, description: e.target.value })}
-                      placeholder="Décrivez votre produit : matière, caractéristiques, ingrédients, conseils d'utilisation…"
-                      rows={3}
-                      className="w-full px-4 md:px-5 py-3 bg-gray-50/80 border-2 border-gray-200 rounded-2xl text-sm text-gray-800 focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none resize-none placeholder:text-gray-400 leading-relaxed"
-                    />
+                    {descriptionBlocks === null ? <>
+                      <textarea
+                        value={decodeDescription(formData.description || '').plain}
+                        onChange={e => setFormData({ ...formData, description: e.target.value })}
+                        placeholder="Décrivez votre produit : matière, caractéristiques, ingrédients, conseils d'utilisation…"
+                        rows={3}
+                        className="w-full px-4 md:px-5 py-3 bg-gray-50/80 border-2 border-gray-200 rounded-2xl text-sm text-gray-800 focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none resize-none placeholder:text-gray-400 leading-relaxed"
+                      />
+                      <button type="button" className="mt-3 rounded-xl bg-orange-600 px-4 py-2 text-sm font-bold text-white" onClick={() => {
+                        const legacy = parseDescription(formData.description || '');
+                        setDescriptionBlocks(legacy.map(block => block.type === 'label' ? { type: 'paragraph', text: `${block.label} : ${block.value}` } : block.type === 'list' ? { type: 'list', items: block.items } : block));
+                      }}>Créer une présentation avec images</button>
+                    </> : <>
+                      <DescriptionBlocksEditor value={descriptionBlocks} onChange={setDescriptionBlocks} />
+                      <button type="button" onClick={() => setShowDescriptionPreview(v => !v)} className="mt-4 rounded-xl border border-orange-300 px-4 py-2 text-sm font-bold text-orange-700">{showDescriptionPreview ? 'Masquer l’aperçu' : 'Voir l’aperçu'}</button>
+                      {showDescriptionPreview && <div className="mt-4 rounded-2xl border bg-white p-4"><ProductDescription text={encodeDescription(descriptionBlocks)} productName={formData.name || 'Produit'} isFood={businessType === 'food'} preview /></div>}
+                    </>}
+
                   </div>
 
                   {/* Photos du produit */}
