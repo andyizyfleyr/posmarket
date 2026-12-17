@@ -1055,16 +1055,16 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                 <div className="absolute top-3 left-3 flex flex-col items-start gap-2 z-10 max-w-[calc(100%-24px)]">
                   {/* Discount badge */}
                   {discountPct > 0 && (
-                    <div className="bg-red-500 text-white text-[9px] font-bold uppercase tracking-widest px-2.5 py-1.5 rounded-full shadow-lg shadow-red-500/30 flex items-center gap-0.5">
+                    <div className="site-badge bg-red-500 text-white text-[9px] font-bold uppercase tracking-widest rounded-full shadow-lg shadow-red-500/30">
                       <Zap size={10} fill="currentColor" /> -{discountPct}%
                     </div>
                   )}
 
                   {/* Freshness strip (food) */}
                   {isFood && (
-                    <div className="max-w-full flex items-center gap-1.5 bg-white/95 backdrop-blur-md border border-green-50 text-green-700 text-[8px] font-bold uppercase tracking-widest px-2.5 py-1.5 rounded-full shadow-sm">
+                    <div className="site-badge bg-white/95 backdrop-blur-md border border-green-50 text-green-700 text-[8px] font-bold uppercase tracking-widest rounded-full shadow-sm">
                       <Clock size={10} className="flex-shrink-0" />
-                      <span className="truncate">
+                      <span className="min-w-0 break-words text-left">
                         Fraîchement préparé · {product.preparationTime || product.deliveryTime || "Délai non précisé"}
                       </span>
                     </div>

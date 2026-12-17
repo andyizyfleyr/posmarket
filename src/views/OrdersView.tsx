@@ -33,7 +33,7 @@ const PAYMENT_PROVIDER_LABELS: Record<string, string> = {
  * Pastille « encaissement » d'une commande en ligne. Rien n'est affiché pour
  * les ventes en magasin (aucun moyen de paiement boutique associé).
  */
-const PaymentStatusBadge: React.FC<{ status?: string | null; provider?: string | null; compact?: boolean }> = ({ status, provider, compact = false }) => {
+const PaymentStatusBadge: React.FC<{ status?: string | null; provider?: string | null }> = ({ status, provider }) => {
     if (!provider) return null;
     const s = String(status || 'PENDING').toUpperCase();
     const offline = provider === 'cod' || provider === 'ussd';
@@ -50,7 +50,7 @@ const PaymentStatusBadge: React.FC<{ status?: string | null; provider?: string |
         label = 'À encaisser';
     }
     return (
-        <span className={`inline-flex items-center whitespace-nowrap rounded-md border font-semibold ${compact ? 'min-h-5 gap-1 px-1.5 text-[10px]' : 'min-h-6 gap-1.5 px-2 text-[11px]'} ${cls}`}>
+        <span className={`site-badge rounded-md border text-[11px] font-semibold ${cls}`}>
             <span className="w-1.5 h-1.5 rounded-full bg-current opacity-70" />
             {label}
         </span>
@@ -346,10 +346,10 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                             </div>
                             <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                                 <span className="text-[11px] text-stone-500">{formatPaymentMethod(order.paymentMethod)}</span>
-                                <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
-                                    <span className={`inline-flex min-h-5 items-center rounded-md px-1.5 text-[10px] font-semibold ${order.type === 'PICKUP' ? 'bg-blue-50 text-blue-700' : 'bg-stone-100 text-stone-600'}`}>{order.type === 'PICKUP' ? 'En ligne' : 'Caisse'}</span>
-                                    <span className={`inline-flex min-h-5 items-center rounded-md px-1.5 text-[10px] font-semibold ${getStatusColor(order.status || 'READY')}`}>{getStatusLabel(order.status || 'READY')}</span>
-                                    <PaymentStatusBadge status={order.paymentStatus} provider={order.paymentProvider} compact />
+                                <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1.5">
+                                    <span className={`site-badge rounded-md text-[11px] font-semibold ${order.type === 'PICKUP' ? 'bg-blue-50 text-blue-700' : 'bg-stone-100 text-stone-600'}`}>{order.type === 'PICKUP' ? 'En ligne' : 'Caisse'}</span>
+                                    <span className={`site-badge rounded-md text-[11px] font-semibold ${getStatusColor(order.status || 'READY')}`}>{getStatusLabel(order.status || 'READY')}</span>
+                                    <PaymentStatusBadge status={order.paymentStatus} provider={order.paymentProvider} />
                                 </div>
                             </div>
                         </button>
@@ -363,8 +363,8 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                                 <div className="flex min-w-0 flex-1 flex-col items-end gap-2 text-right">
                                     <div><p className="break-words text-xs font-extrabold text-stone-900 sm:whitespace-nowrap sm:text-sm">{formatCurrency(order.total)}</p><p className="mt-1 text-xs text-stone-400">{formatPaymentMethod(order.paymentMethod)}</p></div>
                                     <div className="flex max-w-full flex-wrap items-center justify-end gap-1.5">
-                                        <span className={`inline-flex min-h-6 items-center whitespace-nowrap rounded-md px-2 text-[11px] font-semibold ${order.type === 'PICKUP' ? 'bg-blue-50 text-blue-700' : 'bg-stone-100 text-stone-600'}`}>{order.type === 'PICKUP' ? 'En ligne' : 'Caisse'}</span>
-                                        <span className={`inline-flex min-h-6 items-center whitespace-nowrap rounded-md px-2 text-[11px] font-semibold ${getStatusColor(order.status || 'READY')}`}>{getStatusLabel(order.status || 'READY')}</span>
+                                        <span className={`site-badge rounded-md text-[11px] font-semibold ${order.type === 'PICKUP' ? 'bg-blue-50 text-blue-700' : 'bg-stone-100 text-stone-600'}`}>{order.type === 'PICKUP' ? 'En ligne' : 'Caisse'}</span>
+                                        <span className={`site-badge rounded-md text-[11px] font-semibold ${getStatusColor(order.status || 'READY')}`}>{getStatusLabel(order.status || 'READY')}</span>
                                         <PaymentStatusBadge status={order.paymentStatus} provider={order.paymentProvider} />
                                     </div>
                                 </div>

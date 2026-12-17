@@ -39,6 +39,24 @@
   --z-tooltip: 1300;
 }
 
+/* Geometry shared by informational badges; colors and corner shapes remain local. */
+@layer components {
+  .site-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: fit-content;
+    max-width: 100%;
+    min-height: 24px;
+    gap: 4px;
+    padding: 3px 8px;
+    line-height: 1.2;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .site-badge > svg { flex: none; }
+}
+
 html {
   scroll-behavior: smooth;
   -webkit-tap-highlight-color: transparent;

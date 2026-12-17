@@ -119,23 +119,11 @@ const ProductCard: React.FC<ProductCardProps> = memo(
               objectFit="cover"
             />
 
-            {discount > 0 && (
-              <span className="absolute left-1.5 top-1.5 z-10 rounded-md bg-red-600 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-widest text-white shadow-md">
-                -{discount}%
-              </span>
-            )}
-
-            {isOutOfStock && (
-              <span className="absolute right-1.5 top-1.5 z-10 rounded-md bg-gray-900/85 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wide text-white">
-                Rupture
-              </span>
-            )}
-
-            {isLowStock && (
-              <span className="absolute right-1.5 top-1.5 z-10 rounded-md bg-amber-700 px-1.5 py-0.5 text-[8px] font-bold tracking-wide text-white">
-                Plus que {stock}
-              </span>
-            )}
+            <div className="pointer-events-none absolute inset-x-1.5 top-1.5 z-10 flex flex-wrap items-start justify-between gap-1.5">
+              {discount > 0 && <span className="site-badge rounded-md bg-red-600 text-[9px] font-bold uppercase tracking-widest text-white shadow-md">-{discount}%</span>}
+              {isOutOfStock && <span className="site-badge ml-auto rounded-md bg-gray-900/85 text-[9px] font-bold uppercase tracking-wide text-white">Rupture</span>}
+              {isLowStock && <span className="site-badge ml-auto rounded-md bg-amber-700 text-[9px] font-bold tracking-wide text-white">Plus que {stock}</span>}
+            </div>
 
           </a>
 
