@@ -3197,7 +3197,7 @@ const WHOLESALE_FILTER = "wholesale";
               {SOCIAL_NETWORKS.map(network => {
                 const url = normalizeSocialUrl(network.key, selectedStore.settings.socialLinks?.[network.key] ?? '');
                 if (!url) return null;
-                return <a key={network.key} href={url} target="_blank" rel="noopener noreferrer" aria-label={`${network.label} de ${storeName} (nouvel onglet)`} title={network.label} className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-gray-100 text-gray-700 transition-colors hover:bg-brand hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"><SocialIcon network={network.key} className="h-4 w-4" /></a>;
+                return <a key={network.key} href={url} target="_blank" rel="noopener noreferrer" aria-label={`${network.label} de ${storeName} (nouvel onglet)`} title={network.label} className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/90 ring-1 ring-gray-200 transition-colors hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"><SocialIcon network={network.key} className="h-4 w-4" /></a>;
               })}
             </div>
           )}
