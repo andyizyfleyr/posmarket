@@ -19,7 +19,6 @@ import {
   Globe,
   Monitor,
   Tag,
-  DollarSign,
   Check,
   ChevronRight,
   ChevronLeft,
@@ -29,7 +28,6 @@ import {
   Award,
   Zap,
   Clock,
-  Layers,
   Sparkles,
   Info,
   CheckCircle2
@@ -533,7 +531,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
   };
 
   return (
-    <div className="flex-grow overflow-hidden flex flex-col p-3 md:p-8 bg-gray-50/30 relative">
+    <div className={`flex-grow flex flex-col relative ${formPage ? "min-h-0 overflow-y-auto bg-[#f8f7f4] p-4 sm:p-6 xl:p-8" : "overflow-hidden bg-gray-50/30 p-3 md:p-8"}`}>
       {/* Success Toast */}
       {showSuccessToast && (
         <div className="fixed top-4 right-4 z-[200] bg-green-600 text-white px-6 py-4 rounded-2xl shadow-2xl flex items-center gap-3 animate-in fade-in slide-in-from-top-4 duration-300">
@@ -1060,80 +1058,48 @@ const InventoryView: React.FC<InventoryViewProps> = ({
       </>}
       {/* Product form page */}
       {isModalOpen && (
-        <div className="flex min-h-0 flex-1 justify-center">
-          <div className="bg-white rounded-2xl shadow-sm w-full max-w-3xl overflow-hidden flex flex-col border border-gray-100">
-            {/* Header with Step Indicator */}
-            <div className="px-4 md:px-8 pt-4 md:pt-6 pb-4 md:pb-5 border-b border-gray-100 bg-white sticky top-0 z-20">
-              <div className="flex items-center justify-between mb-4 md:mb-6">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-orange-100 text-brand">
-                      {editingProduct ? 'Modification' : 'Création'}
-                    </span>
-                    <span className="text-gray-400 text-xs font-semibold">
-                      Étape {currentStep} sur 3
-                    </span>
-                  </div>
-                  <h2 className="text-lg md:text-2xl font-black text-gray-900 tracking-tight mt-1">
-                    {editingProduct ? (editingProduct.name || 'Modifier le produit') : (formData.isOnline ? 'Nouveau produit (boutique)' : 'Nouveau produit (caisse)')}
-                  </h2>
-                </div>
-                <button
-                  onClick={() => router.push('/inventory')}
-                  className="text-gray-400 hover:text-gray-700 transition-colors p-2 hover:bg-gray-100 rounded-full"
-                  aria-label="Retour à l’inventaire"
-                  title="Retour à l’inventaire"
-                >
-                  <X size={20} />
-                </button>
-              </div>
-
-              {/* Step Progress Bar */}
-              <div className="flex items-center justify-between relative px-2 md:px-6">
-                <div className="absolute top-1/2 left-0 right-0 h-0.5 bg-gray-100 -translate-y-1/2 z-0 mx-8 md:mx-14" />
-                {[
-                  { s: 1, icon: Package, label: '1. Identité & Médias' },
-                  { s: 2, icon: DollarSign, label: '2. Tarifs & Stock' },
-                  { s: 3, icon: Layers, label: '3. Variantes' }
-                ].map((step) => {
-                  const isActive = currentStep === step.s;
-                  const isCompleted = currentStep > step.s;
-                  return (
-                    <button
-                      key={step.s}
-                      type="button"
+        <div className="mx-auto w-full max-w-[1200px] pb-6">
+          <button type="button" onClick={() => router.push('/inventory')} className="mb-5 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-stone-500 transition hover:text-orange-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500">
+            <ChevronLeft size={17} /> Retour à l’inventaire
+          </button>
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-4 md:mb-8">
+            <div className="min-w-0">
+              <div className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-orange-600"><span className="h-px w-5 bg-orange-400" /> Votre catalogue</div>
+              <h1 className="break-words text-2xl font-extrabold tracking-tight text-stone-900 sm:text-3xl">{editingProduct ? 'Modifier le produit' : 'Ajouter un produit'}</h1>
+              <p className="mt-2 text-sm leading-relaxed text-stone-500">{editingProduct ? 'Actualisez les informations de votre fiche produit.' : 'Créez une fiche claire pour présenter et vendre votre produit.'}</p>
+            </div>
+            <div className="inline-flex items-center gap-2 rounded-full border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-600"><span className={`h-2 w-2 rounded-full ${formData.isOnline ? 'bg-emerald-500' : 'bg-stone-400'}`} />{formData.isOnline ? 'Boutique en ligne' : 'Caisse uniquement'}</div>
+          </div>
+          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_285px] lg:gap-6">
+            <div className="min-w-0 overflow-hidden rounded-2xl border border-stone-200/80 bg-white shadow-[0_8px_28px_rgba(41,37,36,0.04)] sm:rounded-3xl">
+              <nav aria-label="Étapes du formulaire produit" className="border-b border-stone-100 px-4 py-4 sm:px-7 sm:py-5">
+                <div className="grid grid-cols-3 gap-1 sm:gap-3">
+                  {[
+                    { s: 1, label: 'Informations', detail: 'Identité et médias' },
+                    { s: 2, label: 'Vente', detail: 'Prix et stock' },
+                    { s: 3, label: 'Variantes', detail: 'Options du produit' },
+                  ].map((step) => {
+                    const isActive = currentStep === step.s;
+                    const isCompleted = currentStep > step.s;
+                    return <button key={step.s} type="button" aria-current={isActive ? 'step' : undefined}
                       onClick={() => {
-                        // Allow clicking past or current steps, or next if current is valid
-                        if (step.s < currentStep) {
-                          setCurrentStep(step.s);
-                          setSubmitError(null);
-                        } else if (step.s === 2 && formData.name?.trim()) {
-                          setCurrentStep(2);
-                          setSubmitError(null);
-                        } else if (step.s === 3 && formData.name?.trim() && formData.price !== undefined) {
-                          setCurrentStep(3);
-                          setSubmitError(null);
+                        if (step.s < currentStep || (step.s === 2 && formData.name?.trim()) || (step.s === 3 && formData.name?.trim() && Number(formData.price) > 0)) {
+                          setCurrentStep(step.s); setSubmitError(null);
                         }
                       }}
-                      className="relative z-10 flex flex-col items-center gap-1.5 focus:outline-none group cursor-pointer"
-                    >
-                      <div className={`
-                        w-9 h-9 md:w-11 md:h-11 rounded-full flex items-center justify-center transition-all duration-300 font-bold
-                        ${isActive ? 'bg-brand text-white shadow-lg shadow-orange-200 ring-4 ring-orange-50 scale-105' :
-                          isCompleted ? 'bg-emerald-500 text-white shadow-xs' : 'bg-white border-2 border-gray-200 text-gray-400 group-hover:border-gray-300'}
-                      `}>
-                        {isCompleted ? <Check size={16} strokeWidth={3} className="md:size-5" /> : <step.icon size={16} className="md:size-5" />}
-                      </div>
-                      <span className={`text-[10px] md:text-xs font-bold whitespace-nowrap transition-colors ${isActive ? 'text-gray-900 font-extrabold' : isCompleted ? 'text-emerald-700' : 'text-gray-400'}`}>
-                        {step.label}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="flex-grow overflow-y-auto p-4 md:p-8 custom-scrollbar space-y-6">
+                      className={`flex min-w-0 items-center gap-2 rounded-xl p-1.5 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 sm:gap-3 sm:p-2 ${isActive ? 'bg-orange-50/80' : 'hover:bg-stone-50'}`}>
+                      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold sm:h-9 sm:w-9 ${isActive ? 'bg-orange-600 text-white' : isCompleted ? 'bg-emerald-100 text-emerald-700' : 'bg-stone-100 text-stone-400'}`}>{isCompleted ? <Check size={15} /> : String(step.s).padStart(2, '0')}</span>
+                      <span className="min-w-0"><span className={`block truncate text-xs font-bold sm:text-sm ${isActive ? 'text-stone-900' : 'text-stone-500'}`}>{step.label}</span><span className="hidden truncate text-[11px] text-stone-400 sm:block">{step.detail}</span></span>
+                    </button>;
+                  })}
+                </div>
+              </nav>
+              <div className="p-4 sm:p-7 md:p-8">
+                <div className="mb-7 border-b border-stone-100 pb-5">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-orange-600">Étape {currentStep} sur 3</p>
+                  <h2 className="mt-1.5 text-lg font-extrabold tracking-tight text-stone-900 sm:text-xl">{currentStep === 1 ? 'Présentez votre produit' : currentStep === 2 ? 'Définissez vos conditions de vente' : 'Personnalisez vos variantes'}</h2>
+                  <p className="mt-1.5 text-sm leading-relaxed text-stone-500">{currentStep === 1 ? 'Les informations essentielles qui permettront de le reconnaître.' : currentStep === 2 ? 'Renseignez le prix, le stock et les options de vente.' : 'Ajoutez des options si votre produit existe en plusieurs versions.'}</p>
+                </div>
               {/* ============================================================ */}
               {/* STEP 1: IDENTITÉ & MÉDIAS                                    */}
               {/* ============================================================ */}
@@ -1157,7 +1123,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                         if (submitError) setSubmitError(null);
                       }}
                       placeholder="Ex : T-shirt Oversize Bio, Burger Double Fromage, Robe d'été…"
-                      className="w-full px-4 md:px-5 py-3 md:py-3.5 bg-gray-50/80 border-2 border-gray-200 rounded-2xl text-sm md:text-base font-semibold text-gray-900 focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none placeholder:text-gray-400"
+                      className="w-full px-4 md:px-5 py-3 md:py-3.5 bg-stone-50/60 border border-stone-200 rounded-xl text-sm md:text-base font-semibold text-gray-900 focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none placeholder:text-gray-400"
                     />
                   </div>
 
@@ -1177,7 +1143,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                           mainCategory: filteredCategoryMapping[newSub] || filteredMainCategories[0] || 'Divers'
                         });
                       }}
-                      className="w-full px-4 md:px-5 py-3 md:py-3.5 bg-gray-50/80 border-2 border-gray-200 rounded-2xl text-sm font-semibold text-gray-900 focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none cursor-pointer"
+                      className="w-full px-4 md:px-5 py-3 md:py-3.5 bg-stone-50/60 border border-stone-200 rounded-xl text-sm font-semibold text-gray-900 focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none cursor-pointer"
                     >
                       {filteredMainCategories.map(mainCat => {
                         const subCats = Object.keys(filteredCategoryMapping).filter(sub => filteredCategoryMapping[sub] === mainCat);
@@ -1208,7 +1174,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                         onChange={e => setFormData({ ...formData, description: e.target.value })}
                         placeholder="Décrivez votre produit : matière, caractéristiques, ingrédients, conseils d'utilisation…"
                         rows={3}
-                        className="w-full px-4 md:px-5 py-3 bg-gray-50/80 border-2 border-gray-200 rounded-2xl text-sm text-gray-800 focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none resize-none placeholder:text-gray-400 leading-relaxed"
+                        className="w-full px-4 md:px-5 py-3 bg-stone-50/60 border border-stone-200 rounded-xl text-sm text-gray-800 focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none resize-none placeholder:text-gray-400 leading-relaxed"
                       />
                       <button type="button" className="mt-3 inline-flex items-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-orange-700" onClick={() => {
                         const legacy = parseDescription(formData.description || '');
@@ -1233,7 +1199,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                         {(formData.images || []).length} photo{(formData.images || []).length > 1 ? 's' : ''}
                       </span>
                     </div>
-                    <div className="p-4 bg-gray-50/70 border-2 border-dashed border-gray-200 rounded-2xl space-y-3">
+                    <div className="space-y-3 rounded-2xl border border-dashed border-stone-300 bg-stone-50/60 p-4">
                       <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3">
                         {(formData.images || []).map((img, idx) => (
                           <div key={idx} className="relative group aspect-square rounded-xl overflow-hidden border-2 border-gray-200 bg-white shadow-xs">
@@ -1270,11 +1236,9 @@ const InventoryView: React.FC<InventoryViewProps> = ({
     onChange={async (e) => {
       const files = Array.from(e.target.files || []) as File[];
       let added = 0;
-      for (const file of files) {
-if (formData.images.length >= 8) {
-  setSubmitError("Vous ne pouvez pas ajouter plus de 8 images.");
-  break;
-}
+      const available = Math.max(0, 8 - formData.images.length);
+      const exceedsLimit = files.length > available;
+      for (const file of files.slice(0, available)) {
         try {
           const optimizedFile = await optimizeImage(file);
           const base64 = await fileToBase64(optimizedFile);
@@ -1291,14 +1255,17 @@ if (formData.images.length >= 8) {
           console.error("Erreur lors de l'optimisation:", err);
         }
       }
-      if (added > 0) {
+      if (exceedsLimit) {
+        setSubmitError("Vous ne pouvez pas ajouter plus de 8 images.");
+      } else if (added > 0) {
         setSubmitError(null);
       }
+      e.target.value = '';
     }}
   />
                         </label>
                       </div>
-                      <p className="text-[10px] text-gray-500 font-medium flex items-center gap-1.5 pt-1">
+                      <p className="flex items-start gap-2 pt-1 text-xs leading-relaxed text-stone-500">
                         <Info size={12} className="text-brand shrink-0" />
                         La première photo est l&apos;image principale. Vous pourrez aussi assigner des photos par variante à l&apos;étape 3.
                       </p>
@@ -1353,7 +1320,7 @@ if (formData.images.length >= 8) {
                             if (submitError) setSubmitError(null);
                           }}
                           placeholder="0"
-                          className="w-full pl-4 md:pl-5 pr-14 py-3 md:py-3.5 bg-gray-50/80 border-2 border-gray-200 rounded-2xl text-base md:text-lg font-black text-brand focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none"
+                          className="w-full pl-4 md:pl-5 pr-14 py-3 md:py-3.5 bg-stone-50/60 border border-stone-200 rounded-xl text-base md:text-lg font-black text-brand focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none"
                         />
                         <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 font-bold text-xs md:text-sm">XOF</span>
                       </div>
@@ -1369,7 +1336,7 @@ if (formData.images.length >= 8) {
                         value={formData.stock ?? ''}
                         onChange={e => setFormData({ ...formData, stock: e.target.value ? parseInt(e.target.value) || 0 : undefined })}
                         placeholder="0"
-                        className="w-full px-4 md:px-5 py-3 md:py-3.5 bg-gray-50/80 border-2 border-gray-200 rounded-2xl text-base md:text-lg font-bold text-gray-800 focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none"
+                        className="w-full px-4 md:px-5 py-3 md:py-3.5 bg-stone-50/60 border border-stone-200 rounded-xl text-base md:text-lg font-bold text-gray-800 focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none"
                       />
                       <p className="text-xs text-gray-500 mt-1.5 font-medium">
                         {(formData.variants || []).length > 0
@@ -1392,7 +1359,7 @@ if (formData.images.length >= 8) {
                         value={formData.barcode ?? ''}
                         onChange={e => setFormData({ ...formData, barcode: e.target.value })}
                         placeholder="Ex : 6001234567890"
-                        className="w-full px-4 md:px-5 py-3 bg-gray-50/80 border-2 border-gray-200 rounded-2xl text-sm md:text-base font-semibold text-gray-800 focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none"
+                        className="w-full px-4 md:px-5 py-3 bg-stone-50/60 border border-stone-200 rounded-xl text-sm md:text-base font-semibold text-gray-800 focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none"
                       />
                       <p className="text-[10px] text-gray-400 mt-1 font-medium">Scannez avec une douchette sur ce champ. Facultatif.</p>
                     </div>
@@ -1406,7 +1373,7 @@ if (formData.images.length >= 8) {
                         value={formData.lowStockThreshold ?? ''}
                         onChange={e => setFormData({ ...formData, lowStockThreshold: e.target.value === '' ? undefined : Math.max(0, Math.floor(Number(e.target.value) || 0)) })}
                         placeholder="Défaut boutique"
-                        className="w-full px-4 md:px-5 py-3 bg-gray-50/80 border-2 border-gray-200 rounded-2xl text-sm md:text-base font-semibold text-gray-800 focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none"
+                        className="w-full px-4 md:px-5 py-3 bg-stone-50/60 border border-stone-200 rounded-xl text-sm md:text-base font-semibold text-gray-800 focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none"
                       />
                       <p className="text-[10px] text-gray-400 mt-1 font-medium">Sous ce nombre d’unités, le produit est signalé « stock bas ». Vide = seuil de la boutique.</p>
                     </div>
@@ -1428,7 +1395,7 @@ if (formData.images.length >= 8) {
                               setFormData({ ...formData, unit: e.target.value });
                             }
                           }}
-                          className="w-full px-4 md:px-5 py-3 md:py-3.5 bg-gray-50/80 border-2 border-gray-200 rounded-2xl text-sm font-semibold focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none cursor-pointer"
+                          className="w-full px-4 md:px-5 py-3 md:py-3.5 bg-stone-50/60 border border-stone-200 rounded-xl text-sm font-semibold focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none cursor-pointer"
                         >
                           <optgroup label="Standard">
                             <option value="pièce">Pièce</option>
@@ -1481,7 +1448,7 @@ if (formData.images.length >= 8) {
                     <select
                       value={formData.deliveryTime}
                       onChange={e => setFormData({ ...formData, deliveryTime: e.target.value })}
-                      className="w-full px-4 md:px-5 py-3 md:py-3.5 bg-gray-50/80 border-2 border-gray-200 rounded-2xl text-sm font-semibold focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none cursor-pointer"
+                      className="w-full px-4 md:px-5 py-3 md:py-3.5 bg-stone-50/60 border border-stone-200 rounded-xl text-sm font-semibold focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none cursor-pointer"
                     >
                       <option value="">Sélectionnez une durée indicative...</option>
                       <optgroup label="Restauration & Immédiat">
@@ -1745,8 +1712,8 @@ if (formData.images.length >= 8) {
                         <CheckCircle2 size={14} className="text-emerald-600" />
                         Aperçu avant enregistrement
                       </span>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                        Prêt
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">
+                        À vérifier
                       </span>
                     </div>
 
@@ -1799,9 +1766,9 @@ if (formData.images.length >= 8) {
             </div>
 
             {/* Sticky Navigation Footer */}
-            <div className="p-3 md:p-6 border-t border-gray-100 bg-gray-50/50 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div className="flex flex-col gap-3 border-t border-stone-100 bg-stone-50/60 px-4 py-4 sm:px-7 sm:py-5">
               {submitError && (
-                <div className="flex items-start gap-2 w-full md:w-auto px-3 py-2 bg-rose-50 border border-rose-200 rounded-xl text-xs font-bold text-rose-600">
+                <div role="alert" className="flex w-full items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm font-semibold text-rose-700">
                   <AlertCircle size={14} className="shrink-0 mt-0.5" />
                   <span className="min-w-0 break-words">{submitError}</span>
                   <button
@@ -1815,7 +1782,7 @@ if (formData.images.length >= 8) {
                 </div>
               )}
 
-              <div className="flex items-center justify-between gap-3 md:gap-4 w-full md:w-auto ml-auto">
+              <div className="flex w-full items-center justify-between gap-3">
                 <Button
                   type="button"
                   disabled={currentStep === 1 || isSubmitting}
@@ -1842,21 +1809,21 @@ if (formData.images.length >= 8) {
                             return;
                           }
                         } else if (currentStep === 2) {
-                          if (formData.price === undefined || formData.price === null || isNaN(Number(formData.price)) || Number(formData.price) < 0) {
-                            setSubmitError('Veuillez renseigner un prix de vente valide.');
+                          if (formData.price === undefined || formData.price === null || isNaN(Number(formData.price)) || Number(formData.price) <= 0) {
+                            setSubmitError('Veuillez renseigner un prix de vente supérieur à zéro.');
                             return;
                           }
                         }
                         setSubmitError(null);
                         setCurrentStep(prev => prev + 1);
                       }}
-                      variant="secondary"
+                      variant="primary"
                       size="md"
-                      className="font-bold text-xs md:text-sm"
+                      className="min-h-11 px-5 text-sm font-bold"
                       icon={<ChevronRight size={14} className="md:size-[18px]" />}
                       iconPosition="right"
                     >
-                      Suivant
+                      Continuer
                     </Button>
                   ) : (
                     <Button
@@ -1874,6 +1841,26 @@ if (formData.images.length >= 8) {
                 </div>
               </div>
             </div>
+            </div>
+            <aside className="hidden space-y-4 lg:block" aria-label="Résumé du produit">
+              <div className="overflow-hidden rounded-2xl border border-stone-200/80 bg-white p-5 shadow-[0_8px_28px_rgba(41,37,36,0.04)]">
+                <div className="flex items-center justify-between"><h2 className="text-sm font-bold text-stone-900">Votre fiche</h2><span className="rounded-full bg-stone-100 px-2 py-1 text-[10px] font-semibold text-stone-500">Aperçu</span></div>
+                <div className="mt-4 flex aspect-[4/3] items-center justify-center overflow-hidden rounded-xl bg-stone-50">
+                  {formData.images?.[0] ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={formData.images[0]} alt="Aperçu de la photo principale" className="h-full w-full object-cover" />
+                  ) : <div className="text-center text-stone-300"><Package size={28} className="mx-auto" /><span className="mt-2 block text-xs font-medium text-stone-400">Photo du produit</span></div>}
+                </div>
+                <p className="mt-4 break-words text-sm font-bold text-stone-900">{formData.name?.trim() || 'Nom du produit'}</p>
+                <p className="mt-1 text-xs text-stone-500">{formData.category || 'Catégorie à choisir'}</p>
+                <p className="mt-3 text-base font-extrabold text-orange-600">{formData.price !== undefined && Number(formData.price) > 0 ? formatCurrency(formData.price) : 'Prix à renseigner'}</p>
+                <div className="mt-4 space-y-2 border-t border-stone-100 pt-4 text-xs text-stone-500">
+                  <div className="flex justify-between gap-2"><span>Visibilité</span><span className="font-semibold text-stone-700">{formData.isOnline ? 'Boutique et caisse' : 'Caisse uniquement'}</span></div>
+                  <div className="flex justify-between gap-2"><span>Stock</span><span className="font-semibold text-stone-700">{(formData.variants || []).length ? 'Selon les variantes' : formData.stock ?? 'Non renseigné'}</span></div>
+                </div>
+              </div>
+              <div className="rounded-2xl border border-orange-100 bg-orange-50/70 p-4"><div className="flex items-center gap-2 text-sm font-bold text-orange-900"><Sparkles size={16} className="text-orange-600" /> Un conseil</div><p className="mt-2 text-xs leading-relaxed text-orange-900/70">Une description précise et de belles photos aident vos clients à mieux découvrir votre produit.</p></div>
+            </aside>
           </div>
         </div>
       )}
