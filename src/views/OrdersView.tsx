@@ -225,6 +225,14 @@ const OrdersView: React.FC<OrdersViewProps> = ({
         }
     };
 
+    const renderOrderBadges = (order: Order) => (
+        <div className="ml-auto grid w-[264px] max-w-full grid-cols-[minmax(0,64fr)_minmax(0,82fr)_minmax(0,106fr)] items-start gap-1.5 text-left">
+            <span className={`site-badge rounded-md text-[11px] font-semibold ${order.type === 'PICKUP' ? 'bg-blue-50 text-blue-700' : 'bg-stone-100 text-stone-600'}`}>{order.type === 'PICKUP' ? 'En ligne' : 'Caisse'}</span>
+            <span className={`site-badge rounded-md text-[11px] font-semibold ${getStatusColor(order.status || 'READY')}`}>{getStatusLabel(order.status || 'READY')}</span>
+            <div className="min-w-0"><PaymentStatusBadge status={order.paymentStatus} provider={order.paymentProvider} /></div>
+        </div>
+    );
+
     const handleUpdateStatus = async (orderId: string, status?: Order['status']) => {
         if (!status || updatingOrderId) return;
         setUpdatingOrderId(orderId);
@@ -344,14 +352,8 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                                 </div>
                                 <div className="flex shrink-0 items-center gap-1 text-right"><span className="text-xs font-bold text-stone-900">{formatCurrency(order.total)}</span><ChevronRight size={15} className="text-stone-300" /></div>
                             </div>
-                            <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                                <span className="text-[11px] text-stone-500">{formatPaymentMethod(order.paymentMethod)}</span>
-                                <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1.5">
-                                    <span className={`site-badge rounded-md text-[11px] font-semibold ${order.type === 'PICKUP' ? 'bg-blue-50 text-blue-700' : 'bg-stone-100 text-stone-600'}`}>{order.type === 'PICKUP' ? 'En ligne' : 'Caisse'}</span>
-                                    <span className={`site-badge rounded-md text-[11px] font-semibold ${getStatusColor(order.status || 'READY')}`}>{getStatusLabel(order.status || 'READY')}</span>
-                                    <PaymentStatusBadge status={order.paymentStatus} provider={order.paymentProvider} />
-                                </div>
-                            </div>
+                            <div className="mt-1 text-[11px] text-stone-500">{formatPaymentMethod(order.paymentMethod)}</div>
+                            <div className="mt-1">{renderOrderBadges(order)}</div>
                         </button>
                         <button type="button" onClick={() => setSelectedOrder(order)} className="group hidden min-w-0 flex-1 items-start justify-between gap-2 text-left sm:flex sm:items-center sm:gap-4" aria-label={`Voir la commande ${order.id.slice(-6).toUpperCase()}`}>
                             <div className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600 sm:flex"><ShoppingBag size={20} /></div>
@@ -362,11 +364,7 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                             <div className="flex w-[44%] min-w-0 shrink-0 items-start justify-end gap-1 sm:w-[310px] sm:items-center sm:gap-3 lg:w-[360px]">
                                 <div className="flex min-w-0 flex-1 flex-col items-end gap-2 text-right">
                                     <div><p className="break-words text-xs font-extrabold text-stone-900 sm:whitespace-nowrap sm:text-sm">{formatCurrency(order.total)}</p><p className="mt-1 text-xs text-stone-400">{formatPaymentMethod(order.paymentMethod)}</p></div>
-                                    <div className="flex max-w-full flex-wrap items-center justify-end gap-1.5">
-                                        <span className={`site-badge rounded-md text-[11px] font-semibold ${order.type === 'PICKUP' ? 'bg-blue-50 text-blue-700' : 'bg-stone-100 text-stone-600'}`}>{order.type === 'PICKUP' ? 'En ligne' : 'Caisse'}</span>
-                                        <span className={`site-badge rounded-md text-[11px] font-semibold ${getStatusColor(order.status || 'READY')}`}>{getStatusLabel(order.status || 'READY')}</span>
-                                        <PaymentStatusBadge status={order.paymentStatus} provider={order.paymentProvider} />
-                                    </div>
+                                    {renderOrderBadges(order)}
                                 </div>
                                 <ChevronRight size={18} className="mt-0.5 shrink-0 text-stone-300 group-hover:text-orange-600 sm:mt-0" />
                             </div>
