@@ -1257,11 +1257,12 @@ const InventoryView: React.FC<InventoryViewProps> = ({
 
                   {/* Description */}
                   <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <label className="text-xs font-bold text-gray-700 uppercase tracking-wider">
-                        Description détaillée
-                      </label>
-                      <span className="text-[10px] text-gray-400 font-medium">Recommandé pour la boutique</span>
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-50 text-orange-600"><PencilLine size={16} /></span>
+                        <span className="text-sm font-bold text-gray-800">Description détaillée</span>
+                      </div>
+                      <span className="rounded-full bg-orange-50 px-2.5 py-1 text-[10px] font-bold text-orange-700">Recommandé pour la boutique</span>
                     </div>
                     {descriptionBlocks === null ? <>
                       <textarea
@@ -1271,13 +1272,13 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                         rows={3}
                         className="w-full px-4 md:px-5 py-3 bg-gray-50/80 border-2 border-gray-200 rounded-2xl text-sm text-gray-800 focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none resize-none placeholder:text-gray-400 leading-relaxed"
                       />
-                      <button type="button" className="mt-3 rounded-xl bg-orange-600 px-4 py-2 text-sm font-bold text-white" onClick={() => {
+                      <button type="button" className="mt-3 inline-flex items-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-orange-700" onClick={() => {
                         const legacy = parseDescription(formData.description || '');
                         setDescriptionBlocks(legacy.map(block => block.type === 'label' ? { type: 'paragraph', text: `${block.label} : ${block.value}` } : block.type === 'list' ? { type: 'list', items: block.items } : block));
-                      }}>Créer une présentation avec images</button>
+                      }}><Sparkles size={16} />Créer une présentation avec images</button>
                     </> : <>
                       <DescriptionBlocksEditor value={descriptionBlocks} onChange={setDescriptionBlocks} />
-                      <button type="button" onClick={() => setShowDescriptionPreview(v => !v)} className="mt-4 rounded-xl border border-orange-300 px-4 py-2 text-sm font-bold text-orange-700">{showDescriptionPreview ? 'Masquer l’aperçu' : 'Voir l’aperçu'}</button>
+                      <button type="button" onClick={() => setShowDescriptionPreview(v => !v)} className="mt-4 w-full rounded-xl border border-orange-200 bg-white px-4 py-3 text-sm font-bold text-orange-700 transition hover:bg-orange-50 sm:w-auto">{showDescriptionPreview ? 'Masquer l’aperçu' : 'Voir l’aperçu'}</button>
                       {showDescriptionPreview && <div className="mt-4 rounded-2xl border bg-white p-4"><ProductDescription text={encodeDescription(descriptionBlocks)} productName={formData.name || 'Produit'} isFood={businessType === 'food'} preview /></div>}
                     </>}
 
