@@ -3139,13 +3139,14 @@ const WHOLESALE_FILTER = "wholesale";
     const storeName = selectedStore.settings.name || selectedStore.name || "Boutique";
 
     return (
-      <section aria-label={`Profil de ${storeName}`} className="-mx-4 mb-5 overflow-hidden border-b border-gray-100 bg-white md:mx-0 md:mb-6 md:rounded-2xl md:border md:shadow-sm">
+      <section aria-label={`Profil de ${storeName}`} className="relative -mx-4 mb-5 overflow-hidden border-b border-gray-100 bg-white md:mx-0 md:mb-6 md:rounded-2xl md:border md:shadow-sm">
         {selectedStore.settings.coverImage && (
-          <div className="relative h-24 w-full bg-gray-100 sm:h-32 md:h-36">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0">
             <Image src={selectedStore.settings.coverImage} alt="" fill sizes="(min-width: 768px) 1200px, 100vw" className="object-cover" unoptimized={needsNoOptimization(selectedStore.settings.coverImage)} />
+            <div className="absolute inset-0 bg-white/90" />
           </div>
         )}
-        <div className="px-4 py-4 sm:px-6 md:px-8 md:py-5">
+        <div className="relative px-4 py-4 sm:px-6 md:px-8 md:py-5">
         <div className="mx-auto grid max-w-[880px] grid-cols-[64px_minmax(0,1fr)] items-center gap-x-4 gap-y-3 sm:grid-cols-[80px_minmax(0,1fr)] md:grid-cols-[100px_minmax(0,1fr)] md:items-start md:gap-x-6 md:gap-y-3">
           {/* Photo de profil : pas de cercle de story sans story disponible. */}
           <div className="flex justify-center md:row-span-3 md:pt-1">
