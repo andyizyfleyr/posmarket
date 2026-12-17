@@ -31,20 +31,6 @@ async function requireRowStoreAccess(
     return { ok: true, storeId: row.storeId }
 }
 
-/** Stocke les couvertures dans R2, jamais sous forme de données brutes en base. */
-async function resolveCoverImage(settings: StoreSettings): Promise<StoreSettings> {
-    const cover = settings.coverImage;
-    if (!cover) return { ...settings, coverImage: '' };
-    if (/^data:image\/(jpeg|png|webp|gif|avif);base64,/i.test(cover)) {
-        if (cover.length > 8 * 1024 * 1024) throw new Error("L'image de couverture est trop volumineuse.");
-        const uploaded = await uploadDataUriToR2(cover, 'store-covers');
-        if (!uploaded) throw new Error("La photo de couverture n'a pas pu être envoyée. Réessayez.");
-        return { ...settings, coverImage: uploaded };
-    }
-    if (!/^https:\/\//i.test(cover)) throw new Error('Format de couverture non pris en charge.');
-    return settings;
-}
-
 export async function updateStoreSettingsAction(storeId: string, settings: StoreSettings) {
     try {
         const access = await requireStoreAccess(storeId)
@@ -63,7 +49,9 @@ export async function updateStoreSettingsAction(storeId: string, settings: Store
             if (validated.error) return { success: false, error: validated.error };
             settings = { ...settings, socialLinks: validated.links };
         }
-        settings = await resolveCoverImage(settings);
+        // Les anciennes données de couverture ne sont plus acceptées.
+        settings = { ...settings };
+        delete (settings as StoreSettings & { coverImage?: unknown }).coverImage;
         if (typeof settings.logo === 'string' && settings.logo.startsWith('data:')) {
             const r2Logo = await uploadDataUriToR2(settings.logo, 'logos').catch(() => null);
             if (r2Logo) settings = { ...settings, logo: r2Logo };
@@ -102,7 +90,9 @@ export async function createStoreAction(settings: StoreSettings, userId: string)
         const validated = validateSocialLinks(settings.socialLinks);
         if (validated.error) return { success: false, error: validated.error };
         settings = { ...settings, socialLinks: validated.links };
-        settings = await resolveCoverImage(settings);
+        // Les anciennes données de couverture ne sont plus acceptées.
+        settings = { ...settings };
+        delete (settings as StoreSettings & { coverImage?: unknown }).coverImage;
         const slug = settings.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
         
         const [newStore] = await db.insert(stores).values({

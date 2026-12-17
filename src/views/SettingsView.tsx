@@ -318,26 +318,6 @@ const SettingsView: React.FC<SettingsViewProps> = ({
         }
     };
 
-    const handleCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        e.target.value = '';
-        if (!file) return;
-        setSettingsError('');
-        if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'].includes(file.type) || file.size > 10 * 1024 * 1024) {
-            setSettingsError("Choisissez une image JPEG, PNG, WebP, GIF ou AVIF de 10 Mo maximum.");
-            if (notify) notify("Choisissez une image JPEG, PNG, WebP, GIF ou AVIF de 10 Mo maximum.", 'error');
-            return;
-        }
-        try {
-            const optimized = await optimizeImage(file);
-            const coverImage = await fileToBase64(optimized);
-            setLocalSettings(prev => ({ ...prev, coverImage }));
-        } catch {
-            setSettingsError("Impossible de préparer la photo de couverture.");
-            if (notify) notify("Impossible de préparer la photo de couverture.", 'error');
-        }
-    };
-
     const [staffToDelete, setStaffToDelete] = useState<{ id: string; name: string } | null>(null);
     const [isDeletingStaff, setIsDeletingStaff] = useState(false);
 
@@ -433,27 +413,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                     </label>
                                     <p className="text-[9px] md:text-[10px] text-gray-400 font-semibold mt-2">Logo de la boutique</p>
                                 </div>
-                                <div className="mb-6">
-                                    {settingsError && <p role="alert" className="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{settingsError}</p>}
-                                    <p className="mb-2 text-xs font-bold text-gray-700">Photo de couverture</p>
-                                    <div className="relative flex h-32 items-center justify-center overflow-hidden rounded-2xl border border-dashed border-gray-300 bg-gray-50 md:h-44">
-                                        {localSettings.coverImage ? (
-                                            <Image src={localSettings.coverImage} alt="Aperçu de la couverture" fill sizes="(min-width: 768px) 800px, 100vw" className="object-cover" unoptimized />
-                                        ) : (
-                                            <span className="text-sm text-gray-500">Aucune photo de couverture</span>
-                                        )}
-                                    </div>
-                                    <p className="mt-2 text-xs text-gray-500">Image horizontale conseillée. Enregistrez pour publier la modification.</p>
-                                    <div className="mt-3 flex flex-wrap gap-2">
-                                        <label className="cursor-pointer rounded-lg bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-800 hover:bg-gray-200 focus-within:ring-2 focus-within:ring-brand">
-                                            {localSettings.coverImage ? 'Changer la photo' : 'Ajouter une photo'}
-                                            <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" className="sr-only" onChange={handleCoverUpload} />
-                                        </label>
-                                        {localSettings.coverImage && (
-                                            <button type="button" onClick={() => setLocalSettings(prev => ({ ...prev, coverImage: '' }))} className="rounded-lg px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50">Supprimer</button>
-                                        )}
-                                    </div>
-                                </div>
+                                {settingsError && <p role="alert" className="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{settingsError}</p>}
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
                                     <div>
                                         <label className="block text-[9px] md:text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 md:mb-2 text-ellipsis overflow-hidden">Nom de la Boutique</label>
