@@ -1,4 +1,5 @@
 "use client";
+import { storeProfileFields } from '@/lib/store-profile';
 import React, {
   useState,
   useMemo,
@@ -3120,10 +3121,10 @@ const WHOLESALE_FILTER = "wholesale";
     }
     // Pas de texte de repli : la boutique n'a pas saisi de description, on
     // n'invente donc pas de promesse commerciale à sa place.
-    const descriptionText =
-      selectedStore.description ||
-      selectedStore.settings?.description ||
-      "";
+    const { description: descriptionText, country: countryValue } = storeProfileFields(
+      selectedStore.settings || {},
+      { description: selectedStore.description, address: selectedStore.address ?? selectedStore.settings?.address },
+    );
     const productReviewTotal =
       selectedStore.products?.reduce(
         (sum, p) => sum + (p.reviewCount || 0),
@@ -3132,8 +3133,6 @@ const WHOLESALE_FILTER = "wholesale";
     const reviewCountTotal = selectedStore.reviewCount ?? productReviewTotal;
     const onlineProductsCount =
       selectedStore.products?.filter((p) => p.isOnline !== false).length || 0;
-    const countryValue =
-      selectedStore.address || selectedStore.settings?.address || "";
     const totalViews =
       (selectedStore.views || 0) +
       (selectedStore.products?.filter((p) => p.isOnline !== false).reduce((sum, p) => sum + (p.views || 0), 0) || 0);

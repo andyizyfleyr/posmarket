@@ -93,8 +93,8 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 
     const [localSettings, setLocalSettings] = useState<StoreSettings>(storeSettings ? {
         ...storeSettings,
-        address: storeSettings.address || currentStoreData?.address || '',
-        description: storeSettings.description || currentStoreData?.description || ''
+        address: storeSettings.address ?? currentStoreData?.address ?? '',
+        description: storeSettings.description ?? currentStoreData?.description ?? ''
     } : {
         name: '',
         email: '',
@@ -142,8 +142,8 @@ const SettingsView: React.FC<SettingsViewProps> = ({
             setLocalSettings(prev => ({ 
                 ...prev, 
                 ...storeSettings,
-                address: storeSettings.address || prev.address || '',
-                description: storeSettings.description || prev.description || ''
+                address: storeSettings.address ?? prev.address ?? '',
+                description: storeSettings.description ?? prev.description ?? ''
             })); 
         } 
     }, [storeSettings]);

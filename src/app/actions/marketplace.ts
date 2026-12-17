@@ -1,5 +1,7 @@
 'use server'
 
+import { storeProfileFields } from '@/lib/store-profile';
+
 import { db } from '@/db'
 import { stores, products, productStats, productReviews, orders, orderItems, buyerAddresses, profiles, coupons } from '@/db/schema'
 import { eq, sql, and, or, desc, inArray } from 'drizzle-orm'
@@ -210,7 +212,7 @@ async function fetchMarketplaceDataUncached(): Promise<StoreData[]> {
       if (s.hasLogo) {
         settingsObj.logo = `/api/image/s${s.id}`;
       }
-      const description = String(s.description || settingsObj.description || '');
+      const { description } = storeProfileFields(settingsObj, s);
       
       return {
         id: s.id,

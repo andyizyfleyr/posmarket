@@ -63,6 +63,7 @@ export async function updateStoreSettingsAction(storeId: string, settings: Store
             email: settings.email,
             phone: settings.phone,
             address: settings.address,
+            ...(settings.description !== undefined ? { description: settings.description } : {}),
             ninea: settings.ninea,
             settings,
         }).where(eq(stores.id, storeId));
@@ -95,6 +96,7 @@ export async function createStoreAction(settings: StoreSettings, userId: string)
             email: settings.email,
             phone: settings.phone,
             address: settings.address,
+            description: settings.description ?? '',
             ninea: settings.ninea,
         }).returning();
 
