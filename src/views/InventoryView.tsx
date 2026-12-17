@@ -1059,17 +1059,6 @@ const InventoryView: React.FC<InventoryViewProps> = ({
       {/* Product form page */}
       {isModalOpen && (
         <div className="mx-auto w-full max-w-[1200px] pb-6">
-          <button type="button" onClick={() => router.push('/inventory')} className="mb-5 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-stone-500 transition hover:text-orange-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500">
-            <ChevronLeft size={17} /> Retour à l’inventaire
-          </button>
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-4 md:mb-8">
-            <div className="min-w-0">
-              <div className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-orange-600"><span className="h-px w-5 bg-orange-400" /> Votre catalogue</div>
-              <h1 className="break-words text-2xl font-extrabold tracking-tight text-stone-900 sm:text-3xl">{editingProduct ? 'Modifier le produit' : 'Ajouter un produit'}</h1>
-              <p className="mt-2 text-sm leading-relaxed text-stone-500">{editingProduct ? 'Actualisez les informations de votre fiche produit.' : 'Créez une fiche claire pour présenter et vendre votre produit.'}</p>
-            </div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-600"><span className={`h-2 w-2 rounded-full ${formData.isOnline ? 'bg-emerald-500' : 'bg-stone-400'}`} />{formData.isOnline ? 'Boutique en ligne' : 'Caisse uniquement'}</div>
-          </div>
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_285px] lg:gap-6">
             <div className="min-w-0 overflow-hidden rounded-2xl border border-stone-200/80 bg-white shadow-[0_8px_28px_rgba(41,37,36,0.04)] sm:rounded-3xl">
               <nav aria-label="Étapes du formulaire produit" className="border-b border-stone-100 px-4 py-4 sm:px-7 sm:py-5">
@@ -1842,7 +1831,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
               </div>
             </div>
             </div>
-            <aside className="hidden space-y-4 lg:block" aria-label="Résumé du produit">
+            <aside className="hidden space-y-4 lg:sticky lg:top-0 lg:block lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto" aria-label="Résumé du produit">
               <div className="overflow-hidden rounded-2xl border border-stone-200/80 bg-white p-5 shadow-[0_8px_28px_rgba(41,37,36,0.04)]">
                 <div className="flex items-center justify-between"><h2 className="text-sm font-bold text-stone-900">Votre fiche</h2><span className="rounded-full bg-stone-100 px-2 py-1 text-[10px] font-semibold text-stone-500">Aperçu</span></div>
                 <div className="mt-4 flex aspect-[4/3] items-center justify-center overflow-hidden rounded-xl bg-stone-50">
