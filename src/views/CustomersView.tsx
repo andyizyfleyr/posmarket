@@ -1,6 +1,6 @@
 'use client';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { Users, Search, Plus, Phone, History, Star, X, Edit, Trash2, ChevronRight, ArrowUpDown, ArrowUp, ArrowDown, Loader2, Download } from 'lucide-react';
+import { Users, Search, Plus, Phone, Star, X, Edit, Trash2, ArrowUpDown, ArrowUp, ArrowDown, Loader2, Download } from 'lucide-react';
 import { Customer, StaffRole, StaffPermissions } from '@/types';
 import { formatCurrency, formatPhoneNumber } from '@/utils';
 import { getCustomersAction, saveCustomerAction, deleteCustomerAction, bulkDeleteCustomersAction } from '@/app/actions/customers';
@@ -283,11 +283,12 @@ const CustomersView: React.FC<CustomersViewProps> = ({
   };
 
   const toggleSelectAll = () => {
-    if (selectedIds.size === filteredCustomers.length) {
-      setSelectedIds(new Set());
-    } else {
-      setSelectedIds(new Set(filteredCustomers.map(c => c.id)));
-    }
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      const allSelected = filteredCustomers.every(customer => next.has(customer.id));
+      filteredCustomers.forEach(customer => allSelected ? next.delete(customer.id) : next.add(customer.id));
+      return next;
+    });
   };
 
   const toggleSelect = (id: string) => {
@@ -334,309 +335,40 @@ const CustomersView: React.FC<CustomersViewProps> = ({
   };
 
   return (
-    <div className="flex-grow overflow-hidden flex flex-col p-3 md:p-8 bg-gray-50/30">
-      <div className="flex flex-col md:flex-row md:items-center justify-between mb-4 md:mb-8 gap-3 md:gap-4">
-        <div className="flex items-center gap-4">
-          <div>
-            <h1 className="text-lg md:text-2xl font-bold text-gray-900 tracking-tight whitespace-nowrap">Clients</h1>
-            <p className="text-gray-500 text-[10px] md:text-sm mt-0.5 md:mt-1 truncate">{localCustomers.length} clients enregistrés.</p>
+    <div className="flex min-h-0 flex-grow flex-col overflow-y-auto bg-[#f8f7f4] p-4 sm:p-6 xl:p-8">
+      <div className="mx-auto w-full max-w-[1440px] space-y-5 pb-20">
+        <header className="flex flex-wrap items-end justify-between gap-4">
+          <div><p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-orange-600"><span className="h-px w-5 bg-orange-400" /> Votre clientèle</p><h1 className="text-2xl font-extrabold tracking-tight text-stone-900 sm:text-3xl">Clients</h1><p className="mt-1.5 text-sm text-stone-500">Retrouvez vos contacts et suivez leurs achats.</p></div>
+          <div className="flex flex-wrap gap-2"><button onClick={handleExportCustomersCsv} disabled={isExportingCsv} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-200 bg-white px-4 text-sm font-bold text-stone-700 shadow-sm hover:border-orange-200 hover:text-orange-600 disabled:opacity-50">{isExportingCsv ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />} Exporter en CSV</button>{permissions.canManageCustomers && <button onClick={() => handleOpenModal()} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-orange-600 px-4 text-sm font-bold text-white shadow-sm hover:bg-orange-700"><Plus size={17} /> Nouveau client</button>}</div>
+        </header>
+        <section aria-label="Liste des clients" className="overflow-hidden rounded-2xl border border-stone-200/80 bg-white shadow-[0_8px_28px_rgba(41,37,36,0.04)] sm:rounded-3xl">
+          <div className="space-y-4 border-b border-stone-100 p-4 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-base font-extrabold text-stone-900">Vos clients</h2><p className="mt-1 text-xs text-stone-500">Gérez vos contacts et consultez leur activité. Les segments et le tri concernent les clients chargés.</p></div><span className="rounded-full bg-stone-100 px-3 py-1.5 text-xs font-semibold text-stone-600">{filteredCustomers.length} affiché{filteredCustomers.length > 1 ? 's' : ''}</span></div>
+            <div className="relative"><Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" /><input type="search" aria-label="Rechercher un client" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} placeholder="Rechercher par nom ou téléphone..." className="h-11 w-full rounded-xl border border-stone-200 bg-stone-50/70 pl-10 pr-10 text-sm text-stone-900 outline-none placeholder:text-stone-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-100" />{isSearching && <Loader2 size={16} className="absolute right-3 top-3.5 animate-spin text-orange-600" />}</div>
+            <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex gap-2 overflow-x-auto" aria-label="Filtrer les clients">{([{ id: 'all', label: 'Tous' }, { id: 'vip', label: 'VIP' }, { id: 'inactive', label: 'Inactifs' }] as const).map(segment => <button key={segment.id} type="button" aria-pressed={activeSegment === segment.id} onClick={() => { setActiveSegment(segment.id); setSelectedIds(new Set()); }} className={`min-h-10 whitespace-nowrap rounded-xl px-4 text-xs font-bold transition ${activeSegment === segment.id ? 'bg-stone-900 text-white' : 'bg-stone-50 text-stone-600 hover:bg-stone-100'}`}>{segment.label}</button>)}</div><div className="flex flex-wrap items-center gap-2"><span className="text-xs font-medium text-stone-400">Trier les clients chargés :</span>{([{ key: 'name', label: 'Nom' }, { key: 'ordersCount', label: 'Commandes' }, { key: 'totalSpent', label: 'Dépenses' }] as const).map(sort => <button key={sort.key} onClick={() => handleSort(sort.key)} className={`inline-flex min-h-9 items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold ${sortConfig.key === sort.key ? 'border-orange-200 bg-orange-50 text-orange-700' : 'border-stone-200 text-stone-600 hover:bg-stone-50'}`}>{sort.label} {getSortIcon(sort.key)}</button>)}</div></div>
           </div>
-          {selectedIds.size > 0 && permissions.canManageCustomers && !isSeller && (
-            <div className="flex items-center gap-2 animate-in slide-in-from-left-4 duration-300">
-              <div className="h-8 w-px bg-gray-200 mx-1 md:mx-2 hidden md:block" />
-              <button 
-                onClick={handleBulkDelete}
-                className="flex items-center gap-2 px-3 py-2 bg-red-50 text-red-600 rounded-xl text-xs font-bold border border-red-100 hover:bg-red-100 transition-all shadow-sm"
-              >
-                <Trash2 size={14} /> Supprimer ({selectedIds.size})
-              </button>
-            </div>
-          )}
-        </div>
-        {permissions.canManageCustomers && (
-          <button
-            onClick={() => handleOpenModal()}
-            className="flex items-center justify-center gap-2 px-4 py-2.5 md:px-6 md:py-3 bg-brand text-white rounded-xl md:rounded-2xl text-xs md:text-sm font-bold hover:bg-[#d55a20] transition-all shadow-lg shadow-orange-100 whitespace-nowrap"
-          >
-            <Plus size={16} className="md:w-[18px] md:h-[18px]" /> Nouveau Client
-          </button>
-        )}
-      </div>
-
-      <div className="flex gap-2 mb-4 md:mb-6 overflow-x-auto pb-1.5 md:pb-2 no-scrollbar">
-        {[
-          { id: 'all' as const, label: 'Tous', count: localCustomers.length },
-          { id: 'vip' as const, label: 'VIP', count: localCustomers.filter(c => getSegment(c).isVIP).length },
-          { id: 'inactive' as const, label: 'Inactifs', count: localCustomers.filter(c => getSegment(c).isInactive).length },
-        ].map(segment => (
-          <button
-            key={segment.id}
-            onClick={() => {
-                setActiveSegment(segment.id);
-                setSelectedIds(new Set());
-            }}
-            className={`px-3 py-1.5 md:px-4 md:py-2 rounded-lg md:rounded-xl text-[10px] md:text-xs font-bold transition-all whitespace-nowrap border ${activeSegment === segment.id ? 'bg-brand border-brand text-white shadow-lg shadow-orange-100' : 'bg-white border-gray-100 text-gray-500 hover:border-orange-200'}`}
-          >
-            {segment.label} ({segment.count})
-          </button>
-        ))}
-      </div>
-
-      {/* Mobile Sorting Selector */}
-      <div className="flex md:hidden items-center gap-2 mb-4 px-1 overflow-x-auto no-scrollbar">
-        <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest whitespace-nowrap">Trier par:</span>
-        <button 
-          onClick={() => handleSort('totalSpent')} 
-          className={`px-3 py-1.5 rounded-lg text-[9px] font-bold whitespace-nowrap border ${sortConfig.key === 'totalSpent' ? 'bg-orange-50 border-orange-200 text-brand' : 'bg-white border-gray-100 text-gray-500'}`}
-        >
-          Dépensé {sortConfig.key === 'totalSpent' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
-        </button>
-        <button 
-          onClick={() => handleSort('ordersCount')} 
-          className={`px-3 py-1.5 rounded-lg text-[9px] font-bold whitespace-nowrap border ${sortConfig.key === 'ordersCount' ? 'bg-orange-50 border-orange-200 text-brand' : 'bg-white border-gray-100 text-gray-500'}`}
-        >
-          Commandes {sortConfig.key === 'ordersCount' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
-        </button>
-        <button 
-          onClick={() => handleSort('name')} 
-          className={`px-3 py-1.5 rounded-lg text-[9px] font-bold whitespace-nowrap border ${sortConfig.key === 'name' ? 'bg-orange-50 border-orange-200 text-brand' : 'bg-white border-gray-100 text-gray-500'}`}
-        >
-          Nom {sortConfig.key === 'name' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
-        </button>
-      </div>
-
-      <div className="bg-white border border-gray-100 rounded-3xl shadow-sm flex-grow overflow-hidden flex flex-col">
-        <div className="p-3 md:p-4 border-b border-gray-100 flex items-center justify-between gap-4">
-          <div className="relative max-w-md flex-grow">
-            <Search size={16} className="absolute left-3 top-2.5 md:top-3 text-gray-400 md:w-[18px] md:h-[18px]" />
-            {isSearching && (
-              <Loader2 size={16} className="absolute right-3 top-2.5 md:top-3 animate-spin text-brand spinner-always" />
-            )}
-            <input
-              type="text"
-              value={searchTerm}
-              placeholder="Rechercher..."
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 md:pl-10 pr-4 py-2 md:py-2.5 bg-gray-50 border border-gray-100 rounded-lg md:rounded-xl text-xs md:text-sm focus:outline-none focus:ring-2 focus:ring-brand/20"
-            />
-          </div>
-          <button
-            onClick={handleExportCustomersCsv}
-            disabled={isExportingCsv}
-            title="Exporter les clients (CSV)"
-            className="flex items-center gap-1.5 px-2.5 md:px-3 py-2 bg-gray-50 border border-gray-100 rounded-lg md:rounded-xl text-gray-500 hover:text-brand hover:border-orange-200 transition-colors"
-          >
-            {isExportingCsv ? <Loader2 size={16} className="animate-spin text-brand spinner-always" /> : <Download size={16} />}
-            <span className="hidden lg:inline text-[11px] font-bold">Export CSV</span>
-          </button>
-          <div className="md:hidden flex items-center gap-2">
-            <input 
-                type="checkbox" 
-                className="w-4 h-4 rounded border-gray-300 text-brand focus:ring-brand"
-                checked={filteredCustomers.length > 0 && selectedIds.size === filteredCustomers.length}
-                onChange={toggleSelectAll}
-            />
-            <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest leading-none">Tout</span>
-          </div>
-        </div>
-
-        <div className="overflow-y-auto flex-grow custom-scrollbar">
-          <div className="block md:table w-full">
-            <div className="hidden md:table-header-group bg-gray-50/80 backdrop-blur text-gray-400 uppercase text-[10px] font-semibold tracking-widest sticky top-0 z-10">
-              <div className="table-row">
-                <div className="table-cell px-6 py-4 w-10">
-                    <input 
-                      type="checkbox" 
-                      className="w-4 h-4 rounded border-gray-300 text-brand focus:ring-brand"
-                      checked={filteredCustomers.length > 0 && selectedIds.size === filteredCustomers.length}
-                      onChange={toggleSelectAll}
-                    />
-                </div>
-                <div className="table-cell px-6 py-4">
-                  <button onClick={() => handleSort('name')} className="flex items-center gap-2 hover:text-gray-900 transition-colors">
-                    Client {getSortIcon('name')}
-                  </button>
-                </div>
-                <div className="table-cell px-6 py-4">Coordonnées</div>
-                <div className="table-cell px-6 py-4">
-                  <button onClick={() => handleSort('ordersCount')} className="flex items-center gap-2 hover:text-gray-900 transition-colors">
-                    Nb Commandes {getSortIcon('ordersCount')}
-                  </button>
-                </div>
-                <div className="table-cell px-6 py-4">
-                  <button onClick={() => handleSort('totalSpent')} className="flex items-center gap-2 hover:text-gray-900 transition-colors">
-                    Total Dépensé {getSortIcon('totalSpent')}
-                  </button>
-                </div>
-                <div className="table-cell px-6 py-4 text-right">Actions</div>
-              </div>
-            </div>
-            <div className="block md:table-row-group divide-y divide-gray-100">
-              {filteredCustomers.map(customer => (
-                <div key={customer.id} className={`block md:table-row transition-colors group ${selectedIds.has(customer.id) ? 'bg-orange-50/60' : 'hover:bg-orange-50/30'}`}>
-                  <div className="hidden md:table-cell px-6 py-4 w-10">
-                      <input 
-                        type="checkbox" 
-                        className="w-4 h-4 rounded border-gray-300 text-brand focus:ring-brand"
-                        checked={selectedIds.has(customer.id)}
-                        onChange={() => toggleSelect(customer.id)}
-                      />
-                  </div>
-                  <div className="block md:table-cell px-2 md:px-6 py-1.5 md:py-4">
-                    <div className="flex items-center justify-between gap-2 overflow-hidden">
-                      <div className="flex items-center gap-2 min-w-0 flex-grow">
-                        <div className="md:hidden">
-                            <input 
-                                type="checkbox" 
-                                className="w-4 h-4 rounded border-gray-300 text-brand focus:ring-brand"
-                                checked={selectedIds.has(customer.id)}
-                                onChange={() => toggleSelect(customer.id)}
-                            />
-                        </div>
-                        <div className="w-8 h-8 md:w-12 md:h-12 rounded-lg md:rounded-2xl bg-brand text-white flex items-center justify-center font-bold text-[10px] md:text-sm shadow-sm md:shadow-lg md:shadow-orange-100 flex-shrink-0">
-                          {customer.name.split(' ').map(n => n[0]).join('')}
-                        </div>
-                        <div className="min-w-0 flex flex-col">
-                          <div className="font-semibold text-[10px] md:text-sm text-gray-900 flex items-center gap-1.5 truncate whitespace-nowrap">
-                            <span className="truncate">{customer.name}</span>
-                            <div className="flex gap-1 flex-shrink-0">
-                              {getSegment(customer).isVIP && (
-                                <Star size={10} className="fill-yellow-500 text-yellow-500 md:hidden" />
-                              )}
-                              {getSegment(customer).isVIP && (
-                                <span className="hidden md:flex bg-yellow-50 text-yellow-600 text-[8px] font-bold px-1.5 py-0.5 rounded uppercase items-center gap-1">
-                                  <Star size={10} className="fill-yellow-600" /> VIP
-                                </span>
-                              )}
-                              {getSegment(customer).isInactive && (
-                                <span className="bg-red-50 text-red-600 text-[6px] md:text-[8px] font-bold px-1 md:px-1.5 py-0.5 rounded uppercase flex-shrink-0">
-                                  Inactif
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                          <div className="flex md:hidden items-center gap-1.5 mt-0.5 text-[9px] text-gray-400 font-semibold truncate whitespace-nowrap">
-                            <span className="truncate">{formatPhoneNumber(customer.phone)}</span>
-                            <span className="text-gray-200">|</span>
-                            <span className="text-green-600 font-bold">{formatCurrency(customer.totalSpent || 0)}</span>
-                          </div>
-                          <div className="hidden md:block text-[10px] text-gray-400 font-mono uppercase">ID: {customer.id}</div>
-                        </div>
-                      </div>
- 
-                      {/* Actions for Mobile */}
-                      <div className="flex md:hidden items-center gap-1.5 flex-shrink-0">
-                        <button className="p-2 text-green-600 bg-green-50 rounded-lg active:scale-95" title="Appeler">
-                          <Phone size={12} />
-                        </button>
-                        {permissions.canManageCustomers && !isSeller && (
-                          <button
-                            onClick={() => handleOpenModal(customer)}
-                            className="p-2 text-brand bg-orange-50 rounded-lg active:scale-95"
-                          >
-                            <Edit size={12} />
-                          </button>
-                        )}
-                        <ChevronRight size={12} className="text-gray-300" />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="hidden md:table-cell px-6 py-4">
-                    <div className="flex flex-col gap-1">
-                      <div className="flex items-center gap-2 text-xs text-gray-600">
-                        <Phone size={12} className="text-gray-400" /> {formatPhoneNumber(customer.phone)}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="hidden md:table-cell px-6 py-4">
-                    <div className="flex items-center gap-2">
-                      <History size={14} className="text-gray-300" />
-                      <span className="text-sm font-bold text-gray-700">{customer.ordersCount || 0}</span>
-                    </div>
-                  </div>
-
-                  <div className="hidden md:table-cell px-6 py-4">
-                    <span className="text-sm font-bold text-green-600">{formatCurrency(customer.totalSpent || 0)}</span>
-                  </div>
-
-                  <div className="hidden md:table-cell px-6 py-4 text-right">
-                    <div className="flex items-center justify-end gap-2">
-                      {permissions.canManageCustomers && !isSeller && (
-                        <>
-                          <button
-                            onClick={() => handleOpenModal(customer)}
-                            className="p-2.5 text-brand bg-orange-50 rounded-xl transition-all active:scale-90"
-                          >
-                            <Edit size={16} />
-                          </button>
-                          <button
-                            onClick={() => handleDelete(customer.id, customer.name)}
-                            className="p-2.5 text-red-600 bg-red-50 rounded-xl transition-all active:scale-90"
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        </>
-                      )}
-                      <button className="p-2.5 text-green-600 bg-green-50 rounded-xl transition-all active:scale-90" title="WhatsApp">
-                        <Phone size={16} />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Pagination Load More */}
-          {hasMore && (
-            <div className="p-4 md:p-6 flex justify-center border-t border-gray-100 bg-gray-50/5">
-              <button
-                onClick={handleLoadMore}
-                disabled={isLoadingMore}
-                className="flex items-center gap-2 px-6 py-2.5 bg-white border border-gray-100 rounded-xl shadow-sm text-xs font-bold text-gray-400 hover:text-brand hover:border-orange-100 transition-all active:scale-95 disabled:opacity-50"
-              >
-                {isLoadingMore ? (
-                  <Loader2 size={14} className="animate-spin text-brand spinner-always" />
-                ) : (
-                  <Plus size={14} className="text-brand" />
-                )}
-                {isLoadingMore ? 'Chargement...' : 'Voir plus de clients'}
-              </button>
-            </div>
-          )}
-
-          {!hasMore && localCustomers.length > 5 && (
-            <div className="p-6 text-center text-gray-400 text-[10px] font-bold uppercase tracking-widest opacity-50 border-t border-gray-50 bg-gray-50/5">
-              Fin de liste
-            </div>
-          )}
-          {filteredCustomers.length === 0 && (
-            <div className="flex flex-col items-center justify-center py-20 text-gray-400 gap-4">
-              {isSearching ? (
-                <>
-                  <Loader2 size={48} className="animate-spin text-brand opacity-70 spinner-always" />
-                  <p className="font-normal">Recherche en cours…</p>
-                </>
-              ) : (
-                <>
-                  <Users size={64} className="opacity-10" />
-                  <p className="font-normal">Aucun client trouvé</p>
-                </>
-              )}
-            </div>
-          )}
-        </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 px-4 py-3 sm:px-6"><label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-stone-500"><input type="checkbox" aria-label="Sélectionner les clients affichés" checked={filteredCustomers.length > 0 && filteredCustomers.every(c => selectedIds.has(c.id))} onChange={toggleSelectAll} className="h-4 w-4 rounded border-stone-300 accent-orange-600" />{selectedIds.size ? `${selectedIds.size} sélectionné${selectedIds.size > 1 ? 's' : ''}` : 'Sélectionner les clients affichés'}</label>{selectedIds.size > 0 && permissions.canManageCustomers && !isSeller && <button onClick={handleBulkDelete} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-red-100 bg-red-50 px-3 text-xs font-bold text-red-600 hover:bg-red-100"><Trash2 size={14} /> Supprimer ({selectedIds.size})</button>}</div>
+          {filteredCustomers.length === 0 ? <div className="flex flex-col items-center px-6 py-20 text-center"><div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-stone-100 text-stone-400">{isSearching ? <Loader2 size={24} className="animate-spin" /> : <Users size={24} />}</div><p className="mt-4 text-sm font-bold text-stone-800">{isSearching ? 'Recherche en cours…' : 'Aucun client trouvé'}</p><p className="mt-1 text-sm text-stone-500">{isSearching ? 'Chargement de vos clients.' : 'Essayez une autre recherche ou modifiez vos filtres.'}</p></div> : <div className="divide-y divide-stone-100">{filteredCustomers.map(customer => {
+            const { isVIP, isInactive } = getSegment(customer);
+            return <article key={customer.id} className={`flex items-start gap-3 px-4 py-4 sm:items-center sm:gap-4 sm:px-6 ${selectedIds.has(customer.id) ? 'bg-orange-50/50' : 'hover:bg-stone-50/70'}`}>
+              <label className="mt-1 shrink-0 sm:mt-0"><span className="sr-only">Sélectionner {customer.name}</span><input type="checkbox" checked={selectedIds.has(customer.id)} onChange={() => toggleSelect(customer.id)} className="h-4 w-4 rounded border-stone-300 accent-orange-600" /></label>
+              <div className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-sm font-extrabold text-orange-700 sm:flex">{customer.name.trim().split(/\s+/).slice(0, 2).map(n => n[0]).join('').toUpperCase()}</div>
+              <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="break-words text-sm font-bold text-stone-900">{customer.name}</h3>{isVIP && <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-700"><Star size={11} fill="currentColor" /> VIP</span>}{isInactive && <span className="rounded-md bg-stone-100 px-2 py-1 text-[11px] font-semibold text-stone-600">Inactif</span>}</div><p className="mt-1.5 flex items-center gap-1.5 text-xs text-stone-500"><Phone size={13} className="shrink-0 text-stone-400" /> {customer.phone ? formatPhoneNumber(customer.phone) : 'Téléphone non renseigné'}</p><div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-stone-500 sm:hidden"><span>{customer.ordersCount || 0} commande{(customer.ordersCount || 0) > 1 ? 's' : ''}</span><span className="font-bold text-stone-800">{formatCurrency(customer.totalSpent || 0)} dépensés</span></div></div>
+              <div className="hidden w-24 shrink-0 text-left sm:block"><p className="text-[11px] text-stone-400">Commandes</p><p className="mt-1 text-sm font-bold text-stone-800">{customer.ordersCount || 0}</p></div><div className="hidden w-32 shrink-0 text-right sm:block"><p className="text-[11px] text-stone-400">Total dépensé</p><p className="mt-1 whitespace-nowrap text-sm font-bold text-stone-900">{formatCurrency(customer.totalSpent || 0)}</p></div>
+              {permissions.canManageCustomers && !isSeller && <div className="flex shrink-0 items-center gap-0.5 sm:ml-2"><button onClick={() => handleOpenModal(customer)} aria-label={`Modifier ${customer.name}`} className="rounded-lg p-2.5 text-stone-500 hover:bg-orange-50 hover:text-orange-600"><Edit size={16} /></button><button onClick={() => handleDelete(customer.id, customer.name)} aria-label={`Supprimer ${customer.name}`} className="rounded-lg p-2.5 text-stone-400 hover:bg-red-50 hover:text-red-600"><Trash2 size={16} /></button></div>}
+            </article>;
+          })}</div>}
+          {hasMore && <div className="flex justify-center border-t border-stone-100 p-5"><button onClick={handleLoadMore} disabled={isLoadingMore} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-200 px-5 text-sm font-bold text-stone-700 hover:border-orange-300 hover:text-orange-600 disabled:opacity-50">{isLoadingMore ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}{isLoadingMore ? 'Chargement...' : 'Voir plus de clients'}</button></div>}
+        </section>
       </div>
 
       {/* Modal Client */}
       {isModalOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col">
+          <div role="dialog" aria-modal="true" aria-labelledby="customer-form-title" className="flex max-h-[90dvh] w-full max-w-md flex-col overflow-y-auto rounded-3xl bg-white shadow-2xl">
             <div className="px-3 md:px-6 py-3 md:py-6 border-b border-gray-100 flex items-center justify-between bg-white">
-              <h2 className="text-base md:text-xl font-bold text-gray-900 tracking-tight whitespace-nowrap">{editingCustomer ? 'Modifier Client' : 'Nouveau Client'}</h2>
-              <button onClick={() => setIsModalOpen(false)} className="text-gray-400 hover:text-gray-600 transition-colors p-1.5 md:p-2 hover:bg-gray-50 rounded-full">
+              <h2 id="customer-form-title" className="text-base md:text-xl font-bold text-gray-900 tracking-tight whitespace-nowrap">{editingCustomer ? 'Modifier Client' : 'Nouveau Client'}</h2>
+              <button type="button" aria-label="Fermer" onClick={() => setIsModalOpen(false)} className="text-gray-400 hover:text-gray-600 transition-colors p-1.5 md:p-2 hover:bg-gray-50 rounded-full">
                 <X size={18} className="md:size-6" />
               </button>
             </div>
