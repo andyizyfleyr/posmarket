@@ -49,6 +49,7 @@ import { decodeDescription, encodeDescription, validateDescriptionBlocks, type P
 import { parseDescription } from '@/utils/product-description';
 import { optimizeImage, fileToBase64 } from '@/utils/image-optimization';
 import dynamic from 'next/dynamic';
+import { useRouter } from 'next/navigation';
 
 /*
  * Les quatre modales d'inventaire ne s'ouvrent QUE sur action de l'utilisateur
@@ -86,6 +87,7 @@ interface InventoryViewProps {
   lowStockThreshold?: number;
   /** Nombre total de références (le rendu serveur ne charge que la première page). */
   totalProducts?: number;
+  formPage?: { product?: Product; type?: 'pos' | 'store' };
 }
 
 const InventoryView: React.FC<InventoryViewProps> = ({
@@ -97,7 +99,9 @@ const InventoryView: React.FC<InventoryViewProps> = ({
   businessType = 'shopping',
   storeName = 'Boutique',
   totalProducts,
+  formPage,
 }) => {
+  const router = useRouter();
   // Seuil effectif : produit → boutique → 10 unités.
   const lowStockOf = (product: Product) =>
     typeof product.lowStockThreshold === 'number' && product.lowStockThreshold >= 0
@@ -113,9 +117,9 @@ const InventoryView: React.FC<InventoryViewProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [viewType, setViewType] = useState<'grid' | 'table'>('table');
   const [productType, setProductType] = useState<'all' | 'pos' | 'marketplace'>('all');
-  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [editingProduct] = useState<Product | null>(formPage?.product || null);
   const [selectedVertical, setSelectedVertical] = useState<'all' | 'shopping' | 'food'>('all');
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(!!formPage);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showLimitModal, setShowLimitModal] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
@@ -173,25 +177,32 @@ const InventoryView: React.FC<InventoryViewProps> = ({
     }
   }, [initialProducts, totalProducts]);
 
-  const [descriptionBlocks, setDescriptionBlocks] = useState<ProductDescriptionBlock[] | null>(null);
+  const [descriptionBlocks, setDescriptionBlocks] = useState<ProductDescriptionBlock[] | null>(() => formPage?.product ? decodeDescription(formPage.product.description || '').blocks : null);
   const [showDescriptionPreview, setShowDescriptionPreview] = useState(false);
-  const [formData, setFormData] = useState<Partial<Product> & { isOnline: boolean, images: string[] }>({
-    name: '',
-    price: undefined,
-    stock: undefined,
-    category: 'Général',
-    mainCategory: 'Divers',
-    image: '',
-    images: [],
-    unit: 'pièce',
-    isOnline: true,
-    wholesalePrice: undefined,
-    wholesaleMinQty: undefined,
-    deliveryTime: '',
-    preparationTime: '',
-    businessType: businessType || 'shopping',
-    options: [],
-    variants: []
+  const [formData, setFormData] = useState<Partial<Product> & { isOnline: boolean, images: string[] }>(() => {
+    const product = formPage?.product;
+    if (product) {
+      const options = normalizeOptions(product.options);
+      return {
+        name: product.name || '', price: product.price ?? undefined, stock: product.stock ?? undefined,
+        lowStockThreshold: product.lowStockThreshold ?? undefined, barcode: product.barcode || '',
+        category: product.category || 'Général', mainCategory: product.mainCategory || CATEGORY_MAPPING[product.category || ''] || 'Divers',
+        image: product.image || '', images: Array.isArray(product.images) && product.images.length ? product.images : (product.image ? [product.image] : []),
+        unit: product.unit || 'pièce', description: product.description || '', isOnline: product.isOnline ?? true,
+        wholesalePrice: product.wholesalePrice, wholesaleMinQty: product.wholesaleMinQty,
+        wholesaleTiers: product.wholesaleTiers?.length ? product.wholesaleTiers : (product.wholesalePrice && product.wholesaleMinQty ? [{ minQty: Number(product.wholesaleMinQty), price: Number(product.wholesalePrice) }] : []),
+        deliveryTime: product.deliveryTime || '', preparationTime: product.preparationTime || '', businessType,
+        options, variants: normalizeVariants(product.variants, options),
+      };
+    }
+    return {
+      name: '', price: undefined, stock: undefined, lowStockThreshold: undefined, barcode: '',
+      category: businessType === 'food' ? 'Plats Cuisinés' : 'Général',
+      mainCategory: businessType === 'food' ? 'Restauration & Livraison Rapide' : 'Divers',
+      image: '', images: [], unit: 'pièce', description: '', isOnline: formPage?.type !== 'pos',
+      wholesalePrice: undefined, wholesaleMinQty: undefined, wholesaleTiers: [], deliveryTime: '', preparationTime: '',
+      businessType, options: [], variants: [],
+    };
   });
 
   const filteredMainCategories = useMemo(() => {
@@ -316,6 +327,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
   // au montage. Les fetchs suivants (recherche, filtres) restent inchangés.
   const skipInitialFetchRef = useRef(true);
   useEffect(() => {
+    if (formPage) return;
     if (skipInitialFetchRef.current) {
       skipInitialFetchRef.current = false;
       if (!searchTerm && productType === 'all' && selectedVertical === 'all') {
@@ -348,7 +360,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
     }, 500);
 
     return () => clearTimeout(delayDebounceFn);
-  }, [searchTerm, currentStoreId, productType, selectedVertical, notifyError]);
+  }, [searchTerm, currentStoreId, productType, selectedVertical, notifyError, formPage]);
 
   const handleLoadMore = async () => {
     if (isLoadingMore || !hasMore) return;
@@ -374,101 +386,19 @@ const InventoryView: React.FC<InventoryViewProps> = ({
   };
 
   const handleOpenModal = (product?: Product, type?: 'pos' | 'store') => {
-    // Check product limits for non-edit mode
     if (!product && subscription) {
       const plan = getSubscriptionPlan(subscription.tier);
-      const maxProducts = plan?.features.maxProducts || 6;
-      if (localProducts.length >= maxProducts) {
+      if (totalProductsCount >= (plan?.features.maxProducts || 6)) {
         setShowLimitModal(true);
         return;
       }
     }
-
-    setShowDescriptionPreview(false);
-    setDescriptionBlocks(product ? decodeDescription(product.description || '').blocks : null);
-    if (product) {
-      setEditingProduct(product);
-      setCurrentStep(1);
-      setVariantNotice(null);
-      setSubmitError(null);
-      // Nettoyage à l'ouverture : SKU et photo par variante sont conservés,
-      // les orphelines sont écartées pour ne jamais casser la matrice.
-      const safeOptions = normalizeOptions(product.options);
-      const safeVariants = normalizeVariants(product.variants, safeOptions);
-      const initialFormData: Partial<Product> & { isOnline: boolean, images: string[] } = {
-        name: product.name || '',
-        price: product.price ?? undefined,
-        stock: product.stock ?? undefined,
-        lowStockThreshold: product.lowStockThreshold ?? undefined,
-        barcode: product.barcode || '',
-        category: product.category || 'Général',
-        mainCategory: product.mainCategory || CATEGORY_MAPPING[product.category || ''] || 'Divers',
-        image: product.image || '',
-        images: (Array.isArray(product.images) && product.images.length > 0)
-          ? product.images
-          : (product.image ? [product.image] : []),
-        unit: product.unit || 'pièce',
-        description: product.description || '',
-        isOnline: product.isOnline ?? true,
-        wholesalePrice: product.wholesalePrice,
-        wholesaleMinQty: product.wholesaleMinQty,
-        wholesaleTiers: product.wholesaleTiers && product.wholesaleTiers.length > 0
-          ? product.wholesaleTiers
-          : (product.wholesalePrice && product.wholesaleMinQty ? [{ minQty: Number(product.wholesaleMinQty), price: Number(product.wholesalePrice) }] : []),
-        deliveryTime: product.deliveryTime || '',
-        preparationTime: product.preparationTime || '',
-        // La verticale vient de la boutique, jamais du produit : c'est elle qui
-        // decide des libelles (section « Vente en gros », categories). Le
-        // serveur impose de toute facon le type de la boutique a l'ecriture.
-        businessType,
-        options: safeOptions,
-        variants: safeVariants
-      };
-      setFormData(initialFormData);
-    } else {
-      setEditingProduct(null);
-      setVariantNotice(null);
-      setSubmitError(null);
-      const isOnline = type === 'store';
-      setFormData({
-        name: '',
-        price: undefined,
-        stock: undefined,
-        lowStockThreshold: undefined,
-        barcode: '',
-        category: businessType === 'food' ? 'Plats Cuisinés' : 'Général',
-        mainCategory: businessType === 'food' ? 'Restauration & Livraison Rapide' : 'Divers',
-        image: '',
-        images: [],
-        unit: 'pièce',
-        description: '',
-        isOnline: isOnline,
-        wholesalePrice: undefined,
-        wholesaleMinQty: undefined,
-        wholesaleTiers: [],
-        deliveryTime: '',
-        preparationTime: '',
-        businessType: businessType,
-        options: [],
-        variants: []
-      });
-
-      setCurrentStep(1);
-    }
-    setIsModalOpen(true);
+    router.push(product ? `/inventory/${encodeURIComponent(product.id)}/edit` : `/inventory/new?type=${type === 'pos' ? 'pos' : 'store'}`);
   };
 
   const [deleteConfirmation, setDeleteConfirmation] = useState<{
-    isOpen: boolean;
-    title: string;
-    message: string;
-    onConfirm: () => Promise<void>;
-  }>({
-    isOpen: false,
-    title: '',
-    message: '',
-    onConfirm: async () => {},
-  });
+    isOpen: boolean; title: string; message: string; onConfirm: () => Promise<void>;
+  }>({ isOpen: false, title: '', message: '', onConfirm: async () => {} });
 
   const handleDelete = (id: string, name?: string) => {
     setDeleteConfirmation({
@@ -571,6 +501,11 @@ const InventoryView: React.FC<InventoryViewProps> = ({
       }
       const payload = editingProduct ? { ...editingProduct, ...formData, description } : { ...formData, description };
       const result = await saveProductAction(payload, currentStoreId || '');
+      if (result.success && formPage) {
+        router.push('/inventory');
+        router.refresh();
+        return;
+      }
       if (result.success && result.product) {
         const saved = { ...result.product, price: Number(result.product.price) || 0, originalPrice: result.product.originalPrice ? Number(result.product.originalPrice) : undefined } as unknown as Product;
         setLocalProducts(prev => {
@@ -619,6 +554,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
         </div>
       )}
 
+      {!formPage && <>
       {/* Floating Bulk Action Bar */}
       {selectedIds.size > 0 && permissions.canManageInventory && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[100] w-auto max-w-[95vw] animate-in fade-in slide-in-from-bottom-6 duration-300">
@@ -1121,10 +1057,11 @@ const InventoryView: React.FC<InventoryViewProps> = ({
         </div>
       </div>
 
-      {/* Modal Produit (Step Form) */}
+      </>}
+      {/* Product form page */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 md:p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-[28px] md:rounded-[32px] shadow-2xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[92vh] border border-gray-100">
+        <div className="flex min-h-0 flex-1 justify-center">
+          <div className="bg-white rounded-2xl shadow-sm w-full max-w-3xl overflow-hidden flex flex-col border border-gray-100">
             {/* Header with Step Indicator */}
             <div className="px-4 md:px-8 pt-4 md:pt-6 pb-4 md:pb-5 border-b border-gray-100 bg-white sticky top-0 z-20">
               <div className="flex items-center justify-between mb-4 md:mb-6">
@@ -1142,9 +1079,10 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                   </h2>
                 </div>
                 <button
-                  onClick={() => setIsModalOpen(false)}
+                  onClick={() => router.push('/inventory')}
                   className="text-gray-400 hover:text-gray-700 transition-colors p-2 hover:bg-gray-100 rounded-full"
-                  aria-label="Fermer"
+                  aria-label="Retour à l’inventaire"
+                  title="Retour à l’inventaire"
                 >
                   <X size={20} />
                 </button>
