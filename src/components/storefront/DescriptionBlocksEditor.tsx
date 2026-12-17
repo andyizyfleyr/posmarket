@@ -46,7 +46,6 @@ export function DescriptionBlocksEditor({ value, onChange }: Props) {
             replace(i, { ...block, src });
           }} />
         </label>
-        <label className="block text-xs font-semibold">Ou adresse HTTPS de l’image ou du GIF<input className={inputClass} type="url" value={block.src} onChange={e => replace(i, { ...block, src: e.target.value })} /></label>
         <label className="block text-xs font-semibold">Description de l’image<input className={inputClass} value={block.alt} maxLength={250} onChange={e => replace(i, { ...block, alt: e.target.value })} /></label>
       </>}
     </div>)}
