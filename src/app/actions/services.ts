@@ -66,6 +66,7 @@ export async function transitionServiceRequestAction(requestId: string, expected
   const userId = await getAuthUserId();
   const previous = status.safeParse(expected), target = status.safeParse(next);
   if (!userId || !uuid.safeParse(requestId).success || !previous.success || !target.success) return { success: false, error: 'Demande invalide ou session expirée.' };
+  if (target.data === 'disputed') return { success: false, error: 'Un motif est requis pour signaler un problème.' };
   try {
     const result = await db.execute(sql`SELECT store_id, customer_id FROM service_requests WHERE id=${requestId} LIMIT 1`);
     const row = result.rows[0] as { store_id: string; customer_id: string } | undefined;
@@ -163,4 +164,27 @@ export async function updateServiceOfferingAction(storeId: string, serviceId: st
       WHERE id=${serviceId} AND store_id=${storeId} RETURNING id`);
     return result.rows.length ? { success: true } : { success: false, error: 'Prestation introuvable.' };
   } catch { return { success: false, error: 'Impossible de modifier cette prestation.' }; }
+}
+
+/** Signalement motivé et horodaté, réservé aux participants de la demande. */
+export async function reportServiceDisputeAction(requestId: string, expected: string, reason: unknown) {
+  const userId = await getAuthUserId();
+  const parsed = z.string().trim().min(10).max(2000).safeParse(reason);
+  if (!userId || !uuid.safeParse(requestId).success || !parsed.success || !['confirmed', 'completed'].includes(expected)) return { success: false, error: 'Informations invalides ou session expirée.' };
+  if (!(await rateLimitShared(`service-dispute:${userId}`, 10, 60 * 60_000)).ok) return { success: false, error: 'Trop de signalements. Réessayez plus tard.' };
+  try {
+    const result = await db.execute(sql`SELECT store_id,customer_id FROM service_requests WHERE id=${requestId} LIMIT 1`);
+    const row = result.rows[0] as { store_id: string; customer_id: string } | undefined;
+    if (!row || (row.customer_id !== userId && !(await sellerPermission(row.store_id, 'canManageOrders')))) return { success: false, error: 'Demande introuvable ou accès refusé.' };
+    const updated = await db.execute(sql`
+      WITH changed AS (
+        UPDATE service_requests SET status='disputed', updated_at=now()
+        WHERE id=${requestId} AND store_id=${row.store_id} AND customer_id=${row.customer_id} AND status=${expected}
+        RETURNING id
+      ), logged AS (
+        INSERT INTO service_request_events (request_id,actor_id,from_status,to_status,reason)
+        SELECT id,${userId},${expected},'disputed',${parsed.data} FROM changed RETURNING request_id
+      ) SELECT request_id FROM logged`);
+    return updated.rows.length ? { success: true } : { success: false, error: 'La demande a changé. Actualisez la page.' };
+  } catch { return { success: false, error: 'Impossible d’envoyer le signalement.' }; }
 }

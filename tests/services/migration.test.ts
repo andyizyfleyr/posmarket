@@ -10,6 +10,9 @@ test('migration services : cohérence des prix, isolation boutique et historique
     const migration = await readFile('drizzle/0041_service_requests.sql', 'utf8');
     await db.exec(migration);
     await db.exec(migration);
+    const disputeMigration = await readFile('drizzle/0042_service_dispute_reason.sql', 'utf8');
+    await db.exec(disputeMigration);
+    await db.exec(disputeMigration);
     await db.exec(`INSERT INTO stores VALUES ('11111111-1111-4111-8111-111111111111'), ('22222222-2222-4222-8222-222222222222'); INSERT INTO profiles VALUES ('33333333-3333-4333-8333-333333333333');`);
     const base = `INSERT INTO service_offerings (id,store_id,name,description,included,duration_minutes,booking_mode,venue,price_type,price_xof,cancellation_policy) VALUES ('44444444-4444-4444-8444-444444444444','11111111-1111-4111-8111-111111111111','Coupe','Coupe','Service',30,'request','provider','fixed',5000,'24 h')`;
     await db.exec(base);
@@ -17,6 +20,8 @@ test('migration services : cohérence des prix, isolation boutique et historique
     const insert = `INSERT INTO service_requests (store_id,service_id,customer_id,snapshot) VALUES ('11111111-1111-4111-8111-111111111111','44444444-4444-4444-8444-444444444444','33333333-3333-4333-8333-333333333333','{}')`;
     await assert.rejects(db.exec(insert.replace('11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222')));
     await db.exec(insert);
+    await assert.rejects(db.exec(`INSERT INTO service_request_events (request_id,actor_id,to_status,reason) SELECT id,'33333333-3333-4333-8333-333333333333','disputed','court' FROM service_requests`));
+    await db.exec(`INSERT INTO service_request_events (request_id,actor_id,to_status,reason) SELECT id,'33333333-3333-4333-8333-333333333333','disputed','Prestation non réalisée' FROM service_requests`);
     await assert.rejects(db.exec(`DELETE FROM service_offerings WHERE id='44444444-4444-4444-8444-444444444444'`));
     await assert.rejects(db.exec(`UPDATE service_requests SET status='paid'`));
   } finally { await db.close(); }
