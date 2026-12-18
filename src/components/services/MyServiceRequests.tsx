@@ -1,29 +1,336 @@
 'use client';
+
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { CalendarClock, ChevronDown, Flag, ShieldCheck, Store, Wallet, X } from 'lucide-react';
 import { transitionServiceRequestAction, reportServiceDisputeAction } from '@/app/actions/services';
 import type { ServiceRequestStatus } from '@/lib/services/domain';
 import RequestHistory from './RequestHistory';
 import { startServicePaymentAction, refreshServicePaymentAction } from '@/app/actions/service-payments';
 
-export type ClientRequest = { payment_status: 'creating' | 'pending' | 'paid' | 'failed' | 'cancelled' | null; id: string; store_name: string; requested_at: string | null; note: string; status: ServiceRequestStatus; snapshot: { name?: string; priceType?: string; priceXof?: number | null; cancellationPolicy?: string; included?: string; excluded?: string }; created_at: string };
-const labels: Record<ServiceRequestStatus, string> = { pending: 'À confirmer', confirmed: 'Confirmée', declined: 'Refusée', cancelled_by_client: 'Annulée par vous', cancelled_by_provider: 'Annulée par le prestataire', completed: 'Terminée', disputed: 'Problème signalé' };
-export default function MyServiceRequests({ requests, paymentsEnabled }: { requests: ClientRequest[]; paymentsEnabled: boolean }) {
+export type ClientRequest = {
+  payment_status: 'creating' | 'pending' | 'paid' | 'failed' | 'cancelled' | null;
+  id: string;
+  store_name: string;
+  requested_at: string | null;
+  note: string;
+  status: ServiceRequestStatus;
+  snapshot: {
+    name?: string;
+    priceType?: string;
+    priceXof?: number | null;
+    cancellationPolicy?: string;
+    included?: string;
+    excluded?: string;
+  };
+  created_at: string;
+};
+
+const labels: Record<ServiceRequestStatus, string> = {
+  pending: 'À confirmer',
+  confirmed: 'Confirmée',
+  declined: 'Refusée',
+  cancelled_by_client: 'Annulée par vous',
+  cancelled_by_provider: 'Annulée par le prestataire',
+  completed: 'Terminée',
+  disputed: 'Problème signalé',
+};
+
+const tones: Record<ServiceRequestStatus, string> = {
+  pending: 'border-amber-200 bg-amber-50 text-amber-700',
+  confirmed: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+  declined: 'border-red-200 bg-red-50 text-red-700',
+  cancelled_by_client: 'border-stone-200 bg-stone-50 text-stone-500',
+  cancelled_by_provider: 'border-stone-200 bg-stone-50 text-stone-500',
+  completed: 'border-sky-200 bg-sky-50 text-sky-700',
+  disputed: 'border-red-200 bg-red-50 text-red-700',
+};
+
+const paymentLabels: Record<NonNullable<ClientRequest['payment_status']>, string> = {
+  creating: 'Initialisation à vérifier avec le support',
+  pending: 'En attente de vérification',
+  paid: 'Vérifié',
+  failed: 'Refusé par FedaPay, nouvel essai possible',
+  cancelled: 'Annulé avec la demande',
+};
+
+const dateLabel = (value: string | null) =>
+  value ? new Date(value).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }) : 'Date à convenir';
+
+const priceLabel = (request: ClientRequest) => {
+  if (request.snapshot.priceType === 'quote') return 'Sur devis';
+  const amount = `${(request.snapshot.priceXof ?? 0).toLocaleString('fr-FR')} FCFA`;
+  return request.snapshot.priceType === 'from' ? `dès ${amount}` : amount;
+};
+
+export default function MyServiceRequests({
+  requests,
+  paymentsEnabled,
+}: {
+  requests: ClientRequest[];
+  paymentsEnabled: boolean;
+}) {
   const router = useRouter();
   const [message, setMessage] = useState('');
   const [report, setReport] = useState<ClientRequest | null>(null);
   const [reason, setReason] = useState('');
   const [pending, startTransition] = useTransition();
-  function perform(action: () => Promise<{success: boolean; error?: string}>) {
-    setMessage(''); startTransition(async () => { const result = await action(); setMessage(result.success ? 'Votre demande a été mise à jour.' : result.error || 'Une erreur est survenue.'); if (result.success) { setReport(null); setReason(''); router.refresh(); } });
+
+  function perform(action: () => Promise<{ success: boolean; error?: string }>) {
+    setMessage('');
+    startTransition(async () => {
+      const result = await action();
+      setMessage(result.success ? 'Votre demande a été mise à jour.' : result.error || 'Une erreur est survenue.');
+      if (result.success) {
+        setReport(null);
+        setReason('');
+        router.refresh();
+      }
+    });
   }
+
   function pay(id: string) {
-    setMessage(''); startTransition(async () => { const result = await startServicePaymentAction(id); if (result.success && result.url) window.location.assign(result.url); else { setMessage(result.error || 'Paiement indisponible.'); router.refresh(); } });
+    setMessage('');
+    startTransition(async () => {
+      const result = await startServicePaymentAction(id);
+      if (result.success && result.url) window.location.assign(result.url);
+      else {
+        setMessage(result.error || 'Paiement indisponible.');
+        router.refresh();
+      }
+    });
   }
+
   function refreshPayment(id: string) {
-    setMessage(''); startTransition(async () => { const result = await refreshServicePaymentAction(id); setMessage(result.success ? result.status === 'paid' ? 'Paiement vérifié auprès de FedaPay.' : 'Paiement en attente de confirmation.' : result.error || 'Vérification impossible.'); router.refresh(); });
+    setMessage('');
+    startTransition(async () => {
+      const result = await refreshServicePaymentAction(id);
+      setMessage(
+        result.success
+          ? result.status === 'paid'
+            ? 'Paiement vérifié auprès de FedaPay.'
+            : 'Paiement en attente de confirmation.'
+          : result.error || 'Vérification impossible.',
+      );
+      router.refresh();
+    });
   }
-  return <div className="mt-4 space-y-3">{message && <p role="status" className="rounded-lg bg-stone-100 p-3 text-sm">{message}</p>}{requests.length === 0 ? <p className="text-sm text-stone-600">Aucune demande pour le moment.</p> : requests.map(r => <article key={r.id} className="space-y-2 rounded-xl border border-stone-200 bg-white p-4"><div className="flex flex-wrap justify-between gap-2"><div><h2 className="break-words font-bold">{r.snapshot.name || 'Prestation'}</h2><p className="break-words text-sm text-stone-600">{r.store_name}</p></div><span className="text-xs font-semibold text-stone-700">{labels[r.status]}</span></div><p className="text-xs text-stone-600">{r.requested_at ? `Date souhaitée : ${new Date(r.requested_at).toLocaleString('fr-FR')}` : 'Date à convenir'}</p><p className="text-xs text-stone-600">{r.snapshot.priceType === 'quote' ? 'Sur devis' : `${r.snapshot.priceType === 'from' ? 'À partir de ' : ''}${(r.snapshot.priceXof ?? 0).toLocaleString('fr-FR')} FCFA`}</p><details className="text-xs text-stone-600"><summary className="cursor-pointer font-semibold">Conditions enregistrées</summary><p className="mt-2 whitespace-pre-wrap break-words">Inclus : {r.snapshot.included}</p>{r.snapshot.excluded && <p className="mt-1 whitespace-pre-wrap break-words">Non inclus : {r.snapshot.excluded}</p>}<p className="mt-1 whitespace-pre-wrap break-words">Annulation : {r.snapshot.cancellationPolicy}</p></details><RequestHistory requestId={r.id} />{(r.payment_status || (paymentsEnabled && r.status === 'confirmed' && r.snapshot.priceType === 'fixed' && (r.snapshot.priceXof || 0) > 0)) && <div className="space-y-2 rounded-lg bg-stone-50 p-3"><p className="text-xs font-semibold">Paiement FedaPay : {r.payment_status === 'paid' ? 'vérifié' : r.payment_status === 'pending' ? 'en attente de vérification' : r.payment_status === 'creating' ? 'initialisation à vérifier avec le support' : r.payment_status === 'failed' ? 'refusé par FedaPay, nouvel essai possible' : r.payment_status === 'cancelled' ? 'annulé avec la demande' : 'non effectué'}</p><p className="text-xs text-stone-600">Paiement directement à la boutique, sans séquestre ni remboursement automatique.</p><div className="flex flex-wrap gap-2">{paymentsEnabled && r.status === 'confirmed' && r.payment_status !== 'paid' && r.payment_status !== 'creating' && <button type="button" disabled={pending} onClick={() => pay(r.id)} className="rounded-lg bg-orange-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Payer avec FedaPay</button>}{(r.payment_status === 'pending' || r.payment_status === 'cancelled') && <button type="button" disabled={pending} onClick={() => refreshPayment(r.id)} className="rounded-lg border border-stone-300 px-3 py-2 text-xs font-semibold disabled:opacity-50">Vérifier le paiement</button>}</div></div>}<div className="flex flex-wrap gap-2">{(r.status === 'pending' || r.status === 'confirmed') && <button type="button" disabled={pending} onClick={() => { if (window.confirm('Annuler cette demande ? Consultez les conditions d’annulation. Un paiement éventuel ne sera pas remboursé automatiquement.')) perform(() => transitionServiceRequestAction(r.id,r.status,'cancelled_by_client')); }} className="rounded-lg border border-stone-300 px-3 py-2 text-xs font-semibold disabled:opacity-50">Annuler la demande</button>}{(r.status === 'confirmed' || r.status === 'completed') && <button type="button" onClick={() => {setReport(r); setReason('');}} className="rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700">Signaler un problème</button>}</div></article>)}
-    {report && <form onSubmit={e => { e.preventDefault(); perform(() => reportServiceDisputeAction(report.id,report.status,reason)); }} className="rounded-xl border border-red-200 bg-white p-4"><h2 className="font-bold">Signaler un problème</h2><p className="mt-1 text-xs text-stone-600">Expliquez ce qui s’est passé. Ce signalement ne déclenche pas automatiquement de remboursement.</p><label className="mt-3 block text-xs font-semibold">Motif<textarea required minLength={10} maxLength={2000} value={reason} onChange={e=>setReason(e.target.value)} className="mt-1 w-full rounded-lg border border-stone-300 p-2 text-sm" /></label><div className="mt-2 flex gap-2"><button disabled={pending} className="rounded-lg bg-red-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Envoyer</button><button type="button" onClick={()=>setReport(null)} className="rounded-lg border border-stone-300 px-3 py-2 text-xs">Fermer</button></div></form>}
-  </div>;
+
+  if (requests.length === 0) {
+    return (
+      <div className="mt-4 rounded-xl border border-dashed border-stone-300 bg-white p-8 text-center">
+        <CalendarClock className="mx-auto text-stone-300" size={28} strokeWidth={1.5} />
+        <p className="mt-2 text-sm font-semibold text-stone-700">Aucune demande pour le moment</p>
+        <p className="mt-1 text-xs text-stone-500">Vos demandes de prestation et leurs rendez-vous apparaîtront ici.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-4 space-y-3">
+      {message && (
+        <p role="status" className="rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-xs font-semibold text-stone-700">
+          {message}
+        </p>
+      )}
+
+      {requests.map((request) => {
+        const showPayment =
+          request.payment_status ||
+          (paymentsEnabled &&
+            request.status === 'confirmed' &&
+            request.snapshot.priceType === 'fixed' &&
+            (request.snapshot.priceXof || 0) > 0);
+        return (
+          <article key={request.id} className="overflow-hidden rounded-xl border border-stone-200 bg-white">
+            <div className="p-3 sm:p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <h2 className="break-words text-sm font-bold leading-snug text-stone-900 sm:text-base">
+                    {request.snapshot.name || 'Prestation'}
+                  </h2>
+                  <p className="mt-0.5 flex items-center gap-1 break-words text-xs font-semibold text-stone-500">
+                    <Store size={12} /> {request.store_name}
+                  </p>
+                </div>
+                <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold ${tones[request.status]}`}>
+                  {labels[request.status]}
+                </span>
+              </div>
+
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] font-semibold text-stone-500">
+                <span className="inline-flex items-center gap-1">
+                  <CalendarClock size={12} /> {dateLabel(request.requested_at)}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Wallet size={12} /> {priceLabel(request)}
+                </span>
+                {request.payment_status === 'paid' && (
+                  <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700">Payé</span>
+                )}
+              </div>
+
+              {request.note && (
+                <p className="mt-2 whitespace-pre-wrap break-words rounded-lg bg-stone-50 p-2 text-xs text-stone-600">
+                  {request.note}
+                </p>
+              )}
+
+              <details className="group mt-2 rounded-lg border border-stone-200">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-2.5 py-2 text-[11px] font-bold text-stone-600">
+                  Conditions enregistrées à la demande
+                  <ChevronDown size={13} className="transition-transform group-open:rotate-180" />
+                </summary>
+                <div className="space-y-1.5 border-t border-stone-100 px-2.5 py-2 text-xs text-stone-600">
+                  <p className="whitespace-pre-wrap break-words">
+                    <span className="font-semibold text-stone-800">Inclus :</span> {request.snapshot.included}
+                  </p>
+                  {request.snapshot.excluded && (
+                    <p className="whitespace-pre-wrap break-words">
+                      <span className="font-semibold text-stone-800">Non inclus :</span> {request.snapshot.excluded}
+                    </p>
+                  )}
+                  <p className="whitespace-pre-wrap break-words">
+                    <span className="font-semibold text-stone-800">Annulation :</span>{' '}
+                    {request.snapshot.cancellationPolicy}
+                  </p>
+                </div>
+              </details>
+
+              {showPayment && (
+                <div className="mt-2 rounded-lg border border-stone-200 bg-stone-50 p-2.5">
+                  <p className="flex items-center gap-1.5 text-[11px] font-bold text-stone-700">
+                    <ShieldCheck size={13} className="text-orange-500" /> Paiement FedaPay :{' '}
+                    {request.payment_status ? paymentLabels[request.payment_status] : 'non effectué'}
+                  </p>
+                  <p className="mt-1 text-[11px] text-stone-500">
+                    Paiement directement à la boutique, sans séquestre ni remboursement automatique.
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {paymentsEnabled &&
+                      request.status === 'confirmed' &&
+                      request.payment_status !== 'paid' &&
+                      request.payment_status !== 'creating' && (
+                        <button
+                          type="button"
+                          disabled={pending}
+                          onClick={() => pay(request.id)}
+                          className="rounded-lg bg-orange-600 px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
+                        >
+                          Payer avec FedaPay
+                        </button>
+                      )}
+                    {(request.payment_status === 'pending' || request.payment_status === 'cancelled') && (
+                      <button
+                        type="button"
+                        disabled={pending}
+                        onClick={() => refreshPayment(request.id)}
+                        className="rounded-lg border border-stone-300 px-3 py-1.5 text-[11px] font-bold text-stone-700 disabled:opacity-50"
+                      >
+                        Vérifier le paiement
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <RequestHistory requestId={request.id} />
+            </div>
+
+            <div className="flex flex-wrap gap-2 border-t border-stone-100 px-3 py-2.5 sm:px-4">
+              {(request.status === 'pending' || request.status === 'confirmed') && (
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        'Annuler cette demande ? Consultez les conditions d’annulation. Un paiement éventuel ne sera pas remboursé automatiquement.',
+                      )
+                    )
+                      perform(() => transitionServiceRequestAction(request.id, request.status, 'cancelled_by_client'));
+                  }}
+                  className="rounded-lg border border-stone-300 px-3 py-1.5 text-[11px] font-bold text-stone-700 disabled:opacity-50"
+                >
+                  Annuler la demande
+                </button>
+              )}
+              {(request.status === 'confirmed' || request.status === 'completed') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReport(request);
+                    setReason('');
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-1.5 text-[11px] font-bold text-red-700"
+                >
+                  <Flag size={12} /> Signaler un problème
+                </button>
+              )}
+            </div>
+          </article>
+        );
+      })}
+
+      {report && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-stone-900/50 sm:items-center sm:p-4"
+          onClick={() => !pending && setReport(null)}
+        >
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              perform(() => reportServiceDisputeAction(report.id, report.status, reason));
+            }}
+            onClick={(event) => event.stopPropagation()}
+            className="w-full max-w-lg rounded-t-2xl bg-white sm:rounded-2xl"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-stone-100 px-4 py-3">
+              <div>
+                <h2 className="text-base font-bold text-stone-900">Signaler un problème</h2>
+                <p className="mt-0.5 text-xs text-stone-500">
+                  Expliquez ce qui s’est passé. Ce signalement ne déclenche pas de remboursement automatique.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReport(null)}
+                className="rounded-lg p-1.5 text-stone-400 hover:bg-stone-100"
+                aria-label="Fermer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <label className="block px-4 py-3 text-xs font-semibold text-stone-700">
+              Motif
+              <textarea
+                required
+                minLength={10}
+                maxLength={2000}
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm font-normal focus:border-orange-500 focus:outline-none"
+              />
+            </label>
+            <div className="flex gap-2 border-t border-stone-100 px-4 py-3">
+              <button
+                disabled={pending}
+                className="flex-1 rounded-xl bg-red-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50"
+              >
+                Envoyer le signalement
+              </button>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => setReport(null)}
+                className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-semibold text-stone-700"
+              >
+                Fermer
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
 }
