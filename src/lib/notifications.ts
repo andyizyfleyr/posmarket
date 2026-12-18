@@ -63,6 +63,12 @@ export const NOTIFICATION_EVENTS: Record<NotificationEvent, EventDefinition> = {
   ALERTE_TECHNIQUE: { label: 'Alerte technique', templateName: null, lang: 'fr', optIn: false },
   PAIEMENT_INCIDENT: { label: 'Paiement en erreur', templateName: null, lang: 'fr', optIn: false },
   PAIEMENT_ECHOUE: { label: 'Paiement non abouti', templateName: null, lang: 'fr', optIn: false },
+  // Prestations : aucun de ces événements n'est marketing, ils portent tous une
+  // échéance ou une décision qui engage les deux parties.
+  SERVICE_DEMANDE_RECUE: { label: 'Nouvelle demande de prestation', templateName: null, lang: 'fr', optIn: false },
+  SERVICE_DEMANDE_MAJ: { label: 'Demande de prestation mise à jour', templateName: null, lang: 'fr', optIn: false },
+  SERVICE_DATE_PROPOSEE: { label: 'Nouvelle date proposée', templateName: null, lang: 'fr', optIn: false },
+  SERVICE_RAPPEL: { label: 'Rappel de rendez-vous', templateName: null, lang: 'fr', optIn: false },
 };
 
 // ---------------------------------------------------------------------------

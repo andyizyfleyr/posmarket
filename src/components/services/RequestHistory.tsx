@@ -4,7 +4,15 @@ import { useState, useTransition } from 'react';
 import { History } from 'lucide-react';
 import { getServiceRequestHistoryAction } from '@/app/actions/services';
 
-type Event = { from_status: string | null; to_status: string; reason: string | null; created_at: string; actor: string };
+type Event = { from_status: string | null; to_status: string; reason: string | null; kind?: string | null; created_at: string; actor: string };
+
+/** Un événement se lit selon sa nature, pas seulement selon le statut atteint. */
+function eventLabel(event: Event): string {
+  if (event.kind === 'proposal') return 'Nouvelle date proposée';
+  if (event.kind === 'proposal_accepted') return 'Date proposée acceptée';
+  if (event.kind === 'cancel') return labels[event.to_status] || 'Annulation';
+  return labels[event.to_status] || event.to_status;
+}
 
 const labels: Record<string, string> = {
   pending: 'Demande envoyée',
@@ -58,7 +66,7 @@ export default function RequestHistory({ requestId }: { requestId: string }) {
           {events.map((event, index) => (
             <li key={`${event.created_at}-${index}`}>
               <p className="break-words text-[11px] font-semibold text-stone-700">
-                {labels[event.to_status] || event.to_status}
+                {eventLabel(event)}
               </p>
               <p className="break-words text-[11px] text-stone-500">
                 {event.actor} · {new Date(event.created_at).toLocaleString('fr-FR')}

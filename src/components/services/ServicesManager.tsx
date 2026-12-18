@@ -4,8 +4,10 @@ import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   CalendarClock,
+  CalendarPlus,
   Check,
   Clock,
+  Download,
   Home,
   MapPin,
   MessageSquareText,
@@ -23,6 +25,7 @@ import {
   setServiceOfferingActiveAction,
   transitionServiceRequestAction,
   reportServiceDisputeAction,
+  proposeServiceDateAction,
 } from '@/app/actions/services';
 import Link from 'next/link';
 import type { ServiceOffering, ServiceRequestStatus } from '@/lib/services/domain';
@@ -54,6 +57,8 @@ export type ManagedRequest = {
   id: string;
   customer_name: string | null;
   requested_at: string | null;
+  proposed_at: string | null;
+  cancellation_reason: string | null;
   note: string;
   status: ServiceRequestStatus;
   snapshot: { name?: string; priceXof?: number | null; priceType?: string };
@@ -123,6 +128,13 @@ export default function ServicesManager({
   const [message, setMessage] = useState('');
   const [disputeId, setDisputeId] = useState<string | null>(null);
   const [disputeReason, setDisputeReason] = useState('');
+  const [proposeId, setProposeId] = useState<string | null>(null);
+  const [proposeDate, setProposeDate] = useState('');
+  const [cancelTarget, setCancelTarget] = useState<
+    { id: string; status: ServiceRequestStatus; next: 'declined' | 'cancelled_by_provider' | 'cancelled_by_client'; action: string } | null
+  >(null);
+  const [cancelReason, setCancelReason] = useState('');
+  const [filter, setFilter] = useState<'all' | 'pending' | 'confirmed' | 'completed' | 'closed'>('all');
   const [pending, startTransition] = useTransition();
 
   const field = <K extends keyof ServiceOffering>(key: K, value: ServiceOffering[K]) =>
@@ -204,6 +216,14 @@ export default function ServicesManager({
     setMessage('');
     setShowForm(true);
   }
+
+  const filteredRequests = useMemo(() => {
+    if (filter === 'all') return requests;
+    if (filter === 'closed') {
+      return requests.filter((r) => ['declined', 'cancelled_by_client', 'cancelled_by_provider'].includes(r.status));
+    }
+    return requests.filter((r) => r.status === filter);
+  }, [filter, requests]);
 
   return (
     <div className="min-h-full bg-stone-50 pb-16">
@@ -338,6 +358,32 @@ export default function ServicesManager({
             <h2 className="text-xs font-bold uppercase tracking-widest text-stone-400">Demandes</h2>
             <p className="text-[11px] font-semibold text-stone-400">Les 100 plus récentes</p>
           </div>
+
+          <div className="mt-2 flex gap-1 overflow-x-auto rounded-xl border border-stone-200 bg-white p-1">
+            {([
+              ['all', 'Toutes', requests.length],
+              ['pending', 'À confirmer', requests.filter((r) => r.status === 'pending').length],
+              ['confirmed', 'Confirmées', requests.filter((r) => r.status === 'confirmed').length],
+              ['completed', 'Terminées', requests.filter((r) => r.status === 'completed').length],
+              ['closed', 'Annulées', requests.filter((r) => ['declined', 'cancelled_by_client', 'cancelled_by_provider'].includes(r.status)).length],
+            ] as const).map(([key, label, total]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setFilter(key)}
+                aria-pressed={filter === key}
+                className={`inline-flex min-h-8 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 text-[11px] font-bold transition-colors ${
+                  filter === key ? 'bg-orange-600 text-white' : 'text-stone-600 hover:bg-stone-50'
+                }`}
+              >
+                {label}
+                <span className={`rounded-full px-1.5 text-[10px] font-bold tabular-nums ${filter === key ? 'bg-white/20' : 'bg-stone-100 text-stone-500'}`}>
+                  {total}
+                </span>
+              </button>
+            ))}
+          </div>
+
           {requestsError ? (
             <p role="alert" className="mt-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
               {requestsError}
@@ -346,9 +392,13 @@ export default function ServicesManager({
             <p className="mt-2 rounded-xl border border-stone-200 bg-white p-6 text-center text-sm text-stone-500">
               Aucune demande pour le moment.
             </p>
+          ) : filteredRequests.length === 0 ? (
+            <p className="mt-2 rounded-xl border border-dashed border-stone-300 bg-white p-5 text-center text-xs font-semibold text-stone-500">
+              Aucune demande dans cette catégorie.
+            </p>
           ) : (
             <ul className="mt-2 space-y-2">
-              {requests.map((request) => (
+              {filteredRequests.map((request) => (
                 <li key={request.id} className="rounded-xl border border-stone-200 bg-white p-3">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -387,6 +437,20 @@ export default function ServicesManager({
                     )}
                   </div>
 
+                  {request.proposed_at && request.status === 'pending' && (
+                    <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] font-semibold text-amber-800">
+                      Autre date proposée au client :{' '}
+                      {new Date(request.proposed_at).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })}
+                      <span className="ml-1 font-normal">En attente de sa réponse.</span>
+                    </p>
+                  )}
+
+                  {request.cancellation_reason && (
+                    <p className="mt-2 whitespace-pre-wrap break-words rounded-lg bg-stone-50 p-2 text-[11px] text-stone-600">
+                      <span className="font-bold">Motif :</span> {request.cancellation_reason}
+                    </p>
+                  )}
+
                   {request.note && (
                     <p className="mt-2 whitespace-pre-wrap break-words rounded-lg bg-stone-50 p-2 text-xs text-stone-600">
                       {request.note}
@@ -394,32 +458,63 @@ export default function ServicesManager({
                   )}
 
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    {(request.status === 'pending'
-                      ? ([
-                          ['confirmed', 'Confirmer'],
-                          ['declined', 'Refuser'],
-                        ] as const)
-                      : request.status === 'confirmed'
-                        ? ([
-                            ['completed', 'Terminer'],
-                            ['cancelled_by_provider', 'Annuler'],
-                          ] as const)
-                        : []
-                    ).map(([status, label]) => (
-                      <button
-                        key={status}
-                        type="button"
-                        disabled={pending}
-                        onClick={() => run(() => transitionServiceRequestAction(request.id, request.status, status))}
-                        className={
-                          status === 'confirmed' || status === 'completed'
-                            ? 'rounded-lg bg-orange-600 px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-50'
-                            : 'rounded-lg border border-stone-300 px-3 py-1.5 text-[11px] font-bold text-stone-600 disabled:opacity-50'
-                        }
-                      >
-                        {label}
-                      </button>
-                    ))}
+                    {request.status === 'pending' && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={pending}
+                          onClick={() => run(() => transitionServiceRequestAction(request.id, request.status, 'confirmed'))}
+                          className="rounded-lg bg-orange-600 px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
+                        >
+                          Confirmer
+                        </button>
+                        <button
+                          type="button"
+                          disabled={pending}
+                          onClick={() => {
+                            setCancelReason('');
+                            setCancelTarget({ id: request.id, status: request.status, next: 'declined', action: 'Refuser la demande' });
+                          }}
+                          className="rounded-lg border border-stone-300 px-3 py-1.5 text-[11px] font-bold text-stone-600 disabled:opacity-50"
+                        >
+                          Refuser
+                        </button>
+                        <button
+                          type="button"
+                          disabled={pending}
+                          onClick={() => {
+                            setProposeId(proposeId === request.id ? null : request.id);
+                            setProposeDate('');
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-stone-300 px-3 py-1.5 text-[11px] font-bold text-stone-600 disabled:opacity-50"
+                        >
+                          <CalendarPlus size={12} /> Proposer une date
+                        </button>
+                      </>
+                    )}
+                    {request.status === 'confirmed' && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={pending}
+                          onClick={() => run(() => transitionServiceRequestAction(request.id, request.status, 'completed'))}
+                          className="rounded-lg bg-orange-600 px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
+                        >
+                          Terminer
+                        </button>
+                        <button
+                          type="button"
+                          disabled={pending}
+                          onClick={() => {
+                            setCancelReason('');
+                            setCancelTarget({ id: request.id, status: request.status, next: 'cancelled_by_provider', action: 'Annuler le rendez-vous' });
+                          }}
+                          className="rounded-lg border border-stone-300 px-3 py-1.5 text-[11px] font-bold text-stone-600 disabled:opacity-50"
+                        >
+                          Annuler
+                        </button>
+                      </>
+                    )}
                     {(request.status === 'confirmed' || request.status === 'completed') && (
                       <button
                         type="button"
@@ -433,6 +528,53 @@ export default function ServicesManager({
                       </button>
                     )}
                   </div>
+
+                  {proposeId === request.id && (
+                    <form
+                      className="mt-2 space-y-2 rounded-lg border border-stone-200 bg-stone-50 p-2.5"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        const value = proposeDate ? new Date(proposeDate).toISOString() : '';
+                        run(async () => {
+                          const result = await proposeServiceDateAction(request.id, request.status, value);
+                          if (result.success) {
+                            setProposeId(null);
+                            setProposeDate('');
+                          }
+                          return result;
+                        });
+                      }}
+                    >
+                      <label className="block text-[11px] font-bold text-stone-700">
+                        Autre date à proposer
+                        <input
+                          type="datetime-local"
+                          required
+                          value={proposeDate}
+                          onChange={(event) => setProposeDate(event.target.value)}
+                          className={fieldClass}
+                        />
+                      </label>
+                      <p className="text-[11px] text-stone-500">
+                        La demande reste à confirmer : le client accepte la date, puis vous confirmez le créneau.
+                      </p>
+                      <div className="flex gap-2">
+                        <button
+                          disabled={pending}
+                          className="rounded-lg bg-orange-600 px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
+                        >
+                          Envoyer la proposition
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setProposeId(null)}
+                          className="rounded-lg border border-stone-300 px-3 py-1.5 text-[11px] font-bold text-stone-600"
+                        >
+                          Fermer
+                        </button>
+                      </div>
+                    </form>
+                  )}
 
                   {disputeId === request.id && (
                     <form
@@ -481,10 +623,16 @@ export default function ServicesManager({
         </section>}
 
         {section === 'agenda' && <section className="mt-4">
-          <div className="flex items-end justify-between gap-2">
+          <div className="flex items-center justify-between gap-2">
             <h2 className="text-xs font-bold uppercase tracking-widest text-stone-400">Agenda</h2>
-            <p className="text-[11px] font-semibold text-stone-400">Rendez-vous confirmés à venir</p>
+            <a
+              href="/api/services/agenda.ics"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-stone-700 transition-colors hover:border-orange-300 hover:text-orange-700"
+            >
+              <Download size={13} /> Exporter .ics
+            </a>
           </div>
+          <p className="mt-1 text-[11px] font-semibold text-stone-400">Rendez-vous confirmés à venir</p>
           {agendaError ? (
             <p role="alert" className="mt-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
               {agendaError}
@@ -526,6 +674,79 @@ export default function ServicesManager({
           )}
         </section>}
       </div>
+
+      {cancelTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-stone-900/50 sm:items-center sm:p-4"
+          onClick={() => !pending && setCancelTarget(null)}
+        >
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              run(async () => {
+                const result = await transitionServiceRequestAction(
+                  cancelTarget.id,
+                  cancelTarget.status,
+                  cancelTarget.next,
+                  cancelReason,
+                );
+                if (result.success) {
+                  setCancelTarget(null);
+                  setCancelReason('');
+                }
+                return result;
+              });
+            }}
+            onClick={(event) => event.stopPropagation()}
+            className="w-full max-w-lg rounded-t-2xl bg-white sm:rounded-2xl"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-stone-100 px-4 py-3">
+              <div>
+                <h2 className="text-base font-bold text-stone-900">{cancelTarget.action}</h2>
+                <p className="mt-0.5 text-xs text-stone-500">
+                  Le motif est enregistré dans l’historique et reste visible par le client.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => setCancelTarget(null)}
+                className="rounded-lg p-1.5 text-stone-400 hover:bg-stone-100"
+                aria-label="Fermer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <label className="block px-4 py-3 text-xs font-semibold text-stone-700">
+              Motif
+              <textarea
+                required
+                minLength={5}
+                maxLength={2000}
+                value={cancelReason}
+                onChange={(event) => setCancelReason(event.target.value)}
+                className={fieldClass}
+              />
+            </label>
+            <div className="flex gap-2 border-t border-stone-100 px-4 py-3">
+              <button
+                disabled={pending}
+                className="flex-1 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50"
+              >
+                Confirmer
+              </button>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => setCancelTarget(null)}
+                className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-semibold text-stone-700"
+              >
+                Fermer
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {showForm && (
         <div

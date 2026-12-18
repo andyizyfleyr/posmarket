@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { CalendarClock, ChevronDown, Flag, ShieldCheck, Store, Wallet, X } from 'lucide-react';
-import { transitionServiceRequestAction, reportServiceDisputeAction } from '@/app/actions/services';
+import { transitionServiceRequestAction, reportServiceDisputeAction, acceptProposedDateAction } from '@/app/actions/services';
 import type { ServiceRequestStatus } from '@/lib/services/domain';
 import RequestHistory from './RequestHistory';
 import { startServicePaymentAction, refreshServicePaymentAction } from '@/app/actions/service-payments';
@@ -13,6 +13,8 @@ export type ClientRequest = {
   id: string;
   store_name: string;
   requested_at: string | null;
+  proposed_at: string | null;
+  cancellation_reason: string | null;
   note: string;
   status: ServiceRequestStatus;
   snapshot: {
@@ -74,6 +76,8 @@ export default function MyServiceRequests({
   const [message, setMessage] = useState('');
   const [report, setReport] = useState<ClientRequest | null>(null);
   const [reason, setReason] = useState('');
+  const [cancelTarget, setCancelTarget] = useState<ClientRequest | null>(null);
+  const [cancelReason, setCancelReason] = useState('');
   const [pending, startTransition] = useTransition();
 
   function perform(action: () => Promise<{ success: boolean; error?: string }>) {
@@ -84,6 +88,8 @@ export default function MyServiceRequests({
       if (result.success) {
         setReport(null);
         setReason('');
+        setCancelTarget(null);
+        setCancelReason('');
         router.refresh();
       }
     });
@@ -170,6 +176,32 @@ export default function MyServiceRequests({
                 )}
               </div>
 
+              {request.proposed_at && request.status === 'pending' && (
+                <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5">
+                  <p className="text-[11px] font-bold text-amber-800">
+                    Le prestataire propose{' '}
+                    {new Date(request.proposed_at).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-amber-700">
+                    Acceptez cette date, ou annulez la demande si elle ne vous convient pas.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => perform(() => acceptProposedDateAction(request.id))}
+                    className="mt-2 rounded-lg bg-orange-600 px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
+                  >
+                    Accepter cette date
+                  </button>
+                </div>
+              )}
+
+              {request.cancellation_reason && (
+                <p className="mt-2 whitespace-pre-wrap break-words rounded-lg bg-stone-50 p-2 text-[11px] text-stone-600">
+                  <span className="font-bold">Motif d’annulation :</span> {request.cancellation_reason}
+                </p>
+              )}
+
               {request.note && (
                 <p className="mt-2 whitespace-pre-wrap break-words rounded-lg bg-stone-50 p-2 text-xs text-stone-600">
                   {request.note}
@@ -243,12 +275,8 @@ export default function MyServiceRequests({
                   type="button"
                   disabled={pending}
                   onClick={() => {
-                    if (
-                      window.confirm(
-                        'Annuler cette demande ? Consultez les conditions d’annulation. Un paiement éventuel ne sera pas remboursé automatiquement.',
-                      )
-                    )
-                      perform(() => transitionServiceRequestAction(request.id, request.status, 'cancelled_by_client'));
+                    setCancelReason('');
+                    setCancelTarget(request);
                   }}
                   className="rounded-lg border border-stone-300 px-3 py-1.5 text-[11px] font-bold text-stone-700 disabled:opacity-50"
                 >
@@ -271,6 +299,69 @@ export default function MyServiceRequests({
           </article>
         );
       })}
+
+      {cancelTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-stone-900/50 sm:items-center sm:p-4"
+          onClick={() => !pending && setCancelTarget(null)}
+        >
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              perform(() =>
+                transitionServiceRequestAction(cancelTarget.id, cancelTarget.status, 'cancelled_by_client', cancelReason),
+              );
+            }}
+            onClick={(event) => event.stopPropagation()}
+            className="w-full max-w-lg rounded-t-2xl bg-white sm:rounded-2xl"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-stone-100 px-4 py-3">
+              <div>
+                <h2 className="text-base font-bold text-stone-900">Annuler la demande</h2>
+                <p className="mt-0.5 text-xs text-stone-500">
+                  Le motif est transmis au prestataire. Un paiement éventuel n’est pas remboursé automatiquement.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCancelTarget(null)}
+                disabled={pending}
+                className="rounded-lg p-1.5 text-stone-400 hover:bg-stone-100"
+                aria-label="Fermer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <label className="block px-4 py-3 text-xs font-semibold text-stone-700">
+              Motif de l’annulation
+              <textarea
+                required
+                minLength={5}
+                maxLength={2000}
+                value={cancelReason}
+                onChange={(event) => setCancelReason(event.target.value)}
+                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm font-normal focus:border-orange-500 focus:outline-none"
+              />
+            </label>
+            <div className="flex gap-2 border-t border-stone-100 px-4 py-3">
+              <button
+                disabled={pending}
+                className="flex-1 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50"
+              >
+                Annuler la demande
+              </button>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => setCancelTarget(null)}
+                className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-semibold text-stone-700"
+              >
+                Fermer
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {report && (
         <div

@@ -1,5 +1,6 @@
 'use server';
 
+import { after } from 'next/server';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/db';
@@ -8,9 +9,20 @@ import { resolveStorePermissions } from '@/lib/current-store';
 import { FULL_PERMISSIONS } from '@/utils/permissions';
 import { rateLimitShared } from '@/lib/rate-limit-db';
 import { canTransitionServiceRequest, serviceOfferingSchema, serviceRequestSchema, validateRequestedDate, type ServiceRequestStatus } from '@/lib/services/domain';
+import { statusLabels } from '@/lib/services/ui';
+import {
+  notifyServiceDateAccepted,
+  notifyServiceDecision,
+  notifyServiceDateProposed,
+  notifyServiceRequestCreated,
+  serviceDateLabel,
+} from '@/lib/services/notify';
 
 const uuid = z.string().uuid();
 const status = z.enum(['pending', 'confirmed', 'declined', 'cancelled_by_client', 'cancelled_by_provider', 'completed', 'disputed']);
+/** Un motif est du texte libre borné ; il finit dans l'historique public. */
+const reasonSchema = z.string().trim().min(5).max(2000);
+const isoDate = z.string().datetime({ offset: true });
 
 async function sellerPermission(storeId: string, permission: 'canManageProducts' | 'canManageOrders') {
   if (!uuid.safeParse(storeId).success) return false;
@@ -41,7 +53,9 @@ export async function createServiceRequestAction(input: unknown) {
   const userId = await getAuthUserId();
   const parsed = serviceRequestSchema.safeParse(input);
   if (!userId || !parsed.success || !validateRequestedDate(parsed.data.requestedAt, new Date())) return { success: false, error: 'Demande invalide ou session expirée.' };
-  if (!(await rateLimitShared(`service-request:${userId}`, 15, 60 * 60_000)).ok) return { success: false, error: 'Trop de demandes. Réessayez plus tard.' };
+  // Quota partagé volontairement bas : une demande est un engagement, pas un
+  // clic exploratoire. Le doublon par prestation (24 h) est vérifié plus bas.
+  if (!(await rateLimitShared(`service-request:${userId}`, 6, 60 * 60_000)).ok) return { success: false, error: 'Trop de demandes. Réessayez plus tard.' };
   const { serviceId, requestedAt, note, termsVersion } = parsed.data;
   try {
     const result = await db.execute(sql`
@@ -53,24 +67,77 @@ export async function createServiceRequestAction(input: unknown) {
         WHERE o.id=${serviceId} AND o.active AND s.business_type='service' AND s.status='APPROVED'
           AND p.email_verified IS NOT NULL AND (${requestedAt}::timestamptz IS NULL OR ${requestedAt}::timestamptz > now())
           AND md5(jsonb_build_object('name',o.name,'description',o.description,'included',o.included,'excluded',o.excluded,'durationMinutes',o.duration_minutes,'bookingMode',o.booking_mode,'venue',o.venue,'priceType',o.price_type,'priceXof',o.price_xof,'cancellationPolicy',o.cancellation_policy)::text) = ${termsVersion}
-        RETURNING id
+          AND NOT EXISTS (
+            SELECT 1 FROM service_requests dup
+            WHERE dup.customer_id = ${userId} AND dup.service_id = o.id
+              AND dup.created_at > now() - interval '24 hours'
+          )
+        RETURNING id, store_id, requested_at, snapshot
       ), logged AS (
         INSERT INTO service_request_events (request_id,actor_id,to_status)
         SELECT id,${userId},'pending' FROM inserted RETURNING request_id
-      ) SELECT request_id FROM logged`);
-    return result.rows.length ? { success: true } : { success: false, error: 'Prestation indisponible, conditions modifiées ou adresse email non vérifiée. Actualisez la page.' };
+      )
+      SELECT l.request_id, i.store_id, i.requested_at, i.snapshot->>'name' AS service_name, p.full_name AS customer_name
+      FROM logged l JOIN inserted i ON i.id = l.request_id JOIN profiles p ON p.id = ${userId}`);
+
+    const row = result.rows[0] as
+      | { request_id: string; store_id: string; requested_at: string | null; service_name: string; customer_name: string | null }
+      | undefined;
+    if (!row) {
+      // Distinguer le doublon du reste évite un message faux : la demande
+      // existe déjà, il n'y a rien à « actualiser ».
+      const duplicate = await db.execute(sql`
+        SELECT 1 FROM service_requests
+        WHERE customer_id = ${userId} AND service_id = ${serviceId}
+          AND created_at > now() - interval '24 hours'
+        LIMIT 1`).catch(() => ({ rows: [] as unknown[] }));
+      return {
+        success: false,
+        error: duplicate.rows.length
+          ? 'Vous avez déjà une demande en cours pour cette prestation. Suivez-la depuis « Mes prestations ».'
+          : 'Prestation indisponible, conditions modifiées ou adresse email non vérifiée. Actualisez la page.',
+      };
+    }
+
+    // Le prestataire doit l'apprendre sans ouvrir son espace : la notification
+    // part après la réponse, une demande enregistrée ne dépend pas de l'e-mail.
+    after(async () => {
+      await notifyServiceRequestCreated({
+        storeId: row.store_id,
+        customerId: userId,
+        customerName: row.customer_name,
+        serviceName: row.service_name,
+        requestedAt: row.requested_at,
+        note,
+      });
+    });
+    return { success: true };
   } catch { return { success: false, error: 'Impossible d’envoyer la demande.' }; }
 }
 
-/** Mise à jour optimiste : changement et historique partagent une seule requête atomique. */
-export async function transitionServiceRequestAction(requestId: string, expected: string, next: string) {
+/**
+ * Mise à jour optimiste : changement et historique partagent une seule requête atomique.
+ *
+ * `reason` est le motif d'annulation ou de refus. Il est obligatoire quand le
+ * prestataire refuse ou annule (le client a droit à une explication) et
+ * facultatif quand le client annule : la contrainte de base exige simplement
+ * qu'un motif enregistré fasse au moins 5 caractères.
+ */
+export async function transitionServiceRequestAction(requestId: string, expected: string, next: string, reason?: string) {
   const userId = await getAuthUserId();
   const previous = status.safeParse(expected), target = status.safeParse(next);
   if (!userId || !uuid.safeParse(requestId).success || !previous.success || !target.success) return { success: false, error: 'Demande invalide ou session expirée.' };
   if (target.data === 'disputed') return { success: false, error: 'Un motif est requis pour signaler un problème.' };
+
+  const parsedReason = typeof reason === 'string' && reason.trim() ? reasonSchema.safeParse(reason) : null;
+  if (parsedReason && !parsedReason.success) return { success: false, error: 'Le motif doit contenir au moins 5 caractères.' };
+  const reasonText = parsedReason?.success ? parsedReason.data : null;
+  const providerMustExplain = target.data === 'declined' || target.data === 'cancelled_by_provider';
+  if (providerMustExplain && !reasonText) return { success: false, error: 'Indiquez un motif : le client doit savoir pourquoi.' };
+
   try {
-    const result = await db.execute(sql`SELECT store_id, customer_id FROM service_requests WHERE id=${requestId} LIMIT 1`);
-    const row = result.rows[0] as { store_id: string; customer_id: string } | undefined;
+    const result = await db.execute(sql`SELECT store_id, customer_id, snapshot, requested_at FROM service_requests WHERE id=${requestId} LIMIT 1`);
+    const row = result.rows[0] as { store_id: string; customer_id: string; snapshot: Record<string, unknown>; requested_at: string | null } | undefined;
     if (!row) return { success: false, error: 'Demande introuvable ou accès refusé.' };
     const client = row.customer_id === userId && canTransitionServiceRequest(previous.data as ServiceRequestStatus, target.data as ServiceRequestStatus, 'client');
     const provider = !client && canTransitionServiceRequest(previous.data as ServiceRequestStatus, target.data as ServiceRequestStatus, 'provider') && await sellerPermission(row.store_id, 'canManageOrders');
@@ -81,6 +148,8 @@ export async function transitionServiceRequestAction(requestId: string, expected
     // que le statut change, afin qu'aucun lien payable ne reste vivant.
     const cancelling = ['cancelled_by_client', 'cancelled_by_provider', 'declined'].includes(target.data);
     const guard = cancelling ? sql`AND NOT EXISTS (SELECT 1 FROM service_payments sp WHERE sp.request_id=${requestId} AND sp.status='paid')` : sql``;
+    const storedReason = cancelling && reasonText ? sql`, cancellation_reason=${reasonText}` : sql``;
+    const eventKind = cancelling ? 'cancel' : 'status';
     const release = cancelling ? sql`released AS (
         UPDATE service_payments SET status='cancelled', updated_at=now()
         WHERE request_id=${requestId} AND status IN ('creating','pending') AND EXISTS (SELECT 1 FROM changed)
@@ -88,21 +157,124 @@ export async function transitionServiceRequestAction(requestId: string, expected
       ),` : sql``;
     const updated = await db.execute(sql`
       WITH changed AS (
-        UPDATE service_requests SET status=${target.data}, updated_at=now()
+        UPDATE service_requests SET status=${target.data}${storedReason}, updated_at=now()
         WHERE id=${requestId} AND store_id=${row.store_id} AND customer_id=${row.customer_id} AND status=${previous.data}
           ${guard}
         RETURNING id
       ), ${release} logged AS (
-        INSERT INTO service_request_events (request_id,actor_id,from_status,to_status)
-        SELECT id,${userId},${previous.data},${target.data} FROM changed RETURNING request_id
+        INSERT INTO service_request_events (request_id,actor_id,from_status,to_status,reason,kind)
+        SELECT id,${userId},${previous.data},${target.data},${reasonText},${eventKind} FROM changed RETURNING request_id
       ) SELECT request_id FROM logged`);
-    if (updated.rows.length) return { success: true };
+    if (updated.rows.length) {
+      const serviceName = String(row.snapshot?.name || 'Prestation');
+      after(async () => {
+        await notifyServiceDecision({
+          storeId: row.store_id,
+          customerId: row.customer_id,
+          serviceName,
+          serviceLabel: statusLabels[target.data as ServiceRequestStatus],
+          requestedAt: row.requested_at,
+          reason: reasonText,
+          cancelledBy: client ? 'client' : 'provider',
+        });
+      });
+      return { success: true };
+    }
     if (cancelling) {
       const paid = await db.execute(sql`SELECT 1 FROM service_payments WHERE request_id=${requestId} AND status='paid' LIMIT 1`);
       if (paid.rows.length) return { success: false, error: 'Prestation déjà payée : signalez un litige, l’annulation et le remboursement se traitent avec l’administration.' };
     }
     return { success: false, error: 'La demande a changé. Actualisez la page.' };
   } catch { return { success: false, error: 'Impossible de modifier la demande : le créneau est peut-être déjà pris ou dépassé.' }; }
+}
+
+/**
+ * Le prestataire propose une autre date, sans confirmer.
+ *
+ * Le statut ne change pas : la demande reste « à confirmer ». Seule la date
+ * proposée s'ajoute. Le client l'accepte ensuite (la date demandée est alors
+ * remplacée) ou la refuse en annulant la demande. Cette séparation évite de
+ * réserver des minutes d'agenda sur une date que personne n'a acceptée.
+ */
+export async function proposeServiceDateAction(requestId: string, expected: string, proposedAt: unknown) {
+  const userId = await getAuthUserId();
+  const date = isoDate.safeParse(proposedAt);
+  if (!userId || !uuid.safeParse(requestId).success || expected !== 'pending' || !date.success || !validateRequestedDate(date.data, new Date())) {
+    return { success: false, error: 'Date invalide ou session expirée.' };
+  }
+  if (!(await rateLimitShared(`service-proposal:${userId}`, 30, 60 * 60_000)).ok) {
+    return { success: false, error: 'Trop de propositions. Réessayez plus tard.' };
+  }
+  try {
+    const lookup = await db.execute(sql`SELECT store_id, customer_id FROM service_requests WHERE id=${requestId} LIMIT 1`);
+    const row = lookup.rows[0] as { store_id: string; customer_id: string } | undefined;
+    if (!row || !(await sellerPermission(row.store_id, 'canManageOrders'))) return { success: false, error: 'Demande introuvable ou accès refusé.' };
+    const proposalReason = `Nouvelle date proposée : ${serviceDateLabel(date.data)}`;
+    const result = await db.execute(sql`
+      WITH changed AS (
+        UPDATE service_requests SET proposed_at=${date.data}::timestamptz, updated_at=now()
+        WHERE id=${requestId} AND status='pending' AND ${date.data}::timestamptz > now()
+        RETURNING id, store_id, customer_id, requested_at, snapshot
+      ), logged AS (
+        INSERT INTO service_request_events (request_id,actor_id,from_status,to_status,reason,kind)
+        SELECT id,${userId},'pending','pending',${proposalReason},'proposal' FROM changed RETURNING request_id
+      )
+      SELECT l.request_id, c.store_id, c.customer_id, c.requested_at, c.snapshot->>'name' AS service_name
+      FROM logged l JOIN changed c ON c.id=l.request_id`);
+    const updated = result.rows[0] as
+      | { request_id: string; store_id: string; customer_id: string; requested_at: string | null; service_name: string }
+      | undefined;
+    if (!updated) return { success: false, error: 'La demande a changé ou la date est déjà passée. Actualisez la page.' };
+    after(async () => {
+      await notifyServiceDateProposed({
+        storeId: updated.store_id,
+        customerId: updated.customer_id,
+        serviceName: updated.service_name,
+        proposedAt: date.data,
+        previousAt: updated.requested_at,
+      });
+    });
+    return { success: true };
+  } catch { return { success: false, error: 'Impossible de proposer cette date.' }; }
+}
+
+/**
+ * Le client accepte la date proposée : elle devient la date demandée.
+ *
+ * Le prestataire doit encore confirmer, comme pour une demande initiale. La
+ * proposition est effacée dans la même requête pour qu'elle ne puisse pas être
+ * rejouée ni affichée deux fois.
+ */
+export async function acceptProposedDateAction(requestId: string) {
+  const userId = await getAuthUserId();
+  if (!userId || !uuid.safeParse(requestId).success) return { success: false, error: 'Demande invalide ou session expirée.' };
+  try {
+    const acceptedReason = 'Date proposée acceptée par le client';
+    const result = await db.execute(sql`
+      WITH changed AS (
+        UPDATE service_requests SET requested_at=proposed_at, proposed_at=NULL, updated_at=now()
+        WHERE id=${requestId} AND customer_id=${userId} AND status='pending'
+          AND proposed_at IS NOT NULL AND proposed_at > now()
+        RETURNING id, store_id, customer_id, requested_at, snapshot
+      ), logged AS (
+        INSERT INTO service_request_events (request_id,actor_id,from_status,to_status,reason,kind)
+        SELECT id,${userId},'pending','pending',${acceptedReason},'proposal_accepted' FROM changed RETURNING request_id
+      )
+      SELECT l.request_id, c.store_id, c.customer_id, c.requested_at, c.snapshot->>'name' AS service_name
+      FROM logged l JOIN changed c ON c.id=l.request_id`);
+    const updated = result.rows[0] as
+      | { request_id: string; store_id: string; customer_id: string; requested_at: string | null; service_name: string }
+      | undefined;
+    if (!updated) return { success: false, error: 'Cette date n’est plus proposée ou la demande a changé.' };
+    after(async () => {
+      await notifyServiceDateAccepted({
+        storeId: updated.store_id,
+        serviceName: updated.service_name,
+        requestedAt: updated.requested_at,
+      });
+    });
+    return { success: true };
+  } catch { return { success: false, error: 'Impossible d’accepter cette date.' }; }
 }
 
 /** Catalogue public limité aux prestations actives des boutiques Services approuvées. */
@@ -125,7 +297,7 @@ export async function listStoreServiceRequestsAction(storeId: string) {
   if (!(await sellerPermission(storeId, 'canManageOrders'))) return { success: false, error: 'Accès refusé.' };
   try {
     const result = await db.execute(sql`
-      SELECT r.id, r.service_id, r.customer_id, p.full_name AS customer_name, r.requested_at, r.note, r.snapshot, r.status, r.created_at, r.updated_at, sp.status AS payment_status
+      SELECT r.id, r.service_id, r.customer_id, p.full_name AS customer_name, r.requested_at, r.proposed_at, r.cancellation_reason, r.note, r.snapshot, r.status, r.created_at, r.updated_at, sp.status AS payment_status
       FROM service_requests r LEFT JOIN service_payments sp ON sp.request_id=r.id JOIN profiles p ON p.id = r.customer_id
       WHERE r.store_id = ${storeId} ORDER BY r.created_at DESC LIMIT 100`);
     return { success: true, requests: result.rows };
@@ -138,7 +310,7 @@ export async function listMyServiceRequestsAction() {
   if (!userId) return { success: false, error: 'Session expirée.' };
   try {
     const result = await db.execute(sql`
-      SELECT r.id, r.store_id, s.name AS store_name, r.service_id, r.requested_at, r.note, r.snapshot, r.status, r.created_at, r.updated_at, sp.status AS payment_status
+      SELECT r.id, r.store_id, s.name AS store_name, r.service_id, r.requested_at, r.proposed_at, r.cancellation_reason, r.note, r.snapshot, r.status, r.created_at, r.updated_at, sp.status AS payment_status
       FROM service_requests r LEFT JOIN service_payments sp ON sp.request_id=r.id JOIN stores s ON s.id = r.store_id
       WHERE r.customer_id = ${userId} ORDER BY r.created_at DESC LIMIT 100`);
     return { success: true, requests: result.rows };
@@ -217,7 +389,7 @@ export async function getServiceRequestHistoryAction(requestId: string) {
     const row = lookup.rows[0] as { store_id: string; customer_id: string } | undefined;
     if (!row || (row.customer_id !== userId && !(await sellerPermission(row.store_id, 'canManageOrders')))) return { success: false, error: 'Demande introuvable ou accès refusé.' };
     const events = await db.execute(sql`
-      SELECT from_status,to_status,reason,created_at,
+      SELECT from_status,to_status,reason,kind,created_at,
         CASE WHEN actor_id=${row.customer_id} THEN 'client' ELSE 'prestataire' END AS actor
       FROM service_request_events WHERE request_id=${requestId} ORDER BY created_at ASC,id ASC LIMIT 100`);
     const resolution = await db.execute(sql`SELECT decision,created_at FROM service_dispute_resolutions WHERE request_id=${requestId}`);

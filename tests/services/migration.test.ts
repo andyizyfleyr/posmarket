@@ -68,5 +68,35 @@ test('migration services : cohérence des prix, isolation boutique et historique
     await db.exec(`DELETE FROM service_payments`);
     await assert.rejects(insertPayment('inconnu', 'NULL', 'NULL'));
     await insertPayment('paid', "'123'", 'now()');
+
+    // 0047 : contre-proposition, motif d'annulation, nature des événements et
+    // rappels idempotents. Rejouée deux fois comme les précédentes.
+    const workflowMigration = await readFile('drizzle/0047_service_request_workflow.sql', 'utf8');
+    await db.exec(workflowMigration);
+    await db.exec(workflowMigration);
+
+    // Un motif trop court est refusé, un motif lisible est conservé.
+    await assert.rejects(db.exec(`UPDATE service_requests SET cancellation_reason='non'`));
+    await db.exec(`UPDATE service_requests SET cancellation_reason='Empêchement du prestataire'`);
+
+    // Une date proposée ne peut pas précéder la création de la demande.
+    await assert.rejects(db.exec(`UPDATE service_requests SET proposed_at=created_at - interval '1 minute'`));
+    await db.exec(`UPDATE service_requests SET proposed_at=now() + interval '2 days'`);
+
+    // La nature d'un événement reste dans une liste fermée.
+    await assert.rejects(
+      db.exec(
+        `INSERT INTO service_request_events (request_id,actor_id,to_status,reason,kind)
+         SELECT id,'33333333-3333-4333-8333-333333333333','pending','Motif suffisamment long','inconnu' FROM service_requests LIMIT 1`,
+      ),
+    );
+    await db.exec(
+      `INSERT INTO service_request_events (request_id,actor_id,to_status,reason,kind)
+       SELECT id,'33333333-3333-4333-8333-333333333333','pending','Nouvelle date proposée : demain','proposal' FROM service_requests LIMIT 1`,
+    );
+
+    // Un seul rappel par demande, garanti par la clé primaire.
+    await db.exec(`INSERT INTO service_reminders(request_id) SELECT id FROM service_requests LIMIT 1`);
+    await assert.rejects(db.exec(`INSERT INTO service_reminders(request_id) SELECT id FROM service_requests LIMIT 1`));
   } finally { await db.close(); }
 });

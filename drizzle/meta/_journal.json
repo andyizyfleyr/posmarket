@@ -286,6 +286,13 @@
       "when": 1798100000000,
       "tag": "0046_service_payment_states",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798200000000,
+      "tag": "0047_service_request_workflow",
+      "breakpoints": true
     }
   ]
 }

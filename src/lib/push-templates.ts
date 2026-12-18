@@ -359,6 +359,46 @@ const TEMPLATES: Partial<Record<NotificationEvent, (d: PushData) => TemplateResu
     url: '/seller/subscription',
     channelId: 'account',
   }),
+
+  // -------------------------------------------------------------- Prestations
+  SERVICE_DEMANDE_RECUE: (d) => ({
+    title: 'Nouvelle demande de prestation',
+    body: `${text(d.customer) || 'Un client'} demande ${text(d.service) || 'une prestation'}${
+      d.date ? ` le ${text(d.date)}` : ''
+    }. Confirmez ou proposez une autre date.`,
+    url: '/services/demandes',
+    channelId: 'orders',
+  }),
+
+  SERVICE_DEMANDE_MAJ: (d) => {
+    const status = text(d.status);
+    return {
+      title: status ? `Demande ${status}` : 'Demande de prestation mise à jour',
+      body: `${text(d.service) || 'Votre prestation'}${
+        d.store ? ` chez ${text(d.store)}` : ''
+      }${status ? ` : ${status}` : ''}.${d.date ? ` Rendez-vous le ${text(d.date)}.` : ''}`,
+      url: '/mes-prestations',
+      channelId: 'orders',
+    };
+  },
+
+  SERVICE_DATE_PROPOSEE: (d) => ({
+    title: 'Une autre date vous est proposée',
+    body: `${text(d.store) || 'Le prestataire'} propose ${text(d.date) || 'une nouvelle date'} pour ${
+      text(d.service) || 'votre prestation'
+    }. Acceptez ou refusez depuis votre demande.`,
+    url: '/mes-prestations',
+    channelId: 'orders',
+  }),
+
+  SERVICE_RAPPEL: (d) => ({
+    title: 'Rappel de rendez-vous',
+    body: `${text(d.service) || 'Votre prestation'}${d.date ? ` le ${text(d.date)}` : ''}${
+      d.store ? ` avec ${text(d.store)}` : ''
+    }.`,
+    url: '/mes-prestations',
+    channelId: 'orders',
+  }),
 };
 
 export function buildPushContent(event: NotificationEvent, input: BuildInput): PushContent {
