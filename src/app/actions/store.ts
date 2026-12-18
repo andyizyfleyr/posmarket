@@ -9,8 +9,7 @@ import { eq, count, inArray } from 'drizzle-orm'
 import { SubscriptionTier, SubscriptionDuration, SubscriptionTierStatus } from '@/types'
 import { getSubscriptionPlan, SUBSCRIPTION_PLANS } from '@/constants'
 import { toIsoDateString } from '@/utils'
-import { createClient } from '@/utils/supabase/server'
-import { requireStoreAccess, authorizeSeller } from '@/lib/authorization'
+import { requireStoreAccess, authorizeSeller, getAuthUserId } from '@/lib/authorization'
 
 export async function fetchStores() {
   try {
@@ -84,12 +83,14 @@ export async function quickCreateStoreAction(name: string, businessType: string)
   try {
     if (typeof name !== 'string' || !name.trim() || name.trim().length > 120 || !['shopping', 'food', 'service'].includes(businessType)) return { success: false, error: 'Nom ou type de boutique invalide.' };
     name = name.trim();
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return { success: false, error: 'Non authentifié' };
+    // Session NextAuth : createClient() Supabase ne porte plus l'identité
+    // depuis la bascule vers les identifiants, ce qui rendait la création
+    // (notamment d'une boutique Services) impossible hors Supabase.
+    const userId = await getAuthUserId();
+    if (!userId) return { success: false, error: 'Non authentifié' };
 
     // Check store limit based on subscription tier
-    const [profile] = await db.select().from(profiles).where(eq(profiles.id, user.id)).limit(1);
+    const [profile] = await db.select().from(profiles).where(eq(profiles.id, userId)).limit(1);
     const tier = (profile?.subscriptionTier || 'NONE') as SubscriptionTier;
     const plan = getSubscriptionPlan(tier) || SUBSCRIPTION_PLANS.STARTER;
     const maxStores = plan.features.maxStores;
@@ -97,21 +98,21 @@ export async function quickCreateStoreAction(name: string, businessType: string)
     const [{ value: currentStoreCount }] = await db
       .select({ value: count() })
       .from(stores)
-      .where(eq(stores.userId, user.id));
+      .where(eq(stores.userId, userId));
 
     if (currentStoreCount >= maxStores) {
       return { success: false, error: `Limite de ${maxStores} boutique(s) atteinte pour votre abonnement ${plan.name}. Passez à un plan supérieur pour créer plus de boutiques.` };
     }
 
-    const newStore = await dbCreateStore(user.id, name, businessType);
+    const newStore = await dbCreateStore(userId, name, businessType);
 
     const { cookies } = await import('next/headers');
     (await cookies()).set('currentStoreId', newStore.id, { path: '/', maxAge: 60 * 60 * 24 * 7 });
 
     revalidatePath('/dashboard');
     refreshTag('marketplace');
-    refreshTag(`stores:${user.id}`);
-    refreshTag(`profile:${user.id}`);
+    refreshTag(`stores:${userId}`);
+    refreshTag(`profile:${userId}`);
     return { success: true, store: newStore };
   } catch (error: unknown) {
     console.error('Error creating store with Drizzle:', error);
