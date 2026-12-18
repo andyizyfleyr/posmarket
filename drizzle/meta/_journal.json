@@ -272,6 +272,13 @@
       "when": 1797900000000,
       "tag": "0044_service_dispute_resolutions",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798000000000,
+      "tag": "0045_service_payments",
+      "breakpoints": true
     }
   ]
 }

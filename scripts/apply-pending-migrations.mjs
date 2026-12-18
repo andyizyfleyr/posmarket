@@ -169,6 +169,11 @@ const MIGRATIONS = [
     describe: 'clôture des litiges Services',
     probe: `SELECT 1 WHERE to_regclass('service_dispute_resolutions') IS NOT NULL`,
   },
+  {
+    file: '0045_service_payments.sql',
+    describe: 'paiements des prestations',
+    probe: `SELECT 1 WHERE to_regclass('service_payments') IS NOT NULL AND to_regclass('service_payments_transaction_idx') IS NOT NULL`,
+  },
 ];
 
 /**

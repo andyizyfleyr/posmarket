@@ -108,8 +108,8 @@ export async function listStoreServiceRequestsAction(storeId: string) {
   if (!(await sellerPermission(storeId, 'canManageOrders'))) return { success: false, error: 'Accès refusé.' };
   try {
     const result = await db.execute(sql`
-      SELECT r.id, r.service_id, r.customer_id, p.full_name AS customer_name, r.requested_at, r.note, r.snapshot, r.status, r.created_at, r.updated_at
-      FROM service_requests r JOIN profiles p ON p.id = r.customer_id
+      SELECT r.id, r.service_id, r.customer_id, p.full_name AS customer_name, r.requested_at, r.note, r.snapshot, r.status, r.created_at, r.updated_at, sp.status AS payment_status
+      FROM service_requests r LEFT JOIN service_payments sp ON sp.request_id=r.id JOIN profiles p ON p.id = r.customer_id
       WHERE r.store_id = ${storeId} ORDER BY r.created_at DESC LIMIT 100`);
     return { success: true, requests: result.rows };
   } catch { return { success: false, error: 'Demandes indisponibles.' }; }
@@ -121,8 +121,8 @@ export async function listMyServiceRequestsAction() {
   if (!userId) return { success: false, error: 'Session expirée.' };
   try {
     const result = await db.execute(sql`
-      SELECT r.id, r.store_id, s.name AS store_name, r.service_id, r.requested_at, r.note, r.snapshot, r.status, r.created_at, r.updated_at
-      FROM service_requests r JOIN stores s ON s.id = r.store_id
+      SELECT r.id, r.store_id, s.name AS store_name, r.service_id, r.requested_at, r.note, r.snapshot, r.status, r.created_at, r.updated_at, sp.status AS payment_status
+      FROM service_requests r LEFT JOIN service_payments sp ON sp.request_id=r.id JOIN stores s ON s.id = r.store_id
       WHERE r.customer_id = ${userId} ORDER BY r.created_at DESC LIMIT 100`);
     return { success: true, requests: result.rows };
   } catch { return { success: false, error: 'Demandes indisponibles.' }; }

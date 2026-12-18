@@ -19,6 +19,9 @@ test('migration services : cohérence des prix, isolation boutique et historique
     const resolutionsMigration = await readFile('drizzle/0044_service_dispute_resolutions.sql', 'utf8');
     await db.exec(resolutionsMigration);
     await db.exec(resolutionsMigration);
+    const paymentsMigration = await readFile('drizzle/0045_service_payments.sql', 'utf8');
+    await db.exec(paymentsMigration);
+    await db.exec(paymentsMigration);
     await db.exec(`INSERT INTO stores VALUES ('11111111-1111-4111-8111-111111111111'), ('22222222-2222-4222-8222-222222222222'); INSERT INTO profiles VALUES ('33333333-3333-4333-8333-333333333333');`);
     const base = `INSERT INTO service_offerings (id,store_id,name,description,included,duration_minutes,booking_mode,venue,price_type,price_xof,cancellation_policy) VALUES ('44444444-4444-4444-8444-444444444444','11111111-1111-4111-8111-111111111111','Coupe','Coupe','Service',30,'request','provider','fixed',5000,'24 h')`;
     await db.exec(base);
@@ -39,6 +42,14 @@ test('migration services : cohérence des prix, isolation boutique et historique
     assert.equal(pending.rows[0].status, 'pending');
     await db.exec(`UPDATE service_requests SET status='cancelled_by_client' WHERE requested_at='2099-01-01T10:00:00Z'`);
     await db.exec(`UPDATE service_requests SET status='confirmed' WHERE requested_at='2099-01-01T10:30:00Z'`);
+    await db.exec(`INSERT INTO service_payments(request_id,store_id,amount_xof,environment,credential_fingerprint)
+      SELECT id,store_id,5000,'sandbox',repeat('a',64) FROM service_requests WHERE requested_at='2099-01-01T10:30:00Z'`);
+    await assert.rejects(db.exec(`INSERT INTO service_payments(request_id,store_id,amount_xof,environment,credential_fingerprint)
+      SELECT id,store_id,5000,'sandbox',repeat('a',64) FROM service_requests WHERE requested_at='2099-01-01T10:30:00Z'`));
+    await assert.rejects(db.exec(`UPDATE service_payments SET status='paid'`));
+    await db.exec(`UPDATE service_payments SET status='pending',provider_transaction_id='123'`);
+    await db.exec(`UPDATE service_payments SET status='paid',paid_at=now()`);
+
 
   } finally { await db.close(); }
 });
