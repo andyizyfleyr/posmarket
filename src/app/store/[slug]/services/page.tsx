@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return {
     title: `${store.name} — Prestations et rendez-vous`,
     description: store.description?.slice(0, 155) || `Découvrez les prestations de ${store.name} sur PosMarket.`,
-    alternates: { canonical: `/store/${slug}` },
+    alternates: { canonical: `/store/${slug}/services` },
   };
 }
 
