@@ -6,6 +6,15 @@ côté client et vitrine publique.
 
 Rédigé à partir de l'état réel du dépôt (commit `4d31215`), pas d'une intention.
 
+> **Avancement au 18/12/2026** — lots 1, 2 et 3 livrés, testés et en production
+> (`posmarket-eight.vercel.app`, migration `0049`) :
+> notifications de demande, contre-proposition de date, motif d'annulation,
+> rappel J-1, export `.ics`, filtre des demandes, anti-spam (lot 1) ;
+> horaires d'ouverture, absences, créneaux réels dans la vitrine (lot 2) ;
+> avis par prestation, réponse du prestataire, note publique (lot 3).
+> Restent les lots 4 (argent réel : branche Services du webhook FedaPay,
+> réconciliation, acompte) et 5 (annuaire `/prestations`, SEO, statistiques).
+
 ---
 
 ## 1. Point de départ : ce que la V1 fait vraiment
