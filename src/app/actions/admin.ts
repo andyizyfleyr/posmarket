@@ -77,7 +77,8 @@ function toLegacyStore(row: typeof stores.$inferSelect): LegacyStore {
   };
 }
 
-export function toLegacyProfile(row: typeof profiles.$inferSelect): LegacyProfile {
+/** Interne : un fichier `'use server'` n'autorise que des exports asynchrones. */
+function toLegacyProfile(row: typeof profiles.$inferSelect): LegacyProfile {
   return {
     ...row,
     full_name: row.fullName,
