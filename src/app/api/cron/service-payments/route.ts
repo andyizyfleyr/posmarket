@@ -10,12 +10,18 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 /**
- * Réconciliation des paiements de prestation (toutes les 15 minutes).
+ * Réconciliation des paiements de prestation.
  *
  * Un client peut payer puis fermer l'onglet avant le retour : sans ce balayage,
  * la demande resterait « en attente de paiement » alors que l'argent est arrivé.
  * Chaque transaction ouverte est donc revérifiée auprès du fournisseur, et
  * celles qui restent ouvertes après 24 h sont escaladées à l'équipe.
+ *
+ * Cadence : une fois par jour (`0 6 * * *`). Le plan d'hébergement Hobby de
+ * Vercel refuse les tâches planifiées plus fréquentes que quotidiennes ; la
+ * réconciliation peut toujours être déclenchée à la main (secret du cron) et le
+ * client dispose de « Vérifier le paiement » sur chaque demande, qui interroge
+ * le fournisseur immédiatement.
  */
 async function handleCron(request: NextRequest) {
   if (!isAuthorizedCronRequest(request)) {
