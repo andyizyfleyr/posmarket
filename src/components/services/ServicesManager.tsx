@@ -19,6 +19,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
+import { replyServiceReviewAction } from '@/app/actions/service-reviews';
 import {
   createServiceOfferingAction,
   updateServiceOfferingAction,
@@ -60,6 +61,9 @@ export type ManagedRequest = {
   requested_at: string | null;
   proposed_at: string | null;
   cancellation_reason: string | null;
+  review_rating: number | null;
+  review_comment: string | null;
+  review_reply: string | null;
   note: string;
   status: ServiceRequestStatus;
   snapshot: { name?: string; priceXof?: number | null; priceType?: string };
@@ -136,6 +140,8 @@ export default function ServicesManager({
   >(null);
   const [cancelReason, setCancelReason] = useState('');
   const [filter, setFilter] = useState<'all' | 'pending' | 'confirmed' | 'completed' | 'closed'>('all');
+  const [replyTarget, setReplyTarget] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState('');
   const [pending, startTransition] = useTransition();
 
   const field = <K extends keyof ServiceOffering>(key: K, value: ServiceOffering[K]) =>
@@ -459,6 +465,75 @@ export default function ServicesManager({
                     <p className="mt-2 whitespace-pre-wrap break-words rounded-lg bg-stone-50 p-2 text-xs text-stone-600">
                       {request.note}
                     </p>
+                  )}
+
+                  {request.review_rating && (
+                    <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5">
+                      <p className="text-[11px] font-bold text-amber-800">
+                        Avis du client : {request.review_rating}/5
+                      </p>
+                      {request.review_comment && (
+                        <p className="mt-0.5 whitespace-pre-wrap break-words text-[11px] text-amber-800">
+                          {request.review_comment}
+                        </p>
+                      )}
+                      {request.review_reply ? (
+                        <p className="mt-1 whitespace-pre-wrap break-words rounded-lg bg-white/70 p-2 text-[11px] text-stone-700">
+                          <span className="font-bold">Votre réponse :</span> {request.review_reply}
+                        </p>
+                      ) : replyTarget === request.id ? (
+                        <form
+                          className="mt-1.5 space-y-1.5"
+                          onSubmit={(event) => {
+                            event.preventDefault();
+                            run(async () => {
+                              const result = await replyServiceReviewAction(storeId, request.id, replyText);
+                              if (result.success) {
+                                setReplyTarget(null);
+                                setReplyText('');
+                              }
+                              return result;
+                            });
+                          }}
+                        >
+                          <textarea
+                            required
+                            minLength={2}
+                            maxLength={2000}
+                            value={replyText}
+                            onChange={(event) => setReplyText(event.target.value)}
+                            placeholder="Réponse publique à cet avis"
+                            className={fieldClass}
+                          />
+                          <div className="flex gap-2">
+                            <button
+                              disabled={pending}
+                              className="rounded-lg bg-orange-600 px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
+                            >
+                              Publier la réponse
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setReplyTarget(null)}
+                              className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-[11px] font-bold text-stone-600"
+                            >
+                              Fermer
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReplyTarget(request.id);
+                            setReplyText('');
+                          }}
+                          className="mt-1.5 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-[11px] font-bold text-amber-800"
+                        >
+                          Répondre à cet avis
+                        </button>
+                      )}
+                    </div>
                   )}
 
                   <div className="mt-2 flex flex-wrap items-center gap-2">

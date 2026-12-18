@@ -114,5 +114,20 @@ test('migration services : cohérence des prix, isolation boutique et historique
       VALUES ('11111111-1111-4111-8111-111111111111','2027-01-02T10:00:00Z','2027-01-02T09:00:00Z')`));
     await db.exec(`INSERT INTO service_time_off(store_id,starts_at,ends_at,reason)
       VALUES ('11111111-1111-4111-8111-111111111111','2027-01-02T08:00:00Z','2027-01-02T17:00:00Z','Congé')`);
+
+    // 0049 : un avis par demande, note bornée, réponse et date de réponse liées.
+    const reviewsMigration = await readFile('drizzle/0049_service_reviews.sql', 'utf8');
+    await db.exec(reviewsMigration);
+    await db.exec(reviewsMigration);
+    const insertReview = (rating: number, reply: string, repliedAt: string) => db.exec(
+      `INSERT INTO service_reviews(request_id,store_id,customer_id,rating,comment,provider_reply,replied_at)
+       SELECT id,store_id,customer_id,${rating},'Prestation conforme',${reply},${repliedAt}
+       FROM service_requests ORDER BY created_at LIMIT 1`,
+    );
+    await assert.rejects(insertReview(6, 'NULL', 'NULL'));
+    await assert.rejects(insertReview(5, "'Merci'", 'NULL'));
+    await insertReview(5, 'NULL', 'NULL');
+    await assert.rejects(insertReview(4, 'NULL', 'NULL'));
+    await db.exec(`UPDATE service_reviews SET provider_reply='Merci pour ce retour', replied_at=now()`);
   } finally { await db.close(); }
 });

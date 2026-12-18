@@ -3,7 +3,8 @@ import { notFound } from 'next/navigation';
 import { sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { listPublicServiceOfferingsAction } from '@/app/actions/services';
-import ServiceCatalog, { type PublicOffering, type PublicStore } from '@/components/services/ServiceCatalog';
+import { listServiceReviewsAction } from '@/app/actions/service-reviews';
+import ServiceCatalog, { type PublicOffering, type PublicStore, type ServiceReviewItem } from '@/components/services/ServiceCatalog';
 import { storeProfileFields } from '@/lib/store-profile';
 
 export const dynamic = 'force-dynamic';
@@ -49,7 +50,10 @@ export default async function ServiceCatalogPage({ params }: { params: Promise<{
     LIMIT 1`);
   const row = result.rows[0] as StoreRow | undefined;
   if (!row) notFound();
-  const data = await listPublicServiceOfferingsAction(row.id);
+  const [data, reviews] = await Promise.all([
+    listPublicServiceOfferingsAction(row.id),
+    listServiceReviewsAction(row.id),
+  ]);
   // Mêmes champs de profil que la boutique publique (description et pays
   // enregistrés priment sur les anciennes colonnes).
   const profile = storeProfileFields(
@@ -71,6 +75,11 @@ export default async function ServiceCatalogPage({ params }: { params: Promise<{
       store={store}
       offerings={(data.offerings || []) as unknown as PublicOffering[]}
       error={data.success ? undefined : data.error}
+      reviews={{
+        average: reviews.average,
+        count: reviews.count,
+        items: (reviews.reviews || []) as unknown as ServiceReviewItem[],
+      }}
     />
   );
 }

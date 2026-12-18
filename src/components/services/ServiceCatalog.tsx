@@ -9,6 +9,7 @@ import {
   Home,
   MapPin,
   MessageSquareText,
+  Star,
   Video,
   X,
 } from 'lucide-react';
@@ -31,6 +32,16 @@ export type PublicOffering = {
   price_type: 'fixed' | 'from' | 'quote';
   price_xof: number | null;
   cancellation_policy: string;
+};
+
+export type ServiceReviewItem = {
+  request_id: string;
+  rating: number;
+  comment: string;
+  provider_reply: string | null;
+  created_at: string;
+  customer_name: string | null;
+  service_name: string | null;
 };
 
 export type PublicStore = {
@@ -97,10 +108,12 @@ export default function ServiceCatalog({
   store,
   offerings,
   error,
+  reviews,
 }: {
   store: PublicStore;
   offerings: PublicOffering[];
   error?: string;
+  reviews?: { average: number | null; count: number; items: ServiceReviewItem[] };
 }) {
   const [selected, setSelected] = useState<PublicOffering | null>(null);
   const [date, setDate] = useState('');
@@ -309,6 +322,46 @@ export default function ServiceCatalog({
               );
             })}
           </div>
+        )}
+
+        {reviews && reviews.count > 0 && (
+          <section className="mt-4 rounded-xl border border-gray-200 bg-white p-3 sm:p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-xs font-bold uppercase tracking-widest text-gray-400">Avis clients</h2>
+              <p className="inline-flex items-center gap-1 text-[11px] font-bold text-gray-700">
+                {reviews.average !== null ? (
+                  <>
+                    <Star size={12} className="text-amber-500" fill="currentColor" strokeWidth={0} />
+                    {reviews.average.toFixed(1)}/5 · {reviews.count} avis
+                  </>
+                ) : (
+                  `${reviews.count} avis`
+                )}
+              </p>
+            </div>
+            <ul className="mt-2 space-y-2">
+              {reviews.items.slice(0, 8).map((review) => (
+                <li key={review.request_id} className="rounded-lg border border-gray-100 bg-gray-50/60 p-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[11px] font-bold text-gray-800">
+                      {review.customer_name || 'Client'} · {review.service_name || 'Prestation'}
+                    </p>
+                    <p className="shrink-0 text-[11px] font-bold text-amber-600">
+                      {'★'.repeat(review.rating)}
+                    </p>
+                  </div>
+                  {review.comment && (
+                    <p className="mt-1 whitespace-pre-wrap break-words text-xs text-gray-600">{review.comment}</p>
+                  )}
+                  {review.provider_reply && (
+                    <p className="mt-1 whitespace-pre-wrap break-words rounded-md bg-white p-2 text-[11px] text-gray-700">
+                      <span className="font-bold">Réponse du prestataire :</span> {review.provider_reply}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
 
         <p className="mt-4 flex items-start gap-2 rounded-xl bg-gray-50 p-3 text-[11px] leading-relaxed text-gray-600">

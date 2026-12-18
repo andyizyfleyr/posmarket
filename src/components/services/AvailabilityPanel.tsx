@@ -29,11 +29,6 @@ const fieldClass =
 const emptyDays = (): Record<number, DayForm> =>
   Object.fromEntries(DAYS.map((day) => [day.weekday, { open: false, start: '08:00', end: '18:00', buffer: '0' }]));
 
-function toLocalInput(date: Date): string {
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
 /**
  * Horaires d'ouverture et absences du prestataire.
  *

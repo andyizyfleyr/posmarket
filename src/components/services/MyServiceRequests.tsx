@@ -2,8 +2,9 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { CalendarClock, ChevronDown, Flag, ShieldCheck, Store, Wallet, X } from 'lucide-react';
+import { CalendarClock, ChevronDown, Flag, ShieldCheck, Star, Store, Wallet, X } from 'lucide-react';
 import { transitionServiceRequestAction, reportServiceDisputeAction, acceptProposedDateAction } from '@/app/actions/services';
+import { createServiceReviewAction } from '@/app/actions/service-reviews';
 import type { ServiceRequestStatus } from '@/lib/services/domain';
 import RequestHistory from './RequestHistory';
 import { startServicePaymentAction, refreshServicePaymentAction } from '@/app/actions/service-payments';
@@ -15,6 +16,8 @@ export type ClientRequest = {
   requested_at: string | null;
   proposed_at: string | null;
   cancellation_reason: string | null;
+  my_rating: number | null;
+  my_comment: string | null;
   note: string;
   status: ServiceRequestStatus;
   snapshot: {
@@ -78,6 +81,9 @@ export default function MyServiceRequests({
   const [reason, setReason] = useState('');
   const [cancelTarget, setCancelTarget] = useState<ClientRequest | null>(null);
   const [cancelReason, setCancelReason] = useState('');
+  const [reviewTarget, setReviewTarget] = useState<ClientRequest | null>(null);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
   const [pending, startTransition] = useTransition();
 
   function perform(action: () => Promise<{ success: boolean; error?: string }>) {
@@ -90,6 +96,8 @@ export default function MyServiceRequests({
         setReason('');
         setCancelTarget(null);
         setCancelReason('');
+        setReviewTarget(null);
+        setReviewComment('');
         router.refresh();
       }
     });
@@ -265,6 +273,58 @@ export default function MyServiceRequests({
                   </div>
                 </div>
               )}
+
+              {request.my_rating ? (
+                <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] font-semibold text-amber-800">
+                  Votre avis : {'★'.repeat(request.my_rating)}
+                  {request.my_comment ? ` — ${request.my_comment}` : ''}
+                </p>
+              ) : request.status === 'completed' ? (
+                <div className="mt-2 rounded-lg border border-stone-200 bg-stone-50 p-2.5">
+                  <p className="text-[11px] font-bold text-stone-700">Comment s’est passée cette prestation ?</p>
+                  <div className="mt-1.5 flex items-center gap-1">
+                    {[1, 2, 3, 4, 5].map((value) => (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => setReviewRating(value)}
+                        aria-label={`${value} étoile${value > 1 ? 's' : ''}`}
+                        aria-pressed={reviewRating === value}
+                        className={value <= reviewRating ? 'text-amber-500' : 'text-stone-300'}
+                      >
+                        <Star size={18} fill="currentColor" strokeWidth={0} />
+                      </button>
+                    ))}
+                    <span className="ml-1 text-[11px] font-semibold text-stone-500">{reviewRating}/5</span>
+                  </div>
+                  <textarea
+                    maxLength={2000}
+                    value={reviewTarget?.id === request.id ? reviewComment : ''}
+                    onFocus={() => setReviewTarget(request)}
+                    onChange={(event) => {
+                      setReviewTarget(request);
+                      setReviewComment(event.target.value);
+                    }}
+                    placeholder="Un mot sur la prestation (facultatif)"
+                    className="mt-1.5 w-full rounded-lg border border-stone-300 px-2.5 py-1.5 text-xs font-normal focus:border-orange-500 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() =>
+                      perform(() =>
+                        createServiceReviewAction(request.id, {
+                          rating: reviewRating,
+                          comment: reviewTarget?.id === request.id ? reviewComment : '',
+                        }),
+                      )
+                    }
+                    className="mt-2 rounded-lg bg-orange-600 px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
+                  >
+                    Publier mon avis
+                  </button>
+                </div>
+              ) : null}
 
               <RequestHistory requestId={request.id} />
             </div>

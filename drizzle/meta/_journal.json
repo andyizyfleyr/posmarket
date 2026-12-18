@@ -300,6 +300,13 @@
       "when": 1798300000000,
       "tag": "0048_service_availability",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1798400000000,
+      "tag": "0049_service_reviews",
+      "breakpoints": true
     }
   ]
 }
