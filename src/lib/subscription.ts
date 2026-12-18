@@ -1,6 +1,7 @@
 import { db } from '@/db'
 import { profiles } from '@/db/schema'
 import { eq } from 'drizzle-orm'
+import { refreshTag } from '@/lib/revalidate'
 import { SubscriptionTier, SubscriptionDuration, SubscriptionTierStatus } from '@/types'
 import { SUBSCRIPTION_PLANS } from '@/constants'
 
@@ -72,4 +73,7 @@ export async function activateSubscription(userId: string, tier: SubscriptionTie
         subscriptionEndDate: endDate,
         subscriptionStatus: 'ACTIVE'
     }).where(eq(profiles.id, userId));
+    // Le profil est lu via `unstable_cache` (tag `profile:<id>`) : sans cette
+    // invalidation, la page Abonnement affichait l'ancien plan jusqu'à 5 min.
+    refreshTag(`profile:${userId}`);
 }

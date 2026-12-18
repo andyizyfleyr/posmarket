@@ -1,5 +1,7 @@
+import { redirect } from 'next/navigation';
 import SubscriptionClientWrapper from './SubscriptionClientWrapper';
-import { createClient } from '@/utils/supabase/server';
+import { getAuthUserId } from '@/lib/authorization';
+import { getProfileById } from '@/lib/profile-by-id';
 import { updateSubscriptionAction, createSubscriptionPaymentAction, confirmKkiapayPaymentAction, confirmFedapayPaymentAction, confirmFeexpayPaymentAction } from '@/app/actions/subscription';
 import { syncKkiapaySubscriptions } from '@/lib/subscriptionSync';
 import { reconcileSaspaySubscription, syncSaspaySubscriptions, type SaspayReconciliation } from '@/lib/saspaySubscriptions';
@@ -18,14 +20,14 @@ export default async function SubscriptionPage({ searchParams }: { searchParams:
   // Ne jamais afficher le message legacy de succès sur un retour SasPay forgé.
   const returnedFromPayment = config.provider !== 'saspay' && !returnedFromSaspay && (sp.returned === '1' || sp.kkiapay === 'return' || sp.fedapay === 'return');
 
-  const supabase = await createClient();
-  const { data: { session } } = await supabase.auth.getSession();
-
-  if (!session) return null;
+  // Session applicative : depuis la bascule vers les identifiants, Supabase
+  // ne porte plus l'identité — cette page renvoyait alors une page blanche.
+  const userId = await getAuthUserId();
+  if (!userId) redirect('/login');
 
   if (returnedFromPayment) {
     try {
-      await syncKkiapaySubscriptions(session.user.id);
+      await syncKkiapaySubscriptions(userId);
     } catch (error) {
       console.error('Subscription reconciliation error:', error);
     }
@@ -36,7 +38,7 @@ export default async function SubscriptionPage({ searchParams }: { searchParams:
     try {
       saspayPaymentResult = await reconcileSaspaySubscription({
         transactionId: typeof sp.payment === 'string' ? sp.payment : '',
-        userId: session.user.id,
+        userId,
         apiKey: config.saspayApiKey,
       });
     } catch {
@@ -44,23 +46,23 @@ export default async function SubscriptionPage({ searchParams }: { searchParams:
       saspayPaymentResult = 'error';
     }
   } else {
-    await syncSaspaySubscriptions(config.saspayApiKey, session.user.id).catch(() => undefined);
+    await syncSaspaySubscriptions(config.saspayApiKey, userId).catch(() => undefined);
   }
 
-  const { data: profile } = await supabase.from('profiles').select('*').eq('id', session.user.id).single();
-  
+  const profile = await getProfileById(userId);
+
   const userSubscription: UserSubscription = {
-    tier: (profile?.subscription_tier as SubscriptionTier) || 'NONE',
-    duration: (profile?.subscription_duration as SubscriptionDuration) || 'monthly',
-    startDate: String(profile?.subscription_start_date || new Date().toISOString()),
-    endDate: String(profile?.subscription_end_date || new Date().toISOString()),
-    status: (profile?.subscription_status as UserSubscription['status']) || 'NONE'
+    tier: (profile?.subscriptionTier as SubscriptionTier) || 'NONE',
+    duration: (profile?.subscriptionDuration as SubscriptionDuration) || 'monthly',
+    startDate: String(profile?.subscriptionStartDate || new Date().toISOString()),
+    endDate: String(profile?.subscriptionEndDate || new Date().toISOString()),
+    status: (profile?.subscriptionStatus as UserSubscription['status']) || 'NONE'
   };
 
   return (
     <SubscriptionClientWrapper
       currentSubscription={userSubscription}
-      userRole={profile?.is_super_admin ? 'SUPER_ADMIN' : 'OWNER'}
+      userRole={profile?.isSuperAdmin ? 'SUPER_ADMIN' : 'OWNER'}
       onUpdateSubscription={updateSubscriptionAction}
       onCreatePayment={createSubscriptionPaymentAction}
       onConfirmPayment={
@@ -78,9 +80,9 @@ export default async function SubscriptionPage({ searchParams }: { searchParams:
       feexpayApiKey={config.feexpayApiKey || ''}
       feexpayEnv={config.feexpayEnv || 'sandbox'}
       paymentProvider={config.provider}
-      userName={profile?.full_name ? String(profile.full_name) : ''}
-      userEmail={String(profile?.email ?? session.user.email ?? '')}
-      userAvatarUrl={session.user.avatarUrl}
+      userName={profile?.fullName ? String(profile.fullName) : ''}
+      userEmail={String(profile?.email ?? '')}
+      userAvatarUrl={profile?.avatarUrl ?? null}
       userPhone={profile?.phone ? String(profile.phone) : ''}
       paymentReturned={returnedFromPayment}
       saspayPaymentResult={saspayPaymentResult}
