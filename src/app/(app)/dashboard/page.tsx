@@ -19,7 +19,7 @@ export default async function DashboardPage() {
   if (!storeId) return <NoStoreFound />;
   
   const [orders, storeData] = await Promise.all([
-    loadOrdersForStore(storeId),
+    loadOrdersForStore(storeId, null),
     fetchStoreData(storeId, undefined, { orders: false, customers: false, invoices: false })
   ]);
   const { products, store } = storeData;
