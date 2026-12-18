@@ -90,21 +90,6 @@ function coverFor(name: string) {
   return COVERS[hash % COVERS.length];
 }
 
-const headings: Record<ServiceSection, { title: string; subtitle: string }> = {
-  catalogue: {
-    title: 'Mes prestations',
-    subtitle: 'Ce que vos clients peuvent réserver sur votre vitrine',
-  },
-  demandes: {
-    title: 'Demandes reçues',
-    subtitle: 'Confirmez, refusez ou terminez les réservations de vos clients',
-  },
-  agenda: {
-    title: 'Mon agenda',
-    subtitle: 'Les rendez-vous confirmés à venir',
-  },
-};
-
 const fieldClass =
   'mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-normal text-stone-900 focus:border-orange-500 focus:outline-none';
 
@@ -223,26 +208,7 @@ export default function ServicesManager({
   return (
     <div className="min-h-full bg-stone-50 pb-16">
       <div className="mx-auto w-full max-w-6xl px-3 py-4 sm:px-6 sm:py-6">
-        <header className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="mb-1.5 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-orange-600">
-              <span className="h-px w-4 bg-orange-400" /> Espace prestataire
-            </p>
-            <h1 className="text-lg font-bold uppercase tracking-tight text-stone-900 sm:text-xl">{headings[section].title}</h1>
-            <p className="mt-0.5 text-xs font-semibold text-stone-500">{headings[section].subtitle}</p>
-          </div>
-          {section === 'catalogue' && (
-            <button
-              type="button"
-              onClick={openNew}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-orange-600 px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-orange-700"
-            >
-              <Plus size={15} /> Nouvelle prestation
-            </button>
-          )}
-        </header>
-
-        <nav aria-label="Sections des prestations" className="mt-4 flex gap-1 overflow-x-auto rounded-xl border border-stone-200 bg-white p-1">
+        <nav aria-label="Sections des prestations" className="flex gap-1 overflow-x-auto rounded-xl border border-stone-200 bg-white p-1">
           {tabs.map((tab) => (
             <Link
               key={tab.href}
@@ -280,7 +246,17 @@ export default function ServicesManager({
           ))}
         </div>
 
-        {section === 'catalogue' && <section className="mt-5">
+        {section === 'catalogue' && <section className="mt-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-xs font-bold uppercase tracking-widest text-stone-400">Catalogue</h2>
+            <button
+              type="button"
+              onClick={openNew}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-orange-600 px-3 py-2 text-[11px] font-bold text-white transition-colors hover:bg-orange-700"
+            >
+              <Plus size={14} /> Nouvelle prestation
+            </button>
+          </div>
           {offeringsError ? (
             <p role="alert" className="mt-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
               {offeringsError}
@@ -357,7 +333,7 @@ export default function ServicesManager({
           )}
         </section>}
 
-        {section === 'demandes' && <section className="mt-5">
+        {section === 'demandes' && <section className="mt-4">
           <div className="flex items-end justify-between gap-2">
             <h2 className="text-xs font-bold uppercase tracking-widest text-stone-400">Demandes</h2>
             <p className="text-[11px] font-semibold text-stone-400">Les 100 plus récentes</p>
@@ -504,7 +480,7 @@ export default function ServicesManager({
           )}
         </section>}
 
-        {section === 'agenda' && <section className="mt-5">
+        {section === 'agenda' && <section className="mt-4">
           <div className="flex items-end justify-between gap-2">
             <h2 className="text-xs font-bold uppercase tracking-widest text-stone-400">Agenda</h2>
             <p className="text-[11px] font-semibold text-stone-400">Rendez-vous confirmés à venir</p>

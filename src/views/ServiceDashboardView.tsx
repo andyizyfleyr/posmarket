@@ -7,7 +7,6 @@ import {
   CalendarClock,
   CalendarDays,
   Clock,
-  ExternalLink,
   Eye,
   Home,
   MapPin,
@@ -30,8 +29,6 @@ import type { Appointment, ManagedOffering, ManagedRequest } from '@/components/
  */
 
 interface ServiceDashboardViewProps {
-  storeName?: string;
-  storeSlug?: string;
   storeViews?: number;
   offerings: ManagedOffering[];
   requests: ManagedRequest[];
@@ -50,8 +47,6 @@ const timeLabel = (value: string) =>
   new Date(value).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
 export default function ServiceDashboardView({
-  storeName,
-  storeSlug,
   storeViews = 0,
   offerings,
   requests,
@@ -94,38 +89,6 @@ export default function ServiceDashboardView({
     <div className="min-h-0 flex-grow overflow-y-auto bg-gray-50/50 px-1 py-3 sm:px-6 sm:py-5 lg:px-8">
       <div className="mx-auto w-full max-w-[1250px] pb-16">
         <main className="space-y-5">
-          <header className="flex flex-wrap items-end justify-between gap-3 px-3 sm:px-0">
-            <div className="min-w-0">
-              <p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-orange-600">
-                <span className="h-px w-5 bg-orange-400" /> Espace prestataire
-              </p>
-              <h1 className="break-words text-xl font-extrabold tracking-tight text-[#050505] sm:text-3xl">
-                {storeName || 'Mes prestations'}
-              </h1>
-              <p className="mt-1.5 text-sm text-[#65676b]">
-                Vos rendez-vous, vos demandes et votre catalogue au même endroit.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {storeSlug && (
-                <a
-                  href={`/store/${storeSlug}/services`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#d8dadf] bg-white px-3.5 text-sm font-bold text-[#4b4f56] transition hover:border-orange-200 hover:text-orange-600"
-                >
-                  <ExternalLink size={15} /> Ma vitrine
-                </a>
-              )}
-              <Link
-                href="/services"
-                className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-orange-600 px-3.5 text-sm font-bold text-white transition hover:bg-orange-700"
-              >
-                <Plus size={15} /> Gérer mes prestations
-              </Link>
-            </div>
-          </header>
-
           <section aria-label="Indicateurs de l’activité">
             <div className="mb-3 px-3 sm:px-0">
               <h2 className="text-base font-bold text-[#050505] sm:text-lg">Vue d’ensemble</h2>

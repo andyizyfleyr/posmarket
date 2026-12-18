@@ -39,14 +39,9 @@ export default async function DashboardPage() {
       listStoreServiceRequestsAction(storeId),
       listServiceAgendaAction(storeId),
     ]);
-    const serviceStore = serviceData.store as
-      | { name?: string | null; slug?: string | null; views?: number | null }
-      | null
-      | undefined;
+    const serviceStore = serviceData.store as { views?: number | null } | null | undefined;
     return (
       <ServiceDashboardView
-        storeName={serviceStore?.name || undefined}
-        storeSlug={serviceStore?.slug || undefined}
         storeViews={serviceStore?.views || 0}
         offerings={(offerings.offerings || []) as unknown as ManagedOffering[]}
         requests={(requests.requests || []) as unknown as ManagedRequest[]}
