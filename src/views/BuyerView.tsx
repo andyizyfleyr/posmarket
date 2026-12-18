@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { useNavigate } from '@/components/RouterPolyfill';
 import {
   ArrowLeft,
@@ -16,6 +17,7 @@ import {
   LayoutDashboard,
   Store as StoreIcon,
   ChevronRight,
+  CalendarCheck,
 } from 'lucide-react';
 import { useBuyerData } from '@/components/buyer/useBuyerData';
 import { OrdersTab, ReviewTargetProduct } from '@/components/buyer/OrdersTab';
@@ -368,6 +370,23 @@ export const BuyerView: React.FC<BuyerViewProps> = ({
                 );
               })}
             </div>
+
+            {/* Accès direct aux demandes de prestations (type Service). */}
+            <Link
+              href="/mes-prestations"
+              className="flex items-center gap-3 rounded-2xl border border-gray-100 bg-white p-3.5 shadow-sm transition-all hover:border-brand/40 hover:shadow-md active:scale-[0.99]"
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-brand">
+                <CalendarCheck size={15} aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[11px] font-bold text-gray-900">Mes prestations</span>
+                <span className="block text-[9.5px] font-medium text-gray-400">
+                  Demandes, rendez-vous et paiements
+                </span>
+              </span>
+              <ChevronRight size={14} strokeWidth={3} className="shrink-0 text-gray-300" aria-hidden="true" />
+            </Link>
 
             {/* Dernières commandes */}
             <section>
