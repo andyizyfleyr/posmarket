@@ -183,6 +183,29 @@ const MIGRATIONS = [
         AND pg_get_constraintdef(oid) LIKE '%cancelled%'
     )`,
   },
+  {
+    file: '0047_service_request_workflow.sql',
+    describe: 'contre-proposition, motif d’annulation et rappels Services',
+    probe: `SELECT 1 FROM information_schema.columns
+            WHERE table_name = 'service_requests' AND column_name = 'proposed_at'
+              AND EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'service_reminders')`,
+  },
+  {
+    file: '0048_service_availability.sql',
+    describe: 'horaires d’ouverture et absences',
+    probe: `SELECT 1 WHERE to_regclass('service_availability') IS NOT NULL AND to_regclass('service_time_off') IS NOT NULL`,
+  },
+  {
+    file: '0049_service_reviews.sql',
+    describe: 'avis des prestations',
+    probe: `SELECT 1 WHERE to_regclass('service_reviews') IS NOT NULL`,
+  },
+  {
+    file: '0050_service_description_rich.sql',
+    describe: 'description riche des prestations',
+    probe: `SELECT 1 FROM information_schema.columns
+            WHERE table_name = 'service_offerings' AND column_name = 'description_rich'`,
+  },
 ];
 
 /**
