@@ -29,6 +29,7 @@ const Navbar: React.FC<NavbarProps> = ({ onViewChange, stores = [], currentStore
   const { startTour } = useOnboarding();
   const isSeller = userRole === 'SELLER';
   const [openMenu, setOpenMenu] = useState<'store' | 'profile' | null>(null);
+  const storeMenuRef = React.useRef<HTMLDivElement>(null);
   const [pendingStoreId, setPendingStoreId] = useState<string | null>(null);
   const isSwitching = pendingStoreId !== null && pendingStoreId !== currentStore?.id;
   const storeName = currentStore?.settings?.name || currentStore?.name || 'Ma boutique';
@@ -43,8 +44,10 @@ const Navbar: React.FC<NavbarProps> = ({ onViewChange, stores = [], currentStore
   useEffect(() => {
     if (!openMenu) return;
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpenMenu(null); };
+    const onOutside = (event: PointerEvent) => { if (openMenu === 'store' && !storeMenuRef.current?.contains(event.target as Node)) setOpenMenu(null); };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    document.addEventListener('pointerdown', onOutside);
+    return () => { window.removeEventListener('keydown', onKeyDown); document.removeEventListener('pointerdown', onOutside); };
   }, [openMenu]);
 
   const openStore = () => {
@@ -57,7 +60,7 @@ const Navbar: React.FC<NavbarProps> = ({ onViewChange, stores = [], currentStore
   return (
     <nav aria-label="Barre supérieure" className="relative z-[100] flex h-16 shrink-0 items-center justify-between gap-2 border-b border-stone-200/80 bg-white px-3 sm:px-5 lg:h-[72px] lg:px-8">
       {openMenu && <div className="fixed inset-0 z-40" onClick={() => setOpenMenu(null)} aria-hidden="true" />}
-      <div id="tour-navbar-store" className="relative z-50 min-w-0">
+      <div ref={storeMenuRef} id="tour-navbar-store" className="relative z-50 min-w-0">
         {canSwitch ? <button type="button" onClick={() => setOpenMenu(openMenu === 'store' ? null : 'store')} aria-expanded={openMenu === 'store'} aria-controls="navbar-stores" className="flex min-h-11 max-w-full items-center gap-2 rounded-xl px-1.5 text-left transition hover:bg-stone-50 sm:gap-3 sm:px-2">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600"><Store size={19} /></span><span className="min-w-0"><span className="hidden text-[10px] font-bold uppercase tracking-wider text-stone-400 sm:block">Boutique active</span><span className="block max-w-[100px] truncate text-sm font-bold text-stone-900 sm:max-w-[210px]">{storeName}</span></span>{isSwitching ? <Loader size="sm" /> : <ChevronDown size={16} className={`shrink-0 text-stone-400 transition ${openMenu === 'store' ? 'rotate-180' : ''}`} />}
         </button> : <div className="flex min-h-11 items-center gap-2"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600"><Store size={19} /></span><span className="min-w-0"><span className="hidden text-[10px] font-bold uppercase tracking-wider text-stone-400 sm:block">Boutique active</span><span className="block max-w-[110px] truncate text-sm font-bold text-stone-900 sm:max-w-[210px]">{storeName}</span></span></div>}
