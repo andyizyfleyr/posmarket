@@ -42,7 +42,7 @@ interface SettingItemProps {
 const SettingItem = React.memo<SettingItemProps>(({ icon, title, description, badge, onClick }) => (
     <div 
         onClick={onClick}
-        className="flex items-center justify-between p-2.5 md:p-4 hover:bg-orange-50/50 transition-all cursor-pointer group rounded-xl md:rounded-2xl border border-transparent hover:border-orange-100"
+        className="flex items-center justify-between p-2.5 md:p-4 hover:bg-stone-50 transition-all cursor-pointer group rounded-xl md:rounded-2xl border border-transparent hover:border-stone-200"
     >
         <div className="flex items-center gap-3 md:gap-4 overflow-hidden">
             <div className="w-8 h-8 md:w-10 md:h-10 rounded-lg md:rounded-xl bg-white border border-gray-100 shadow-sm flex items-center justify-center text-gray-400 group-hover:text-brand transition-colors flex-shrink-0">
@@ -68,7 +68,7 @@ interface SectionHeaderProps {
 
 const SectionHeader = React.memo<SectionHeaderProps>(({ title, icon }) => (
     <div className="mb-5 flex items-center gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600">{React.cloneElement(icon, { size: 19 })}</div>
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-stone-600">{React.cloneElement(icon, { size: 19 })}</div>
         <h3 className="text-base font-extrabold tracking-tight text-stone-900">{title}</h3>
     </div>
 ));
@@ -355,7 +355,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                             { id: 'staff', label: 'Équipe', detail: 'Membres et accès', icon: <Users size={18} />, hidden: !permissions.canManageStaff },
                             { id: 'promos', label: 'Promotions', detail: 'Codes promotionnels', icon: <Tag size={18} /> },
                             { id: 'payments', label: 'Paiements', detail: 'Moyens de paiement', icon: <CreditCard size={18} /> },
-                        ].filter(tab => !tab.hidden).map(tab => <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} aria-current={activeTab === tab.id ? 'page' : undefined} className={`flex min-h-11 shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 lg:w-full ${activeTab === tab.id ? 'bg-orange-50 text-orange-700' : 'text-stone-500 hover:bg-stone-50 hover:text-stone-900'}`}><span className="shrink-0">{tab.icon}</span><span><span className="block whitespace-nowrap text-sm font-bold">{tab.label}</span><span className="mt-0.5 hidden text-[11px] font-medium text-stone-400 lg:block">{tab.detail}</span></span></button>)}
+                        ].filter(tab => !tab.hidden).map(tab => <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} aria-current={activeTab === tab.id ? 'page' : undefined} className={`flex min-h-11 shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 lg:w-full ${activeTab === tab.id ? 'bg-stone-100 text-stone-900' : 'text-stone-500 hover:bg-stone-50 hover:text-stone-900'}`}><span className="shrink-0">{tab.icon}</span><span><span className="block whitespace-nowrap text-sm font-bold">{tab.label}</span><span className="mt-0.5 hidden text-[11px] font-medium text-stone-400 lg:block">{tab.detail}</span></span></button>)}
                     </nav>
                     <main className="min-w-0 rounded-2xl border border-stone-200/80 bg-white p-3 shadow-[0_8px_28px_rgba(41,37,36,0.04)] sm:rounded-3xl sm:p-6 lg:p-8">
                     {activeTab === 'store' && (
@@ -364,7 +364,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                 <SectionHeader title="Informations de la Boutique" icon={<Store />} />
                                 <div className="mb-6 flex items-center gap-4">
                                     <label className="relative group cursor-pointer">
-                                        <div className="w-20 h-20 md:w-24 md:h-24 rounded-2xl bg-gray-50 border-2 border-dashed border-gray-200 group-hover:border-brand group-hover:bg-orange-50 transition-all flex items-center justify-center overflow-hidden relative">
+                                        <div className="w-20 h-20 md:w-24 md:h-24 rounded-2xl bg-gray-50 border-2 border-dashed border-gray-200 group-hover:border-brand group-hover:bg-stone-50 transition-all flex items-center justify-center overflow-hidden relative">
                                             {localSettings.logo ? (
                                                 <Image
                                                     src={localSettings.logo}
@@ -479,7 +479,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                             <div className="pt-6 border-t border-gray-100">
                                 <SectionHeader title="Vente en Gros & Commandes Groupées (B2B)" icon={<Zap />} />
                                 <div className="space-y-4">
-                                    <div className="flex items-center justify-between p-4 bg-orange-50/60 rounded-2xl border border-orange-100">
+                                    <div className="flex items-center justify-between p-4 bg-stone-50 rounded-2xl border border-stone-200">
                                         <div className="flex items-center gap-3">
                                             <div className="w-10 h-10 rounded-xl bg-brand/20 text-brand flex items-center justify-center shrink-0">
                                                 <Zap size={20} className="fill-brand" />
@@ -563,7 +563,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                     {activeTab === 'user' && (
                         <div className="space-y-8 md:space-y-12 animate-in fade-in slide-in-from-right-4 duration-300">
                             {/* Profile Header Card */}
-                            <div className="relative flex flex-col items-center gap-5 overflow-hidden rounded-2xl border border-orange-100 bg-orange-50/70 p-5 sm:flex-row sm:gap-6 sm:p-6">
+                            <div className="relative flex flex-col items-center gap-5 overflow-hidden rounded-2xl border border-stone-200 bg-stone-50 p-5 sm:flex-row sm:gap-6 sm:p-6">
                                 <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full -mr-20 -mt-20 blur-3xl" />
                                 <div className="absolute bottom-0 left-0 w-48 h-48 bg-black/10 rounded-full -ml-20 -mb-20 blur-2xl" />
                                 
@@ -592,7 +592,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                 {/* Identity Section */}
                                 <section>
                                     <div className="flex items-center gap-3 mb-6">
-                                        <div className="p-2 bg-orange-50 rounded-xl text-brand">
+                                        <div className="p-2 bg-stone-100 rounded-xl text-stone-600">
                                             <User size={20} />
                                         </div>
                                         <h3 className="text-xs md:text-sm font-bold text-gray-900 uppercase tracking-widest leading-none">Identité Personnelle</h3>
@@ -760,7 +760,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                     )}
                                 </div>
                                 
-                                <div className="p-4 bg-orange-50/50 rounded-2xl md:rounded-3xl border border-orange-100/50 flex gap-3 mt-8">
+                                <div className="p-4 bg-stone-50 rounded-2xl md:rounded-3xl border border-stone-200 flex gap-3 mt-8">
                                     <ShieldCheck size={18} className="text-brand flex-shrink-0" />
                                      <p className="text-brand text-[10px] md:text-xs font-normal leading-relaxed">
                                          <strong>Conseil :</strong> Les codes promo sont sensibles à la casse. Vos clients verront ces remises s&apos;appliquer automatiquement s&apos;ils saisissent le code correspondant dans leur panier.
