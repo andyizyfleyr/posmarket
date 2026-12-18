@@ -174,6 +174,15 @@ const MIGRATIONS = [
     describe: 'paiements des prestations',
     probe: `SELECT 1 WHERE to_regclass('service_payments') IS NOT NULL AND to_regclass('service_payments_transaction_idx') IS NOT NULL`,
   },
+  {
+    file: '0046_service_payment_states.sql',
+    describe: 'états failed et cancelled des paiements Services',
+    probe: `SELECT 1 WHERE EXISTS (
+      SELECT 1 FROM pg_constraint
+      WHERE conrelid = 'service_payments'::regclass AND conname = 'service_payments_status_check'
+        AND pg_get_constraintdef(oid) LIKE '%cancelled%'
+    )`,
+  },
 ];
 
 /**

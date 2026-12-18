@@ -75,16 +75,33 @@ export async function transitionServiceRequestAction(requestId: string, expected
     const client = row.customer_id === userId && canTransitionServiceRequest(previous.data as ServiceRequestStatus, target.data as ServiceRequestStatus, 'client');
     const provider = !client && canTransitionServiceRequest(previous.data as ServiceRequestStatus, target.data as ServiceRequestStatus, 'provider') && await sellerPermission(row.store_id, 'canManageOrders');
     if (!client && !provider) return { success: false, error: 'Action non autorisée.' };
+    // Annuler une prestation déjà payée laisserait de l'argent encaissé sans
+    // contrepartie : le remboursement n'existe pas, on renvoie donc au litige.
+    // Pour un paiement simplement ouvert, la ligne est libérée en même temps
+    // que le statut change, afin qu'aucun lien payable ne reste vivant.
+    const cancelling = ['cancelled_by_client', 'cancelled_by_provider', 'declined'].includes(target.data);
+    const guard = cancelling ? sql`AND NOT EXISTS (SELECT 1 FROM service_payments sp WHERE sp.request_id=${requestId} AND sp.status='paid')` : sql``;
+    const release = cancelling ? sql`released AS (
+        UPDATE service_payments SET status='cancelled', updated_at=now()
+        WHERE request_id=${requestId} AND status IN ('creating','pending') AND EXISTS (SELECT 1 FROM changed)
+        RETURNING request_id
+      ),` : sql``;
     const updated = await db.execute(sql`
       WITH changed AS (
         UPDATE service_requests SET status=${target.data}, updated_at=now()
         WHERE id=${requestId} AND store_id=${row.store_id} AND customer_id=${row.customer_id} AND status=${previous.data}
+          ${guard}
         RETURNING id
-      ), logged AS (
+      ), ${release} logged AS (
         INSERT INTO service_request_events (request_id,actor_id,from_status,to_status)
         SELECT id,${userId},${previous.data},${target.data} FROM changed RETURNING request_id
       ) SELECT request_id FROM logged`);
-    return updated.rows.length ? { success: true } : { success: false, error: 'La demande a changé. Actualisez la page.' };
+    if (updated.rows.length) return { success: true };
+    if (cancelling) {
+      const paid = await db.execute(sql`SELECT 1 FROM service_payments WHERE request_id=${requestId} AND status='paid' LIMIT 1`);
+      if (paid.rows.length) return { success: false, error: 'Prestation déjà payée : signalez un litige, l’annulation et le remboursement se traitent avec l’administration.' };
+    }
+    return { success: false, error: 'La demande a changé. Actualisez la page.' };
   } catch { return { success: false, error: 'Impossible de modifier la demande : le créneau est peut-être déjà pris ou dépassé.' }; }
 }
 

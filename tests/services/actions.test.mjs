@@ -55,5 +55,22 @@ test('actions services : refus des transitions non autorisées et des courses co
   const result=await actions.transitionServiceRequestAction(ID,'pending','cancelled_by_client');
   assert.equal(result.success,false);
   assert.match(result.error,/changé/);
-  assert.equal(calls,2);
+  // La demande a changé : un contrôle supplémentaire vérifie qu'aucun
+  // encaissement n'explique l'échec avant de renvoyer le message générique.
+  assert.equal(calls,3);
+});
+
+test('actions services : une prestation payée ne peut pas être annulée', async () => {
+  let calls=0;
+  globalThis.__serviceTest={user:USER,access:true,permissions:{canManageOrders:true},rate:true,execute:async()=>{
+    calls++;
+    if (calls===1) return {rows:[{store_id:ID,customer_id:USER}]};
+    if (calls===2) return {rows:[]};
+    return {rows:[{exists:1}]};
+  }};
+  const actions=await load();
+  const result=await actions.transitionServiceRequestAction(ID,'confirmed','cancelled_by_client');
+  assert.equal(result.success,false);
+  assert.match(result.error,/litige/i);
+  assert.equal(calls,3);
 });

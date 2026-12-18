@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createServiceTransaction, credentialFingerprint, serviceCheckoutUrl, verifyServiceTransaction } from '../../src/lib/services/fedapay';
+import { createServiceTransaction, credentialFingerprint, serviceCheckoutUrl, verifyServiceTransaction, ServicePaymentProviderError } from '../../src/lib/services/fedapay';
 
 const config = { secret: 'sk_test_123', env: 'sandbox' as const };
 const originalFetch = globalThis.fetch;
@@ -32,6 +32,22 @@ test('FedaPay : transaction, devise et montant vérifiés, aucune référence fo
     await assert.rejects(verifyServiceTransaction(config,'../other',5000));
     assert.notEqual(credentialFingerprint(config),credentialFingerprint({ ...config,secret:'other' }));
   } finally { globalThis.fetch=originalFetch; }
+});
+test('FedaPay : seul un refus explicite autorise un nouvel essai', async () => {
+  const original = globalThis.fetch;
+  try {
+    globalThis.fetch = (async () => new Response('{}', { status: 400 })) as typeof fetch;
+    await assert.rejects(createServiceTransaction(config,{amount:5000,description:'x',email:'x@example.com',callbackUrl:'https://example.com'}), (error: unknown) => error instanceof ServicePaymentProviderError && error.definitive === true);
+    globalThis.fetch = (async () => new Response('{}', { status: 503 })) as typeof fetch;
+    await assert.rejects(createServiceTransaction(config,{amount:5000,description:'x',email:'x@example.com',callbackUrl:'https://example.com'}), (error: unknown) => error instanceof ServicePaymentProviderError && error.definitive === false);
+    // Une réponse illisible après création reste ambiguë : la transaction
+    // existe peut-être, il ne faut surtout pas en recréer une.
+    globalThis.fetch = (async () => new Response('not-json', { status: 200 })) as typeof fetch;
+    await assert.rejects(createServiceTransaction(config,{amount:5000,description:'x',email:'x@example.com',callbackUrl:'https://example.com'}), (error: unknown) => error instanceof ServicePaymentProviderError && error.definitive === false);
+    // Coupure réseau : aucune erreur typée, donc traitée comme ambiguë par l'action.
+    globalThis.fetch = (async () => { throw new TypeError('fetch failed'); }) as typeof fetch;
+    await assert.rejects(createServiceTransaction(config,{amount:5000,description:'x',email:'x@example.com',callbackUrl:'https://example.com'}), (error: unknown) => !(error instanceof ServicePaymentProviderError));
+  } finally { globalThis.fetch = original; }
 });
 test('FedaPay : les redirections vers des hôtes tiers sont refusées', async () => {
   try {

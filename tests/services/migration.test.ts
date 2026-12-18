@@ -50,6 +50,23 @@ test('migration services : cohérence des prix, isolation boutique et historique
     await db.exec(`UPDATE service_payments SET status='pending',provider_transaction_id='123'`);
     await db.exec(`UPDATE service_payments SET status='paid',paid_at=now()`);
 
-
+    // 0046 : un refus fournisseur et une annulation doivent être enregistrables
+    // sans jamais perdre la trace d'un encaissement.
+    const statesMigration = await readFile('drizzle/0046_service_payment_states.sql', 'utf8');
+    await db.exec(statesMigration);
+    await db.exec(statesMigration);
+    await db.exec(`DELETE FROM service_payments`);
+    const insertPayment = (status: string, tx: string, paid: string) => db.exec(`INSERT INTO service_payments(request_id,store_id,amount_xof,environment,credential_fingerprint,status,provider_transaction_id,paid_at)
+      SELECT id,store_id,5000,'sandbox',repeat('a',64),'${status}',${tx},${paid} FROM service_requests WHERE requested_at='2099-01-01T10:30:00Z'`);
+    await insertPayment('failed', 'NULL', 'NULL');
+    await db.exec(`DELETE FROM service_payments`);
+    await insertPayment('creating', 'NULL', 'NULL');
+    await db.exec(`DELETE FROM service_payments`);
+    await insertPayment('cancelled', "'123'", 'NULL');
+    await db.exec(`DELETE FROM service_payments`);
+    await assert.rejects(insertPayment('paid', "'123'", 'NULL'));
+    await db.exec(`DELETE FROM service_payments`);
+    await assert.rejects(insertPayment('inconnu', 'NULL', 'NULL'));
+    await insertPayment('paid', "'123'", 'now()');
   } finally { await db.close(); }
 });
