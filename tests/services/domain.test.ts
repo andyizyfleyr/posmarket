@@ -34,5 +34,5 @@ test('les dates doivent avoir un fuseau et être futures', () => {
   assert.equal(validateRequestedDate('2025-12-31T23:00:00Z', now), false);
   assert.equal(validateRequestedDate('2026-01-01T02:00:00', now), false);
   assert.equal(validateRequestedDate(null, now), true);
-  assert.equal(serviceRequestSchema.safeParse({ serviceId: 'bad', requestedAt: null, note: '' }).success, false);
+  assert.equal(serviceRequestSchema.safeParse({ serviceId: 'bad', termsVersion: 'a'.repeat(32), requestedAt: null, note: '' }).success, false);
 });

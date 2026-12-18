@@ -4,7 +4,7 @@ import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { createServiceRequestAction } from '@/app/actions/services';
 
-export type PublicOffering = { id: string; name: string; description: string; included: string; excluded: string; duration_minutes: number; venue: 'provider' | 'customer' | 'remote' | 'agreed'; price_type: 'fixed' | 'from' | 'quote'; price_xof: number | null; cancellation_policy: string };
+export type PublicOffering = { terms_version: string; id: string; name: string; description: string; included: string; excluded: string; duration_minutes: number; venue: 'provider' | 'customer' | 'remote' | 'agreed'; price_type: 'fixed' | 'from' | 'quote'; price_xof: number | null; cancellation_policy: string };
 const venues: Record<PublicOffering['venue'], string> = { provider: 'Chez le prestataire', customer: 'Chez le client', remote: 'À distance', agreed: 'Lieu à convenir' };
 
 export default function ServiceCatalog({ storeName, offerings, error }: { storeName: string; offerings: PublicOffering[]; error?: string }) {
@@ -20,7 +20,7 @@ export default function ServiceCatalog({ storeName, offerings, error }: { storeN
     if (parsed && !Number.isFinite(parsed.getTime())) { setMessage('La date choisie est invalide.'); return; }
     setMessage('');
     startTransition(async () => {
-      const result = await createServiceRequestAction({ serviceId: selected.id, requestedAt: parsed ? parsed.toISOString() : null, note });
+      const result = await createServiceRequestAction({ serviceId: selected.id, termsVersion: selected.terms_version, requestedAt: parsed ? parsed.toISOString() : null, note });
       if (result.success) { setSelected(null); setDate(''); setNote(''); setMessage('Votre demande a été envoyée. Elle doit encore être confirmée par le prestataire.'); }
       else setMessage(result.error || 'Impossible d’envoyer la demande.');
     });

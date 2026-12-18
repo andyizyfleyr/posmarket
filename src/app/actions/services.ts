@@ -42,7 +42,7 @@ export async function createServiceRequestAction(input: unknown) {
   const parsed = serviceRequestSchema.safeParse(input);
   if (!userId || !parsed.success || !validateRequestedDate(parsed.data.requestedAt, new Date())) return { success: false, error: 'Demande invalide ou session expirée.' };
   if (!(await rateLimitShared(`service-request:${userId}`, 15, 60 * 60_000)).ok) return { success: false, error: 'Trop de demandes. Réessayez plus tard.' };
-  const { serviceId, requestedAt, note } = parsed.data;
+  const { serviceId, requestedAt, note, termsVersion } = parsed.data;
   try {
     const result = await db.execute(sql`
       WITH inserted AS (
@@ -52,12 +52,13 @@ export async function createServiceRequestAction(input: unknown) {
         FROM service_offerings o JOIN stores s ON s.id=o.store_id JOIN profiles p ON p.id=${userId}
         WHERE o.id=${serviceId} AND o.active AND s.business_type='service' AND s.status='APPROVED'
           AND p.email_verified IS NOT NULL AND (${requestedAt}::timestamptz IS NULL OR ${requestedAt}::timestamptz > now())
+          AND md5(jsonb_build_object('name',o.name,'description',o.description,'included',o.included,'excluded',o.excluded,'durationMinutes',o.duration_minutes,'bookingMode',o.booking_mode,'venue',o.venue,'priceType',o.price_type,'priceXof',o.price_xof,'cancellationPolicy',o.cancellation_policy)::text) = ${termsVersion}
         RETURNING id
       ), logged AS (
         INSERT INTO service_request_events (request_id,actor_id,to_status)
         SELECT id,${userId},'pending' FROM inserted RETURNING request_id
       ) SELECT request_id FROM logged`);
-    return result.rows.length ? { success: true } : { success: false, error: 'Prestation indisponible ou adresse email non vérifiée.' };
+    return result.rows.length ? { success: true } : { success: false, error: 'Prestation indisponible, conditions modifiées ou adresse email non vérifiée. Actualisez la page.' };
   } catch { return { success: false, error: 'Impossible d’envoyer la demande.' }; }
 }
 
@@ -93,7 +94,8 @@ export async function listPublicServiceOfferingsAction(storeId: string) {
   try {
     const result = await db.execute(sql`
       SELECT o.id, o.name, o.description, o.included, o.excluded, o.duration_minutes,
-        o.booking_mode, o.venue, o.price_type, o.price_xof, o.cancellation_policy
+        o.booking_mode, o.venue, o.price_type, o.price_xof, o.cancellation_policy,
+        md5(jsonb_build_object('name',o.name,'description',o.description,'included',o.included,'excluded',o.excluded,'durationMinutes',o.duration_minutes,'bookingMode',o.booking_mode,'venue',o.venue,'priceType',o.price_type,'priceXof',o.price_xof,'cancellationPolicy',o.cancellation_policy)::text) AS terms_version
       FROM service_offerings o JOIN stores s ON s.id = o.store_id
       WHERE o.store_id = ${storeId} AND o.active = true AND s.business_type = 'service' AND s.status = 'APPROVED'
       ORDER BY o.created_at DESC LIMIT 100`);

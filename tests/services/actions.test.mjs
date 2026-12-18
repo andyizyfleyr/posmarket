@@ -32,14 +32,14 @@ test('actions services : aucun accès privé sans session ou permission', async 
   assert.equal((await actions.listMyServiceRequestsAction()).success,false);
   assert.equal((await actions.listStoreServiceRequestsAction(ID)).success,false);
   assert.equal((await actions.setServiceOfferingActiveAction(ID,ID,true)).success,false);
-  assert.equal((await actions.createServiceRequestAction({serviceId:ID,requestedAt:null,note:''})).success,false);
+  assert.equal((await actions.createServiceRequestAction({serviceId:ID,termsVersion:'a'.repeat(32),requestedAt:null,note:''})).success,false);
   assert.equal(calls,0);
 });
 test('actions services : les données supplémentaires et les prix fournis par le client sont rejetés', async () => {
   let calls=0;
   globalThis.__serviceTest={user:USER,access:true,permissions:{canManageOrders:true},rate:true,execute:async()=>{calls++;return {rows:[]}}};
   const actions=await load();
-  assert.equal((await actions.createServiceRequestAction({serviceId:ID,requestedAt:null,note:'',priceXof:1})).success,false);
+  assert.equal((await actions.createServiceRequestAction({serviceId:ID,termsVersion:'a'.repeat(32),requestedAt:null,note:'',priceXof:1})).success,false);
   assert.equal(calls,0);
 });
 test('actions services : refus des transitions non autorisées et des courses concurrentes', async () => {

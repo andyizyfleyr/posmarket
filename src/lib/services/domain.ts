@@ -36,6 +36,7 @@ export type ServiceOffering = z.infer<typeof serviceOfferingSchema>;
 
 export const serviceRequestSchema = z.object({
   serviceId: z.string().uuid(),
+  termsVersion: z.string().regex(/^[a-f0-9]{32}$/),
   // Une date avec fuseau explicite ; le serveur applique ses propres limites temporelles.
   requestedAt: z.string().datetime({ offset: true }).nullable(),
   note: z.string().trim().max(2000),
