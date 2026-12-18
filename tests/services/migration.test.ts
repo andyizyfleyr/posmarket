@@ -129,5 +129,17 @@ test('migration services : cohérence des prix, isolation boutique et historique
     await insertReview(5, 'NULL', 'NULL');
     await assert.rejects(insertReview(4, 'NULL', 'NULL'));
     await db.exec(`UPDATE service_reviews SET provider_reply='Merci pour ce retour', replied_at=now()`);
+
+    // 0050 : la description riche est facultative et ne remplace jamais le
+    // texte lisible par les anciens clients.
+    const richMigration = await readFile('drizzle/0050_service_description_rich.sql', 'utf8');
+    await db.exec(richMigration);
+    await db.exec(richMigration);
+    await db.exec(`UPDATE service_offerings SET description_rich='blocs encodés'`);
+    const rich = await db.query<{ description_rich: string | null; description: string }>(
+      `SELECT description_rich, description FROM service_offerings LIMIT 1`,
+    );
+    assert.equal(rich.rows[0].description_rich, 'blocs encodés');
+    assert.equal(rich.rows[0].description, 'Coupe');
   } finally { await db.close(); }
 });

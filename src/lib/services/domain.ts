@@ -20,6 +20,10 @@ export const serviceOfferingSchema = z.object({
   // Montants exprimés en FCFA entiers ; jamais une valeur flottante du client.
   priceXof: amount.nullable(),
   cancellationPolicy: shortText(4000),
+  // Blocs éditoriaux validés par `validateDescriptionBlocks` dans l'action :
+  // la forme reste libre ici, sinon un bloc image ferait échouer tout le
+  // formulaire alors que le texte, lui, est correct.
+  descriptionBlocks: z.array(z.unknown()).max(40).nullable().optional(),
   active: z.boolean(),
 }).strict().superRefine((offering, ctx) => {
   if (offering.priceType === 'quote' && offering.priceXof !== null) {

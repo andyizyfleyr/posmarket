@@ -33,6 +33,8 @@ import type { ServiceOffering, ServiceRequestStatus } from '@/lib/services/domai
 import { durationLabel, priceLabel, statusLabels, statusTones, venueLabels } from '@/lib/services/ui';
 import RequestHistory from './RequestHistory';
 import AvailabilityPanel from './AvailabilityPanel';
+import { DescriptionBlocksEditor } from '@/components/storefront/DescriptionBlocksEditor';
+import { decodeDescription, type ProductDescriptionBlock } from '@/lib/product-description-blocks';
 
 export type ManagedOffering = {
   id: string;
@@ -46,6 +48,7 @@ export type ManagedOffering = {
   price_type: 'fixed' | 'from' | 'quote';
   price_xof: number | null;
   cancellation_policy: string;
+  description_rich: string | null;
   active: boolean;
 };
 export type Appointment = {
@@ -128,6 +131,7 @@ export default function ServicesManager({
 }) {
   const router = useRouter();
   const [form, setForm] = useState<ServiceOffering>(empty);
+  const [descriptionBlocks, setDescriptionBlocks] = useState<ProductDescriptionBlock[]>([]);
   const [editing, setEditing] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [message, setMessage] = useState('');
@@ -174,6 +178,7 @@ export default function ServicesManager({
   function openNew() {
     setEditing(null);
     setForm(empty);
+    setDescriptionBlocks([]);
     setMessage('');
     setShowForm(true);
   }
@@ -182,9 +187,10 @@ export default function ServicesManager({
     event.preventDefault();
     setMessage('');
     startTransition(async () => {
+      const payload = { ...form, descriptionBlocks: descriptionBlocks.length ? descriptionBlocks : null };
       const result = editing
-        ? await updateServiceOfferingAction(storeId, editing, form)
-        : await createServiceOfferingAction(storeId, form);
+        ? await updateServiceOfferingAction(storeId, editing, payload)
+        : await createServiceOfferingAction(storeId, payload);
       if (!result.success) {
         setMessage(result.error || 'Une erreur est survenue.');
         return;
@@ -193,6 +199,7 @@ export default function ServicesManager({
       setShowForm(false);
       setEditing(null);
       setForm(empty);
+      setDescriptionBlocks([]);
       router.refresh();
     });
   }
@@ -220,6 +227,7 @@ export default function ServicesManager({
       cancellationPolicy: offering.cancellation_policy,
       active: offering.active,
     });
+    setDescriptionBlocks(decodeDescription(offering.description_rich || '').blocks || []);
     setEditing(offering.id);
     setMessage('');
     setShowForm(true);
@@ -948,6 +956,17 @@ export default function ServicesManager({
                     onChange={(event) => field('description', event.target.value)}
                   />
                 </label>
+
+                <div className="sm:col-span-2 rounded-xl border border-stone-200 bg-stone-50/60 p-2.5">
+                  <p className="text-xs font-semibold text-stone-700">Description riche (facultatif)</p>
+                  <p className="mt-0.5 text-[11px] text-stone-500">
+                    Mêmes blocs que les produits : titres, paragraphes, listes et images, affichés sur la page de la
+                    prestation.
+                  </p>
+                  <div className="mt-2">
+                    <DescriptionBlocksEditor value={descriptionBlocks} onChange={setDescriptionBlocks} />
+                  </div>
+                </div>
                 <label className="text-xs font-semibold text-stone-700">
                   Ce qui est inclus
                   <textarea

@@ -10,6 +10,8 @@ import { FULL_PERMISSIONS } from '@/utils/permissions';
 import { rateLimitShared } from '@/lib/rate-limit-db';
 import { canTransitionServiceRequest, serviceOfferingSchema, serviceRequestSchema, validateRequestedDate, type ServiceRequestStatus } from '@/lib/services/domain';
 import { statusLabels } from '@/lib/services/ui';
+import { encodeDescription, validateDescriptionBlocks } from '@/lib/product-description-blocks';
+import { uploadDataUriToR2 } from '@/lib/r2';
 import {
   notifyServiceDateAccepted,
   notifyServiceDecision,
@@ -32,15 +34,52 @@ async function sellerPermission(storeId: string, permission: 'canManageProducts'
   return result.permissions[permission] === true;
 }
 
+/**
+ * Encode les blocs éditoriaux dans le même format que les produits.
+ *
+ * Le rendu public réutilise ainsi `ProductDescription` sans le modifier, et
+ * une prestation sans blocs garde exactement son ancien comportement.
+ */
+async function encodeServiceDescription(
+  blocks: unknown[] | null | undefined,
+): Promise<{ value: string | null; error?: string }> {
+  if (!blocks || blocks.length === 0) return { value: null };
+  // Les images choisies dans l'éditeur arrivent en `data:` : elles sont
+  // téléversées avant validation, exactement comme pour un produit. Sans cela
+  // un bloc image ferait échouer l'enregistrement de toute la prestation.
+  const draft = validateDescriptionBlocks(blocks, true);
+  if (draft.error) return { value: null, error: draft.error };
+  const resolved: unknown[] = [];
+  for (const block of draft.blocks) {
+    if (block.type === 'image' && block.src.startsWith('data:')) {
+      const uploaded = await uploadDataUriToR2(block.src, 'services').catch(() => null);
+      if (!uploaded) {
+        return {
+          value: null,
+          error: 'Impossible de téléverser une image de description. Vérifiez le stockage ou utilisez une URL HTTPS.',
+        };
+      }
+      resolved.push({ ...block, src: uploaded });
+    } else {
+      resolved.push(block);
+    }
+  }
+  const checked = validateDescriptionBlocks(resolved);
+  if (checked.error) return { value: null, error: checked.error };
+  return { value: encodeDescription(checked.blocks) };
+}
+
 /** Réservé aux boutiques Services ; ne modifie jamais les boutiques existantes. */
 export async function createServiceOfferingAction(storeId: string, input: unknown) {
   const parsed = serviceOfferingSchema.safeParse(input);
   if (!parsed.success || !(await sellerPermission(storeId, 'canManageProducts'))) return { success: false, error: 'Données invalides ou accès refusé.' };
   const v = parsed.data;
+  const rich = await encodeServiceDescription(v.descriptionBlocks);
+  if (rich.error) return { success: false, error: rich.error };
   try {
     const result = await db.execute(sql`
-      INSERT INTO service_offerings (store_id,name,description,included,excluded,duration_minutes,booking_mode,venue,price_type,price_xof,cancellation_policy,active)
-      SELECT id,${v.name},${v.description},${v.included},${v.excluded},${v.durationMinutes},${v.bookingMode},${v.venue},${v.priceType},${v.priceXof},${v.cancellationPolicy},${v.active}
+      INSERT INTO service_offerings (store_id,name,description,description_rich,included,excluded,duration_minutes,booking_mode,venue,price_type,price_xof,cancellation_policy,active)
+      SELECT id,${v.name},${v.description},${rich.value},${v.included},${v.excluded},${v.durationMinutes},${v.bookingMode},${v.venue},${v.priceType},${v.priceXof},${v.cancellationPolicy},${v.active}
       FROM stores WHERE id=${storeId} AND business_type='service' AND status='APPROVED'
       RETURNING id`);
     if (!result.rows.length) return { success: false, error: 'Boutique Services indisponible.' };
@@ -282,7 +321,7 @@ export async function listPublicServiceOfferingsAction(storeId: string) {
   if (!uuid.safeParse(storeId).success) return { success: false, error: 'Boutique introuvable.' };
   try {
     const result = await db.execute(sql`
-      SELECT o.id, o.name, o.description, o.included, o.excluded, o.duration_minutes,
+      SELECT o.id, o.name, o.description, o.description_rich, o.included, o.excluded, o.duration_minutes,
         o.booking_mode, o.venue, o.price_type, o.price_xof, o.cancellation_policy,
         md5(jsonb_build_object('name',o.name,'description',o.description,'included',o.included,'excluded',o.excluded,'durationMinutes',o.duration_minutes,'bookingMode',o.booking_mode,'venue',o.venue,'priceType',o.price_type,'priceXof',o.price_xof,'cancellationPolicy',o.cancellation_policy)::text) AS terms_version
       FROM service_offerings o JOIN stores s ON s.id = o.store_id
@@ -327,7 +366,7 @@ export async function listManagedServiceOfferingsAction(storeId: string) {
   if (!(await sellerPermission(storeId, 'canManageProducts'))) return { success: false, error: 'Accès refusé.' };
   try {
     const result = await db.execute(sql`
-      SELECT id, name, description, included, excluded, duration_minutes, booking_mode, venue, price_type, price_xof, cancellation_policy, active, created_at
+      SELECT id, name, description, description_rich, included, excluded, duration_minutes, booking_mode, venue, price_type, price_xof, cancellation_policy, active, created_at
       FROM service_offerings WHERE store_id = ${storeId} ORDER BY created_at DESC LIMIT 100`);
     return { success: true, offerings: result.rows };
   } catch { return { success: false, error: 'Prestations indisponibles.' }; }
@@ -353,9 +392,11 @@ export async function updateServiceOfferingAction(storeId: string, serviceId: st
     return { success: false, error: 'Données invalides ou accès refusé.' };
   }
   const v = parsed.data;
+  const rich = await encodeServiceDescription(v.descriptionBlocks);
+  if (rich.error) return { success: false, error: rich.error };
   try {
     const result = await db.execute(sql`
-      UPDATE service_offerings SET name=${v.name}, description=${v.description}, included=${v.included}, excluded=${v.excluded},
+      UPDATE service_offerings SET name=${v.name}, description=${v.description}, description_rich=${rich.value}, included=${v.included}, excluded=${v.excluded},
         duration_minutes=${v.durationMinutes}, booking_mode=${v.bookingMode}, venue=${v.venue}, price_type=${v.priceType},
         price_xof=${v.priceXof}, cancellation_policy=${v.cancellationPolicy}, active=${v.active}, updated_at=now()
       WHERE id=${serviceId} AND store_id=${storeId} RETURNING id`);

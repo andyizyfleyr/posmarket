@@ -25,6 +25,7 @@ export type PublicOffering = {
   id: string;
   name: string;
   description: string;
+  description_rich: string | null;
   included: string;
   excluded: string;
   duration_minutes: number;
@@ -290,8 +291,9 @@ export default function ServiceCatalog({
                 <ProductCard
                   key={offering.id}
                   product={asProduct}
-                  href={`/store/${store.slug}/services#prestation-${offering.id}`}
-                  onClick={() => openRequest(offering)}
+                  /* Comme un produit : la carte mène à la page de la
+                     prestation, le bouton ouvre la demande rapide. */
+                  href={`/store/${store.slug}/services/${offering.id}`}
                   onAddToCart={() => openRequest(offering)}
                   actionAriaLabel={`Demander la prestation ${offering.name}`}
                   linkAriaLabel={`${offering.name}, ${priceLabel(offering)}`}

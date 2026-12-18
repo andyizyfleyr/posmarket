@@ -307,6 +307,13 @@
       "when": 1798400000000,
       "tag": "0049_service_reviews",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1798500000000,
+      "tag": "0050_service_description_rich",
+      "breakpoints": true
     }
   ]
 }
