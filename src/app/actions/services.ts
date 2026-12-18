@@ -190,3 +190,19 @@ export async function reportServiceDisputeAction(requestId: string, expected: st
     return updated.rows.length ? { success: true } : { success: false, error: 'La demande a changé. Actualisez la page.' };
   } catch { return { success: false, error: 'Impossible d’envoyer le signalement.' }; }
 }
+
+/** Historique accessible uniquement au client concerné ou à un vendeur habilité. */
+export async function getServiceRequestHistoryAction(requestId: string) {
+  const userId = await getAuthUserId();
+  if (!userId || !uuid.safeParse(requestId).success) return { success: false, error: 'Session expirée ou demande invalide.' };
+  try {
+    const lookup = await db.execute(sql`SELECT store_id,customer_id FROM service_requests WHERE id=${requestId} LIMIT 1`);
+    const row = lookup.rows[0] as { store_id: string; customer_id: string } | undefined;
+    if (!row || (row.customer_id !== userId && !(await sellerPermission(row.store_id, 'canManageOrders')))) return { success: false, error: 'Demande introuvable ou accès refusé.' };
+    const events = await db.execute(sql`
+      SELECT from_status,to_status,reason,created_at,
+        CASE WHEN actor_id=${row.customer_id} THEN 'client' ELSE 'prestataire' END AS actor
+      FROM service_request_events WHERE request_id=${requestId} ORDER BY created_at ASC,id ASC LIMIT 100`);
+    return { success: true, events: events.rows };
+  } catch { return { success: false, error: 'Historique indisponible.' }; }
+}
