@@ -31,6 +31,9 @@ test('actions services : aucun accès privé sans session ou permission', async 
   const actions=await load();
   assert.equal((await actions.listMyServiceRequestsAction()).success,false);
   assert.equal((await actions.listStoreServiceRequestsAction(ID)).success,false);
+  assert.equal((await actions.listServiceAgendaAction(ID)).success,false);
+  assert.equal((await actions.getServiceRequestHistoryAction(ID)).success,false);
+  assert.equal((await actions.reportServiceDisputeAction(ID,'confirmed','Un problème sérieux')).success,false);
   assert.equal((await actions.setServiceOfferingActiveAction(ID,ID,true)).success,false);
   assert.equal((await actions.createServiceRequestAction({serviceId:ID,termsVersion:'a'.repeat(32),requestedAt:null,note:''})).success,false);
   assert.equal(calls,0);
