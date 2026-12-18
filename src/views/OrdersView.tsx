@@ -51,7 +51,6 @@ const PaymentStatusBadge: React.FC<{ status?: string | null; provider?: string |
     }
     return (
         <span className={`inline-flex min-h-6 w-fit max-w-full items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold leading-tight ${cls}`}>
-            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current opacity-70" />
             {label}
         </span>
     );
@@ -241,8 +240,8 @@ const OrdersView: React.FC<OrdersViewProps> = ({
         const statusColor = order.status === 'COMPLETED' ? 'text-green-700' : order.status === 'PENDING' ? 'text-amber-700' : 'text-blue-700';
         return <div className="grid w-full max-w-[300px] grid-cols-[minmax(0,64fr)_minmax(0,94fr)_minmax(0,130fr)] items-start gap-1 text-[11px] leading-4">
             <span className="text-stone-600">{order.type === 'PICKUP' ? 'En ligne' : 'Caisse'}</span>
-            <span className={`flex min-w-0 items-baseline gap-1 ${statusColor}`}><span aria-hidden="true">●</span><span>{getStatusLabel(order.status || 'READY')}</span></span>
-            <span className={`flex min-w-0 items-baseline gap-1 ${paymentColor}`}>{order.paymentProvider && <><span aria-hidden="true">●</span><span>{paymentLabel}</span></>}</span>
+            <span className={`flex min-w-0 items-baseline gap-1 ${statusColor}`}><span>{getStatusLabel(order.status || 'READY')}</span></span>
+            <span className={`flex min-w-0 items-baseline gap-1 ${paymentColor}`}>{order.paymentProvider && <span>{paymentLabel}</span>}</span>
         </div>;
     };
 
