@@ -206,6 +206,24 @@ const MIGRATIONS = [
     probe: `SELECT 1 FROM information_schema.columns
             WHERE table_name = 'service_offerings' AND column_name = 'description_rich'`,
   },
+  {
+    file: '0051_service_payments_tracking.sql',
+    describe: 'suivi et réconciliation des paiements Services',
+    probe: `SELECT 1 FROM information_schema.columns
+            WHERE table_name = 'service_payments' AND column_name = 'last_checked_at'`,
+  },
+  {
+    file: '0052_service_offerings_catalog.sql',
+    describe: 'image, catégorie et acompte des prestations',
+    probe: `SELECT 1 FROM information_schema.columns
+            WHERE table_name = 'service_offerings' AND column_name = 'deposit_pct'
+              AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'service_offerings' AND column_name = 'image_url')`,
+  },
+  {
+    file: '0053_service_staff.sql',
+    describe: 'collaborateurs de l’agenda',
+    probe: `SELECT 1 WHERE to_regclass('service_staff') IS NOT NULL`,
+  },
 ];
 
 /**

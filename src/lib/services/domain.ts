@@ -24,6 +24,14 @@ export const serviceOfferingSchema = z.object({
   // la forme reste libre ici, sinon un bloc image ferait échouer tout le
   // formulaire alors que le texte, lui, est correct.
   descriptionBlocks: z.array(z.unknown()).max(40).nullable().optional(),
+  // Visuel de la prestation : une URL HTTPS publique (R2), jamais un data-URI —
+  // l'action téléverse d'abord, exactement comme pour un produit.
+  imageUrl: z.string().trim().url().max(2048).refine((value) => value.startsWith('https://'), {
+    message: 'L’image doit être servie en HTTPS.',
+  }).nullable().optional(),
+  categoryId: z.string().uuid().nullable().optional(),
+  // Acompte en pourcentage entier. 0 ou null : tout se règle sur place.
+  depositPct: z.number().int().min(0).max(100).nullable().optional(),
   active: z.boolean(),
 }).strict().superRefine((offering, ctx) => {
   if (offering.priceType === 'quote' && offering.priceXof !== null) {
@@ -37,6 +45,9 @@ export const serviceOfferingSchema = z.object({
   }
 });
 export type ServiceOffering = z.infer<typeof serviceOfferingSchema>;
+
+/** Montant du visuel accepté par l'éditeur (5 Mo), avant téléversement R2. */
+export const SERVICE_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 
 export const serviceRequestSchema = z.object({
   serviceId: z.string().uuid(),

@@ -7,6 +7,7 @@ import { listServiceReviewsAction } from '@/app/actions/service-reviews';
 import ServiceDetail from '@/components/services/ServiceDetail';
 import type { PublicOffering, PublicStore, ServiceReviewItem } from '@/components/services/ServiceCatalog';
 import { storeProfileFields } from '@/lib/store-profile';
+import { serviceTermsVersionSql } from '@/lib/services/terms';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,6 +24,9 @@ type OfferingRow = {
   price_xof: number | null;
   cancellation_policy: string;
   terms_version: string;
+  image_url: string | null;
+  category_id: string | null;
+  deposit_pct: number | null;
 };
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string; id: string }> }): Promise<Metadata> {
@@ -51,7 +55,8 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
            s.settings->>'country' AS settings_country,
            o.id, o.name, o.description, o.description_rich, o.included, o.excluded, o.duration_minutes,
            o.venue, o.price_type, o.price_xof, o.cancellation_policy, o.booking_mode,
-           md5(jsonb_build_object('name',o.name,'description',o.description,'included',o.included,'excluded',o.excluded,'durationMinutes',o.duration_minutes,'bookingMode',o.booking_mode,'venue',o.venue,'priceType',o.price_type,'priceXof',o.price_xof,'cancellationPolicy',o.cancellation_policy)::text) AS terms_version
+           o.image_url, o.category_id, o.deposit_pct,
+           ${serviceTermsVersionSql()} AS terms_version
     FROM service_offerings o JOIN stores s ON s.id = o.store_id
     WHERE o.id=${id} AND s.slug=${slug} AND s.business_type='service' AND s.status='APPROVED' AND o.active
     LIMIT 1`);
@@ -73,7 +78,8 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
     db.execute(sql`
       SELECT o.id, o.name, o.description, o.description_rich, o.included, o.excluded, o.duration_minutes,
         o.booking_mode, o.venue, o.price_type, o.price_xof, o.cancellation_policy,
-        md5(jsonb_build_object('name',o.name,'description',o.description,'included',o.included,'excluded',o.excluded,'durationMinutes',o.duration_minutes,'bookingMode',o.booking_mode,'venue',o.venue,'priceType',o.price_type,'priceXof',o.price_xof,'cancellationPolicy',o.cancellation_policy)::text) AS terms_version
+        o.image_url, o.category_id, o.deposit_pct,
+        ${serviceTermsVersionSql()} AS terms_version
       FROM service_offerings o
       WHERE o.store_id=${row.store_id} AND o.active AND o.id <> ${row.id}
       ORDER BY o.created_at DESC LIMIT 6`),
@@ -106,6 +112,9 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
     price_type: row.price_type,
     price_xof: row.price_xof,
     cancellation_policy: row.cancellation_policy,
+    image_url: row.image_url ?? null,
+    category_id: row.category_id ?? null,
+    deposit_pct: row.deposit_pct ?? null,
     terms_version: row.terms_version,
   };
 
@@ -128,6 +137,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
       description: row.description,
       serviceType: row.name,
       areaServed: profile.country || 'BJ',
+      ...(row.image_url ? { image: [row.image_url] } : {}),
       provider: { '@type': 'Organization', name: row.store_name, url: `${site}/store/${slug}/services` },
       ...(row.price_type !== 'quote' && row.price_xof
         ? {

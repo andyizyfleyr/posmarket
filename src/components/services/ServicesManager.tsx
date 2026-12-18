@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, useTransition } from 'react';
+import { useCallback, useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   CalendarClock,
@@ -8,6 +8,7 @@ import {
   Check,
   Clock,
   Download,
+  Users,
   Home,
   MapPin,
   MessageSquareText,
@@ -27,7 +28,17 @@ import {
   transitionServiceRequestAction,
   reportServiceDisputeAction,
   proposeServiceDateAction,
+  uploadServiceImageAction,
+  listServiceCategoryOptionsAction,
 } from '@/app/actions/services';
+import {
+  assignServiceStaffAction,
+  createServiceStaffAction,
+  listServiceStaffAction,
+  setServiceStaffActiveAction,
+  type ServiceStaff,
+} from '@/app/actions/service-staff';
+import { servicePerformanceAction, type ServicePerformance } from '@/app/actions/service-stats';
 import Link from 'next/link';
 import type { ServiceOffering, ServiceRequestStatus } from '@/lib/services/domain';
 import { durationLabel, priceLabel, statusLabels, statusTones, venueLabels } from '@/lib/services/ui';
@@ -49,15 +60,21 @@ export type ManagedOffering = {
   price_xof: number | null;
   cancellation_policy: string;
   description_rich: string | null;
+  image_url: string | null;
+  category_id: string | null;
+  deposit_pct: number | null;
   active: boolean;
 };
 export type Appointment = {
   id: string;
   requested_at: string;
+  staff_name: string | null;
   customer_name: string | null;
   snapshot: { name?: string; durationMinutes?: number };
 };
 export type ManagedRequest = {
+  staff_id: string | null;
+  staff_name: string | null;
   payment_status: 'creating' | 'pending' | 'paid' | 'failed' | 'cancelled' | null;
   id: string;
   customer_name: string | null;
@@ -84,6 +101,9 @@ const empty: ServiceOffering = {
   priceType: 'fixed',
   priceXof: 0,
   cancellationPolicy: '',
+  imageUrl: null,
+  categoryId: null,
+  depositPct: null,
   active: true,
 };
 
@@ -147,6 +167,69 @@ export default function ServicesManager({
   const [replyTarget, setReplyTarget] = useState<string | null>(null);
   const [replyText, setReplyText] = useState('');
   const [pending, startTransition] = useTransition();
+  const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
+  const [imageBusy, setImageBusy] = useState(false);
+  const [staff, setStaff] = useState<ServiceStaff[]>([]);
+  const [newStaffName, setNewStaffName] = useState('');
+  const [performance, setPerformance] = useState<ServicePerformance | null>(null);
+  const [performanceError, setPerformanceError] = useState('');
+  const [performanceDays, setPerformanceDays] = useState<30 | 90>(30);
+
+  // Les catégories et l'équipe sont chargées à la demande : la page reste
+  // utilisable même si ces appels échouent, ils n'ont rien d'obligatoire.
+  useEffect(() => {
+    void listServiceCategoryOptionsAction(storeId).then((result) => {
+      if (result.success) setCategories((result.categories || []).map((c) => ({ id: c.id, name: c.name })));
+    });
+  }, [storeId]);
+
+  const loadStaff = useCallback(() => {
+    void listServiceStaffAction(storeId).then((result) => {
+      if (result.success) setStaff(result.staff || []);
+    });
+  }, [storeId]);
+  useEffect(loadStaff, [loadStaff]);
+
+  useEffect(() => {
+    let cancelled = false;
+    // Les états ne sont touchés que dans la réponse asynchrone : un `setState`
+    // synchrone dans le corps de l'effet provoquerait un rendu en cascade.
+    void servicePerformanceAction(storeId, performanceDays).then((result) => {
+      if (cancelled) return;
+      if (result.success && result.performance) {
+        setPerformance(result.performance);
+        setPerformanceError('');
+      } else {
+        setPerformanceError(result.error || 'Statistiques indisponibles.');
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [storeId, performanceDays]);
+
+  function pickImage(file: File) {
+    if (file.size > 5 * 1024 * 1024) {
+      setMessage('Image trop lourde (5 Mo maximum).');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const uri = String(reader.result || '');
+      setImageBusy(true);
+      startTransition(async () => {
+        const result = await uploadServiceImageAction(storeId, uri);
+        setImageBusy(false);
+        if (!result.success || !result.url) {
+          setMessage(result.error || 'Téléversement impossible.');
+          return;
+        }
+        setForm((prev) => ({ ...prev, imageUrl: result.url }));
+        setMessage('Image téléversée.');
+      });
+    };
+    reader.readAsDataURL(file);
+  }
 
   const field = <K extends keyof ServiceOffering>(key: K, value: ServiceOffering[K]) =>
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -225,6 +308,9 @@ export default function ServicesManager({
       priceType: offering.price_type,
       priceXof: offering.price_xof,
       cancellationPolicy: offering.cancellation_policy,
+      imageUrl: offering.image_url,
+      categoryId: offering.category_id,
+      depositPct: offering.deposit_pct,
       active: offering.active,
     });
     setDescriptionBlocks(decodeDescription(offering.description_rich || '').blocks || []);
@@ -284,6 +370,61 @@ export default function ServicesManager({
           ))}
         </div>
 
+        {section === 'catalogue' && (
+          <section className="mt-4 rounded-xl border border-stone-200 bg-white p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-xs font-bold uppercase tracking-widest text-stone-400">Activité</h2>
+              <div className="flex gap-1">
+                {([30, 90] as const).map((days) => (
+                  <button
+                    key={days}
+                    type="button"
+                    onClick={() => setPerformanceDays(days)}
+                    aria-pressed={performanceDays === days}
+                    className={`rounded-full border px-2.5 py-1 text-[10px] font-bold ${
+                      performanceDays === days
+                        ? 'border-orange-600 bg-orange-600 text-white'
+                        : 'border-stone-200 bg-white text-stone-500'
+                    }`}
+                  >
+                    {days} jours
+                  </button>
+                ))}
+              </div>
+            </div>
+            {performanceError ? (
+              <p className="mt-2 text-[11px] font-semibold text-stone-400">{performanceError}</p>
+            ) : !performance ? (
+              <p className="mt-2 text-[11px] font-semibold text-stone-400">Chargement…</p>
+            ) : (
+              <>
+                <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {[
+                    { label: 'Demandes', value: performance.requests },
+                    { label: 'Confirmation', value: performance.confirmationRate === null ? '—' : `${performance.confirmationRate} %` },
+                    { label: 'Annulées client', value: performance.cancellationRate === null ? '—' : `${performance.cancellationRate} %` },
+                    {
+                      label: 'Encaissé',
+                      value: `${performance.revenueXof.toLocaleString('fr-FR')} F`,
+                    },
+                  ].map((metric) => (
+                    <div key={metric.label} className="rounded-lg bg-stone-50 px-2.5 py-2">
+                      <p className="text-sm font-bold leading-none text-stone-900">{metric.value}</p>
+                      <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-stone-400">{metric.label}</p>
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-2 text-[10px] leading-relaxed text-stone-400">
+                  {performance.views.toLocaleString('fr-FR')} vues de vitrine cumulées
+                  {performance.conversionRate !== null ? ` · ${performance.conversionRate} demandes pour 100 vues` : ''} ·{' '}
+                  {performance.paidCount} paiement{performance.paidCount > 1 ? 's' : ''} encaissé
+                  {performance.paidCount > 1 ? 's' : ''} sur la période.
+                </p>
+              </>
+            )}
+          </section>
+        )}
+
         {section === 'catalogue' && <section className="mt-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-xs font-bold uppercase tracking-widest text-stone-400">Catalogue</h2>
@@ -318,8 +459,18 @@ export default function ServicesManager({
                 return (
                   <li key={offering.id}>
                     <article className="flex h-full flex-col overflow-hidden rounded-xl border border-stone-200 bg-white">
-                      <div className={`relative flex h-24 items-center justify-center bg-gradient-to-br ${coverFor(offering.name)}`}>
-                        <VenueIcon size={30} strokeWidth={1.5} aria-hidden="true" />
+                      <div className={`relative flex h-24 items-center justify-center overflow-hidden bg-gradient-to-br ${coverFor(offering.name)}`}>
+                        {offering.image_url ? (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            src={offering.image_url}
+                            alt=""
+                            loading="lazy"
+                            className="absolute inset-0 h-full w-full object-cover"
+                          />
+                        ) : (
+                          <VenueIcon size={30} strokeWidth={1.5} aria-hidden="true" />
+                        )}
                         <span
                           className={`absolute right-2 top-2 rounded-full px-2 py-0.5 text-[10px] font-bold ${
                             offering.active ? 'bg-emerald-600 text-white' : 'bg-stone-600 text-white'
@@ -454,6 +605,32 @@ export default function ServicesManager({
                       <span className="rounded-full bg-stone-100 px-2 py-0.5 text-stone-600">Paiement annulé</span>
                     )}
                   </div>
+
+                  {staff.length > 0 && (
+                    <label className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-stone-600">
+                      <Users size={12} className="text-orange-500" /> Collaborateur
+                      <select
+                        value={request.staff_id || ''}
+                        disabled={pending}
+                        onChange={(event) =>
+                          run(() => assignServiceStaffAction(storeId, request.id, event.target.value || null))
+                        }
+                        className="rounded-lg border border-stone-300 bg-white px-2 py-1 text-[11px] font-bold text-stone-700 disabled:opacity-50"
+                      >
+                        <option value="">Non assigné</option>
+                        {staff
+                          .filter((member) => member.active || member.id === request.staff_id)
+                          .map((member) => (
+                            <option key={member.id} value={member.id}>
+                              {member.name}
+                            </option>
+                          ))}
+                      </select>
+                      {request.staff_name && (
+                        <span className="text-[10px] font-semibold text-stone-400">assigné à {request.staff_name}</span>
+                      )}
+                    </label>
+                  )}
 
                   {request.proposed_at && request.status === 'pending' && (
                     <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] font-semibold text-amber-800">
@@ -709,7 +886,84 @@ export default function ServicesManager({
           )}
         </section>}
 
-        {section === 'disponibilites' && <AvailabilityPanel storeId={storeId} />}
+        {section === 'disponibilites' && (
+          <>
+            <AvailabilityPanel storeId={storeId} />
+            <section className="mt-4 rounded-xl border border-stone-200 bg-white p-3">
+              <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-stone-400">
+                <Users size={13} /> Équipe
+              </h2>
+              <p className="mt-1 text-[11px] leading-relaxed text-stone-500">
+                Ajoutez les personnes qui tiennent les rendez-vous. Sans collaborateur, la boutique reste une seule
+                ressource : le comportement ne change pas.
+              </p>
+              {staff.length === 0 ? (
+                <p className="mt-2 rounded-lg bg-stone-50 p-2.5 text-[11px] font-semibold text-stone-500">
+                  Aucun collaborateur déclaré.
+                </p>
+              ) : (
+                <ul className="mt-2 space-y-1.5">
+                  {staff.map((member) => (
+                    <li
+                      key={member.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-stone-100 bg-stone-50/60 px-2.5 py-2"
+                    >
+                      <span className="text-[12px] font-bold text-stone-800">
+                        {member.name}
+                        <span className="ml-2 text-[10px] font-semibold uppercase tracking-wide text-stone-400">
+                          {member.active ? 'actif' : 'en pause'} · {member.appointments} à venir
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        disabled={pending}
+                        onClick={() =>
+                          run(async () => {
+                            const result = await setServiceStaffActiveAction(storeId, member.id, !member.active);
+                            if (result.success) loadStaff();
+                            return result;
+                          })
+                        }
+                        className="rounded-lg border border-stone-300 px-2.5 py-1 text-[10px] font-bold text-stone-600 disabled:opacity-50"
+                      >
+                        {member.active ? 'Mettre en pause' : 'Réactiver'}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <form
+                className="mt-2 flex gap-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  run(async () => {
+                    const result = await createServiceStaffAction(storeId, newStaffName);
+                    if (result.success) {
+                      setNewStaffName('');
+                      loadStaff();
+                    }
+                    return result;
+                  });
+                }}
+              >
+                <input
+                  required
+                  maxLength={60}
+                  value={newStaffName}
+                  onChange={(event) => setNewStaffName(event.target.value)}
+                  placeholder="Prénom du collaborateur"
+                  className="min-w-0 flex-1 rounded-lg border border-stone-300 px-2.5 py-1.5 text-sm focus:border-orange-500 focus:outline-none"
+                />
+                <button
+                  disabled={pending}
+                  className="rounded-lg bg-orange-600 px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
+                >
+                  Ajouter
+                </button>
+              </form>
+            </section>
+          </>
+        )}
 
         {section === 'agenda' && <section className="mt-4">
           <div className="flex items-center justify-between gap-2">
@@ -750,6 +1004,7 @@ export default function ServicesManager({
                     <p className="mt-0.5 break-words text-xs text-stone-500">
                       {item.snapshot.name || 'Prestation'} · {item.customer_name || 'Client'} ·{' '}
                       {durationLabel(Number(item.snapshot.durationMinutes) || 0)}
+                      {item.staff_name ? ` · ${item.staff_name}` : ''}
                     </p>
                   </div>
                 </li>
@@ -956,6 +1211,79 @@ export default function ServicesManager({
                     onChange={(event) => field('description', event.target.value)}
                   />
                 </label>
+
+                <label className="text-xs font-semibold text-stone-700">
+                  Catégorie (facultatif)
+                  <select
+                    className={fieldClass}
+                    value={form.categoryId || ''}
+                    onChange={(event) => field('categoryId', event.target.value || null)}
+                  >
+                    <option value="">Sans catégorie</option>
+                    {categories.map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="text-xs font-semibold text-stone-700">
+                  Acompte (facultatif)
+                  <input
+                    className={fieldClass}
+                    type="number"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={form.depositPct ?? ''}
+                    onChange={(event) =>
+                      field('depositPct', event.target.value === '' ? null : Number(event.target.value))
+                    }
+                    placeholder="0 = aucun paiement en ligne"
+                  />
+                  <span className="mt-1 block text-[10px] font-normal leading-relaxed text-stone-500">
+                    Part du prix réglée en ligne à la confirmation. Le solde se règle directement auprès du
+                    prestataire ; aucun remboursement automatique n’est promis.
+                  </span>
+                </label>
+
+                <div className="sm:col-span-2 rounded-xl border border-stone-200 bg-stone-50/60 p-2.5">
+                  <p className="text-xs font-semibold text-stone-700">Visuel de la prestation (facultatif)</p>
+                  <p className="mt-0.5 text-[11px] text-stone-500">PNG, JPEG, WebP ou GIF · 5 Mo maximum.</p>
+                  <div className="mt-2 flex items-center gap-2">
+                    {form.imageUrl ? (
+                      <>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={form.imageUrl}
+                          alt=""
+                          className="h-14 w-20 rounded-lg border border-stone-200 object-cover"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => field('imageUrl', null)}
+                          className="rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-[11px] font-bold text-stone-600"
+                        >
+                          Retirer
+                        </button>
+                      </>
+                    ) : null}
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-stone-700">
+                      {imageBusy ? 'Envoi…' : form.imageUrl ? 'Remplacer' : 'Choisir une image'}
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/gif"
+                        className="hidden"
+                        disabled={imageBusy}
+                        onChange={(event) => {
+                          const file = event.target.files?.[0];
+                          if (file) pickImage(file);
+                          event.target.value = '';
+                        }}
+                      />
+                    </label>
+                  </div>
+                </div>
 
                 <div className="sm:col-span-2 rounded-xl border border-stone-200 bg-stone-50/60 p-2.5">
                   <p className="text-xs font-semibold text-stone-700">Description riche (facultatif)</p>

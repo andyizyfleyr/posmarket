@@ -5,11 +5,14 @@ import Link from 'next/link';
 import {
   ArrowLeft,
   CalendarClock,
+  Check,
   ChevronRight,
   Clock,
+  Copy,
   Home,
   MapPin,
   MessageSquareText,
+  Share2,
   ShieldCheck,
   Star,
   Video,
@@ -95,6 +98,30 @@ export default function ServiceDetail({
   const [message, setMessage] = useState('');
   const [sent, setSent] = useState(false);
   const [pending, startTransition] = useTransition();
+  const [copied, setCopied] = useState(false);
+
+  /**
+   * Partage sans paramètre de suivi : l'adresse publique de la prestation, qui
+   * s'ouvre sans session. Elle est lue au clic, jamais au rendu — sinon le
+   * serveur et le navigateur ne produiraient pas le même lien.
+   */
+  function shareOnWhatsApp() {
+    if (typeof window === 'undefined') return;
+    const text = `${offering.name} — ${store.name} sur PosMarket\n${window.location.href}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+  }
+
+  async function copyLink() {
+    if (typeof window === 'undefined') return;
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Presse-papiers refusé par le navigateur : le lien reste dans la barre
+      // d'adresse, aucun message trompeur n'est affiché.
+    }
+  }
 
   function loadSlots(value: string) {
     setSlotDate(value);
@@ -169,9 +196,18 @@ export default function ServiceDetail({
         <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
           <div className="min-w-0">
             <div
-              className={`relative flex h-40 items-center justify-center rounded-xl bg-gradient-to-br sm:h-52 ${coverFor(offering.name)}`}
+              className={`relative flex h-40 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br sm:h-52 ${coverFor(offering.name)}`}
             >
-              <VenueIcon size={64} strokeWidth={1.1} aria-hidden="true" />
+              {offering.image_url ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={offering.image_url}
+                  alt={offering.name}
+                  className="absolute inset-0 h-full w-full object-cover"
+                />
+              ) : (
+                <VenueIcon size={64} strokeWidth={1.1} aria-hidden="true" />
+              )}
               <span className="absolute bottom-2 left-2 rounded-md bg-white/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-gray-700 shadow-sm">
                 {durationLabel(offering.duration_minutes)}
               </span>
@@ -195,10 +231,29 @@ export default function ServiceDetail({
               )}
             </div>
 
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={shareOnWhatsApp}
+                className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100"
+              >
+                <Share2 size={11} /> Partager sur WhatsApp
+              </button>
+              <button
+                type="button"
+                onClick={copyLink}
+                className="inline-flex items-center gap-1 rounded-full border border-gray-200 bg-white px-2.5 py-1 text-[11px] font-bold text-gray-600 hover:border-orange-300"
+              >
+                {copied ? <Check size={11} className="text-emerald-600" /> : <Copy size={11} />}
+                {copied ? 'Lien copié' : 'Copier le lien'}
+              </button>
+            </div>
+
             <div className="mt-4">
               <ProductDescription
                 text={offering.description_rich || offering.description}
                 productName={offering.name}
+                heading="Description de la prestation"
               />
             </div>
 
@@ -259,6 +314,17 @@ export default function ServiceDetail({
               <p className="mt-0.5 text-[11px] font-semibold text-gray-500">
                 {durationLabel(offering.duration_minutes)} · {venueLabels[offering.venue]}
               </p>
+              {offering.deposit_pct && offering.price_xof ? (
+                <p className="mt-1.5 rounded-lg border border-orange-200 bg-orange-50 px-2 py-1.5 text-[11px] font-semibold leading-snug text-orange-900">
+                  Acompte de {offering.deposit_pct} % à la confirmation (
+                  {Math.ceil((offering.price_xof * offering.deposit_pct) / 100).toLocaleString('fr-FR')} FCFA), si le
+                  prestataire active le paiement en ligne. Le solde se règle directement auprès du prestataire.
+                </p>
+              ) : (
+                <p className="mt-1.5 text-[11px] leading-snug text-gray-500">
+                  Aucun paiement en ligne : le règlement se fait directement auprès du prestataire.
+                </p>
+              )}
 
               {sent ? (
                 <p role="status" className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800">
@@ -369,12 +435,20 @@ export default function ServiceDetail({
           <section className="mt-6">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-xs font-bold uppercase tracking-widest text-gray-400">Autres prestations</h2>
-              <Link
-                href={`/store/${store.slug}/services`}
-                className="inline-flex items-center gap-1 text-[11px] font-bold text-gray-500 hover:text-orange-700"
-              >
-                <ArrowLeft size={12} /> Toutes les prestations
-              </Link>
+              <span className="flex items-center gap-2">
+                <Link
+                  href="/prestations"
+                  className="text-[11px] font-bold text-gray-500 hover:text-orange-700"
+                >
+                  Autres prestataires
+                </Link>
+                <Link
+                  href={`/store/${store.slug}/services`}
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-gray-500 hover:text-orange-700"
+                >
+                  <ArrowLeft size={12} /> Toutes les prestations
+                </Link>
+              </span>
             </div>
             <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {others.map((item) => {
@@ -408,10 +482,20 @@ export default function ServiceDetail({
                     }
                     mediaOverlay={
                       <span
-                        className={`pointer-events-none absolute inset-0 flex items-center justify-center bg-gradient-to-br ${coverFor(item.name)}`}
+                        className={`pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden bg-gradient-to-br ${coverFor(item.name)}`}
                         aria-hidden="true"
                       >
-                        <Icon size={40} strokeWidth={1.25} />
+                        {item.image_url ? (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            src={item.image_url}
+                            alt=""
+                            loading="lazy"
+                            className="absolute inset-0 h-full w-full object-cover"
+                          />
+                        ) : (
+                          <Icon size={40} strokeWidth={1.25} />
+                        )}
                       </span>
                     }
                     className="rounded-lg border border-gray-100 bg-white p-2 md:rounded-xl"

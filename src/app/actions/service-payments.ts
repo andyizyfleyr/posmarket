@@ -5,25 +5,21 @@ import { z } from 'zod';
 import { db } from '@/db';
 import { getAuthUserId } from '@/lib/authorization';
 import { rateLimitShared } from '@/lib/rate-limit-db';
-import { loadStorePaymentCredential, pickPublicConfig, looksLikeLiveKey, looksLikeSandboxKey } from '@/lib/store-payments';
-import { credentialFingerprint, createServiceTransaction, serviceCheckoutUrl, verifyServiceTransaction, ServicePaymentProviderError, type ServicePaymentConfig } from '@/lib/services/fedapay';
+import { credentialFingerprint, createServiceTransaction, serviceCheckoutUrl, verifyServiceTransaction, ServicePaymentProviderError } from '@/lib/services/fedapay';
+import { depositAmount } from '@/lib/services/terms';
+import { loadServicePaymentConfig, servicePaymentsEnabled } from '@/lib/services/payment-config';
 
-type RequestRow = { store_id: string; status: string; email: string; snapshot: { name?: string; priceType?: string; priceXof?: number } };
+type RequestRow = { store_id: string; status: string; email: string; snapshot: { name?: string; priceType?: string; priceXof?: number; depositPct?: number | null } };
 type PaymentRow = { store_id: string; amount_xof: number; environment: 'sandbox' | 'live'; credential_fingerprint: string; provider_transaction_id: string | null; status: 'creating' | 'pending' | 'paid' | 'failed' | 'cancelled' };
 const uuid = z.string().uuid();
-const enabled = () => process.env.SERVICE_PAYMENTS_ENABLED === 'true';
+const enabled = servicePaymentsEnabled;
 
-async function configFor(storeId: string, allowDisabled = false): Promise<ServicePaymentConfig | null> {
-  const result = await db.execute(sql`SELECT config,enabled FROM store_payment_methods WHERE store_id=${storeId} AND provider='fedapay' LIMIT 1`);
-  const row = result.rows[0] as { config: unknown; enabled: boolean } | undefined;
-  if (!row || (!allowDisabled && !row.enabled)) return null;
-  const publicConfig = pickPublicConfig(row.config);
-  const secret = (await loadStorePaymentCredential(storeId, 'fedapay'))?.secretKey;
-  if (!secret || !publicConfig.publicKey) return null;
-  const env = publicConfig.env || 'live';
-  if ((env === 'live' && (looksLikeSandboxKey(secret) || looksLikeSandboxKey(publicConfig.publicKey))) || (env === 'sandbox' && (looksLikeLiveKey(secret) || looksLikeLiveKey(publicConfig.publicKey)))) return null;
-  return { secret, env };
-}
+/**
+ * La configuration vit désormais dans `lib/services/payment-config`, partagée
+ * avec le webhook et la réconciliation : un paiement arrivé sans clic doit
+ * être vérifié exactement comme un paiement revenu par la page de retour.
+ */
+const configFor = loadServicePaymentConfig;
 
 /**
  * L'identifiant de transaction est créé et conservé par le serveur, pas par le navigateur.
@@ -47,7 +43,10 @@ export async function startServicePaymentAction(requestId: string): Promise<{suc
     if (!config) return { success: false, error: 'FedaPay n’est pas configuré pour cette boutique.' };
     const siteUrl = new URL(process.env.NEXT_PUBLIC_SITE_URL || '');
     if (siteUrl.protocol !== 'https:' || siteUrl.username || siteUrl.password) return { success: false, error: 'Adresse de retour non configurée.' };
-    const amount = row.snapshot.priceXof as number;
+    // Le montant vient de l'instantané figé à la demande : l'acompte est
+    // calculé côté serveur, jamais envoyé par le navigateur.
+    const amount = depositAmount(row.snapshot.priceXof as number, row.snapshot.depositPct);
+    if (!Number.isInteger(amount) || amount < 1 || amount > 100_000_000) return { success: false, error: 'Montant de paiement invalide.' };
     const fingerprint = credentialFingerprint(config);
 
     const existing = await db.execute(sql`SELECT store_id,amount_xof,environment,credential_fingerprint,provider_transaction_id,status FROM service_payments WHERE request_id=${requestId} LIMIT 1`);

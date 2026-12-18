@@ -24,6 +24,8 @@ export type ClientRequest = {
     name?: string;
     priceType?: string;
     priceXof?: number | null;
+    depositPct?: number | null;
+    durationMinutes?: number;
     cancellationPolicy?: string;
     included?: string;
     excluded?: string;
@@ -244,7 +246,11 @@ export default function MyServiceRequests({
                     {request.payment_status ? paymentLabels[request.payment_status] : 'non effectué'}
                   </p>
                   <p className="mt-1 text-[11px] text-stone-500">
-                    Paiement directement à la boutique, sans séquestre ni remboursement automatique.
+                    {request.snapshot.depositPct && request.snapshot.priceXof
+                      ? `Acompte de ${request.snapshot.depositPct} % (${Math.ceil(
+                          (request.snapshot.priceXof * request.snapshot.depositPct) / 100,
+                        ).toLocaleString('fr-FR')} FCFA) ; le solde se règle directement au prestataire.`
+                      : 'Paiement directement à la boutique, sans séquestre ni remboursement automatique.'}
                   </p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {paymentsEnabled &&
@@ -260,6 +266,14 @@ export default function MyServiceRequests({
                           Payer avec FedaPay
                         </button>
                       )}
+                    {request.payment_status === 'paid' && (
+                      <a
+                        href={`/api/services/${request.id}/recu`}
+                        className="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-[11px] font-bold text-emerald-800"
+                      >
+                        Télécharger le reçu (PDF)
+                      </a>
+                    )}
                     {(request.payment_status === 'pending' || request.payment_status === 'cancelled') && (
                       <button
                         type="button"

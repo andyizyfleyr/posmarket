@@ -33,6 +33,9 @@ export type PublicOffering = {
   price_type: 'fixed' | 'from' | 'quote';
   price_xof: number | null;
   cancellation_policy: string;
+  image_url?: string | null;
+  category_id?: string | null;
+  deposit_pct?: number | null;
 };
 
 export type ServiceReviewItem = {
@@ -110,11 +113,16 @@ export default function ServiceCatalog({
   offerings,
   error,
   reviews,
+  categories = [],
+  activeCategory = '',
 }: {
   store: PublicStore;
   offerings: PublicOffering[];
   error?: string;
   reviews?: { average: number | null; count: number; items: ServiceReviewItem[] };
+  /** Catégories réellement utilisées par les prestations de la boutique. */
+  categories?: { slug: string; name: string }[];
+  activeCategory?: string;
 }) {
   const [selected, setSelected] = useState<PublicOffering | null>(null);
   const [date, setDate] = useState('');
@@ -258,6 +266,36 @@ export default function ServiceCatalog({
           </Link>
         </div>
 
+        {categories.length > 0 && (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <Link
+              href={`/store/${store.slug}/services`}
+              aria-current={!activeCategory ? 'page' : undefined}
+              className={`rounded-full border px-2.5 py-1 text-[11px] font-bold ${
+                !activeCategory
+                  ? 'border-orange-600 bg-orange-600 text-white'
+                  : 'border-gray-200 bg-white text-gray-600 hover:border-orange-300'
+              }`}
+            >
+              Toutes
+            </Link>
+            {categories.map((category) => (
+              <Link
+                key={category.slug}
+                href={`/store/${store.slug}/services?categorie=${encodeURIComponent(category.slug)}`}
+                aria-current={activeCategory === category.slug ? 'page' : undefined}
+                className={`rounded-full border px-2.5 py-1 text-[11px] font-bold ${
+                  activeCategory === category.slug
+                    ? 'border-orange-600 bg-orange-600 text-white'
+                    : 'border-gray-200 bg-white text-gray-600 hover:border-orange-300'
+                }`}
+              >
+                {category.name}
+              </Link>
+            ))}
+          </div>
+        )}
+
         {error ? (
           <p role="alert" className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
             {error}
@@ -310,10 +348,20 @@ export default function ServiceCatalog({
                   }
                   mediaOverlay={
                     <span
-                      className={`pointer-events-none absolute inset-0 flex items-center justify-center bg-gradient-to-br ${coverFor(offering.name)}`}
+                      className={`pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden bg-gradient-to-br ${coverFor(offering.name)}`}
                       aria-hidden="true"
                     >
-                      <VenueIcon size={44} strokeWidth={1.25} />
+                      {offering.image_url ? (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={offering.image_url}
+                          alt=""
+                          loading="lazy"
+                          className="absolute inset-0 h-full w-full object-cover"
+                        />
+                      ) : (
+                        <VenueIcon size={44} strokeWidth={1.25} />
+                      )}
                       <span className="absolute bottom-1.5 left-1.5 rounded-md bg-white/90 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-gray-700 shadow-sm">
                         {durationLabel(offering.duration_minutes)}
                       </span>
@@ -491,6 +539,18 @@ export default function ServiceCatalog({
                   className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-normal text-gray-900 focus:border-brand focus:outline-none"
                 />
               </label>
+
+              {!!selected.deposit_pct && selected.price_xof ? (
+                <p className="rounded-lg border border-orange-200 bg-orange-50 p-3 text-xs text-orange-900">
+                  <span className="font-semibold">Acompte de {selected.deposit_pct} % à la confirmation :</span>{' '}
+                  {Math.ceil((selected.price_xof * selected.deposit_pct) / 100).toLocaleString('fr-FR')} FCFA en
+                  ligne si le prestataire active le paiement. Le solde se règle directement auprès du prestataire.
+                </p>
+              ) : (
+                <p className="rounded-lg border border-gray-200 p-3 text-xs text-gray-600">
+                  Aucun paiement en ligne n’est demandé : le règlement se fait directement auprès du prestataire.
+                </p>
+              )}
 
               <p className="rounded-lg border border-gray-200 p-3 text-xs text-gray-600">
                 <span className="font-semibold text-gray-800">Annulation : </span>

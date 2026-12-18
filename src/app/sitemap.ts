@@ -13,6 +13,8 @@ export const revalidate = 3600;
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const entries: MetadataRoute.Sitemap = [
         { url: `${SITE}/`, changeFrequency: "daily", priority: 1 },
+        // Annuaire inter-boutiques des prestations (V2, lot 5).
+        { url: `${SITE}/prestations`, changeFrequency: "daily", priority: 0.8 },
     ];
 
     // Category pages

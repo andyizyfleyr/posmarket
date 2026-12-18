@@ -11,6 +11,7 @@ import { rateLimitShared } from '@/lib/rate-limit-db';
 import { canTransitionServiceRequest, serviceOfferingSchema, serviceRequestSchema, validateRequestedDate, type ServiceRequestStatus } from '@/lib/services/domain';
 import { statusLabels } from '@/lib/services/ui';
 import { encodeDescription, validateDescriptionBlocks } from '@/lib/product-description-blocks';
+import { serviceSnapshotSql, serviceTermsVersionSql } from '@/lib/services/terms';
 import { uploadDataUriToR2 } from '@/lib/r2';
 import {
   notifyServiceDateAccepted,
@@ -78,8 +79,9 @@ export async function createServiceOfferingAction(storeId: string, input: unknow
   if (rich.error) return { success: false, error: rich.error };
   try {
     const result = await db.execute(sql`
-      INSERT INTO service_offerings (store_id,name,description,description_rich,included,excluded,duration_minutes,booking_mode,venue,price_type,price_xof,cancellation_policy,active)
-      SELECT id,${v.name},${v.description},${rich.value},${v.included},${v.excluded},${v.durationMinutes},${v.bookingMode},${v.venue},${v.priceType},${v.priceXof},${v.cancellationPolicy},${v.active}
+      INSERT INTO service_offerings (store_id,name,description,description_rich,included,excluded,duration_minutes,booking_mode,venue,price_type,price_xof,cancellation_policy,active,image_url,category_id,deposit_pct)
+      SELECT id,${v.name},${v.description},${rich.value},${v.included},${v.excluded},${v.durationMinutes},${v.bookingMode},${v.venue},${v.priceType},${v.priceXof},${v.cancellationPolicy},${v.active},
+        ${v.imageUrl ?? null},${v.categoryId ?? null},${v.depositPct ? v.depositPct : null}
       FROM stores WHERE id=${storeId} AND business_type='service' AND status='APPROVED'
       RETURNING id`);
     if (!result.rows.length) return { success: false, error: 'Boutique Services indisponible.' };
@@ -101,11 +103,11 @@ export async function createServiceRequestAction(input: unknown) {
       WITH inserted AS (
         INSERT INTO service_requests (store_id,service_id,customer_id,requested_at,note,snapshot)
         SELECT o.store_id,o.id,${userId},${requestedAt}::timestamptz,${note},
-          jsonb_build_object('name',o.name,'description',o.description,'included',o.included,'excluded',o.excluded,'durationMinutes',o.duration_minutes,'bookingMode',o.booking_mode,'venue',o.venue,'priceType',o.price_type,'priceXof',o.price_xof,'cancellationPolicy',o.cancellation_policy)
+          ${serviceSnapshotSql()}
         FROM service_offerings o JOIN stores s ON s.id=o.store_id JOIN profiles p ON p.id=${userId}
         WHERE o.id=${serviceId} AND o.active AND s.business_type='service' AND s.status='APPROVED'
           AND p.email_verified IS NOT NULL AND (${requestedAt}::timestamptz IS NULL OR ${requestedAt}::timestamptz > now())
-          AND md5(jsonb_build_object('name',o.name,'description',o.description,'included',o.included,'excluded',o.excluded,'durationMinutes',o.duration_minutes,'bookingMode',o.booking_mode,'venue',o.venue,'priceType',o.price_type,'priceXof',o.price_xof,'cancellationPolicy',o.cancellation_policy)::text) = ${termsVersion}
+          AND ${serviceTermsVersionSql()} = ${termsVersion}
           AND NOT EXISTS (
             SELECT 1 FROM service_requests dup
             WHERE dup.customer_id = ${userId} AND dup.service_id = o.id
@@ -323,7 +325,8 @@ export async function listPublicServiceOfferingsAction(storeId: string) {
     const result = await db.execute(sql`
       SELECT o.id, o.name, o.description, o.description_rich, o.included, o.excluded, o.duration_minutes,
         o.booking_mode, o.venue, o.price_type, o.price_xof, o.cancellation_policy,
-        md5(jsonb_build_object('name',o.name,'description',o.description,'included',o.included,'excluded',o.excluded,'durationMinutes',o.duration_minutes,'bookingMode',o.booking_mode,'venue',o.venue,'priceType',o.price_type,'priceXof',o.price_xof,'cancellationPolicy',o.cancellation_policy)::text) AS terms_version
+        o.image_url, o.category_id, o.deposit_pct,
+        ${serviceTermsVersionSql()} AS terms_version
       FROM service_offerings o JOIN stores s ON s.id = o.store_id
       WHERE o.store_id = ${storeId} AND o.active = true AND s.business_type = 'service' AND s.status = 'APPROVED'
       ORDER BY o.created_at DESC LIMIT 100`);
@@ -337,9 +340,11 @@ export async function listStoreServiceRequestsAction(storeId: string) {
   try {
     const result = await db.execute(sql`
       SELECT r.id, r.service_id, r.customer_id, p.full_name AS customer_name, r.requested_at, r.proposed_at, r.cancellation_reason, r.note, r.snapshot, r.status, r.created_at, r.updated_at, sp.status AS payment_status,
+        r.staff_id, st.name AS staff_name,
         rev.rating AS review_rating, rev.comment AS review_comment, rev.provider_reply AS review_reply
       FROM service_requests r LEFT JOIN service_payments sp ON sp.request_id=r.id
         LEFT JOIN service_reviews rev ON rev.request_id=r.id
+        LEFT JOIN service_staff st ON st.id = r.staff_id
         JOIN profiles p ON p.id = r.customer_id
       WHERE r.store_id = ${storeId} ORDER BY r.created_at DESC LIMIT 100`);
     return { success: true, requests: result.rows };
@@ -366,7 +371,8 @@ export async function listManagedServiceOfferingsAction(storeId: string) {
   if (!(await sellerPermission(storeId, 'canManageProducts'))) return { success: false, error: 'Accès refusé.' };
   try {
     const result = await db.execute(sql`
-      SELECT id, name, description, description_rich, included, excluded, duration_minutes, booking_mode, venue, price_type, price_xof, cancellation_policy, active, created_at
+      SELECT id, name, description, description_rich, included, excluded, duration_minutes, booking_mode, venue, price_type, price_xof, cancellation_policy, active, created_at,
+        image_url, category_id, deposit_pct
       FROM service_offerings WHERE store_id = ${storeId} ORDER BY created_at DESC LIMIT 100`);
     return { success: true, offerings: result.rows };
   } catch { return { success: false, error: 'Prestations indisponibles.' }; }
@@ -398,7 +404,8 @@ export async function updateServiceOfferingAction(storeId: string, serviceId: st
     const result = await db.execute(sql`
       UPDATE service_offerings SET name=${v.name}, description=${v.description}, description_rich=${rich.value}, included=${v.included}, excluded=${v.excluded},
         duration_minutes=${v.durationMinutes}, booking_mode=${v.bookingMode}, venue=${v.venue}, price_type=${v.priceType},
-        price_xof=${v.priceXof}, cancellation_policy=${v.cancellationPolicy}, active=${v.active}, updated_at=now()
+        price_xof=${v.priceXof}, cancellation_policy=${v.cancellationPolicy}, active=${v.active},
+        image_url=${v.imageUrl ?? null}, category_id=${v.categoryId ?? null}, deposit_pct=${v.depositPct ? v.depositPct : null}, updated_at=now()
       WHERE id=${serviceId} AND store_id=${storeId} RETURNING id`);
     return result.rows.length ? { success: true } : { success: false, error: 'Prestation introuvable.' };
   } catch { return { success: false, error: 'Impossible de modifier cette prestation.' }; }
@@ -449,10 +456,46 @@ export async function listServiceAgendaAction(storeId: string) {
   if (!(await sellerPermission(storeId, 'canManageOrders'))) return { success: false, error: 'Accès refusé.' };
   try {
     const result = await db.execute(sql`
-      SELECT r.id,r.requested_at,r.status,r.snapshot,p.full_name AS customer_name
+      SELECT r.id,r.requested_at,r.status,r.snapshot,p.full_name AS customer_name,
+        r.staff_id, st.name AS staff_name
       FROM service_requests r JOIN profiles p ON p.id=r.customer_id
+        LEFT JOIN service_staff st ON st.id = r.staff_id
       WHERE r.store_id=${storeId} AND r.status='confirmed' AND r.requested_at >= now()
       ORDER BY r.requested_at ASC,r.id ASC LIMIT 501`);
     return { success: true, appointments: result.rows.slice(0, 500), hasMore: result.rows.length > 500 };
   } catch { return { success: false, error: 'Agenda indisponible.' }; }
+}
+
+/**
+ * Visuel d'une prestation : téléversé sur R2 avant l'enregistrement.
+ *
+ * L'image reste facultative. Le contrôle de taille est fait sur les octets
+ * réellement reçus (5 Mo), pas sur la chaîne base64 — sinon la limite
+ * annoncée serait dépassable d'un tiers.
+ */
+export async function uploadServiceImageAction(storeId: string, dataUri: unknown) {
+  if (!uuid.safeParse(storeId).success || typeof dataUri !== 'string') return { success: false, error: 'Image invalide.' };
+  if (!(await sellerPermission(storeId, 'canManageProducts'))) return { success: false, error: 'Accès refusé.' };
+  if (dataUri.length > 8_000_000) return { success: false, error: 'Image trop lourde (5 Mo maximum).' };
+  if (!(await rateLimitShared(`service-image:${storeId}`, 30, 3600_000)).ok) return { success: false, error: 'Trop d’envois. Réessayez plus tard.' };
+  const match = /^data:(image\/(?:png|jpe?g|webp|gif));base64,([\s\S]+)$/.exec(dataUri);
+  if (!match) return { success: false, error: 'Formats acceptés : PNG, JPEG, WebP ou GIF.' };
+  const bytes = Buffer.byteLength(match[2], 'base64');
+  if (bytes > 5 * 1024 * 1024) return { success: false, error: 'Image trop lourde (5 Mo maximum).' };
+  try {
+    const url = await uploadDataUriToR2(dataUri, 'services');
+    if (!url) return { success: false, error: 'Stockage indisponible : réessayez plus tard.' };
+    return { success: true, url };
+  } catch { return { success: false, error: 'Téléversement impossible.' }; }
+}
+
+/** Catégories de l'arbre global, pour le sélecteur de la prestation. */
+export async function listServiceCategoryOptionsAction(storeId: string) {
+  if (!uuid.safeParse(storeId).success) return { success: false, error: 'Boutique introuvable.' };
+  try {
+    const result = await db.execute(sql`
+      SELECT id, name, slug FROM product_categories
+      WHERE is_active = true ORDER BY position, name LIMIT 40`);
+    return { success: true, categories: result.rows as { id: string; name: string; slug: string }[] };
+  } catch { return { success: false, error: 'Catégories indisponibles.' }; }
 }

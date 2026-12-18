@@ -141,5 +141,69 @@ test('migration services : cohérence des prix, isolation boutique et historique
     );
     assert.equal(rich.rows[0].description_rich, 'blocs encodés');
     assert.equal(rich.rows[0].description, 'Coupe');
+
+    // 0051 : le suivi des transactions ouvertes. Les compteurs restent bornés
+    // et la colonne d'escalade n'efface jamais l'état du paiement.
+    const trackingMigration = await readFile('drizzle/0051_service_payments_tracking.sql', 'utf8');
+    await db.exec(trackingMigration);
+    await db.exec(trackingMigration);
+    await db.exec(`UPDATE service_payments SET check_attempts=3, last_checked_at=now()`);
+    const tracked = await db.query<{ check_attempts: number; escalated_at: string | null; status: string }>(
+      `SELECT check_attempts, escalated_at, status FROM service_payments LIMIT 1`,
+    );
+    assert.equal(tracked.rows[0].check_attempts, 3);
+    assert.equal(tracked.rows[0].escalated_at, null);
+    assert.equal(tracked.rows[0].status, 'paid');
+    await assert.rejects(db.exec(`UPDATE service_payments SET check_attempts=-1`));
+
+    // 0052 : image, catégorie et acompte d'une prestation.
+    await db.exec('CREATE TABLE product_categories (id uuid PRIMARY KEY);');
+    const catalogMigration = await readFile('drizzle/0052_service_offerings_catalog.sql', 'utf8');
+    await db.exec(catalogMigration);
+    await db.exec(catalogMigration);
+    await assert.rejects(db.exec(`UPDATE service_offerings SET deposit_pct=0`));
+    await assert.rejects(db.exec(`UPDATE service_offerings SET deposit_pct=101`));
+    await assert.rejects(db.exec(`UPDATE service_offerings SET image_url='http://exemple.test/a.png'`));
+    await db.exec(`UPDATE service_offerings SET deposit_pct=30, image_url='https://exemple.test/a.png'`);
+    await assert.rejects(
+      db.exec(`UPDATE service_offerings SET category_id='99999999-9999-4999-8999-999999999999'`),
+    );
+    await db.exec(`INSERT INTO product_categories VALUES ('66666666-6666-4666-8666-666666666666')`);
+    await db.exec(`UPDATE service_offerings SET category_id='66666666-6666-4666-8666-666666666666'`);
+    const catalog = await db.query<{ deposit_pct: number; image_url: string; category_id: string }>(
+      `SELECT deposit_pct, image_url, category_id FROM service_offerings LIMIT 1`,
+    );
+    assert.equal(catalog.rows[0].deposit_pct, 30);
+    assert.equal(catalog.rows[0].image_url, 'https://exemple.test/a.png');
+    assert.equal(catalog.rows[0].category_id, '66666666-6666-4666-8666-666666666666');
+
+    // 0053 : collaborateurs et agenda par ressource. Deux collaborateurs
+    // peuvent tenir le même horaire, un seul ne peut pas le tenir deux fois.
+    const staffMigration = await readFile('drizzle/0053_service_staff.sql', 'utf8');
+    await db.exec(staffMigration);
+    await db.exec(staffMigration);
+    await db.exec(`INSERT INTO service_staff(id,store_id,name) VALUES
+      ('77777777-7777-4777-8777-777777777777','11111111-1111-4111-8111-111111111111','Awa'),
+      ('88888888-8888-4888-8888-888888888888','11111111-1111-4111-8111-111111111111','Koffi')`);
+    await assert.rejects(db.exec(`INSERT INTO service_staff(store_id,name) VALUES ('11111111-1111-4111-8111-111111111111','   ')`));
+    // Un collaborateur d'une autre boutique ne peut pas être assigné : la clé
+    // étrangère composite (staff_id, store_id) le refuse.
+    await db.exec(`INSERT INTO service_staff(id,store_id,name)
+      VALUES ('99999999-9999-4999-8999-999999999999','22222222-2222-4222-8222-222222222222','Autre')`);
+    await assert.rejects(
+      db.exec(`UPDATE service_requests SET staff_id='99999999-9999-4999-8999-999999999999'`),
+    );
+    await db.exec(`UPDATE service_requests SET staff_id='88888888-8888-4888-8888-888888888888'`);
+    await db.exec(`INSERT INTO service_reserved_minutes(store_id,request_id,minute_at,staff_id)
+      SELECT store_id,id,'2099-02-01T09:00:00Z','77777777-7777-4777-8777-777777777777' FROM service_requests LIMIT 1`);
+    await db.exec(`INSERT INTO service_reserved_minutes(store_id,request_id,minute_at,staff_id)
+      SELECT store_id,id,'2099-02-01T09:00:00Z','88888888-8888-4888-8888-888888888888' FROM service_requests LIMIT 1`);
+    await assert.rejects(db.exec(`INSERT INTO service_reserved_minutes(store_id,request_id,minute_at,staff_id)
+      SELECT store_id,id,'2099-02-01T09:00:00Z','77777777-7777-4777-8777-777777777777' FROM service_requests LIMIT 1`));
+    // Sans collaborateur, l'unicité porte sur la boutique entière.
+    await db.exec(`INSERT INTO service_reserved_minutes(store_id,request_id,minute_at)
+      SELECT store_id,id,'2099-03-01T09:00:00Z' FROM service_requests LIMIT 1`);
+    await assert.rejects(db.exec(`INSERT INTO service_reserved_minutes(store_id,request_id,minute_at)
+      SELECT store_id,id,'2099-03-01T09:00:00Z' FROM service_requests LIMIT 1`));
   } finally { await db.close(); }
 });

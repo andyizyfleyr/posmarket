@@ -6,14 +6,27 @@ côté client et vitrine publique.
 
 Rédigé à partir de l'état réel du dépôt (commit `4d31215`), pas d'une intention.
 
-> **Avancement au 18/12/2026** — lots 1, 2 et 3 livrés, testés et en production
-> (`posmarket-eight.vercel.app`, migration `0049`) :
+> **Avancement au 16/12/2026** — **les cinq lots sont livrés**, testés et en
+> production (`posmarket-eight.vercel.app`, migrations `0049` à `0053`) :
 > notifications de demande, contre-proposition de date, motif d'annulation,
 > rappel J-1, export `.ics`, filtre des demandes, anti-spam (lot 1) ;
 > horaires d'ouverture, absences, créneaux réels dans la vitrine (lot 2) ;
-> avis par prestation, réponse du prestataire, note publique (lot 3).
-> Restent les lots 4 (argent réel : branche Services du webhook FedaPay,
-> réconciliation, acompte) et 5 (annuaire `/prestations`, SEO, statistiques).
+> avis par prestation, réponse du prestataire, note publique (lot 3) ;
+> branche Services du webhook FedaPay, réconciliation toutes les 15 min,
+> acompte calculé côté serveur, reçu PDF (lot 4) ;
+> annuaire `/prestations`, JSON-LD `Service`/`Offer` + `ItemList`, partage
+> WhatsApp, statistiques 30/90 jours, collaborateurs d'agenda, catégories et
+> visuel par prestation (lot 5).
+>
+> **S23 (remboursement) n'est pas implémenté** : l'API FedaPay ne l'expose pas
+> ici et aucune interface ne le promet. Les textes restent ceux du paiement
+> direct au prestataire.
+>
+> Le partage produit → Service est également livré : fiche prestation calquée
+> sur la fiche produit (fil d'Ariane, en-tête de boutique, description riche
+> partagée, cartes « autres prestations »), et les migrations sont désormais
+> appliquées automatiquement au build Vercel
+> (`scripts/apply-pending-migrations.mjs`, sondes `0047` à `0053`).
 
 ---
 

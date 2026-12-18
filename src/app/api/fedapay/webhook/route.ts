@@ -1,13 +1,14 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/db';
 import { subscriptionPayments } from '@/db/schema';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, sql } from 'drizzle-orm';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { activateSubscription } from '@/lib/subscription';
 import type { SubscriptionTier, SubscriptionDuration } from '@/types';
 import { loadPaymentConfig } from '@/lib/paymentConfig';
 import { fedapayConfigured, verifyFedapayTransaction, verifyFedapayWebhookSignature } from '@/lib/fedapay';
 import { notify, getAdminEmails, notifyPaymentFailed } from '@/lib/notifications';
+import { findServicePaymentByTransaction, settleServicePayment } from '@/lib/services/payment-settlement';
 import {
   confirmStorePaymentByRow,
   findStorePaymentForWebhook,
@@ -113,6 +114,31 @@ export async function POST(request: Request) {
       }
     } catch (storeErr) {
       console.error('[FedaPay webhook] Erreur rapprochement commande boutique:', storeErr);
+    }
+
+    // --- Prestations : le prestataire encaisse avec ses propres clés, donc la
+    // vérification reprend sa configuration, pas celle de la plateforme.
+    try {
+      const servicePayment = await findServicePaymentByTransaction(fTxId);
+      if (servicePayment) {
+        const secrets = await loadStorePaymentCredential(servicePayment.store_id, 'fedapay');
+        if (secrets?.webhookSecret && !verifyFedapaySignatureWithSecret(rawBody, signature, secrets.webhookSecret)) {
+          return NextResponse.json({ error: 'Signature webhook FedaPay invalide' }, { status: 401 });
+        }
+        if (isApproved) {
+          // L'API FedaPay reste l'autorité : un webhook rejoué ou forgé ne peut
+          // pas encaisser une transaction que le fournisseur n'a pas approuvée.
+          const outcome = await settleServicePayment(servicePayment);
+          return NextResponse.json({ ok: true, status: `service_payment_${outcome}` });
+        }
+        if (isDeclined && servicePayment.status === 'pending') {
+          await db.execute(sql`UPDATE service_payments SET status='failed',updated_at=now(),last_checked_at=now()
+            WHERE request_id=${servicePayment.request_id} AND status='pending'`);
+        }
+        return NextResponse.json({ ok: true, status: 'service_payment_ignored' });
+      }
+    } catch (serviceErr) {
+      console.error('[FedaPay webhook] Erreur rapprochement prestation:', serviceErr);
     }
 
     // --- Abonnements (guichet de la plateforme)

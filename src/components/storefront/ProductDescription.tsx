@@ -6,8 +6,16 @@ import { needsNoOptimization } from '@/lib/imageOptimizer';
 
 /** Présentation éditoriale basée uniquement sur les données fournies pour le produit. */
 export function ProductDescription({
-  text, productName, images = [], isFood = false, preview = false,
-}: { text: string; productName: string; images?: string[]; isFood?: boolean; preview?: boolean }) {
+  text, productName, images = [], isFood = false, preview = false, heading,
+}: {
+  text: string;
+  productName: string;
+  images?: string[];
+  isFood?: boolean;
+  preview?: boolean;
+  /** Titre de la section ; par défaut celui d'un produit ou d'un plat. */
+  heading?: string;
+}) {
   const decoded = decodeDescription(text);
   const checked = decoded.blocks ? validateDescriptionBlocks(decoded.blocks, preview) : null;
   // L’aperçu utilise aussi des fichiers locaux avant leur enregistrement.
@@ -20,7 +28,7 @@ export function ProductDescription({
   return (
     <div className="text-[#201c18]">
       <h2 className="text-lg font-bold tracking-tight text-[#201c18] lg:text-xl">
-        {isFood ? 'Détails du plat' : 'Description du produit'}
+        {heading || (isFood ? 'Détails du plat' : 'Description du produit')}
       </h2>
       <div aria-hidden="true" className="mt-2.5 h-1 w-9 rounded-full bg-gradient-to-r from-[#ff8000] to-[#ff4d00]" />
 
