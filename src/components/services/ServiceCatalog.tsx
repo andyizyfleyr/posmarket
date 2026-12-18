@@ -16,7 +16,6 @@ import { createServiceRequestAction } from '@/app/actions/services';
 import ProductCard from '@/components/ProductCard';
 import StoreProfileHeader from '@/components/store/StoreProfileHeader';
 import type { Product } from '@/types';
-import { incrementStoreViews } from '@/supabase-api';
 import { trackOnceForSession, VIEWED_STORES_KEY } from '@/lib/view-tracking';
 
 export type PublicOffering = {
@@ -112,9 +111,10 @@ export default function ServiceCatalog({
   // Même comptage de vues que la boutique publique : une visite comptée par
   // onglet, sinon le compteur affiché restait figé à zéro côté prestations.
   useEffect(() => {
-    if (store.id && trackOnceForSession(VIEWED_STORES_KEY, store.id)) {
-      incrementStoreViews(store.id);
-    }
+    if (!store.id || !trackOnceForSession(VIEWED_STORES_KEY, store.id)) return;
+    // Import à la demande : le module de comptage n'entre pas dans le bundle
+    // initial de la page prestations.
+    void import('@/supabase-api').then((mod) => mod.incrementStoreViews(store.id));
   }, [store.id]);
 
   const sorted = useMemo(
