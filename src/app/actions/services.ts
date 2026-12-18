@@ -203,7 +203,8 @@ export async function getServiceRequestHistoryAction(requestId: string) {
       SELECT from_status,to_status,reason,created_at,
         CASE WHEN actor_id=${row.customer_id} THEN 'client' ELSE 'prestataire' END AS actor
       FROM service_request_events WHERE request_id=${requestId} ORDER BY created_at ASC,id ASC LIMIT 100`);
-    return { success: true, events: events.rows };
+    const resolution = await db.execute(sql`SELECT decision,created_at FROM service_dispute_resolutions WHERE request_id=${requestId}`);
+    return { success: true, events: events.rows, resolution: resolution.rows[0] || null };
   } catch { return { success: false, error: 'Historique indisponible.' }; }
 }
 
