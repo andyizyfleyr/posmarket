@@ -13,6 +13,21 @@ interface ProductCardProps {
   onClick?: () => void;
   onPrefetch?: () => void;
   className?: string;
+  /**
+   * Personnalisations utilisées par le catalogue de prestations (type Service).
+   * Toutes sont facultatives : sans elles, la carte produit se comporte
+   * exactement comme avant.
+   */
+  /** Cible du clic (par défaut la fiche produit). */
+  href?: string;
+  /** Remplaçant du bloc « X vendus / note » (ex. lieu et durée d'une prestation). */
+  secondaryLine?: React.ReactNode;
+  /** Remplaçant du prix formaté (ex. « Sur devis »). */
+  priceLabel?: React.ReactNode;
+  /** Libellé d'action lisible par les lecteurs d'écran. */
+  actionAriaLabel?: string;
+  /** Contenu superposé au visuel (ex. couverture d'une prestation). */
+  mediaOverlay?: React.ReactNode;
 }
 
 const STAR_SIZE = 9;
@@ -40,7 +55,19 @@ function Stars({ rating }: { rating: number }) {
 }
 
 const ProductCard: React.FC<ProductCardProps> = memo(
-  ({ product, onAddToCart, onClick, onPrefetch, className = '' }) => {
+  ({
+    product,
+    onAddToCart,
+    onClick,
+    onPrefetch,
+    className = '',
+    href: hrefProp,
+    secondaryLine,
+    priceLabel,
+    actionAriaLabel,
+    mediaOverlay,
+  }) => {
+    const href = hrefProp ?? `/product/${generateProductSlug(product)}`;
     const hasOptions =
       (Array.isArray(product.options) && product.options.length > 0) ||
       (Array.isArray(product.variants) && product.variants.length > 0);
@@ -101,7 +128,7 @@ const ProductCard: React.FC<ProductCardProps> = memo(
         {/* Image + badges */}
         <div className="relative">
           <a
-            href={`/product/${generateProductSlug(product)}`}
+            href={href}
             onTouchStart={onPrefetch}
             onMouseEnter={onPrefetch}
             onClick={(e) => {
@@ -117,7 +144,9 @@ const ProductCard: React.FC<ProductCardProps> = memo(
               alt={product.name}
               containerClassName="h-full w-full"
               objectFit="cover"
-            />
+            >
+              {mediaOverlay}
+            </ProductImage>
 
             <div className="pointer-events-none absolute inset-x-1.5 top-1.5 z-10 flex flex-wrap items-start justify-between gap-1.5">
               {discount > 0 && <span className="site-badge rounded-md bg-red-600 text-[9px] font-bold uppercase tracking-widest text-white shadow-md">-{discount}%</span>}
@@ -132,7 +161,7 @@ const ProductCard: React.FC<ProductCardProps> = memo(
         {/* Informations : titre, ventes / note, prix */}
         <div className="flex flex-grow flex-col px-[1px] pb-[1px] pt-[6px]">
           <a
-            href={`/product/${generateProductSlug(product)}`}
+            href={href}
             onTouchStart={onPrefetch}
             onMouseEnter={onPrefetch}
             onClick={(e) => {
@@ -146,6 +175,9 @@ const ProductCard: React.FC<ProductCardProps> = memo(
               {product.name}
             </h3>
 
+            {secondaryLine ? (
+              <div className="mt-0.5 flex min-h-[14px] items-center gap-1 overflow-hidden">{secondaryLine}</div>
+            ) : (
             <div className="mt-0.5 flex min-h-[14px] items-center gap-1 overflow-hidden">
               {salesCount > 0 ? (
                 <span className="truncate text-[9.5px] text-gray-500">
@@ -170,11 +202,12 @@ const ProductCard: React.FC<ProductCardProps> = memo(
               ) : null}
 
             </div>
+            )}
           </a>
 
           <div className="mt-auto flex items-baseline pt-1">
             <a
-              href={`/product/${generateProductSlug(product)}`}
+              href={href}
               onTouchStart={onPrefetch}
               onMouseEnter={onPrefetch}
               onClick={(e) => {
@@ -188,7 +221,7 @@ const ProductCard: React.FC<ProductCardProps> = memo(
                 <span className="text-[9px] font-semibold text-gray-400">{pricePrefix}</span>
               ) : null}
               <span className="truncate text-[12px] font-bold text-[#1a1a1a] md:text-[13px]">
-                {formatCurrency(displayPrice)}
+                {priceLabel ?? formatCurrency(displayPrice)}
               </span>
               {product.originalPrice && product.originalPrice > product.price && (
                 <span className="text-[9px] text-gray-400 line-through">
@@ -204,11 +237,12 @@ const ProductCard: React.FC<ProductCardProps> = memo(
                 type="button"
                 onClick={handleAddToCart}
                 aria-label={
-                  hasOptions
+                  actionAriaLabel ??
+                  (hasOptions
                     ? `Choisir les options de ${product.name}`
                     : adding
                       ? 'Ajouté au panier'
-                      : `Ajouter ${product.name} au panier`
+                      : `Ajouter ${product.name} au panier`)
                 }
                 className={`relative ml-auto flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border shadow-sm transition-all duration-200 active:scale-90 ${
                   adding

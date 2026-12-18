@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { listPublicServiceOfferingsAction } from '@/app/actions/services';
 import ServiceCatalog, { type PublicOffering, type PublicStore } from '@/components/services/ServiceCatalog';
+import { storeProfileFields } from '@/lib/store-profile';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,6 +12,9 @@ type StoreRow = {
   id: string;
   name: string;
   description: string | null;
+  settings_description: string | null;
+  settings_country: string | null;
+  address: string | null;
   logo: string | null;
   settings_logo: string | null;
   views: number;
@@ -36,16 +40,27 @@ export default async function ServiceCatalogPage({ params }: { params: Promise<{
   // Même boutique publique que les autres types : on réutilise la fiche de la
   // boutique, seuls les éléments affichés changent (prestations au lieu de produits).
   const result = await db.execute(sql`
-    SELECT id, name, description, logo, settings->>'logo' AS settings_logo, views, verified_at::text AS verified_at
+    SELECT id, name, description, logo, address, views, verified_at::text AS verified_at,
+           settings->>'logo' AS settings_logo,
+           settings->>'description' AS settings_description,
+           settings->>'country' AS settings_country
     FROM stores
     WHERE slug=${slug} AND business_type='service' AND status='APPROVED'
     LIMIT 1`);
   const row = result.rows[0] as StoreRow | undefined;
   if (!row) notFound();
   const data = await listPublicServiceOfferingsAction(row.id);
+  // Mêmes champs de profil que la boutique publique (description et pays
+  // enregistrés priment sur les anciennes colonnes).
+  const profile = storeProfileFields(
+    { description: row.settings_description, country: row.settings_country },
+    { description: row.description, address: row.address },
+  );
   const store: PublicStore = {
+    slug,
     name: row.name,
-    description: row.description,
+    description: profile.description,
+    country: profile.country,
     logo: row.settings_logo || row.logo,
     verified: Boolean(row.verified_at),
     views: Number(row.views) || 0,

@@ -13,7 +13,8 @@ export interface Review {
   sellerReply?: string | null;
 }
 
-export type BusinessVertical = 'shopping' | 'food';
+/** Verticales de boutique : commerce, restauration et prestations de service. */
+export type BusinessVertical = 'shopping' | 'food' | 'service';
 
 export interface WholesaleTier {
   minQty: number;
