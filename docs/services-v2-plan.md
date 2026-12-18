@@ -12,7 +12,7 @@ Rédigé à partir de l'état réel du dépôt (commit `4d31215`), pas d'une int
 > rappel J-1, export `.ics`, filtre des demandes, anti-spam (lot 1) ;
 > horaires d'ouverture, absences, créneaux réels dans la vitrine (lot 2) ;
 > avis par prestation, réponse du prestataire, note publique (lot 3) ;
-> branche Services du webhook FedaPay, réconciliation toutes les 15 min,
+> branche Services du webhook FedaPay, réconciliation quotidienne (plan Hobby),
 > acompte calculé côté serveur, reçu PDF (lot 4) ;
 > annuaire `/prestations`, JSON-LD `Service`/`Offer` + `ItemList`, partage
 > WhatsApp, statistiques 30/90 jours, collaborateurs d'agenda, catégories et
