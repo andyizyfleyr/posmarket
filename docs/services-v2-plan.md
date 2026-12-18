@@ -7,7 +7,7 @@ côté client et vitrine publique.
 Rédigé à partir de l'état réel du dépôt (commit `4d31215`), pas d'une intention.
 
 > **Avancement au 16/12/2026** — **les cinq lots sont livrés**, testés et en
-> production (`posmarket-eight.vercel.app`, migrations `0049` à `0053`) :
+> production (`posmarket-eight.vercel.app`, migrations `0049` à `0054`) :
 > notifications de demande, contre-proposition de date, motif d'annulation,
 > rappel J-1, export `.ics`, filtre des demandes, anti-spam (lot 1) ;
 > horaires d'ouverture, absences, créneaux réels dans la vitrine (lot 2) ;
@@ -26,7 +26,7 @@ Rédigé à partir de l'état réel du dépôt (commit `4d31215`), pas d'une int
 > sur la fiche produit (fil d'Ariane, en-tête de boutique, description riche
 > partagée, cartes « autres prestations »), et les migrations sont désormais
 > appliquées automatiquement au build Vercel
-> (`scripts/apply-pending-migrations.mjs`, sondes `0047` à `0053`).
+> (`scripts/apply-pending-migrations.mjs`, sondes `0047` à `0054`).
 
 ---
 

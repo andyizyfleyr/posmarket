@@ -224,6 +224,14 @@ const MIGRATIONS = [
     describe: 'collaborateurs de l’agenda',
     probe: `SELECT 1 WHERE to_regclass('service_staff') IS NOT NULL`,
   },
+  {
+    file: '0054_service_staff_delete.sql',
+    describe: 'retrait d’un collaborateur sans perte du rendez-vous',
+    probe: `SELECT 1 FROM pg_constraint
+            WHERE conname = 'service_requests_staff_fk'
+              AND conrelid = 'service_requests'::regclass
+              AND pg_get_constraintdef(oid) LIKE '%SET NULL (staff_id)%'`,
+  },
 ];
 
 /**

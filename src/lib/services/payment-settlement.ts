@@ -101,7 +101,7 @@ export async function settleServicePayment(payment: ServicePaymentRow): Promise<
 export async function listOpenServicePayments(minutes = 5, limit = 50): Promise<ServicePaymentRow[]> {
   const result = await db.execute(sql`SELECT ${SELECT_COLUMNS} FROM service_payments
     WHERE status IN ('creating','pending')
-      AND updated_at < now() - make_interval(mins => ${minutes})
+      AND updated_at < now() - (${minutes}::int * interval '1 minute')
     ORDER BY updated_at ASC
     LIMIT ${limit}`);
   return result.rows as ServicePaymentRow[];

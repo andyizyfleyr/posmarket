@@ -200,6 +200,18 @@ test('migration services : cohérence des prix, isolation boutique et historique
       SELECT store_id,id,'2099-02-01T09:00:00Z','88888888-8888-4888-8888-888888888888' FROM service_requests LIMIT 1`);
     await assert.rejects(db.exec(`INSERT INTO service_reserved_minutes(store_id,request_id,minute_at,staff_id)
       SELECT store_id,id,'2099-02-01T09:00:00Z','77777777-7777-4777-8777-777777777777' FROM service_requests LIMIT 1`));
+    // 0054 : retirer un collaborateur ne supprime pas le rendez-vous.
+    const staffDeleteMigration = await readFile('drizzle/0054_service_staff_delete.sql', 'utf8');
+    await db.exec(staffDeleteMigration);
+    await db.exec(staffDeleteMigration);
+    await db.exec(`UPDATE service_requests SET staff_id='88888888-8888-4888-8888-888888888888'`);
+    await db.exec(`DELETE FROM service_staff WHERE id='88888888-8888-4888-8888-888888888888'`);
+    const kept = await db.query<{ staff_id: string | null; store_id: string }>(
+      `SELECT staff_id, store_id FROM service_requests WHERE store_id='11111111-1111-4111-8111-111111111111' LIMIT 1`,
+    );
+    assert.equal(kept.rows[0].staff_id, null);
+    assert.equal(kept.rows[0].store_id, '11111111-1111-4111-8111-111111111111');
+
     // Sans collaborateur, l'unicité porte sur la boutique entière.
     await db.exec(`INSERT INTO service_reserved_minutes(store_id,request_id,minute_at)
       SELECT store_id,id,'2099-03-01T09:00:00Z' FROM service_requests LIMIT 1`);

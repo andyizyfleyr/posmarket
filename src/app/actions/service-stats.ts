@@ -47,7 +47,7 @@ export async function servicePerformanceAction(
   const window = period.data;
   try {
     const result = await db.execute(sql`
-      WITH scope AS (SELECT now() - make_interval(days => ${window}) AS since)
+      WITH scope AS (SELECT now() - (${window}::int * interval '1 day') AS since)
       SELECT
         (SELECT count(*)::int FROM service_requests r, scope s WHERE r.store_id = ${storeId} AND r.created_at >= s.since) AS requests,
         (SELECT count(*)::int FROM service_requests r, scope s WHERE r.store_id = ${storeId} AND r.created_at >= s.since
