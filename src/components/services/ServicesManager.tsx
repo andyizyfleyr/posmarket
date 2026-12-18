@@ -24,7 +24,9 @@ import {
   transitionServiceRequestAction,
   reportServiceDisputeAction,
 } from '@/app/actions/services';
+import Link from 'next/link';
 import type { ServiceOffering, ServiceRequestStatus } from '@/lib/services/domain';
+import { durationLabel, priceLabel, statusLabels, statusTones, venueLabels } from '@/lib/services/ui';
 import RequestHistory from './RequestHistory';
 
 export type ManagedOffering = {
@@ -72,33 +74,6 @@ const empty: ServiceOffering = {
   active: true,
 };
 
-const statusLabels: Record<ServiceRequestStatus, string> = {
-  pending: 'À confirmer',
-  confirmed: 'Confirmée',
-  declined: 'Refusée',
-  cancelled_by_client: 'Annulée par le client',
-  cancelled_by_provider: 'Annulée par le prestataire',
-  completed: 'Terminée',
-  disputed: 'Problème signalé',
-};
-
-const statusTones: Record<ServiceRequestStatus, string> = {
-  pending: 'border-amber-200 bg-amber-50 text-amber-700',
-  confirmed: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-  declined: 'border-red-200 bg-red-50 text-red-700',
-  cancelled_by_client: 'border-stone-200 bg-stone-50 text-stone-500',
-  cancelled_by_provider: 'border-stone-200 bg-stone-50 text-stone-500',
-  completed: 'border-sky-200 bg-sky-50 text-sky-700',
-  disputed: 'border-red-200 bg-red-50 text-red-700',
-};
-
-const venueLabels: Record<ManagedOffering['venue'], string> = {
-  provider: 'Chez le prestataire',
-  customer: 'À domicile',
-  remote: 'À distance',
-  agreed: 'Lieu à convenir',
-};
-
 const venueIcons = { provider: MapPin, customer: Home, remote: Video, agreed: MessageSquareText } as const;
 
 const COVERS = [
@@ -115,21 +90,25 @@ function coverFor(name: string) {
   return COVERS[hash % COVERS.length];
 }
 
-const priceLabel = (priceType: string, priceXof: number | null | undefined) => {
-  if (priceType === 'quote') return 'Sur devis';
-  const amount = `${(priceXof ?? 0).toLocaleString('fr-FR')} FCFA`;
-  return priceType === 'from' ? `dès ${amount}` : amount;
-};
-
-const durationLabel = (minutes: number) => {
-  if (minutes < 60) return `${minutes} min`;
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  return rest ? `${hours} h ${rest}` : `${hours} h`;
+const headings: Record<ServiceSection, { title: string; subtitle: string }> = {
+  catalogue: {
+    title: 'Mes prestations',
+    subtitle: 'Ce que vos clients peuvent réserver sur votre vitrine',
+  },
+  demandes: {
+    title: 'Demandes reçues',
+    subtitle: 'Confirmez, refusez ou terminez les réservations de vos clients',
+  },
+  agenda: {
+    title: 'Mon agenda',
+    subtitle: 'Les rendez-vous confirmés à venir',
+  },
 };
 
 const fieldClass =
   'mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-normal text-stone-900 focus:border-orange-500 focus:outline-none';
+
+export type ServiceSection = 'catalogue' | 'demandes' | 'agenda';
 
 export default function ServicesManager({
   storeId,
@@ -140,8 +119,10 @@ export default function ServicesManager({
   agenda,
   agendaError,
   agendaHasMore,
+  section = 'catalogue',
 }: {
   storeId: string;
+  section?: ServiceSection;
   offerings: ManagedOffering[];
   requests: ManagedRequest[];
   offeringsError?: string;
@@ -169,6 +150,20 @@ export default function ServicesManager({
       { label: 'Rendez-vous à venir', value: agenda.length, icon: Clock },
     ],
     [offerings, requests, agenda],
+  );
+
+  const tabs = useMemo(
+    () => [
+      { key: 'catalogue' as const, href: '/services', label: 'Prestations', count: offerings.length },
+      {
+        key: 'demandes' as const,
+        href: '/services/demandes',
+        label: 'Demandes',
+        count: requests.filter((r) => r.status === 'pending').length,
+      },
+      { key: 'agenda' as const, href: '/services/agenda', label: 'Agenda', count: agenda.length },
+    ],
+    [offerings.length, requests, agenda.length],
   );
 
   function openNew() {
@@ -229,20 +224,45 @@ export default function ServicesManager({
     <div className="min-h-full bg-stone-50 pb-16">
       <div className="mx-auto w-full max-w-6xl px-3 py-4 sm:px-6 sm:py-6">
         <header className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-lg font-bold uppercase tracking-tight text-stone-900 sm:text-xl">Prestations</h1>
-            <p className="mt-0.5 text-xs font-semibold text-stone-500">
-              Catalogue, demandes et rendez-vous de votre boutique
+          <div className="min-w-0">
+            <p className="mb-1.5 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-orange-600">
+              <span className="h-px w-4 bg-orange-400" /> Espace prestataire
             </p>
+            <h1 className="text-lg font-bold uppercase tracking-tight text-stone-900 sm:text-xl">{headings[section].title}</h1>
+            <p className="mt-0.5 text-xs font-semibold text-stone-500">{headings[section].subtitle}</p>
           </div>
-          <button
-            type="button"
-            onClick={openNew}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-orange-600 px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-orange-700"
-          >
-            <Plus size={15} /> Nouvelle prestation
-          </button>
+          {section === 'catalogue' && (
+            <button
+              type="button"
+              onClick={openNew}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-orange-600 px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-orange-700"
+            >
+              <Plus size={15} /> Nouvelle prestation
+            </button>
+          )}
         </header>
+
+        <nav aria-label="Sections des prestations" className="mt-4 flex gap-1 overflow-x-auto rounded-xl border border-stone-200 bg-white p-1">
+          {tabs.map((tab) => (
+            <Link
+              key={tab.href}
+              href={tab.href}
+              aria-current={tab.key === section ? 'page' : undefined}
+              className={`inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[11px] font-bold transition-colors ${
+                tab.key === section ? 'bg-orange-600 text-white' : 'text-stone-600 hover:bg-stone-50'
+              }`}
+            >
+              {tab.label}
+              <span
+                className={`rounded-full px-1.5 text-[10px] font-bold tabular-nums ${
+                  tab.key === section ? 'bg-white/20' : 'bg-stone-100 text-stone-500'
+                }`}
+              >
+                {tab.count}
+              </span>
+            </Link>
+          ))}
+        </nav>
 
         {message && (
           <p role="status" className="mt-3 rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-xs font-semibold text-stone-700">
@@ -260,8 +280,7 @@ export default function ServicesManager({
           ))}
         </div>
 
-        <section className="mt-5">
-          <h2 className="text-xs font-bold uppercase tracking-widest text-stone-400">Catalogue</h2>
+        {section === 'catalogue' && <section className="mt-5">
           {offeringsError ? (
             <p role="alert" className="mt-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
               {offeringsError}
@@ -336,9 +355,9 @@ export default function ServicesManager({
               })}
             </ul>
           )}
-        </section>
+        </section>}
 
-        <section className="mt-5">
+        {section === 'demandes' && <section className="mt-5">
           <div className="flex items-end justify-between gap-2">
             <h2 className="text-xs font-bold uppercase tracking-widest text-stone-400">Demandes</h2>
             <p className="text-[11px] font-semibold text-stone-400">Les 100 plus récentes</p>
@@ -483,9 +502,9 @@ export default function ServicesManager({
               ))}
             </ul>
           )}
-        </section>
+        </section>}
 
-        <section className="mt-5">
+        {section === 'agenda' && <section className="mt-5">
           <div className="flex items-end justify-between gap-2">
             <h2 className="text-xs font-bold uppercase tracking-widest text-stone-400">Agenda</h2>
             <p className="text-[11px] font-semibold text-stone-400">Rendez-vous confirmés à venir</p>
@@ -529,7 +548,7 @@ export default function ServicesManager({
               Seuls les 500 prochains rendez-vous sont affichés.
             </p>
           )}
-        </section>
+        </section>}
       </div>
 
       {showForm && (

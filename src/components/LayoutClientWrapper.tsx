@@ -220,6 +220,8 @@ export default function LayoutClientWrapper({
         currentView={currentView}
         isSubscriptionValid={isSubscriptionValid}
         onViewChange={(view) => startNavigation(() => router.push(`/${view}`))}
+        currentPath={pathname || '/dashboard'}
+        onNavigate={(href) => startNavigation(() => router.push(href))}
         onLogout={handleLogout}
         stores={stores}
         currentStore={currentStore}
