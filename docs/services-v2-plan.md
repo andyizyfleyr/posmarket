@@ -123,10 +123,26 @@ TABLEAU DE BORD SERVICE
 ```
 
 ```
-MES PRESTATIONS            [Prestations 3] [Demandes 2] [Agenda 1]
+MES PRESTATIONS (navigation portée par le rail / la barre mobile)
 ┌ Catalogue ──────────────────────────── [+ Nouvelle prestation] ┐
 │ [cover + statut] nom · durée · lieu · prix · Modifier / Pause   │  1 / 3 col
 └─────────────────────────────────────────────────────────────────┘
+```
+
+```
+FORMULAIRE PRESTATION — /services/new  et  /services/<id>/edit
+[← Retour au catalogue]
+Nouvelle prestation
+┌ Essentiel ─────────────────────────────────────────────┐
+│ nom · durée · lieu · description · catégorie · publiée │  2 col desktop / 1 col mobile
+└────────────────────────────────────────────────────────┘
+┌ Tarif ────────────────┐ ┌ Contenu ─────────────────────┐
+│ type · prix · acompte  │ │ inclus · exclus · annulation │
+└───────────────────────┘ │ description riche (blocs)    │
+┌ Visuel ───────────────┐ └──────────────────────────────┘
+│ aperçu · choisir · retirer                            │
+└───────────────────────────────────────────────────────┘
+[ Enregistrer les modifications ]            [ Annuler ]
 ```
 
 ```

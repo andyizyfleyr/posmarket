@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState, useTransition } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   CalendarClock,
@@ -21,14 +22,10 @@ import {
 } from 'lucide-react';
 import { replyServiceReviewAction } from '@/app/actions/service-reviews';
 import {
-  createServiceOfferingAction,
-  updateServiceOfferingAction,
   setServiceOfferingActiveAction,
   transitionServiceRequestAction,
   reportServiceDisputeAction,
   proposeServiceDateAction,
-  uploadServiceImageAction,
-  listServiceCategoryOptionsAction,
 } from '@/app/actions/services';
 import {
   assignServiceStaffAction,
@@ -38,12 +35,10 @@ import {
   type ServiceStaff,
 } from '@/app/actions/service-staff';
 import { servicePerformanceAction, type ServicePerformance } from '@/app/actions/service-stats';
-import type { ServiceOffering, ServiceRequestStatus } from '@/lib/services/domain';
+import type { ServiceRequestStatus } from '@/lib/services/domain';
 import { durationLabel, priceLabel, statusLabels, statusTones, venueLabels } from '@/lib/services/ui';
 import RequestHistory from './RequestHistory';
 import AvailabilityPanel from './AvailabilityPanel';
-import { DescriptionBlocksEditor } from '@/components/storefront/DescriptionBlocksEditor';
-import { decodeDescription, type ProductDescriptionBlock } from '@/lib/product-description-blocks';
 
 export type ManagedOffering = {
   id: string;
@@ -86,23 +81,6 @@ export type ManagedRequest = {
   status: ServiceRequestStatus;
   snapshot: { name?: string; priceXof?: number | null; priceType?: string };
   created_at: string;
-};
-
-const empty: ServiceOffering = {
-  name: '',
-  description: '',
-  included: '',
-  excluded: '',
-  durationMinutes: 60,
-  bookingMode: 'request',
-  venue: 'provider',
-  priceType: 'fixed',
-  priceXof: 0,
-  cancellationPolicy: '',
-  imageUrl: null,
-  categoryId: null,
-  depositPct: null,
-  active: true,
 };
 
 const venueIcons = { provider: MapPin, customer: Home, remote: Video, agreed: MessageSquareText } as const;
@@ -148,10 +126,6 @@ export default function ServicesManager({
   agendaHasMore: boolean;
 }) {
   const router = useRouter();
-  const [form, setForm] = useState<ServiceOffering>(empty);
-  const [descriptionBlocks, setDescriptionBlocks] = useState<ProductDescriptionBlock[]>([]);
-  const [editing, setEditing] = useState<string | null>(null);
-  const [showForm, setShowForm] = useState(false);
   const [message, setMessage] = useState('');
   const [disputeId, setDisputeId] = useState<string | null>(null);
   const [disputeReason, setDisputeReason] = useState('');
@@ -165,22 +139,14 @@ export default function ServicesManager({
   const [replyTarget, setReplyTarget] = useState<string | null>(null);
   const [replyText, setReplyText] = useState('');
   const [pending, startTransition] = useTransition();
-  const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
-  const [imageBusy, setImageBusy] = useState(false);
   const [staff, setStaff] = useState<ServiceStaff[]>([]);
   const [newStaffName, setNewStaffName] = useState('');
   const [performance, setPerformance] = useState<ServicePerformance | null>(null);
   const [performanceError, setPerformanceError] = useState('');
   const [performanceDays, setPerformanceDays] = useState<30 | 90>(30);
 
-  // Les catégories et l'équipe sont chargées à la demande : la page reste
-  // utilisable même si ces appels échouent, ils n'ont rien d'obligatoire.
-  useEffect(() => {
-    void listServiceCategoryOptionsAction(storeId).then((result) => {
-      if (result.success) setCategories((result.categories || []).map((c) => ({ id: c.id, name: c.name })));
-    });
-  }, [storeId]);
-
+  // L'équipe est chargée à la demande : la page reste utilisable même si
+  // l'appel échoue, il n'a rien d'obligatoire.
   const loadStaff = useCallback(() => {
     void listServiceStaffAction(storeId).then((result) => {
       if (result.success) setStaff(result.staff || []);
@@ -206,61 +172,6 @@ export default function ServicesManager({
     };
   }, [storeId, performanceDays]);
 
-  function pickImage(file: File) {
-    if (file.size > 5 * 1024 * 1024) {
-      setMessage('Image trop lourde (5 Mo maximum).');
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const uri = String(reader.result || '');
-      setImageBusy(true);
-      startTransition(async () => {
-        const result = await uploadServiceImageAction(storeId, uri);
-        setImageBusy(false);
-        if (!result.success || !result.url) {
-          setMessage(result.error || 'Téléversement impossible.');
-          return;
-        }
-        setForm((prev) => ({ ...prev, imageUrl: result.url }));
-        setMessage('Image téléversée.');
-      });
-    };
-    reader.readAsDataURL(file);
-  }
-
-  const field = <K extends keyof ServiceOffering>(key: K, value: ServiceOffering[K]) =>
-    setForm((prev) => ({ ...prev, [key]: value }));
-
-  function openNew() {
-    setEditing(null);
-    setForm(empty);
-    setDescriptionBlocks([]);
-    setMessage('');
-    setShowForm(true);
-  }
-
-  function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setMessage('');
-    startTransition(async () => {
-      const payload = { ...form, descriptionBlocks: descriptionBlocks.length ? descriptionBlocks : null };
-      const result = editing
-        ? await updateServiceOfferingAction(storeId, editing, payload)
-        : await createServiceOfferingAction(storeId, payload);
-      if (!result.success) {
-        setMessage(result.error || 'Une erreur est survenue.');
-        return;
-      }
-      setMessage(editing ? 'Prestation mise à jour.' : 'Prestation créée.');
-      setShowForm(false);
-      setEditing(null);
-      setForm(empty);
-      setDescriptionBlocks([]);
-      router.refresh();
-    });
-  }
-
   function run(action: () => Promise<{ success: boolean; error?: string }>) {
     setMessage('');
     startTransition(async () => {
@@ -268,29 +179,6 @@ export default function ServicesManager({
       setMessage(result.success ? 'Modification enregistrée.' : result.error || 'Une erreur est survenue.');
       if (result.success) router.refresh();
     });
-  }
-
-  function edit(offering: ManagedOffering) {
-    setForm({
-      name: offering.name,
-      description: offering.description,
-      included: offering.included,
-      excluded: offering.excluded,
-      durationMinutes: offering.duration_minutes,
-      bookingMode: offering.booking_mode,
-      venue: offering.venue,
-      priceType: offering.price_type,
-      priceXof: offering.price_xof,
-      cancellationPolicy: offering.cancellation_policy,
-      imageUrl: offering.image_url,
-      categoryId: offering.category_id,
-      depositPct: offering.deposit_pct,
-      active: offering.active,
-    });
-    setDescriptionBlocks(decodeDescription(offering.description_rich || '').blocks || []);
-    setEditing(offering.id);
-    setMessage('');
-    setShowForm(true);
   }
 
   const filteredRequests = useMemo(() => {
@@ -368,13 +256,12 @@ export default function ServicesManager({
         {section === 'catalogue' && <section className="mt-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-xs font-bold uppercase tracking-widest text-stone-400">Catalogue</h2>
-            <button
-              type="button"
-              onClick={openNew}
+            <Link
+              href="/services/new"
               className="inline-flex items-center gap-1.5 rounded-lg bg-orange-600 px-3 py-2 text-[11px] font-bold text-white transition-colors hover:bg-orange-700"
             >
               <Plus size={14} /> Nouvelle prestation
-            </button>
+            </Link>
           </div>
           {offeringsError ? (
             <p role="alert" className="mt-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
@@ -384,13 +271,12 @@ export default function ServicesManager({
             <div className="mt-2 rounded-xl border border-dashed border-stone-300 bg-white p-6 text-center">
               <p className="text-sm font-semibold text-stone-700">Aucune prestation publiée</p>
               <p className="mt-1 text-xs text-stone-500">Créez votre première prestation pour ouvrir votre vitrine.</p>
-              <button
-                type="button"
-                onClick={openNew}
+              <Link
+                href="/services/new"
                 className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-orange-600 px-3 py-2 text-xs font-bold text-white"
               >
                 <Plus size={14} /> Créer une prestation
-              </button>
+              </Link>
             </div>
           ) : (
             <ul className="mt-2 grid grid-cols-1 gap-3 lg:grid-cols-3">
@@ -436,13 +322,12 @@ export default function ServicesManager({
                           {priceLabel(offering.price_type, offering.price_xof)}
                         </p>
                         <div className="mt-auto flex items-center gap-2 pt-3">
-                          <button
-                            type="button"
-                            onClick={() => edit(offering)}
+                          <Link
+                            href={`/services/${offering.id}/edit`}
                             className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-stone-300 px-2.5 py-1.5 text-[11px] font-bold text-stone-700"
                           >
                             <Pencil size={12} /> Modifier
-                          </button>
+                          </Link>
                           <button
                             type="button"
                             disabled={pending}
@@ -1026,268 +911,6 @@ export default function ServicesManager({
                 className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-semibold text-stone-700"
               >
                 Fermer
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {showForm && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-stone-900/50 sm:items-center sm:p-4"
-          onClick={() => !pending && setShowForm(false)}
-        >
-          <form
-            onSubmit={submit}
-            onClick={(event) => event.stopPropagation()}
-            className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-2xl bg-white sm:rounded-2xl"
-            aria-label="Prestation"
-          >
-            <div className="sticky top-0 flex items-start justify-between gap-3 border-b border-stone-100 bg-white px-4 py-3">
-              <div>
-                <h2 className="text-base font-bold text-stone-900">
-                  {editing ? 'Modifier la prestation' : 'Nouvelle prestation'}
-                </h2>
-                <p className="mt-0.5 text-xs text-stone-500">
-                  Les conditions enregistrées restent figées sur les demandes déjà reçues.
-                </p>
-              </div>
-              <button
-                type="button"
-                disabled={pending}
-                onClick={() => setShowForm(false)}
-                className="rounded-lg p-1.5 text-stone-400 hover:bg-stone-100"
-                aria-label="Fermer"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="space-y-4 px-4 py-4">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="text-xs font-semibold text-stone-700 sm:col-span-2">
-                  Nom de la prestation
-                  <input
-                    className={fieldClass}
-                    required
-                    maxLength={120}
-                    value={form.name}
-                    onChange={(event) => field('name', event.target.value)}
-                    placeholder="Coupe + brushing"
-                  />
-                </label>
-                <label className="text-xs font-semibold text-stone-700">
-                  Durée (minutes)
-                  <input
-                    className={fieldClass}
-                    type="number"
-                    required
-                    min={5}
-                    max={1440}
-                    value={form.durationMinutes}
-                    onChange={(event) => field('durationMinutes', Number(event.target.value))}
-                  />
-                </label>
-                <label className="text-xs font-semibold text-stone-700">
-                  Lieu
-                  <select
-                    className={fieldClass}
-                    value={form.venue}
-                    onChange={(event) => field('venue', event.target.value as ServiceOffering['venue'])}
-                  >
-                    <option value="provider">Chez le prestataire</option>
-                    <option value="customer">Chez le client</option>
-                    <option value="remote">À distance</option>
-                    <option value="agreed">À convenir</option>
-                  </select>
-                </label>
-                <label className="text-xs font-semibold text-stone-700">
-                  Tarif
-                  <select
-                    className={fieldClass}
-                    value={form.priceType}
-                    onChange={(event) => {
-                      const priceType = event.target.value as ServiceOffering['priceType'];
-                      setForm((prev) => ({
-                        ...prev,
-                        priceType,
-                        bookingMode: priceType === 'quote' ? 'quote' : 'request',
-                        priceXof: priceType === 'quote' ? null : 0,
-                      }));
-                    }}
-                  >
-                    <option value="fixed">Prix fixe</option>
-                    <option value="from">À partir de</option>
-                    <option value="quote">Sur devis</option>
-                  </select>
-                </label>
-                {form.priceType !== 'quote' && (
-                  <label className="text-xs font-semibold text-stone-700">
-                    Prix (FCFA)
-                    <input
-                      className={fieldClass}
-                      type="number"
-                      min={0}
-                      max={100000000}
-                      step={1}
-                      required
-                      value={form.priceXof ?? ''}
-                      onChange={(event) =>
-                        field('priceXof', event.target.value === '' ? null : Number(event.target.value))
-                      }
-                    />
-                  </label>
-                )}
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="text-xs font-semibold text-stone-700 sm:col-span-2">
-                  Description
-                  <textarea
-                    className={fieldClass}
-                    required
-                    maxLength={4000}
-                    value={form.description}
-                    onChange={(event) => field('description', event.target.value)}
-                  />
-                </label>
-
-                <label className="text-xs font-semibold text-stone-700">
-                  Catégorie (facultatif)
-                  <select
-                    className={fieldClass}
-                    value={form.categoryId || ''}
-                    onChange={(event) => field('categoryId', event.target.value || null)}
-                  >
-                    <option value="">Sans catégorie</option>
-                    {categories.map((category) => (
-                      <option key={category.id} value={category.id}>
-                        {category.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="text-xs font-semibold text-stone-700">
-                  Acompte (facultatif)
-                  <input
-                    className={fieldClass}
-                    type="number"
-                    min={0}
-                    max={100}
-                    step={1}
-                    value={form.depositPct ?? ''}
-                    onChange={(event) =>
-                      field('depositPct', event.target.value === '' ? null : Number(event.target.value))
-                    }
-                    placeholder="0 = aucun paiement en ligne"
-                  />
-                  <span className="mt-1 block text-[10px] font-normal leading-relaxed text-stone-500">
-                    Part du prix réglée en ligne à la confirmation. Le solde se règle directement auprès du
-                    prestataire ; aucun remboursement automatique n’est promis.
-                  </span>
-                </label>
-
-                <div className="sm:col-span-2 rounded-xl border border-stone-200 bg-stone-50/60 p-2.5">
-                  <p className="text-xs font-semibold text-stone-700">Visuel de la prestation (facultatif)</p>
-                  <p className="mt-0.5 text-[11px] text-stone-500">PNG, JPEG, WebP ou GIF · 5 Mo maximum.</p>
-                  <div className="mt-2 flex items-center gap-2">
-                    {form.imageUrl ? (
-                      <>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={form.imageUrl}
-                          alt=""
-                          className="h-14 w-20 rounded-lg border border-stone-200 object-cover"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => field('imageUrl', null)}
-                          className="rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-[11px] font-bold text-stone-600"
-                        >
-                          Retirer
-                        </button>
-                      </>
-                    ) : null}
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-stone-700">
-                      {imageBusy ? 'Envoi…' : form.imageUrl ? 'Remplacer' : 'Choisir une image'}
-                      <input
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp,image/gif"
-                        className="hidden"
-                        disabled={imageBusy}
-                        onChange={(event) => {
-                          const file = event.target.files?.[0];
-                          if (file) pickImage(file);
-                          event.target.value = '';
-                        }}
-                      />
-                    </label>
-                  </div>
-                </div>
-
-                <div className="sm:col-span-2 rounded-xl border border-stone-200 bg-stone-50/60 p-2.5">
-                  <p className="text-xs font-semibold text-stone-700">Description riche (facultatif)</p>
-                  <p className="mt-0.5 text-[11px] text-stone-500">
-                    Mêmes blocs que les produits : titres, paragraphes, listes et images, affichés sur la page de la
-                    prestation.
-                  </p>
-                  <div className="mt-2">
-                    <DescriptionBlocksEditor value={descriptionBlocks} onChange={setDescriptionBlocks} />
-                  </div>
-                </div>
-                <label className="text-xs font-semibold text-stone-700">
-                  Ce qui est inclus
-                  <textarea
-                    className={fieldClass}
-                    required
-                    maxLength={4000}
-                    value={form.included}
-                    onChange={(event) => field('included', event.target.value)}
-                  />
-                </label>
-                <label className="text-xs font-semibold text-stone-700">
-                  Ce qui n’est pas inclus
-                  <textarea
-                    className={fieldClass}
-                    maxLength={4000}
-                    value={form.excluded}
-                    onChange={(event) => field('excluded', event.target.value)}
-                  />
-                </label>
-                <label className="text-xs font-semibold text-stone-700 sm:col-span-2">
-                  Conditions d’annulation
-                  <textarea
-                    className={fieldClass}
-                    required
-                    maxLength={4000}
-                    value={form.cancellationPolicy}
-                    onChange={(event) => field('cancellationPolicy', event.target.value)}
-                    placeholder="Annulation gratuite jusqu’à 24 h avant le rendez-vous."
-                  />
-                </label>
-              </div>
-
-              {message && (
-                <p role="alert" className="rounded-lg bg-red-50 p-2.5 text-xs font-semibold text-red-700">
-                  {message}
-                </p>
-              )}
-            </div>
-
-            <div className="sticky bottom-0 flex gap-2 border-t border-stone-100 bg-white px-4 py-3">
-              <button
-                disabled={pending}
-                className="flex-1 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50"
-              >
-                {pending ? 'Enregistrement…' : editing ? 'Enregistrer' : 'Créer la prestation'}
-              </button>
-              <button
-                type="button"
-                disabled={pending}
-                onClick={() => setShowForm(false)}
-                className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-semibold text-stone-700"
-              >
-                Annuler
               </button>
             </div>
           </form>
