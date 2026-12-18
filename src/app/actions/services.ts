@@ -85,3 +85,65 @@ export async function transitionServiceRequestAction(requestId: string, expected
     return updated.rows.length ? { success: true } : { success: false, error: 'La demande a changé. Actualisez la page.' };
   } catch { return { success: false, error: 'Impossible de modifier la demande.' }; }
 }
+
+/** Catalogue public limité aux prestations actives des boutiques Services approuvées. */
+export async function listPublicServiceOfferingsAction(storeId: string) {
+  if (!uuid.safeParse(storeId).success) return { success: false, error: 'Boutique introuvable.' };
+  try {
+    const result = await db.execute(sql`
+      SELECT o.id, o.name, o.description, o.included, o.excluded, o.duration_minutes,
+        o.booking_mode, o.venue, o.price_type, o.price_xof, o.cancellation_policy
+      FROM service_offerings o JOIN stores s ON s.id = o.store_id
+      WHERE o.store_id = ${storeId} AND o.active = true AND s.business_type = 'service' AND s.status = 'APPROVED'
+      ORDER BY o.created_at DESC LIMIT 100`);
+    return { success: true, offerings: result.rows };
+  } catch { return { success: false, error: 'Catalogue indisponible.' }; }
+}
+
+/** Les données client ne sortent jamais sans contrôle de boutique et de permission. */
+export async function listStoreServiceRequestsAction(storeId: string) {
+  if (!(await sellerPermission(storeId, 'canManageOrders'))) return { success: false, error: 'Accès refusé.' };
+  try {
+    const result = await db.execute(sql`
+      SELECT r.id, r.service_id, r.customer_id, p.full_name AS customer_name, r.requested_at, r.note, r.snapshot, r.status, r.created_at, r.updated_at
+      FROM service_requests r JOIN profiles p ON p.id = r.customer_id
+      WHERE r.store_id = ${storeId} ORDER BY r.created_at DESC LIMIT 100`);
+    return { success: true, requests: result.rows };
+  } catch { return { success: false, error: 'Demandes indisponibles.' }; }
+}
+
+/** Un client ne peut lire que ses propres demandes. */
+export async function listMyServiceRequestsAction() {
+  const userId = await getAuthUserId();
+  if (!userId) return { success: false, error: 'Session expirée.' };
+  try {
+    const result = await db.execute(sql`
+      SELECT r.id, r.store_id, s.name AS store_name, r.service_id, r.requested_at, r.note, r.snapshot, r.status, r.created_at, r.updated_at
+      FROM service_requests r JOIN stores s ON s.id = r.store_id
+      WHERE r.customer_id = ${userId} ORDER BY r.created_at DESC LIMIT 100`);
+    return { success: true, requests: result.rows };
+  } catch { return { success: false, error: 'Demandes indisponibles.' }; }
+}
+
+export async function listManagedServiceOfferingsAction(storeId: string) {
+  if (!(await sellerPermission(storeId, 'canManageProducts'))) return { success: false, error: 'Accès refusé.' };
+  try {
+    const result = await db.execute(sql`
+      SELECT id, name, description, included, excluded, duration_minutes, booking_mode, venue, price_type, price_xof, cancellation_policy, active, created_at
+      FROM service_offerings WHERE store_id = ${storeId} ORDER BY created_at DESC LIMIT 100`);
+    return { success: true, offerings: result.rows };
+  } catch { return { success: false, error: 'Prestations indisponibles.' }; }
+}
+
+/** Désactivation sans suppression : les conditions des demandes restent conservées. */
+export async function setServiceOfferingActiveAction(storeId: string, serviceId: string, active: unknown) {
+  if (!uuid.safeParse(serviceId).success || typeof active !== 'boolean' || !(await sellerPermission(storeId, 'canManageProducts'))) {
+    return { success: false, error: 'Données invalides ou accès refusé.' };
+  }
+  try {
+    const result = await db.execute(sql`
+      UPDATE service_offerings SET active = ${active}, updated_at = now()
+      WHERE id = ${serviceId} AND store_id = ${storeId} RETURNING id`);
+    return result.rows.length ? { success: true } : { success: false, error: 'Prestation introuvable.' };
+  } catch { return { success: false, error: 'Impossible de modifier la prestation.' }; }
+}

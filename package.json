@@ -29,7 +29,7 @@
     "sync:status": "node scripts/sync-status.mjs",
     "sync:check": "node scripts/sync-status.mjs --files",
     "images:replace": "node scripts/replace-product-images.mjs",
-    "test:services": "tsx --test tests/services/*.test.ts"
+    "test:services": "tsx --test tests/services/*.test.*"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1116.0",
