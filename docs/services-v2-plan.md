@@ -87,7 +87,7 @@ traités, avis) puis d'ouvrir la croissance (annuaire, SEO, statistiques).
 | Badge statut | `rounded-full border px-2 py-0.5 text-[10px] font-bold` (couleurs de `statusTones`) |
 | Bouton primaire | `rounded-xl bg-orange-600 px-3.5 text-sm font-bold text-white` |
 | Bouton secondaire | `border border-[#d8dadf] bg-white text-[#4b4f56]` |
-| Onglets | barre segmentée `rounded-xl border bg-white p-1`, actif `bg-orange-600 text-white` + compteur |
+| Barre segmentée | `rounded-xl border bg-white p-1`, actif `bg-orange-600 text-white` — réservée aux filtres, pas à la navigation |
 | Icônes | `lucide-react`, 14–20 px, `aria-hidden` quand décoratives |
 
 ### 3.2 Règles de composition
@@ -95,7 +95,11 @@ traités, avis) puis d'ouvrir la croissance (annuaire, SEO, statistiques).
 - **Un seul titre par écran**, porté par la barre supérieure ou l'onglet actif.
 - **Une seule action primaire** visible : « Nouvelle prestation » (catalogue),
   « Confirmer » (demande en attente), rien sur l'agenda.
-- **Compteurs dans les onglets**, pas dans un bandeau de statistiques dupliqué.
+- **Aucun bandeau de navigation ni de compteurs dans l'espace prestataire** :
+  les quatre destinations vivent dans les barres de l'application (rail bureau :
+  Prestations, Demandes, Agenda, Horaires ; barre mobile : Prestations, Demandes,
+  Agenda, « Plus » → Horaires, Clients) et les indicateurs sur le tableau de bord.
+  L'écran d'origine affichait les deux, en double du rail.
 - **États systématiques** : chargement (squelette du dossier `skeletons`),
   vide (titre + une phrase + action), erreur (`role="alert"` + message serveur),
   succès (`role="status"`, 2 s, sans modale).

@@ -15,7 +15,6 @@ import {
   Pause,
   Pencil,
   Plus,
-  Sparkles,
   Video,
   Wallet,
   X,
@@ -39,7 +38,6 @@ import {
   type ServiceStaff,
 } from '@/app/actions/service-staff';
 import { servicePerformanceAction, type ServicePerformance } from '@/app/actions/service-stats';
-import Link from 'next/link';
 import type { ServiceOffering, ServiceRequestStatus } from '@/lib/services/domain';
 import { durationLabel, priceLabel, statusLabels, statusTones, venueLabels } from '@/lib/services/ui';
 import RequestHistory from './RequestHistory';
@@ -234,30 +232,6 @@ export default function ServicesManager({
   const field = <K extends keyof ServiceOffering>(key: K, value: ServiceOffering[K]) =>
     setForm((prev) => ({ ...prev, [key]: value }));
 
-  const stats = useMemo(
-    () => [
-      { label: 'Prestations actives', value: offerings.filter((o) => o.active).length, icon: Sparkles },
-      { label: 'Demandes à confirmer', value: requests.filter((r) => r.status === 'pending').length, icon: CalendarClock },
-      { label: 'Rendez-vous à venir', value: agenda.length, icon: Clock },
-    ],
-    [offerings, requests, agenda],
-  );
-
-  const tabs = useMemo(
-    () => [
-      { key: 'catalogue' as const, href: '/services', label: 'Prestations', count: offerings.length },
-      {
-        key: 'demandes' as const,
-        href: '/services/demandes',
-        label: 'Demandes',
-        count: requests.filter((r) => r.status === 'pending').length,
-      },
-      { key: 'agenda' as const, href: '/services/agenda', label: 'Agenda', count: agenda.length },
-      { key: 'disponibilites' as const, href: '/services/disponibilites', label: 'Horaires', count: null },
-    ],
-    [offerings.length, requests, agenda.length],
-  );
-
   function openNew() {
     setEditing(null);
     setForm(empty);
@@ -330,45 +304,11 @@ export default function ServicesManager({
   return (
     <div className="min-h-full bg-stone-50 pb-16">
       <div className="mx-auto w-full max-w-6xl px-3 py-4 sm:px-6 sm:py-6">
-        <nav aria-label="Sections des prestations" className="flex gap-1 overflow-x-auto rounded-xl border border-stone-200 bg-white p-1">
-          {tabs.map((tab) => (
-            <Link
-              key={tab.href}
-              href={tab.href}
-              aria-current={tab.key === section ? 'page' : undefined}
-              className={`inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[11px] font-bold transition-colors ${
-                tab.key === section ? 'bg-orange-600 text-white' : 'text-stone-600 hover:bg-stone-50'
-              }`}
-            >
-              {tab.label}
-              {tab.count !== null && (
-                <span
-                  className={`rounded-full px-1.5 text-[10px] font-bold tabular-nums ${
-                    tab.key === section ? 'bg-white/20' : 'bg-stone-100 text-stone-500'
-                  }`}
-                >
-                  {tab.count}
-                </span>
-              )}
-            </Link>
-          ))}
-        </nav>
-
         {message && (
-          <p role="status" className="mt-3 rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-xs font-semibold text-stone-700">
+          <p role="status" className="rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-xs font-semibold text-stone-700">
             {message}
           </p>
         )}
-
-        <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
-          {stats.map((stat) => (
-            <div key={stat.label} className="rounded-xl border border-stone-200 bg-white px-3 py-2.5">
-              <stat.icon size={15} className="text-orange-500" />
-              <p className="mt-1.5 text-lg font-bold leading-none text-stone-900">{stat.value}</p>
-              <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-stone-400">{stat.label}</p>
-            </div>
-          ))}
-        </div>
 
         {section === 'catalogue' && (
           <section className="mt-4 rounded-xl border border-stone-200 bg-white p-3">

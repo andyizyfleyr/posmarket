@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ShoppingBasket, Package, Users, LayoutDashboard, ShoppingBag, MoreHorizontal, CalendarDays, CalendarCheck, Clock } from 'lucide-react';
+import { ShoppingBasket, Package, Users, LayoutDashboard, ShoppingBag, MoreHorizontal, CalendarDays, CalendarCheck, CalendarRange, Clock } from 'lucide-react';
 import { ViewType, StaffRole } from '@/types';
 
 interface BottomNavItemProps {
@@ -40,23 +40,25 @@ const BottomNavItem: React.FC<BottomNavItemProps> = ({ id, icon, label, active =
   </button>
 );
 
+type NavEntry = { id?: string; icon: React.ReactNode; label: string; view: ViewType; href?: string };
+
 interface OverflowMenuProps {
-  items: { icon: React.ReactNode; label: string; view: ViewType; id?: string }[];
-  currentView: ViewType;
-  onViewChange: (view: ViewType) => void;
+  items: NavEntry[];
+  isActive: (item: NavEntry) => boolean;
+  onSelect: (item: NavEntry) => void;
   onClose: () => void;
 }
 
-const OverflowMenu: React.FC<OverflowMenuProps> = ({ items, currentView, onViewChange, onClose }) => (
+const OverflowMenu: React.FC<OverflowMenuProps> = ({ items, isActive, onSelect, onClose }) => (
   <>
     <div className="fixed inset-0 bg-black/20 backdrop-blur-sm z-40" onClick={onClose} />
     <div className="fixed bottom-[72px] right-4 bg-white rounded-2xl shadow-2xl border border-gray-100 z-50 overflow-hidden animate-slide-up min-w-[180px]">
       {items.map(item => (
         <button
-          key={item.view}
-          onClick={() => { onViewChange(item.view); onClose(); }}
+          key={item.href || item.label}
+          onClick={() => { onSelect(item); onClose(); }}
           className={`w-full flex items-center gap-3 px-4 py-3.5 text-left transition-colors ${
-            currentView === item.view
+            isActive(item)
               ? 'bg-orange-50 text-brand'
               : 'text-gray-600 active:bg-gray-50'
           }`}
@@ -80,10 +82,7 @@ interface BottomNavProps {
   onNavigate?: (href: string) => void;
 }
 
-type NavEntry = { id?: string; icon: React.ReactNode; label: string; view: ViewType; href?: string };
-
-const BottomNav: React.FC<BottomNavProps> = ({ currentView, onViewChange, userRole, businessType, currentPath, onNavigate }) => {
-  const isSeller = userRole === 'SELLER';
+const BottomNav: React.FC<BottomNavProps> = ({ currentView, onViewChange, businessType, currentPath, onNavigate }) => {
   const isService = businessType === 'service';
   const path = currentPath || `/${currentView}`;
   const [showOverflow, setShowOverflow] = useState(false);
@@ -114,14 +113,22 @@ const BottomNav: React.FC<BottomNavProps> = ({ currentView, onViewChange, userRo
 
   // Overflow items (hidden behind "More" button)
   // Plus d'éléments débordant dans « Plus » depuis la suppression de la page Rapports.
-  const overflowItems: { id?: string; icon: React.ReactNode; label: string; view: ViewType }[] = [];
+  // Une boutique Services a six destinations pour cinq places : « Horaires » et
+  // « Clients » vivent dans « Plus », de sorte que la page des horaires reste
+  // joignable depuis le téléphone.
+  const overflowItems: NavEntry[] = isService
+    ? [
+        { icon: <CalendarRange />, label: 'Horaires', view: 'services', href: '/services/disponibilites' },
+        { icon: <Users />, label: 'Clients', view: 'customers', href: '/customers' },
+      ]
+    : [];
 
   // If there are overflow items and we'd have 6+ total, show max 4 primary + More
   const showOverflowButton = overflowItems.length > 0;
   const visiblePrimary = showOverflowButton ? primaryItems.slice(0, 4) : primaryItems;
 
   // Check if current view is in overflow
-  const isOverflowActive = overflowItems.some(item => item.view === currentView);
+  const isOverflowActive = overflowItems.some(isActive);
 
   return (
     <nav
@@ -167,8 +174,8 @@ const BottomNav: React.FC<BottomNavProps> = ({ currentView, onViewChange, userRo
       {showOverflow && (
         <OverflowMenu
           items={overflowItems}
-          currentView={currentView}
-          onViewChange={onViewChange}
+          isActive={isActive}
+          onSelect={go}
           onClose={() => setShowOverflow(false)}
         />
       )}

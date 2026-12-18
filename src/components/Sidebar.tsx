@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { ShoppingBasket, Package, Users, Settings, LogOut, LayoutDashboard, CreditCard, ShoppingBag, CalendarDays, CalendarCheck, Clock } from 'lucide-react';
+import { ShoppingBasket, Package, Users, Settings, LogOut, LayoutDashboard, CreditCard, ShoppingBag, CalendarDays, CalendarCheck, CalendarRange, Clock } from 'lucide-react';
 import { ViewType, StaffRole } from '@/types';
 
 interface SidebarItemProps {
@@ -80,6 +80,15 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, onViewChange, onLogout, 
               label="Agenda"
               active={path === '/services/agenda'}
               onClick={() => goPath('/services/agenda')}
+            />
+            {/* Les horaires ne figuraient que dans les onglets de l'écran
+                Prestations : sans eux, la page devenait inatteignable. */}
+            <SidebarItem
+              id="tour-sidebar-services-hours"
+              icon={<CalendarRange size={22} />}
+              label="Horaires"
+              active={path === '/services/disponibilites'}
+              onClick={() => goPath('/services/disponibilites')}
             />
           </>
         ) : (
