@@ -147,3 +147,20 @@ export async function setServiceOfferingActiveAction(storeId: string, serviceId:
     return result.rows.length ? { success: true } : { success: false, error: 'Prestation introuvable.' };
   } catch { return { success: false, error: 'Impossible de modifier la prestation.' }; }
 }
+
+/** Les réservations existantes conservent leur copie des conditions d'origine. */
+export async function updateServiceOfferingAction(storeId: string, serviceId: string, input: unknown) {
+  const parsed = serviceOfferingSchema.safeParse(input);
+  if (!uuid.safeParse(serviceId).success || !parsed.success || !(await sellerPermission(storeId, 'canManageProducts'))) {
+    return { success: false, error: 'Données invalides ou accès refusé.' };
+  }
+  const v = parsed.data;
+  try {
+    const result = await db.execute(sql`
+      UPDATE service_offerings SET name=${v.name}, description=${v.description}, included=${v.included}, excluded=${v.excluded},
+        duration_minutes=${v.durationMinutes}, booking_mode=${v.bookingMode}, venue=${v.venue}, price_type=${v.priceType},
+        price_xof=${v.priceXof}, cancellation_policy=${v.cancellationPolicy}, active=${v.active}, updated_at=now()
+      WHERE id=${serviceId} AND store_id=${storeId} RETURNING id`);
+    return result.rows.length ? { success: true } : { success: false, error: 'Prestation introuvable.' };
+  } catch { return { success: false, error: 'Impossible de modifier cette prestation.' }; }
+}
