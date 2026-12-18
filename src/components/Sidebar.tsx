@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { ShoppingBasket, Package, Users, Settings, LogOut, LayoutDashboard, CreditCard, ShoppingBag } from 'lucide-react';
+import { ShoppingBasket, Package, Users, Settings, LogOut, LayoutDashboard, CreditCard, ShoppingBag, CalendarDays } from 'lucide-react';
 import { ViewType, StaffRole } from '@/types';
 
 interface SidebarItemProps {
@@ -36,7 +36,7 @@ interface SidebarProps {
   businessType?: string;
 }
 
-const Sidebar: React.FC<SidebarProps> = ({ currentView, onViewChange, onLogout, userRole }) => {
+const Sidebar: React.FC<SidebarProps> = ({ currentView, onViewChange, onLogout, userRole, businessType }) => {
   const isSeller = userRole === 'SELLER';
 
   return (
@@ -49,6 +49,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, onViewChange, onLogout, 
           active={currentView === 'dashboard'}
           onClick={() => onViewChange('dashboard')}
         />
+        {businessType === 'service' && <SidebarItem icon={<CalendarDays size={22} />} label="Prestations" active={currentView === 'services'} onClick={() => onViewChange('services')} />}
         <SidebarItem
           id="tour-sidebar-pos"
           icon={<ShoppingBasket size={22} />}

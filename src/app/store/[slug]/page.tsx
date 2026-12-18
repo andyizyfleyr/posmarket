@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { db } from "@/db";
+import { sql } from "drizzle-orm";
 import { serializeJsonLd } from '@/lib/json-ld';
 import { StorefrontWrapper } from "@/components/StorefrontWrapper";
 import { submitCheckoutAction } from '@/app/actions/checkout';
@@ -37,6 +40,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function StorePage({ params, searchParams }: Props) {
     const { slug } = await params;
+    const serviceStore = await db.execute(sql`SELECT id FROM stores WHERE slug=${slug} AND business_type='service' AND status='APPROVED' LIMIT 1`);
+    if (serviceStore.rows.length) redirect(`/store/${encodeURIComponent(slug)}/services`);
     const { cat } = await searchParams;
     const initialCategory = cat && cat !== "all" ? cat : undefined;
     const [stores, store, homepageLayout] = await Promise.all([

@@ -206,3 +206,16 @@ export async function getServiceRequestHistoryAction(requestId: string) {
     return { success: true, events: events.rows };
   } catch { return { success: false, error: 'Historique indisponible.' }; }
 }
+
+/** Agenda futur, distinct de la liste des 100 demandes les plus récentes. */
+export async function listServiceAgendaAction(storeId: string) {
+  if (!(await sellerPermission(storeId, 'canManageOrders'))) return { success: false, error: 'Accès refusé.' };
+  try {
+    const result = await db.execute(sql`
+      SELECT r.id,r.requested_at,r.status,r.snapshot,p.full_name AS customer_name
+      FROM service_requests r JOIN profiles p ON p.id=r.customer_id
+      WHERE r.store_id=${storeId} AND r.status='confirmed' AND r.requested_at >= now()
+      ORDER BY r.requested_at ASC,r.id ASC LIMIT 501`);
+    return { success: true, appointments: result.rows.slice(0, 500), hasMore: result.rows.length > 500 };
+  } catch { return { success: false, error: 'Agenda indisponible.' }; }
+}

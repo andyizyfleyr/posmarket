@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ShoppingBasket, Package, Users, LayoutDashboard, ShoppingBag, MoreHorizontal } from 'lucide-react';
+import { ShoppingBasket, Package, Users, LayoutDashboard, ShoppingBag, MoreHorizontal, CalendarDays } from 'lucide-react';
 import { ViewType, StaffRole } from '@/types';
 
 interface BottomNavItemProps {
@@ -76,7 +76,7 @@ interface BottomNavProps {
   businessType?: string;
 }
 
-const BottomNav: React.FC<BottomNavProps> = ({ currentView, onViewChange, userRole }) => {
+const BottomNav: React.FC<BottomNavProps> = ({ currentView, onViewChange, userRole, businessType }) => {
   const isSeller = userRole === 'SELLER';
   const [showOverflow, setShowOverflow] = useState(false);
 
@@ -85,7 +85,7 @@ const BottomNav: React.FC<BottomNavProps> = ({ currentView, onViewChange, userRo
     { id: 'tour-mobile-dashboard', icon: <LayoutDashboard />, label: 'Accueil', view: 'dashboard' },
     { id: 'tour-mobile-pos', icon: <ShoppingBasket />, label: 'Vente', view: 'pos' },
     { icon: <ShoppingBag />, label: 'Commandes', view: 'orders' },
-    { id: 'tour-mobile-inventory', icon: <Package />, label: 'Stocks', view: 'inventory' },
+    businessType === 'service' ? { icon: <CalendarDays />, label: 'Prestations', view: 'services' } : { id: 'tour-mobile-inventory', icon: <Package />, label: 'Stocks', view: 'inventory' },
     { icon: <Users />, label: 'Clients', view: 'customers' },
   ];
 

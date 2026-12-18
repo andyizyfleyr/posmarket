@@ -82,6 +82,8 @@ export async function fetchStoreData(storeId: string, ownerId?: string, fields?:
  */
 export async function quickCreateStoreAction(name: string, businessType: string) {
   try {
+    if (typeof name !== 'string' || !name.trim() || name.trim().length > 120 || !['shopping', 'food', 'service'].includes(businessType)) return { success: false, error: 'Nom ou type de boutique invalide.' };
+    name = name.trim();
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { success: false, error: 'Non authentifié' };

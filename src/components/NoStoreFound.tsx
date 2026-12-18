@@ -9,6 +9,7 @@ import {
   UtensilsCrossed,
   Check,
   CircleAlert,
+  CalendarDays,
 } from 'lucide-react';
 import { quickCreateStoreAction } from '@/app/actions/store';
 
@@ -27,11 +28,12 @@ const TEMPLATES = [
     icon: UtensilsCrossed,
     chips: ['Menu', 'Préparation'],
   },
+  { id: 'service' as const, label: 'SERVICES', desc: 'Prestations & rendez-vous', icon: CalendarDays, chips: ['Prestations', 'Demandes'] },
 ];
 
 export default function NoStoreFound() {
   const [storeName, setStoreName] = useState('');
-  const [businessType, setBusinessType] = useState<'shopping' | 'food'>('shopping');
+  const [businessType, setBusinessType] = useState<'shopping' | 'food' | 'service'>('shopping');
   const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,7 +48,7 @@ export default function NoStoreFound() {
       const result = await quickCreateStoreAction(storeName.trim(), businessType);
       if (result.success) {
         // Success! Re-validate and reload
-        window.location.href = '/dashboard';
+        window.location.href = businessType === 'service' ? '/services' : '/dashboard';
       } else {
         setError(result.error || 'Une erreur est survenue');
       }
