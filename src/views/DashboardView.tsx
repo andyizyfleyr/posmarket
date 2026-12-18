@@ -36,8 +36,51 @@ function SalesChart({ points, total }: SalesChartProps) {
   const range = highest - lowest || 1;
   const x = (index: number) => points.length === 1 ? 50 : 2 + index * 96 / (points.length - 1);
   const y = (value: number) => highest === lowest ? 90 : 8 + (highest - value) / range * 82;
-  const line = points.map((point, index) => `${x(index)},${y(point.value)}`).join(' ');
-  const area = `${x(0)},90 ${line} ${x(points.length - 1)},90`;
+  const baseline = y(0);
+  const target = useMemo(() => {
+    const high = Math.max(0, ...points.map(point => point.value));
+    const low = Math.min(0, ...points.map(point => point.value));
+    const span = high - low || 1;
+    return points.map((point, index) => ({
+      x: points.length === 1 ? 50 : 2 + index * 96 / (points.length - 1),
+      y: high === low ? 90 : 8 + (high - point.value) / span * 82,
+    }));
+  }, [points]);
+  const [display, setDisplay] = useState(() => target.map(point => ({ ...point, y: baseline })));
+  const current = React.useRef(display);
+
+  React.useEffect(() => {
+    const previous = current.current;
+    // Sample the visible curve at each new horizontal position, even when the bucket count changes.
+    const sample = (position: number) => {
+      if (!previous.length) return baseline;
+      if (previous.length === 1 || position <= previous[0].x) return previous[0].y;
+      const last = previous[previous.length - 1];
+      if (position >= last.x) return last.y;
+      const right = previous.findIndex(point => point.x >= position);
+      const a = previous[right - 1], b = previous[right];
+      return a.y + (b.y - a.y) * (position - a.x) / (b.x - a.x);
+    };
+    const from = target.map(point => ({ x: point.x, y: sample(point.x) }));
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let frame = 0;
+    let start: number | null = null;
+    const animate = (time: number) => {
+      if (start === null) start = time;
+      const progress = reducedMotion ? 1 : Math.min((time - start) / 1800, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const next = target.map((point, index) => ({ x: point.x, y: from[index].y + (point.y - from[index].y) * eased }));
+      current.current = next;
+      setDisplay(next);
+      if (progress < 1) frame = requestAnimationFrame(animate);
+    };
+    frame = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(frame);
+  }, [target, baseline]);
+
+  const chartPoints = target.map((point, index) => display[index] ?? { ...point, y: baseline });
+  const line = chartPoints.map(point => `${point.x},${point.y}`).join(' ');
+  const area = chartPoints.length ? `${chartPoints[0].x},${baseline} ${line} ${chartPoints[chartPoints.length - 1].x},${baseline}` : '';
   const selected = active === null ? null : points[active];
 
   return (
@@ -52,20 +95,15 @@ function SalesChart({ points, total }: SalesChartProps) {
               <defs><linearGradient id="dashboard-sales-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#10b981" stopOpacity="0.2" /><stop offset="100%" stopColor="#10b981" stopOpacity="0.01" /></linearGradient></defs>
               {[8, 35.33, 62.67, 90].map(position => <line key={position} x1="0" x2="100" y1={position} y2={position} stroke="#e7e5e4" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />)}
               {points.length > 1 && <polygon points={area} fill="url(#dashboard-sales-fill)" />}
-              {points.length > 1 && <polyline key={line} className="dashboard-sales-line" pathLength="1" points={line} fill="none" stroke="#10b981" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
+              {points.length > 1 && <polyline points={line} fill="none" stroke="#10b981" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
               {active !== null && <line x1={x(active)} x2={x(active)} y1="8" y2="90" stroke="#d6d3d1" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />}
             </svg>
-            {points.map((point, index) => <button key={index} type="button" onMouseEnter={() => setActive(index)} onFocus={() => setActive(index)} onBlur={() => setActive(null)} aria-label={`${point.range} : ${formatCurrency(point.value)}`} className="group absolute z-10 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500" style={{ left: `${x(index)}%`, top: `${y(point.value)}%` }}><span className={`h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500 shadow-sm transition-transform ${active === index ? 'scale-150' : ''}`} /></button>)}
-            {selected && active !== null && <div role="tooltip" className="pointer-events-none absolute z-20 -translate-x-1/2 rounded-lg bg-gray-900 px-3 py-2 text-xs text-white shadow-lg" style={{ left: `${Math.max(18, Math.min(82, x(active)))}%`, top: `${Math.max(0, y(selected.value) - 24)}%` }}><span className="block whitespace-nowrap text-gray-300">{selected.range}</span><span className="mt-0.5 block whitespace-nowrap font-bold">{formatCurrency(selected.value)}</span></div>}
+            {points.map((point, index) => <button key={index} type="button" onMouseEnter={() => setActive(index)} onFocus={() => setActive(index)} onBlur={() => setActive(null)} aria-label={`${point.range} : ${formatCurrency(point.value)}`} className="group absolute z-10 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500" style={{ left: `${x(index)}%`, top: `${chartPoints[index].y}%` }}><span className={`h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500 shadow-sm transition-transform ${active === index ? 'scale-150' : ''}`} /></button>)}
+            {selected && active !== null && <div role="tooltip" className="pointer-events-none absolute z-20 -translate-x-1/2 rounded-lg bg-gray-900 px-3 py-2 text-xs text-white shadow-lg" style={{ left: `${Math.max(18, Math.min(82, x(active)))}%`, top: `${Math.max(0, chartPoints[active].y - 24)}%` }}><span className="block whitespace-nowrap text-gray-300">{selected.range}</span><span className="mt-0.5 block whitespace-nowrap font-bold">{formatCurrency(selected.value)}</span></div>}
           </div>
           <div className="mt-1 flex justify-between gap-1 text-[10px] text-gray-400 sm:text-xs" aria-hidden="true">{points.map((point, index) => <span key={index} className={`${index !== 0 && index !== points.length - 1 ? 'hidden sm:block' : ''} truncate`}>{point.label}</span>)}</div>
         </div>
       </div>
-      <style jsx>{`
-        .dashboard-sales-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw-sales-line 1.2s ease-out forwards; }
-        @keyframes draw-sales-line { to { stroke-dashoffset: 0; } }
-        @media (prefers-reduced-motion: reduce) { .dashboard-sales-line { animation: none; stroke-dashoffset: 0; } }
-      `}</style>
       {highest === 0 && lowest === 0 && <p className="mt-4 text-center text-xs text-gray-400">Aucune vente sur cette période.</p>}
     </div>
   );
