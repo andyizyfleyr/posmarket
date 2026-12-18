@@ -237,6 +237,7 @@ export default function ServiceCatalog({
                   onClick={() => openRequest(offering)}
                   onAddToCart={() => openRequest(offering)}
                   actionAriaLabel={`Demander la prestation ${offering.name}`}
+                  linkAriaLabel={`${offering.name}, ${priceLabel(offering)}`}
                   priceLabel={priceLabel(offering)}
                   secondaryLine={
                     <span className="flex min-w-0 items-center gap-1 truncate text-[9.5px] text-gray-500">

@@ -26,6 +26,8 @@ interface ProductCardProps {
   priceLabel?: React.ReactNode;
   /** Libellé d'action lisible par les lecteurs d'écran. */
   actionAriaLabel?: string;
+  /** Libellé du lien de la carte (par défaut nom + prix formaté). */
+  linkAriaLabel?: string;
   /** Contenu superposé au visuel (ex. couverture d'une prestation). */
   mediaOverlay?: React.ReactNode;
 }
@@ -65,6 +67,7 @@ const ProductCard: React.FC<ProductCardProps> = memo(
     secondaryLine,
     priceLabel,
     actionAriaLabel,
+    linkAriaLabel,
     mediaOverlay,
   }) => {
     const href = hrefProp ?? `/product/${generateProductSlug(product)}`;
@@ -137,7 +140,7 @@ const ProductCard: React.FC<ProductCardProps> = memo(
               handleClick();
             }}
             className="relative block aspect-square w-full cursor-pointer overflow-hidden rounded-lg bg-gray-50 md:rounded-xl"
-            aria-label={`${product.name}, ${formatCurrency(product.price)}`}
+            aria-label={linkAriaLabel ?? `${product.name}, ${formatCurrency(product.price)}`}
           >
             <ProductImage
               src={product.image}
