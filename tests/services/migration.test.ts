@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { PGlite } from '@electric-sql/pglite';
+
+test('migration services : cohérence des prix, isolation boutique et historique conservé', async () => {
+  const db = new PGlite();
+  try {
+    await db.exec('CREATE TABLE stores (id uuid PRIMARY KEY); CREATE TABLE profiles (id uuid PRIMARY KEY);');
+    const migration = await readFile('drizzle/0041_service_requests.sql', 'utf8');
+    await db.exec(migration);
+    await db.exec(migration);
+    await db.exec(`INSERT INTO stores VALUES ('11111111-1111-4111-8111-111111111111'), ('22222222-2222-4222-8222-222222222222'); INSERT INTO profiles VALUES ('33333333-3333-4333-8333-333333333333');`);
+    const base = `INSERT INTO service_offerings (id,store_id,name,description,included,duration_minutes,booking_mode,venue,price_type,price_xof,cancellation_policy) VALUES ('44444444-4444-4444-8444-444444444444','11111111-1111-4111-8111-111111111111','Coupe','Coupe','Service',30,'request','provider','fixed',5000,'24 h')`;
+    await db.exec(base);
+    await assert.rejects(db.exec(base.replace('44444444-4444-4444-8444-444444444444','55555555-5555-4555-8555-555555555555').replace("'fixed',5000", "'quote',5000")));
+    const insert = `INSERT INTO service_requests (store_id,service_id,customer_id,snapshot) VALUES ('11111111-1111-4111-8111-111111111111','44444444-4444-4444-8444-444444444444','33333333-3333-4333-8333-333333333333','{}')`;
+    await assert.rejects(db.exec(insert.replace('11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222')));
+    await db.exec(insert);
+    await assert.rejects(db.exec(`DELETE FROM service_offerings WHERE id='44444444-4444-4444-8444-444444444444'`));
+    await assert.rejects(db.exec(`UPDATE service_requests SET status='paid'`));
+  } finally { await db.close(); }
+});
