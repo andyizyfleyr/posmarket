@@ -42,8 +42,8 @@ function SalesChart({ points, total }: SalesChartProps) {
 
   return (
     <div className="mt-6" aria-label={`Évolution des ventes, total ${formatCurrency(total)}`}>
-      <div className="flex gap-3 sm:gap-5">
-        <div aria-hidden="true" className="flex h-52 w-16 shrink-0 flex-col justify-between pb-[20px] pt-[10px] text-right text-[10px] tabular-nums text-gray-400 sm:h-60 sm:w-24 sm:text-xs">
+      <div className="flex gap-2 sm:gap-5">
+        <div aria-hidden="true" className="flex h-52 shrink-0 flex-col justify-between whitespace-nowrap pb-[20px] pt-[10px] text-left text-[8px] tabular-nums text-gray-400 sm:h-60 sm:text-xs">
           {[highest, highest - (highest - lowest) / 3, highest - 2 * (highest - lowest) / 3, lowest].map((value, index) => <span key={index}>{formatCurrency(Math.round(value))}</span>)}
         </div>
         <div className="min-w-0 flex-1">
@@ -52,7 +52,7 @@ function SalesChart({ points, total }: SalesChartProps) {
               <defs><linearGradient id="dashboard-sales-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#10b981" stopOpacity="0.2" /><stop offset="100%" stopColor="#10b981" stopOpacity="0.01" /></linearGradient></defs>
               {[8, 35.33, 62.67, 90].map(position => <line key={position} x1="0" x2="100" y1={position} y2={position} stroke="#e7e5e4" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />)}
               {points.length > 1 && <polygon points={area} fill="url(#dashboard-sales-fill)" />}
-              {points.length > 1 && <polyline points={line} fill="none" stroke="#10b981" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
+              {points.length > 1 && <polyline key={line} className="dashboard-sales-line" pathLength="1" points={line} fill="none" stroke="#10b981" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
               {active !== null && <line x1={x(active)} x2={x(active)} y1="8" y2="90" stroke="#d6d3d1" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />}
             </svg>
             {points.map((point, index) => <button key={index} type="button" onMouseEnter={() => setActive(index)} onFocus={() => setActive(index)} onBlur={() => setActive(null)} aria-label={`${point.range} : ${formatCurrency(point.value)}`} className="group absolute z-10 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500" style={{ left: `${x(index)}%`, top: `${y(point.value)}%` }}><span className={`h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500 shadow-sm transition-transform ${active === index ? 'scale-150' : ''}`} /></button>)}
@@ -61,6 +61,11 @@ function SalesChart({ points, total }: SalesChartProps) {
           <div className="mt-1 flex justify-between gap-1 text-[10px] text-gray-400 sm:text-xs" aria-hidden="true">{points.map((point, index) => <span key={index} className={`${index !== 0 && index !== points.length - 1 ? 'hidden sm:block' : ''} truncate`}>{point.label}</span>)}</div>
         </div>
       </div>
+      <style jsx>{`
+        .dashboard-sales-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw-sales-line 1.2s ease-out forwards; }
+        @keyframes draw-sales-line { to { stroke-dashoffset: 0; } }
+        @media (prefers-reduced-motion: reduce) { .dashboard-sales-line { animation: none; stroke-dashoffset: 0; } }
+      `}</style>
       {highest === 0 && lowest === 0 && <p className="mt-4 text-center text-xs text-gray-400">Aucune vente sur cette période.</p>}
     </div>
   );
@@ -113,10 +118,10 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
   }, [orders, products, startDate, endDate, selectedVertical, store]);
 
   const cards = [
-    { title: 'Ventes', value: formatCurrency(data.revenue), icon: Wallet, trend: data.revenueTrend, note: 'sur la période' },
-    { title: 'Commandes', value: formatNumber(data.count), icon: ShoppingBag, trend: data.countTrend, note: 'sur la période' },
-    { title: 'Panier moyen', value: formatCurrency(data.basket), icon: Zap, trend: data.basketTrend, note: 'sur la période' },
-    { title: 'Vues boutique et produits', value: formatNumber(data.traffic), icon: Eye, trend: null, note: 'cumulées' },
+    { title: 'Ventes', value: formatCurrency(data.revenue), icon: Wallet, trend: data.revenueTrend },
+    { title: 'Commandes', value: formatNumber(data.count), icon: ShoppingBag, trend: data.countTrend },
+    { title: 'Panier moyen', value: formatCurrency(data.basket), icon: Zap, trend: data.basketTrend },
+    { title: 'Vues globales', value: formatNumber(data.traffic), icon: Eye, trend: null },
   ];
   const panelClass = 'min-w-0 rounded-xl border border-[#e4e6eb] bg-white p-3 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.06)] sm:p-6';
   const listButton = 'flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-[#f2f2f2] focus-visible:outline-2 focus-visible:outline-[#e55a1b]';
@@ -133,10 +138,10 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
                 <div className="mt-4 grid grid-cols-2 gap-3 border-t border-[#e4e6eb] pt-3"><label className="flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-[#65676b]">Du<input type="date" value={startDate} max={endDate} onChange={event => { if (event.target.value) { setStartDate(event.target.value); setPreset('custom'); } }} className="h-10 min-w-0 rounded-md border border-[#ccd0d5] px-2 text-sm text-[#050505] focus:border-[#f56b2a]" /></label><label className="flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-[#65676b]">Au<input type="date" value={endDate} min={startDate} max={localDate(new Date())} onChange={event => { if (event.target.value) { setEndDate(event.target.value); setPreset('custom'); } }} className="h-10 min-w-0 rounded-md border border-[#ccd0d5] px-2 text-sm text-[#050505] focus:border-[#f56b2a]" /></label>{!store?.business_type && <label className="col-span-2 flex flex-col gap-1.5 text-xs font-semibold text-[#65676b]">Flux<select value={selectedVertical} onChange={event => setSelectedVertical(event.target.value as 'all' | 'shopping' | 'food')} className="h-10 rounded-md border border-[#ccd0d5] bg-white px-3 text-sm text-[#050505]"><option value="all">Tous</option><option value="shopping">Shop</option><option value="food">Resto</option></select></label>}</div>
               </div>
             </details></div>
-          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{cards.map(card => <article key={card.title} className="min-w-0 rounded-xl border border-[#e4e6eb] bg-white p-3 shadow-sm sm:p-5"><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-[#65676b] sm:text-sm">{card.title}</span><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/90 bg-gradient-to-b from-slate-50 via-zinc-100 to-slate-100 text-slate-800"><card.icon size={17} /></span></div><p className="mt-2 break-words text-base sm:mt-4 sm:text-xl font-bold tracking-tight text-[#050505] sm:text-2xl">{card.value}</p><div className="mt-2 flex min-h-4 flex-wrap items-center gap-1 text-xs text-[#65676b]">{card.trend !== null && <span title="Comparaison avec la période précédente" className={`inline-flex items-center font-semibold ${card.trend >= 0 ? 'text-[#24823b]' : 'text-[#c83c3c]'}`}>{card.trend >= 0 ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}{Math.abs(card.trend)}%</span>}<span>{card.trend !== null ? 'vs période précédente' : card.note}</span></div></article>)}</div>
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{cards.map(card => <article key={card.title} className="min-w-0 rounded-xl border border-[#e4e6eb] bg-white p-3 shadow-sm sm:p-5"><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-[#65676b] sm:text-sm">{card.title}</span><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200/90 bg-gradient-to-b from-slate-50 via-zinc-100 to-slate-100 text-slate-800"><card.icon size={14} /></span></div><p className="mt-2 break-words text-base sm:mt-4 sm:text-xl font-bold tracking-tight text-[#050505] sm:text-2xl">{card.value}</p>{card.trend !== null && <div className="mt-1 flex items-center text-xs text-[#65676b]"><span title="Comparaison avec la période précédente" className={`inline-flex items-center font-semibold ${card.trend >= 0 ? 'text-[#24823b]' : 'text-[#c83c3c]'}`}>{card.trend >= 0 ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}{Math.abs(card.trend)}%</span></div>}</article>)}</div>
         </section>
         <div>
-{permissions.canViewReports && <section className={`${panelClass} min-h-[300px]`}><div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="text-base font-bold text-[#050505] sm:text-lg">Évolution des ventes</h2><p className="mt-0.5 text-sm text-[#65676b]">Montant des commandes sur la période</p></div><span className="rounded-md bg-[#f8f7f5] px-3 py-2 text-xs font-semibold text-[#65676b]">Total : {formatCurrency(data.revenue)}</span></div><SalesChart points={data.chart} total={data.revenue} /></section>}
+{permissions.canViewReports && <section className={`${panelClass} min-h-[300px]`}><div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="text-base font-bold text-[#050505] sm:text-lg">Évolution des ventes</h2><p className="mt-0.5 text-sm text-[#65676b]">Montant des commandes sur la période</p></div></div><SalesChart points={data.chart} total={data.revenue} /></section>}
 
         </div>
         <div><div className="mb-3 px-3 sm:px-0"><h2 className="text-base font-bold text-[#050505] sm:text-lg">Vos produits</h2><p className="text-sm text-[#65676b]">Les produits qui attirent l’attention</p></div><div className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3">
