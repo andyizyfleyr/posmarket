@@ -149,6 +149,40 @@ const MIGRATIONS = [
     probe: `SELECT 1 FROM information_schema.columns
             WHERE table_name = 'products' AND column_name = 'barcode'`,
   },
+  {
+    file: '0041_service_requests.sql',
+    describe: 'tables des prestations et demandes',
+    probe: `SELECT 1 WHERE to_regclass('service_offerings') IS NOT NULL AND to_regclass('service_requests') IS NOT NULL AND to_regclass('service_request_events') IS NOT NULL`,
+  },
+  {
+    file: '0042_service_dispute_reason.sql',
+    describe: 'motif de signalement et contrainte',
+    probe: `SELECT 1 FROM information_schema.columns WHERE table_name='service_request_events' AND column_name='reason' AND EXISTS (SELECT 1 FROM pg_constraint WHERE conname='service_event_reason_length' AND conrelid='service_request_events'::regclass)`,
+  },
+  {
+    file: '0043_service_booking_slots.sql',
+    describe: 'protection des créneaux confirmés',
+    probe: `SELECT 1 WHERE to_regclass('service_reserved_minutes') IS NOT NULL AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgname='service_reservation_sync' AND NOT tgisinternal)`,
+  },
+  {
+    file: '0044_service_dispute_resolutions.sql',
+    describe: 'clôture des litiges Services',
+    probe: `SELECT 1 WHERE to_regclass('service_dispute_resolutions') IS NOT NULL`,
+  },
+  {
+    file: '0045_service_payments.sql',
+    describe: 'paiements des prestations',
+    probe: `SELECT 1 WHERE to_regclass('service_payments') IS NOT NULL AND to_regclass('service_payments_transaction_idx') IS NOT NULL`,
+  },
+  {
+    file: '0046_service_payment_states.sql',
+    describe: 'états failed et cancelled des paiements Services',
+    probe: `SELECT 1 WHERE EXISTS (
+      SELECT 1 FROM pg_constraint
+      WHERE conrelid = 'service_payments'::regclass AND conname = 'service_payments_status_check'
+        AND pg_get_constraintdef(oid) LIKE '%cancelled%'
+    )`,
+  },
 ];
 
 /**

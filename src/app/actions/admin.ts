@@ -48,6 +48,14 @@ type LegacyProfile = typeof profiles.$inferSelect & {
   full_name: string | null;
   is_super_admin: boolean;
   created_at: Date;
+  // L'abonnement est lu en snake_case par /pam/users : sans ces alias, le
+  // sélecteur retombait toujours sur « NONE » et le changement de plan
+  // semblait ne pas s'enregistrer.
+  subscription_tier: string | null;
+  subscription_duration: string | null;
+  subscription_status: string | null;
+  subscription_start_date: Date | null;
+  subscription_end_date: Date | null;
 };
 
 type LegacyReview = typeof productReviews.$inferSelect & {
@@ -69,12 +77,18 @@ function toLegacyStore(row: typeof stores.$inferSelect): LegacyStore {
   };
 }
 
+/** Interne : un fichier `'use server'` n'autorise que des exports asynchrones. */
 function toLegacyProfile(row: typeof profiles.$inferSelect): LegacyProfile {
   return {
     ...row,
     full_name: row.fullName,
     is_super_admin: row.isSuperAdmin,
     created_at: row.createdAt,
+    subscription_tier: row.subscriptionTier ?? null,
+    subscription_duration: row.subscriptionDuration ?? null,
+    subscription_status: row.subscriptionStatus ?? null,
+    subscription_start_date: row.subscriptionStartDate ?? null,
+    subscription_end_date: row.subscriptionEndDate ?? null,
   };
 }
 
@@ -403,8 +417,15 @@ export async function updateUserAdminStatus(userId: string, isAdmin: boolean) {
   return updateUserRole(userId, isAdmin);
 }
 
+const SUBSCRIPTION_TIERS = ['NONE', 'STARTER', 'PRO', 'ENTERPRISE'] as const;
+const SUBSCRIPTION_DURATIONS = ['monthly', 'quarterly', 'annual'] as const;
+
 export async function updateUserSubscription(userId: string, tier: string, duration: string) {
   if (!(await requirePamAdmin())) throw new Error(ACCES_REFUSE);
+  if (typeof userId !== 'string' || !userId || !SUBSCRIPTION_TIERS.includes(tier as (typeof SUBSCRIPTION_TIERS)[number])) {
+    return { success: false, error: 'Plan invalide.' };
+  }
+  const safeDuration = SUBSCRIPTION_DURATIONS.includes(duration as (typeof SUBSCRIPTION_DURATIONS)[number]) ? duration : 'monthly';
   try {
     if (tier === 'NONE') {
       await db.update(profiles).set({
@@ -414,33 +435,45 @@ export async function updateUserSubscription(userId: string, tier: string, durat
         subscriptionEndDate: null,
         subscriptionStatus: null
       }).where(eq(profiles.id, userId));
-      revalidatePath('/pam/users');
+      invalidateSubscriptionViews(userId);
       return { success: true };
     }
 
     const startDate = new Date();
     const endDate = new Date();
 
-    if (duration === 'monthly') {
+    if (safeDuration === 'monthly') {
       endDate.setMonth(startDate.getMonth() + 1);
-    } else if (duration === 'quarterly') {
+    } else if (safeDuration === 'quarterly') {
       endDate.setMonth(startDate.getMonth() + 3);
-    } else if (duration === 'annual') {
+    } else if (safeDuration === 'annual') {
       endDate.setFullYear(startDate.getFullYear() + 1);
     }
 
     await db.update(profiles).set({
       subscriptionTier: tier,
-      subscriptionDuration: duration,
+      subscriptionDuration: safeDuration,
       subscriptionStartDate: startDate,
       subscriptionEndDate: endDate,
       subscriptionStatus: 'ACTIVE'
     }).where(eq(profiles.id, userId));
-    revalidatePath('/pam/users');
+    invalidateSubscriptionViews(userId);
     return { success: true };
   } catch (error: unknown) {
     return { success: false, error: errorMessage(error) };
   }
+}
+
+/**
+ * Le profil vendeur est mis en cache par tag (`profile:<id>`, 5 min) : sans
+ * invalidation, le vendeur continuait de voir son ancien plan après une
+ * modification côté PAM.
+ */
+function invalidateSubscriptionViews(userId: string) {
+  refreshTag(`profile:${userId}`);
+  revalidatePath('/pam/users');
+  revalidatePath(`/pam/users/${userId}`);
+  revalidatePath('/subscription');
 }
 
 export type SellerAccountUpdate = {

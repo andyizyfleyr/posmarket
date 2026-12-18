@@ -9,6 +9,8 @@ import { PhoneInput } from '@/components/PhoneInput';
 import { CountrySelect } from '@/components/CountrySelect';
 import { Store, User, ShieldCheck, Building, Mail, Save, ChevronRight, Users, Trash2, Plus, CheckSquare, Square, X, Camera, Tag, Loader2, FileText, Info, Zap, CreditCard } from 'lucide-react';
 import { StorePaymentsSettings } from '@/components/settings/StorePaymentsSettings';
+import { SOCIAL_NETWORKS, validateSocialLinks } from '@/lib/social-links';
+import { SocialIcon } from '@/components/store/SocialIcon';
 
 import { StoreSettings, Staff, StaffRole, StaffPermissions, NotificationType, StoreData, Coupon } from '@/types';
 import ConfirmationModal from '@/components/ConfirmationModal';
@@ -26,6 +28,8 @@ interface SettingsViewProps {
     userName?: string;
     userEmail?: string;
     userAvatarUrl?: string | null;
+    /** Verticale de la boutique : vocabulaire et options Services. */
+    businessType?: string;
 }
 
 // Sub-components for better performance (memoization)
@@ -40,7 +44,7 @@ interface SettingItemProps {
 const SettingItem = React.memo<SettingItemProps>(({ icon, title, description, badge, onClick }) => (
     <div 
         onClick={onClick}
-        className="flex items-center justify-between p-2.5 md:p-4 hover:bg-orange-50/50 transition-all cursor-pointer group rounded-xl md:rounded-2xl border border-transparent hover:border-orange-100"
+        className="flex items-center justify-between p-2.5 md:p-4 hover:bg-stone-50 transition-all cursor-pointer group rounded-xl md:rounded-2xl border border-transparent hover:border-stone-200"
     >
         <div className="flex items-center gap-3 md:gap-4 overflow-hidden">
             <div className="w-8 h-8 md:w-10 md:h-10 rounded-lg md:rounded-xl bg-white border border-gray-100 shadow-sm flex items-center justify-center text-gray-400 group-hover:text-brand transition-colors flex-shrink-0">
@@ -65,11 +69,9 @@ interface SectionHeaderProps {
 }
 
 const SectionHeader = React.memo<SectionHeaderProps>(({ title, icon }) => (
-    <div className="flex items-center gap-2.5 md:gap-3 mb-3 md:mb-6">
-        <div className="p-1.5 md:p-2 bg-brand rounded-lg md:rounded-xl text-white">
-            {React.cloneElement(icon, { size: 14, className: 'md:size-[18px]' })}
-        </div>
-        <h3 className="text-[10px] md:text-sm font-bold text-gray-900 uppercase tracking-widest leading-none">{title}</h3>
+    <div className="mb-3 flex items-center gap-2 sm:mb-5 sm:gap-3">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-stone-100 text-stone-600 sm:h-10 sm:w-10 sm:rounded-xl">{React.cloneElement(icon, { size: 16, className: 'sm:size-[19px]' })}</div>
+        <h3 className="text-sm font-extrabold tracking-tight text-stone-900 sm:text-base">{title}</h3>
     </div>
 ));
 SectionHeader.displayName = 'SectionHeader';
@@ -84,17 +86,20 @@ const SettingsView: React.FC<SettingsViewProps> = ({
     currentStoreId,
     currentUserId,
     userName,
-    userEmail
+    userEmail,
+    businessType
 }) => {
     const router = useRouter();
+    // Boutique Services : ni stock, ni codes promo sur commande.
+    const isServiceStore = businessType === 'service';
     const searchParams = useSearchParams();
     
     const currentStoreData = stores.find(s => s.id === currentStoreId);
 
     const [localSettings, setLocalSettings] = useState<StoreSettings>(storeSettings ? {
         ...storeSettings,
-        address: storeSettings.address || currentStoreData?.address || '',
-        description: storeSettings.description || currentStoreData?.description || ''
+        address: storeSettings.address ?? currentStoreData?.address ?? '',
+        description: storeSettings.description ?? currentStoreData?.description ?? ''
     } : {
         name: '',
         email: '',
@@ -119,6 +124,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
     }, [router]);
 
     const [isSaving, setIsSaving] = useState(false);
+    const [settingsError, setSettingsError] = useState('');
     const [saveFeedback, setSaveFeedback] = useState(false);
     const [isStaffModalOpen, setIsStaffModalOpen] = useState(false);
     const [isSubmittingStaff, setIsSubmittingStaff] = useState(false);
@@ -141,8 +147,8 @@ const SettingsView: React.FC<SettingsViewProps> = ({
             setLocalSettings(prev => ({ 
                 ...prev, 
                 ...storeSettings,
-                address: storeSettings.address || prev.address || '',
-                description: storeSettings.description || prev.description || ''
+                address: storeSettings.address ?? prev.address ?? '',
+                description: storeSettings.description ?? prev.description ?? ''
             })); 
         } 
     }, [storeSettings]);
@@ -204,7 +210,10 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 
     const handleSave = async () => {
         setIsSaving(true);
+        setSettingsError('');
         try {
+            const socialValidation = validateSocialLinks(localSettings.socialLinks);
+            if (socialValidation.error) throw new Error(socialValidation.error);
             let result;
             if (currentStoreId) {
                 result = await updateStoreSettingsAction(currentStoreId, localSettings);
@@ -227,7 +236,9 @@ const SettingsView: React.FC<SettingsViewProps> = ({
             }
         } catch (err: unknown) {
             console.error(err);
-            if (notify) notify(err instanceof Error ? err.message : "Erreur lors de la sauvegarde", "error");
+            const message = err instanceof Error ? err.message : "Erreur lors de la sauvegarde";
+            setSettingsError(message);
+            if (notify) notify(message, "error");
         } finally {
             setIsSaving(false);
         }
@@ -335,52 +346,30 @@ const SettingsView: React.FC<SettingsViewProps> = ({
     };
 
     return (
-        <div className="flex-grow overflow-hidden flex flex-col p-3 md:p-8 bg-gray-50/30">
-            <div className="flex flex-col md:flex-row md:items-center justify-between mb-4 md:mb-8 gap-3 md:gap-4">
-                <div>
-                    <h1 className="text-lg md:text-2xl font-bold text-gray-900 tracking-tight whitespace-nowrap">Réglages</h1>
-                    <p className="text-gray-500 text-[10px] md:text-sm mt-0.5 md:mt-1 truncate">Gérez vos préférences.</p>
-                </div>
-                <button
-                    onClick={handleSave}
-                    disabled={isSaving}
-                    className={`flex items-center justify-center gap-2 px-4 py-2 md:px-6 md:py-3 text-white rounded-lg md:rounded-xl text-[10px] md:text-sm font-bold transition-all shadow-lg active:scale-95 whitespace-nowrap ${isSaving ? 'opacity-70 cursor-not-allowed' : ''} ${saveFeedback ? 'bg-green-500 shadow-green-100' : 'bg-brand shadow-orange-100 hover:bg-[#d55a20]'}`}
-                >
-                    {isSaving ? <Loader2 size={16} className="md:size-[18px] animate-spin spinner-always" /> : saveFeedback ? <ShieldCheck size={16} className="md:size-[18px]" /> : <Save size={16} className="md:size-[18px]" />}
-                    {isSaving ? 'Traitement...' : saveFeedback ? 'Prêt !' : 'Enregistrer'}
-                </button>
-            </div>
-
-            <div className="flex flex-col lg:flex-row gap-8 flex-grow overflow-hidden">
-                {/* Sidebar Tabs */}
-                <div className="w-full lg:w-64 flex flex-row lg:flex-col gap-1.5 md:gap-2 overflow-x-auto pb-3 lg:pb-0 no-scrollbar -mx-3 px-3 md:mx-0 md:px-0">
-                    {[
-                        { id: 'store', label: 'Boutique', icon: <Store size={18} /> },
-                        { id: 'user', label: 'Profil', icon: <User size={18} /> },
-                        { id: 'staff', label: 'Équipe', icon: <Users size={18} />, hidden: !permissions.canManageStaff },
-                        { id: 'promos', label: 'Promos', icon: <Tag size={18} /> },
-                        { id: 'payments', label: 'Paiements', icon: <CreditCard size={18} /> },
-                    ].filter(t => !t.hidden).map(tab => (
-                        <button
-                            key={tab.id}
-                            onClick={() => setActiveTab(tab.id)}
-                            className={`flex items-center gap-2 md:gap-3 px-3 py-2 md:px-4 md:py-3 rounded-lg md:rounded-xl font-bold text-[10px] md:text-sm transition-all whitespace-nowrap min-w-fit flex-shrink-0 ${activeTab === tab.id ? 'bg-white text-brand shadow-md border border-gray-100' : 'text-gray-500 hover:bg-white/50'}`}
-                        >
-                            {tab.icon}
-                            {tab.label}
-                        </button>
-                    ))}
-                </div>
-
-                {/* Content Area */}
-                <div className="flex-grow bg-white rounded-3xl md:rounded-[32px] border border-gray-100 shadow-sm overflow-y-auto custom-scrollbar p-3.5 md:p-10">
+        <div className="seller-settings flex min-h-0 flex-grow flex-col overflow-y-auto bg-[#f8f7f4] px-1 py-2 sm:p-6 xl:p-8">
+            <div className="mx-auto w-full max-w-[1440px] pb-16">
+                <header className="mb-3 flex flex-wrap items-end justify-between gap-2 px-2 sm:mb-6 sm:gap-4 sm:px-0">
+                    <div><p className="mb-1 flex items-center gap-2 text-[10px] sm:mb-2 sm:text-[11px] font-bold uppercase tracking-[0.16em] text-orange-600"><span className="h-px w-5 bg-orange-400" /> Votre espace</p><h1 className="text-lg font-extrabold tracking-tight text-stone-900 sm:text-3xl">Réglages</h1><p className="mt-1 text-xs text-stone-500 sm:mt-1.5 sm:text-sm">{isServiceStore ? 'Gérez votre espace prestataire, votre compte et vos préférences.' : 'Gérez votre boutique, votre compte et vos préférences.'}</p></div>
+                    {activeTab === 'store' && <button onClick={handleSave} disabled={isSaving} className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-xs sm:min-h-11 sm:gap-2 sm:rounded-xl sm:px-5 sm:text-sm font-bold text-white shadow-sm transition disabled:opacity-60 ${saveFeedback ? 'bg-emerald-600' : 'bg-orange-600 hover:bg-orange-700'}`}>{isSaving ? <Loader2 size={17} className="animate-spin spinner-always" /> : saveFeedback ? <ShieldCheck size={17} /> : <Save size={17} />}{isSaving ? 'Enregistrement...' : saveFeedback ? 'Enregistré' : 'Enregistrer'}</button>}
+                </header>
+                <div className="grid items-start gap-2 sm:gap-4 lg:grid-cols-[230px_minmax(0,1fr)] lg:gap-6">
+                    <nav aria-label="Sections des réglages" className="flex gap-1 overflow-x-auto rounded-xl border border-stone-200/80 bg-white p-1 shadow-sm sm:gap-1.5 sm:rounded-2xl sm:p-2 lg:sticky lg:top-0 lg:flex-col">
+                        {[
+                            { id: 'store', label: isServiceStore ? 'Prestataire' : 'Boutique', detail: 'Informations et visibilité', icon: <Store size={18} /> },
+                            { id: 'user', label: 'Profil', detail: 'Votre compte personnel', icon: <User size={18} /> },
+                            { id: 'staff', label: 'Équipe', detail: 'Membres et accès', icon: <Users size={18} />, hidden: !permissions.canManageStaff },
+                            { id: 'promos', label: 'Promotions', detail: 'Codes promotionnels', icon: <Tag size={18} />, hidden: isServiceStore },
+                            { id: 'payments', label: 'Paiements', detail: 'Moyens de paiement', icon: <CreditCard size={18} /> },
+                        ].filter(tab => !tab.hidden).map(tab => <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} aria-current={activeTab === tab.id ? 'page' : undefined} className={`flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-left sm:min-h-11 sm:gap-3 sm:rounded-xl sm:px-3 sm:py-2.5 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 lg:w-full ${activeTab === tab.id ? 'bg-stone-100 text-stone-900' : 'text-stone-500 hover:bg-stone-50 hover:text-stone-900'}`}><span className="shrink-0">{tab.icon}</span><span><span className="block whitespace-nowrap text-xs font-bold sm:text-sm">{tab.label}</span><span className="mt-0.5 hidden text-[11px] font-medium text-stone-400 lg:block">{tab.detail}</span></span></button>)}
+                    </nav>
+                    <main className="min-w-0 rounded-xl border border-stone-200/80 bg-white p-2 shadow-[0_8px_28px_rgba(41,37,36,0.04)] sm:rounded-3xl sm:p-6 lg:p-8">
                     {activeTab === 'store' && (
-                        <div className="space-y-6 md:space-y-12 animate-in fade-in slide-in-from-right-4 duration-300">
+                        <div className="space-y-3 sm:space-y-8">
                             <div>
                                 <SectionHeader title="Informations de la Boutique" icon={<Store />} />
-                                <div className="flex flex-col items-center mb-6">
+                                <div className="mb-3 flex items-center gap-3 sm:mb-6 sm:gap-4">
                                     <label className="relative group cursor-pointer">
-                                        <div className="w-20 h-20 md:w-24 md:h-24 rounded-2xl bg-gray-50 border-2 border-dashed border-gray-200 group-hover:border-brand group-hover:bg-orange-50 transition-all flex items-center justify-center overflow-hidden relative">
+                                        <div className="w-14 h-14 sm:w-20 sm:h-20 md:w-24 md:h-24 rounded-xl sm:rounded-2xl bg-gray-50 border-2 border-dashed border-gray-200 group-hover:border-brand group-hover:bg-stone-50 transition-all flex items-center justify-center overflow-hidden relative">
                                             {localSettings.logo ? (
                                                 <Image
                                                     src={localSettings.logo}
@@ -403,51 +392,52 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                             onChange={handleLogoUpload}
                                         />
                                     </label>
-                                    <p className="text-[9px] md:text-[10px] text-gray-400 font-semibold mt-2">Logo de la boutique</p>
+                                    <p className="text-xs font-semibold text-stone-500 sm:text-sm">Logo de la boutique</p>
                                 </div>
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+                                {settingsError && <p role="alert" className="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{settingsError}</p>}
+                                <div className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 md:gap-6">
                                     <div>
-                                        <label className="block text-[9px] md:text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 md:mb-2 text-ellipsis overflow-hidden">Nom de la Boutique</label>
+                                        <label className="block text-xs font-semibold text-stone-600 mb-1 sm:mb-2">Nom de la Boutique</label>
                                         <div className="relative">
                                             <Building className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-300 md:size-4" size={14} />
                                             <input
-                                                className="w-full pl-10 md:pl-11 pr-4 py-2.5 md:py-3 bg-gray-50 border border-gray-100 rounded-xl md:rounded-2xl text-[11px] md:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand/20 transition-all"
+                                                className="w-full pl-10 md:pl-11 pr-4 py-2.5 md:py-3 bg-gray-50 border border-gray-100 rounded-xl md:rounded-2xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand/20 transition-all"
                                                 value={localSettings.name}
                                                 onChange={(e) => setLocalSettings(prev => ({ ...prev, name: e.target.value }))}
                                             />
                                         </div>
                                     </div>
                                     <div>
-                                        <label className="block text-[9px] md:text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 md:mb-2 text-ellipsis overflow-hidden">Email de Contact</label>
+                                        <label className="block text-xs font-semibold text-stone-600 mb-1 sm:mb-2">Email de Contact</label>
                                         <div className="relative">
                                             <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-300 md:size-4" size={14} />
                                             <input
-                                                className="w-full pl-10 md:pl-11 pr-4 py-2.5 md:py-3 bg-gray-50 border border-gray-100 rounded-xl md:rounded-2xl text-[11px] md:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand/20 transition-all"
+                                                className="w-full pl-10 md:pl-11 pr-4 py-2.5 md:py-3 bg-gray-50 border border-gray-100 rounded-xl md:rounded-2xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand/20 transition-all"
                                                 value={localSettings.email}
                                                 onChange={(e) => setLocalSettings(prev => ({ ...prev, email: e.target.value }))}
                                             />
                                         </div>
                                     </div>
                                     <div>
-                                        <label className="block text-[9px] md:text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 md:mb-2 text-ellipsis overflow-hidden">Numéro WhatsApp (Commande)</label>
+                                        <label className="block text-xs font-semibold text-stone-600 mb-1 sm:mb-2">Numéro WhatsApp (Commande)</label>
                                         <PhoneInput
                                             value={localSettings.phone}
                                             onChange={(val) => setLocalSettings(prev => ({ ...prev, phone: val }))}
                                         />
                                     </div>
                                     <div>
-                                        <label className="block text-[9px] md:text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 md:mb-2 text-ellipsis overflow-hidden">Pays</label>
+                                        <label className="block text-xs font-semibold text-stone-600 mb-1 sm:mb-2">Pays</label>
                                         <CountrySelect
                                             value={localSettings.country || ''}
                                             onChange={(name) => setLocalSettings(prev => ({ ...prev, country: name }))}
                                         />
                                     </div>
                                     <div className="md:col-span-2">
-                                        <label className="block text-[9px] md:text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 md:mb-2 text-ellipsis overflow-hidden">Description de la boutique</label>
+                                        <label className="block text-xs font-semibold text-stone-600 mb-1 sm:mb-2">Description de la boutique</label>
                                         <div className="relative">
                                             <FileText className="absolute left-3.5 top-3 text-gray-300 md:size-4" size={14} />
                                             <textarea
-                                                className="w-full pl-10 md:pl-11 pr-4 py-3 bg-gray-50 border border-gray-100 rounded-xl md:rounded-2xl text-[11px] md:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand/20 transition-all resize-none min-h-[100px] no-global-border"
+                                                className="w-full pl-10 md:pl-11 pr-4 py-3 bg-gray-50 border border-gray-100 rounded-xl md:rounded-2xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand/20 transition-all resize-none min-h-[100px] no-global-border"
                                                 placeholder="Décrivez votre univers (lettres, espaces et points uniquement, max 250 car.)..."
                                                 maxLength={250}
                                                 value={localSettings.description || ''}
@@ -468,11 +458,33 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                 </div>
                             </div>
 
+                            <div className="border-t border-gray-100 pt-6">
+                                <SectionHeader title="Réseaux sociaux" icon={<User />} />
+                                <p className="mb-4 text-sm text-gray-500">Ajoutez les liens de votre boutique. Seuls les réseaux renseignés seront visibles sur votre profil public.</p>
+                                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                    {SOCIAL_NETWORKS.map(network => (
+                                        <label key={network.key} className="block">
+                                            <span className="mb-1.5 flex items-center gap-2 text-xs font-semibold text-gray-700"><SocialIcon network={network.key} className="h-4 w-4" />{network.label}</span>
+                                            <input
+                                                type="url"
+                                                inputMode="url"
+                                                autoComplete="url"
+                                                placeholder={`https://${network.domains[0]}/...`}
+                                                value={localSettings.socialLinks?.[network.key] || ''}
+                                                onChange={e => setLocalSettings(prev => ({ ...prev, socialLinks: { ...prev.socialLinks, [network.key]: e.target.value } }))}
+                                                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-800 outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+                                            />
+                                        </label>
+                                    ))}
+                                </div>
+                                <p className="mt-3 text-xs text-gray-500">Collez une adresse HTTPS complète. Effacez un champ pour retirer son icône, puis enregistrez.</p>
+                            </div>
+
                             {/* Section Vente en Gros & B2B */}
                             <div className="pt-6 border-t border-gray-100">
                                 <SectionHeader title="Vente en Gros & Commandes Groupées (B2B)" icon={<Zap />} />
                                 <div className="space-y-4">
-                                    <div className="flex items-center justify-between p-4 bg-orange-50/60 rounded-2xl border border-orange-100">
+                                    <div className="flex items-center justify-between p-4 bg-stone-50 rounded-2xl border border-stone-200">
                                         <div className="flex items-center gap-3">
                                             <div className="w-10 h-10 rounded-xl bg-brand/20 text-brand flex items-center justify-center shrink-0">
                                                 <Zap size={20} className="fill-brand" />
@@ -521,8 +533,8 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                         </div>
                                     )}
 
-                                    {/* Alerte de stock bas */}
-                                    <div className="p-4 bg-gray-50 rounded-2xl border border-gray-100 space-y-2">
+                                    {/* Alerte de stock bas — sans objet pour une boutique Services. */}
+                                    {!isServiceStore && <div className="p-4 bg-gray-50 rounded-2xl border border-gray-100 space-y-2">
                                         <label className="block text-[10px] md:text-xs font-bold text-gray-700 uppercase tracking-wider">
                                             Seuil d&apos;alerte stock bas (unités)
                                         </label>
@@ -546,7 +558,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                         <p className="text-[9px] md:text-[10px] text-gray-500 font-normal">
                                             Sous ce nombre d&apos;unités, un produit est signalé « stock bas » dans vos notifications et le POS. Modifiable produit par produit depuis la fiche produit. Vide = 10 unités.
                                         </p>
-                                    </div>
+                                    </div>}
                                 </div>
                             </div>
 
@@ -556,12 +568,12 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                     {activeTab === 'user' && (
                         <div className="space-y-8 md:space-y-12 animate-in fade-in slide-in-from-right-4 duration-300">
                             {/* Profile Header Card */}
-                            <div className="relative p-6 md:p-10 bg-gradient-to-br from-brand to-[#ff8c52] rounded-[32px] md:rounded-[48px] overflow-hidden shadow-2xl shadow-orange-100 flex flex-col md:flex-row items-center gap-6 md:gap-10">
+                            <div className="relative flex flex-col items-center gap-5 overflow-hidden rounded-2xl border border-stone-200 bg-stone-50 p-5 sm:flex-row sm:gap-6 sm:p-6">
                                 <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full -mr-20 -mt-20 blur-3xl" />
                                 <div className="absolute bottom-0 left-0 w-48 h-48 bg-black/10 rounded-full -ml-20 -mb-20 blur-2xl" />
                                 
                                 <div className="relative z-10 group">
-                                    <div className="w-28 h-28 md:w-36 md:h-36 rounded-[32px] md:rounded-[42px] overflow-hidden border-4 border-white/30 shadow-2xl transform group-hover:scale-[1.02] transition-all duration-500">
+                                    <div className="h-24 w-24 overflow-hidden rounded-2xl border-4 border-white bg-white shadow-sm">
                                         <img 
                                             src={profilePhoto || 'https://api.dicebear.com/7.x/avataaars/svg?seed=' + userEmail} 
                                             className="w-full h-full object-cover" 
@@ -573,9 +585,9 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                     </label>
                                 </div>
 
-                                <div className="relative z-10 flex-grow text-center md:text-left space-y-1 md:space-y-2">
-                                    <h2 className="text-2xl md:text-4xl font-bold text-white tracking-tight">{profileName || 'Gérant'}</h2>
-                                    <p className="text-white/80 text-xs md:text-base font-normal flex items-center justify-center md:justify-start gap-2">
+                                <div className="relative z-10 flex-grow space-y-1 text-center sm:text-left">
+                                    <h2 className="text-base font-extrabold tracking-tight text-stone-900 sm:text-xl">{profileName || 'Gérant'}</h2>
+                                    <p className="flex items-center justify-center gap-2 break-all text-sm text-stone-500 sm:justify-start">
                                         <Mail size={14} className="md:size-4" /> {userEmail}
                                     </p>
                                 </div>
@@ -585,13 +597,13 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                 {/* Identity Section */}
                                 <section>
                                     <div className="flex items-center gap-3 mb-6">
-                                        <div className="p-2 bg-orange-50 rounded-xl text-brand">
+                                        <div className="p-2 bg-stone-100 rounded-xl text-stone-600">
                                             <User size={20} />
                                         </div>
                                         <h3 className="text-xs md:text-sm font-bold text-gray-900 uppercase tracking-widest leading-none">Identité Personnelle</h3>
                                     </div>
                                     
-                                    <div className="bg-gray-50/50 p-6 md:p-10 rounded-[32px] border border-gray-100 space-y-8">
+                                    <div className="space-y-6 rounded-2xl border border-stone-100 bg-stone-50/70 p-4 sm:p-6">
                                         <div className="space-y-3">
                                             <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">Nom Complet</label>
                                             <div className="relative group">
@@ -651,12 +663,12 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                                     <User size={20} />
                                                 </div>
                                                 <div className="min-w-0">
-                                                     <h4 className="font-bold text-gray-900 text-xs md:text-sm tracking-tight truncate pr-6">{(member as unknown as { fullName?: string; email?: string }).fullName || (member as unknown as { fullName?: string; email?: string }).email || member.userId?.slice(0, 8)}</h4>
+                                                     <h4 className="font-bold text-gray-900 text-xs md:text-sm tracking-tight break-words sm:truncate pr-6">{(member as unknown as { fullName?: string; email?: string }).fullName || (member as unknown as { fullName?: string; email?: string }).email || member.userId?.slice(0, 8)}</h4>
                                                     <div className="flex items-center gap-2 mt-0.5">
                                                         <span className={`text-[8px] md:text-[9px] font-bold px-1.5 md:px-2 py-0.5 rounded-full ${member.role === 'OWNER' ? 'bg-purple-100 text-purple-600' : 'bg-orange-100 text-brand'}`}>
                                                             {member.role}
                                                         </span>
-                                                        <span className="text-[9px] md:text-[10px] text-gray-400 font-semibold flex items-center gap-1 truncate">
+                                                        <span className="text-[9px] md:text-[10px] text-gray-400 font-semibold flex items-center gap-1 break-all sm:truncate">
                                                             <Store size={8} className="md:size-[10px]" />
                                                             {stores.find(s => s.id === member.storeId)?.name || 'Boutique'}
                                                         </span>
@@ -753,7 +765,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                     )}
                                 </div>
                                 
-                                <div className="p-4 bg-orange-50/50 rounded-2xl md:rounded-3xl border border-orange-100/50 flex gap-3 mt-8">
+                                <div className="p-4 bg-stone-50 rounded-2xl md:rounded-3xl border border-stone-200 flex gap-3 mt-8">
                                     <ShieldCheck size={18} className="text-brand flex-shrink-0" />
                                      <p className="text-brand text-[10px] md:text-xs font-normal leading-relaxed">
                                          <strong>Conseil :</strong> Les codes promo sont sensibles à la casse. Vos clients verront ces remises s&apos;appliquer automatiquement s&apos;ils saisissent le code correspondant dans leur panier.
@@ -762,20 +774,21 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                             </section>
                         </div>
                     )}
+                    </main>
                 </div>
             </div>
 
             {isStaffModalOpen && (
                 <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-md animate-in fade-in duration-300">
                     <div className="bg-white rounded-[32px] shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[95vh] border border-white/20 animate-in zoom-in-95 duration-300">
-                        <div className="p-6 md:p-8 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
+                        <div className="p-4 md:p-8 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
                             <div>
                                 <h2 className="text-xl md:text-2xl font-bold text-gray-900 tracking-tight">Nouvel Employé</h2>
                                 <p className="text-xs text-gray-500 mt-1">Ajoutez un membre de votre équipe à cette boutique.</p>
                             </div>
                             <button onClick={() => setIsStaffModalOpen(false)} className="text-gray-400 hover:text-gray-600 p-2 hover:bg-white rounded-xl transition-all"><X size={24} /></button>
                         </div>
-                        <form onSubmit={handleSubmitStaff} className="p-6 md:p-8 space-y-5 md:space-y-6 overflow-y-auto custom-scrollbar">
+                        <form onSubmit={handleSubmitStaff} className="p-4 md:p-8 space-y-5 md:space-y-6 overflow-y-auto custom-scrollbar">
                             <div className="space-y-1.5">
                                 <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-widest px-1">Email de l&apos;employé</label>
                                 <div className="relative group">

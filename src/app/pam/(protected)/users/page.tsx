@@ -28,6 +28,8 @@ interface UserRow {
   is_super_admin?: boolean | null;
   subscription_tier?: string | null;
   subscription_status?: string | null;
+  subscriptionTier?: string | null;
+  subscriptionStatus?: string | null;
   created_at?: Date | string | null;
 }
 
@@ -41,6 +43,7 @@ export default function AdminUsersPage() {
   const PAGE_SIZE = 10;
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [actionError, setActionError] = useState('');
 
   const fetchData = async () => {
     const data = await getAllUsers();
@@ -137,6 +140,12 @@ export default function AdminUsersPage() {
         />
       </div>
 
+      {actionError && (
+        <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
+          {actionError}
+        </p>
+      )}
+
       {selected.size > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 bg-orange-50/60 border border-orange-100 rounded-2xl px-4 py-3">
           <p className="text-sm font-bold text-gray-700">
@@ -214,18 +223,28 @@ export default function AdminUsersPage() {
                   <td className="px-8 py-6">
                     <div className="flex items-center gap-2">
                       <select
-                        value={u.subscription_tier || 'NONE'}
+                        value={(u.subscription_tier ?? u.subscriptionTier) || 'NONE'}
                         onChange={async (e) => {
+                          const nextTier = e.target.value as SubscriptionTier;
+                          setActionError('');
                           setProcessingId(`sub-${u.id}`, true);
-                          await updateUserSubscription(u.id, e.target.value as SubscriptionTier, 'monthly');
-                          setProcessingId(`sub-${u.id}`, false);
-                          await fetchData();
+                          try {
+                            const result = await updateUserSubscription(u.id, nextTier, 'monthly');
+                            if (!result?.success) {
+                              setActionError(`Plan non enregistré pour ${u.email || u.full_name || 'cet utilisateur'} : ${result?.error || 'erreur inconnue'}`);
+                            }
+                          } catch {
+                            setActionError('Plan non enregistré : session administrateur expirée ou serveur injoignable.');
+                          } finally {
+                            setProcessingId(`sub-${u.id}`, false);
+                            await fetchData();
+                          }
                         }}
                         disabled={processing.has(`sub-${u.id}`)}
                         className={`text-[10px] font-bold uppercase px-3 py-1.5 rounded-xl border outline-none appearance-none cursor-pointer transition-all disabled:opacity-50 ${
-                          u.subscription_tier === 'STARTER' ? 'bg-green-50 border-green-200 text-green-600' :
-                          u.subscription_tier === 'PRO' ? 'bg-orange-50 border-orange-200 text-brand' :
-                          u.subscription_tier === 'ENTERPRISE' ? 'bg-purple-50 border-purple-200 text-purple-600' :
+                          (u.subscription_tier ?? u.subscriptionTier) === 'STARTER' ? 'bg-green-50 border-green-200 text-green-600' :
+                          (u.subscription_tier ?? u.subscriptionTier) === 'PRO' ? 'bg-orange-50 border-orange-200 text-brand' :
+                          (u.subscription_tier ?? u.subscriptionTier) === 'ENTERPRISE' ? 'bg-purple-50 border-purple-200 text-purple-600' :
                           'bg-gray-50 border-gray-200 text-gray-500'
                         }`}
                       >

@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { ShoppingBasket, Package, Users, Settings, LogOut, LayoutDashboard, CreditCard, ShoppingBag } from 'lucide-react';
+import { ShoppingBasket, Package, Users, Settings, LogOut, LayoutDashboard, CreditCard, ShoppingBag, CalendarDays, CalendarCheck, Clock } from 'lucide-react';
 import { ViewType, StaffRole } from '@/types';
 
 interface SidebarItemProps {
@@ -34,10 +34,20 @@ interface SidebarProps {
   onLogout?: () => void;
   userRole?: StaffRole;
   businessType?: string;
+  /** Chemin courant : les écrans Services vivent sous `/services/...`. */
+  currentPath?: string;
+  /** Navigation par URL, nécessaire pour `/services/demandes` et `/services/agenda`. */
+  onNavigate?: (href: string) => void;
 }
 
-const Sidebar: React.FC<SidebarProps> = ({ currentView, onViewChange, onLogout, userRole }) => {
+const Sidebar: React.FC<SidebarProps> = ({ currentView, onViewChange, onLogout, userRole, businessType, currentPath, onNavigate }) => {
   const isSeller = userRole === 'SELLER';
+  const isService = businessType === 'service';
+  const path = currentPath || `/${currentView}`;
+  const goPath = (href: string) => {
+    if (onNavigate) onNavigate(href);
+    else onViewChange(href.replace(/^\//, '').split('/')[0] as ViewType);
+  };
 
   return (
     <aside className="w-20 flex flex-col items-stretch border-r z-40 hidden md:flex transition-all duration-500 bg-slate-900 border-slate-800">
@@ -49,27 +59,54 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, onViewChange, onLogout, 
           active={currentView === 'dashboard'}
           onClick={() => onViewChange('dashboard')}
         />
-        <SidebarItem
-          id="tour-sidebar-pos"
-          icon={<ShoppingBasket size={22} />}
-          label="Vente"
-          active={currentView === 'pos'}
-          onClick={() => onViewChange('pos')}
-        />
-        <SidebarItem
-          id="tour-sidebar-orders"
-          icon={<ShoppingBag size={22} />}
-          label="Commandes"
-          active={currentView === 'orders'}
-          onClick={() => onViewChange('orders')}
-        />
-        <SidebarItem
-          id="tour-sidebar-inventory"
-          icon={<Package size={22} />}
-          label="Stocks"
-          active={currentView === 'inventory'}
-          onClick={() => onViewChange('inventory')}
-        />
+        {isService ? (
+          <>
+            {/* Boutique Services : le menu ne parle que de prestations. */}
+            <SidebarItem
+              id="tour-sidebar-services"
+              icon={<CalendarDays size={22} />}
+              label="Prestations"
+              active={path === '/services'}
+              onClick={() => goPath('/services')}
+            />
+            <SidebarItem
+              icon={<CalendarCheck size={22} />}
+              label="Demandes"
+              active={path === '/services/demandes'}
+              onClick={() => goPath('/services/demandes')}
+            />
+            <SidebarItem
+              icon={<Clock size={22} />}
+              label="Agenda"
+              active={path === '/services/agenda'}
+              onClick={() => goPath('/services/agenda')}
+            />
+          </>
+        ) : (
+          <>
+            <SidebarItem
+              id="tour-sidebar-pos"
+              icon={<ShoppingBasket size={22} />}
+              label="Vente"
+              active={currentView === 'pos'}
+              onClick={() => onViewChange('pos')}
+            />
+            <SidebarItem
+              id="tour-sidebar-orders"
+              icon={<ShoppingBag size={22} />}
+              label="Commandes"
+              active={currentView === 'orders'}
+              onClick={() => onViewChange('orders')}
+            />
+            <SidebarItem
+              id="tour-sidebar-inventory"
+              icon={<Package size={22} />}
+              label="Stocks"
+              active={currentView === 'inventory'}
+              onClick={() => onViewChange('inventory')}
+            />
+          </>
+        )}
         <SidebarItem
           id="tour-sidebar-customers"
           icon={<Users size={22} />}

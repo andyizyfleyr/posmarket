@@ -71,6 +71,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       slug: s.slug,
       name: s.name,
       status: s.status,
+      business_type: s.businessType,
       description: s.description || (s.settings as Record<string, unknown>)?.description || '',
       ownerId: s.userId,
       views: s.views || 0,

@@ -51,6 +51,9 @@ export function PartnerStoreCard({ store, stats, onOpen }: PartnerStoreCardProps
   const logo = store.settings?.logo;
   // Badge « Vérifié » : uniquement sur décision admin (/pam/stores).
   const isVerified = !!store.isVerified;
+  // Une boutique Services n'a pas de produits : on l'annonce explicitement
+  // dans l'annuaire, sinon la carte ressemble à une boutique vide.
+  const isService = store.business_type === 'service';
 
   // Ordre de lecture : note + avis, puis ventes, puis vues. Les stats à zéro
   // sont masquées et le séparateur ne se place qu'entre deux blocs réellement
@@ -110,7 +113,7 @@ export function PartnerStoreCard({ store, stats, onOpen }: PartnerStoreCardProps
       onClick={() => onOpen(store)}
       role="button"
       tabIndex={0}
-      aria-label={`Voir la boutique ${name}`}
+      aria-label={isService ? `Voir les prestations de ${name}` : `Voir la boutique ${name}`}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
@@ -181,8 +184,13 @@ export function PartnerStoreCard({ store, stats, onOpen }: PartnerStoreCardProps
           </span>
         </div>
 
-        <div className="mt-[3px] truncate text-[8.5px] font-semibold tracking-[-0.1px] text-gray-500 md:text-[9px]">
-          {statNodes}
+        <div className="mt-[3px] flex items-center gap-1 truncate text-[8.5px] font-semibold tracking-[-0.1px] text-gray-500 md:text-[9px]">
+          {isService && (
+            <span className="shrink-0 rounded-[4px] bg-brand-soft px-1 py-[1px] text-[8px] font-bold uppercase tracking-wide text-brand">
+              Prestations
+            </span>
+          )}
+          <span className="truncate">{statNodes}</span>
         </div>
       </div>
     </div>

@@ -19,17 +19,13 @@ import {
   Globe,
   Monitor,
   Tag,
-  DollarSign,
   Check,
   ChevronRight,
   ChevronLeft,
-  ShoppingBag,
   Star,
   Loader2,
   Award,
-  Zap,
   Clock,
-  Layers,
   Sparkles,
   Info,
   CheckCircle2
@@ -39,12 +35,17 @@ import { getProductCategoryTree } from '@/app/actions/categories';
 import type { ProductCategoryNode } from '@/app/actions/categories';
 import { Product, StaffPermissions, StaffRole, UserSubscription, BusinessVertical } from '@/types';
 import { formatCurrency, formatNumber } from '@/utils';
-import { Skeleton, ProductSkeleton } from '../components/Skeleton';
+import { Skeleton } from '../components/Skeleton';
 import ProductImage, { IMAGE_SIZES } from '@/components/ProductImage';
 import Button from '../components/Button';
 import { saveProductAction, deleteProductAction, bulkDeleteProductsAction, getProductsAction } from '@/app/actions/inventory';
+import { DescriptionBlocksEditor } from '@/components/storefront/DescriptionBlocksEditor';
+import { ProductDescription } from '@/components/storefront/ProductDescription';
+import { decodeDescription, encodeDescription, validateDescriptionBlocks, type ProductDescriptionBlock } from '@/lib/product-description-blocks';
+import { parseDescription } from '@/utils/product-description';
 import { optimizeImage, fileToBase64 } from '@/utils/image-optimization';
 import dynamic from 'next/dynamic';
+import { useRouter } from 'next/navigation';
 
 /*
  * Les quatre modales d'inventaire ne s'ouvrent QUE sur action de l'utilisateur
@@ -82,6 +83,7 @@ interface InventoryViewProps {
   lowStockThreshold?: number;
   /** Nombre total de références (le rendu serveur ne charge que la première page). */
   totalProducts?: number;
+  formPage?: { product?: Product; type?: 'pos' | 'store' };
 }
 
 const InventoryView: React.FC<InventoryViewProps> = ({
@@ -93,7 +95,9 @@ const InventoryView: React.FC<InventoryViewProps> = ({
   businessType = 'shopping',
   storeName = 'Boutique',
   totalProducts,
+  formPage,
 }) => {
+  const router = useRouter();
   // Seuil effectif : produit → boutique → 10 unités.
   const lowStockOf = (product: Product) =>
     typeof product.lowStockThreshold === 'number' && product.lowStockThreshold >= 0
@@ -109,9 +113,9 @@ const InventoryView: React.FC<InventoryViewProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [viewType, setViewType] = useState<'grid' | 'table'>('table');
   const [productType, setProductType] = useState<'all' | 'pos' | 'marketplace'>('all');
-  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [editingProduct] = useState<Product | null>(formPage?.product || null);
   const [selectedVertical, setSelectedVertical] = useState<'all' | 'shopping' | 'food'>('all');
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(!!formPage);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showLimitModal, setShowLimitModal] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
@@ -169,23 +173,32 @@ const InventoryView: React.FC<InventoryViewProps> = ({
     }
   }, [initialProducts, totalProducts]);
 
-  const [formData, setFormData] = useState<Partial<Product> & { isOnline: boolean, images: string[] }>({
-    name: '',
-    price: undefined,
-    stock: undefined,
-    category: 'Général',
-    mainCategory: 'Divers',
-    image: '',
-    images: [],
-    unit: 'pièce',
-    isOnline: true,
-    wholesalePrice: undefined,
-    wholesaleMinQty: undefined,
-    deliveryTime: '',
-    preparationTime: '',
-    businessType: businessType || 'shopping',
-    options: [],
-    variants: []
+  const [descriptionBlocks, setDescriptionBlocks] = useState<ProductDescriptionBlock[] | null>(() => formPage?.product ? decodeDescription(formPage.product.description || '').blocks : null);
+  const [showDescriptionPreview, setShowDescriptionPreview] = useState(false);
+  const [formData, setFormData] = useState<Partial<Product> & { isOnline: boolean, images: string[] }>(() => {
+    const product = formPage?.product;
+    if (product) {
+      const options = normalizeOptions(product.options);
+      return {
+        name: product.name || '', price: product.price ?? undefined, stock: product.stock ?? undefined,
+        lowStockThreshold: product.lowStockThreshold ?? undefined, barcode: product.barcode || '',
+        category: product.category || 'Général', mainCategory: product.mainCategory || CATEGORY_MAPPING[product.category || ''] || 'Divers',
+        image: product.image || '', images: Array.isArray(product.images) && product.images.length ? product.images : (product.image ? [product.image] : []),
+        unit: product.unit || 'pièce', description: product.description || '', isOnline: product.isOnline ?? true,
+        wholesalePrice: product.wholesalePrice, wholesaleMinQty: product.wholesaleMinQty,
+        wholesaleTiers: product.wholesaleTiers?.length ? product.wholesaleTiers : (product.wholesalePrice && product.wholesaleMinQty ? [{ minQty: Number(product.wholesaleMinQty), price: Number(product.wholesalePrice) }] : []),
+        deliveryTime: product.deliveryTime || '', preparationTime: product.preparationTime || '', businessType,
+        options, variants: normalizeVariants(product.variants, options),
+      };
+    }
+    return {
+      name: '', price: undefined, stock: undefined, lowStockThreshold: undefined, barcode: '',
+      category: businessType === 'food' ? 'Plats Cuisinés' : 'Général',
+      mainCategory: businessType === 'food' ? 'Restauration & Livraison Rapide' : 'Divers',
+      image: '', images: [], unit: 'pièce', description: '', isOnline: formPage?.type !== 'pos',
+      wholesalePrice: undefined, wholesaleMinQty: undefined, wholesaleTiers: [], deliveryTime: '', preparationTime: '',
+      businessType, options: [], variants: [],
+    };
   });
 
   const filteredMainCategories = useMemo(() => {
@@ -310,6 +323,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
   // au montage. Les fetchs suivants (recherche, filtres) restent inchangés.
   const skipInitialFetchRef = useRef(true);
   useEffect(() => {
+    if (formPage) return;
     if (skipInitialFetchRef.current) {
       skipInitialFetchRef.current = false;
       if (!searchTerm && productType === 'all' && selectedVertical === 'all') {
@@ -342,7 +356,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
     }, 500);
 
     return () => clearTimeout(delayDebounceFn);
-  }, [searchTerm, currentStoreId, productType, selectedVertical, notifyError]);
+  }, [searchTerm, currentStoreId, productType, selectedVertical, notifyError, formPage]);
 
   const handleLoadMore = async () => {
     if (isLoadingMore || !hasMore) return;
@@ -368,99 +382,19 @@ const InventoryView: React.FC<InventoryViewProps> = ({
   };
 
   const handleOpenModal = (product?: Product, type?: 'pos' | 'store') => {
-    // Check product limits for non-edit mode
     if (!product && subscription) {
       const plan = getSubscriptionPlan(subscription.tier);
-      const maxProducts = plan?.features.maxProducts || 6;
-      if (localProducts.length >= maxProducts) {
+      if (totalProductsCount >= (plan?.features.maxProducts || 6)) {
         setShowLimitModal(true);
         return;
       }
     }
-
-    if (product) {
-      setEditingProduct(product);
-      setCurrentStep(1);
-      setVariantNotice(null);
-      setSubmitError(null);
-      // Nettoyage à l'ouverture : SKU et photo par variante sont conservés,
-      // les orphelines sont écartées pour ne jamais casser la matrice.
-      const safeOptions = normalizeOptions(product.options);
-      const safeVariants = normalizeVariants(product.variants, safeOptions);
-      const initialFormData: Partial<Product> & { isOnline: boolean, images: string[] } = {
-        name: product.name || '',
-        price: product.price ?? undefined,
-        stock: product.stock ?? undefined,
-        lowStockThreshold: product.lowStockThreshold ?? undefined,
-        barcode: product.barcode || '',
-        category: product.category || 'Général',
-        mainCategory: product.mainCategory || CATEGORY_MAPPING[product.category || ''] || 'Divers',
-        image: product.image || '',
-        images: (Array.isArray(product.images) && product.images.length > 0)
-          ? product.images
-          : (product.image ? [product.image] : []),
-        unit: product.unit || 'pièce',
-        description: product.description || '',
-        isOnline: product.isOnline ?? true,
-        wholesalePrice: product.wholesalePrice,
-        wholesaleMinQty: product.wholesaleMinQty,
-        wholesaleTiers: product.wholesaleTiers && product.wholesaleTiers.length > 0
-          ? product.wholesaleTiers
-          : (product.wholesalePrice && product.wholesaleMinQty ? [{ minQty: Number(product.wholesaleMinQty), price: Number(product.wholesalePrice) }] : []),
-        deliveryTime: product.deliveryTime || '',
-        preparationTime: product.preparationTime || '',
-        // La verticale vient de la boutique, jamais du produit : c'est elle qui
-        // decide des libelles (section « Vente en gros », categories). Le
-        // serveur impose de toute facon le type de la boutique a l'ecriture.
-        businessType,
-        options: safeOptions,
-        variants: safeVariants
-      };
-      setFormData(initialFormData);
-    } else {
-      setEditingProduct(null);
-      setVariantNotice(null);
-      setSubmitError(null);
-      const isOnline = type === 'store';
-      setFormData({
-        name: '',
-        price: undefined,
-        stock: undefined,
-        lowStockThreshold: undefined,
-        barcode: '',
-        category: businessType === 'food' ? 'Plats Cuisinés' : 'Général',
-        mainCategory: businessType === 'food' ? 'Restauration & Livraison Rapide' : 'Divers',
-        image: '',
-        images: [],
-        unit: 'pièce',
-        description: '',
-        isOnline: isOnline,
-        wholesalePrice: undefined,
-        wholesaleMinQty: undefined,
-        wholesaleTiers: [],
-        deliveryTime: '',
-        preparationTime: '',
-        businessType: businessType,
-        options: [],
-        variants: []
-      });
-
-      setCurrentStep(1);
-    }
-    setIsModalOpen(true);
+    router.push(product ? `/inventory/${encodeURIComponent(product.id)}/edit` : `/inventory/new?type=${type === 'pos' ? 'pos' : 'store'}`);
   };
 
   const [deleteConfirmation, setDeleteConfirmation] = useState<{
-    isOpen: boolean;
-    title: string;
-    message: string;
-    onConfirm: () => Promise<void>;
-  }>({
-    isOpen: false,
-    title: '',
-    message: '',
-    onConfirm: async () => {},
-  });
+    isOpen: boolean; title: string; message: string; onConfirm: () => Promise<void>;
+  }>({ isOpen: false, title: '', message: '', onConfirm: async () => {} });
 
   const handleDelete = (id: string, name?: string) => {
     setDeleteConfirmation({
@@ -525,11 +459,12 @@ const InventoryView: React.FC<InventoryViewProps> = ({
   };
 
   const toggleSelectAll = () => {
-    if (selectedIds.size === filteredProducts.length) {
-      setSelectedIds(new Set());
-    } else {
-      setSelectedIds(new Set(filteredProducts.map(p => p.id)));
-    }
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      const allSelected = filteredProducts.every(product => next.has(product.id));
+      filteredProducts.forEach(product => allSelected ? next.delete(product.id) : next.add(product.id));
+      return next;
+    });
   };
 
   const toggleSelect = (id: string) => {
@@ -546,7 +481,28 @@ const InventoryView: React.FC<InventoryViewProps> = ({
     setIsSubmitting(true);
     setSubmitError(null);
     try {
-      const result = await saveProductAction(editingProduct ? { ...editingProduct, ...formData } : formData, currentStoreId || '');
+      let description = formData.description || '';
+      if (descriptionBlocks !== null) {
+        const checked = validateDescriptionBlocks(descriptionBlocks, true);
+        if (checked.error || descriptionBlocks.some(block => block.type === 'image' && !block.src)) {
+          setSubmitError(checked.error || 'Ajoutez une image ou supprimez le bloc image vide.');
+          setIsSubmitting(false);
+          return;
+        }
+        description = encodeDescription(descriptionBlocks);
+        if (description.length > 3_000_000) {
+          setSubmitError('La description dépasse la taille totale autorisée. Réduisez la taille des images.');
+          setIsSubmitting(false);
+          return;
+        }
+      }
+      const payload = editingProduct ? { ...editingProduct, ...formData, description } : { ...formData, description };
+      const result = await saveProductAction(payload, currentStoreId || '');
+      if (result.success && formPage) {
+        router.push('/inventory');
+        router.refresh();
+        return;
+      }
       if (result.success && result.product) {
         const saved = { ...result.product, price: Number(result.product.price) || 0, originalPrice: result.product.originalPrice ? Number(result.product.originalPrice) : undefined } as unknown as Product;
         setLocalProducts(prev => {
@@ -574,7 +530,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
   };
 
   return (
-    <div className="flex-grow overflow-hidden flex flex-col p-3 md:p-8 bg-gray-50/30 relative">
+    <div className={`flex-grow flex flex-col relative ${formPage ? "min-h-0 overflow-y-auto bg-[#f8f7f4] px-0 py-3 sm:p-6 xl:p-8" : "min-h-0 overflow-y-auto bg-[#f8f7f4] px-0 py-3 sm:p-6 xl:p-8"}`}>
       {/* Success Toast */}
       {showSuccessToast && (
         <div className="fixed top-4 right-4 z-[200] bg-green-600 text-white px-6 py-4 rounded-2xl shadow-2xl flex items-center gap-3 animate-in fade-in slide-in-from-top-4 duration-300">
@@ -595,9 +551,10 @@ const InventoryView: React.FC<InventoryViewProps> = ({
         </div>
       )}
 
+      {!formPage && <>
       {/* Floating Bulk Action Bar */}
       {selectedIds.size > 0 && permissions.canManageInventory && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[100] w-auto max-w-[95vw] animate-in fade-in slide-in-from-bottom-6 duration-300">
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[100] w-auto max-w-[95vw] overflow-x-auto animate-in fade-in slide-in-from-bottom-6 duration-300">
           <div className="bg-slate-900/95 text-white backdrop-blur-xl px-4 py-2.5 md:px-5 md:py-3 rounded-2xl md:rounded-3xl shadow-2xl ring-1 ring-white/15 flex items-center gap-2 md:gap-4 flex-wrap sm:flex-nowrap">
             {/* Selection info & Clear */}
             <div className="flex items-center gap-2 pr-2 border-r border-white/10">
@@ -664,514 +621,94 @@ const InventoryView: React.FC<InventoryViewProps> = ({
         </div>
       )}
 
-      {/* Main Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between mb-4 md:mb-6 gap-3 md:gap-4">
-        {/* Left: Title + Badges */}
-        <div className="flex items-center gap-3">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2.5">
-              <h1 className="text-xl md:text-2xl font-black text-gray-900 tracking-tight truncate">
-                Inventaire
-              </h1>
-              <span className={`px-2.5 py-0.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider ${
-                businessType === 'food' ? 'bg-amber-100 text-amber-800' : 'bg-orange-100 text-brand'
-              }`}>
-                Flux {businessType === 'food' ? 'Resto' : 'Shop'}
-              </span>
-              <span className="text-xs text-gray-400 font-medium hidden sm:inline">
-                • {totalProductsCount} référence{totalProductsCount > 1 ? 's' : ''}
-              </span>
-            </div>
-            <p className="text-gray-500 text-xs mt-0.5 hidden sm:block">
-              Gérez vos produits, vos stocks et vos transferts inter-boutiques.
-            </p>
+      <div className="mx-auto w-full max-w-[1440px] space-y-3 sm:space-y-5 pb-24">
+        <header className="flex flex-col gap-3 px-3 sm:gap-5 sm:px-0 xl:flex-row xl:items-end xl:justify-between">
+          <div>
+            <p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-orange-600"><span className="h-px w-5 bg-orange-400" /> Gestion du catalogue</p>
+            <h1 className="text-xl font-extrabold tracking-tight text-stone-900 sm:text-3xl">Inventaire</h1>
+            <p className="mt-1.5 text-sm text-stone-500">Tous vos produits et vos stocks, au même endroit.</p>
           </div>
-        </div>
+          {permissions.canManageInventory && <div className="flex flex-wrap gap-2">
+            <button onClick={() => handleOpenModal(undefined, 'pos')} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-stone-200 bg-white px-4 text-sm font-bold text-stone-700 transition hover:border-orange-200 hover:text-orange-600"><Monitor size={16} /> Ajouter à la caisse</button>
+            <button onClick={() => handleOpenModal(undefined, 'store')} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-orange-600 px-4 text-sm font-bold text-white shadow-sm transition hover:bg-orange-700"><Plus size={17} /> Ajouter un produit</button>
+          </div>}
+        </header>
 
-        {/* Right: Clean, Structured Action Group */}
-        <div className="flex items-center gap-2 md:gap-3 flex-wrap sm:flex-nowrap justify-between sm:justify-end">
-          {/* Catalogue Actions (Export / Import / Transfer) */}
-          <div className="flex items-center bg-white border border-gray-200/80 p-1 rounded-2xl shadow-sm">
-            <button
-              onClick={() => setIsExportModalOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 md:py-2 text-xs font-bold text-gray-700 hover:text-gray-900 hover:bg-gray-100/80 rounded-xl transition-all"
-              title="Exporter vos produits au format JSON ou CSV"
-            >
-              <Download size={14} className="text-gray-500" />
-              <span>Exporter</span>
-            </button>
-
-            <div className="h-4 w-px bg-gray-200 my-auto" />
-            <button
-              onClick={() => setIsImagesModalOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 md:py-2 text-xs font-bold text-gray-700 hover:text-gray-900 hover:bg-gray-100/80 rounded-xl transition-all"
-              title="Télécharger toutes les images de vos produits dans une archive ZIP"
-            >
-              <ImageIcon size={14} className="text-gray-500" />
-              <span>Images</span>
-            </button>
-
-            {permissions.canManageInventory && (
-              <>
-                <div className="h-4 w-px bg-gray-200 my-auto" />
-                <button
-                  onClick={() => setIsImportModalOpen(true)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 md:py-2 text-xs font-bold text-gray-700 hover:text-gray-900 hover:bg-gray-100/80 rounded-xl transition-all"
-                  title="Importer des produits depuis un fichier CSV ou JSON"
-                >
-                  <Upload size={14} className="text-gray-500" />
-                  <span>Importer</span>
-                </button>
-
-                <div className="h-4 w-px bg-gray-200 my-auto" />
-                <button
-                  onClick={() => setIsTransferModalOpen(true)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 md:py-2 text-xs font-bold text-blue-700 hover:text-blue-900 hover:bg-blue-50/80 rounded-xl transition-all"
-                  title="Copier ou transférer vers une autre boutique"
-                >
-                  <ArrowRightLeft size={14} className="text-blue-600" />
-                  <span>Transférer</span>
-                </button>
-              </>
-            )}
-          </div>
-
-          {/* Create Product Buttons */}
-          {permissions.canManageInventory && (
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => handleOpenModal(undefined, 'pos')}
-                className="flex items-center gap-1.5 px-3.5 py-2 md:px-4 md:py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl text-xs md:text-sm font-bold transition-all shadow-md shadow-blue-100 active:scale-95 whitespace-nowrap"
-                title="Ajouter un produit Point de Vente uniquement"
-              >
-                <Monitor size={15} />
-                <span>+ POS</span>
-              </button>
-              <button
-                onClick={() => handleOpenModal(undefined, 'store')}
-                className="flex items-center gap-1.5 px-3.5 py-2 md:px-4 md:py-2.5 bg-brand hover:bg-[#d55a20] text-white rounded-2xl text-xs md:text-sm font-bold transition-all shadow-md shadow-orange-100 active:scale-95 whitespace-nowrap"
-                title="Ajouter un produit en ligne (Marketplace + Point de Vente)"
-              >
-                <ShoppingBag size={15} />
-                <span>+ Store & POS</span>
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div className="bg-white border border-gray-100 rounded-3xl shadow-sm flex-grow overflow-hidden flex flex-col">
-        {/* Verticals Tabs - The core request separator */}
-        <div className="px-3 md:px-4 pt-4 md:pt-6 pb-0 flex flex-col gap-4">
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-            {[
-              { id: 'all', label: 'Tous les flux', icon: Package, color: 'gray', border: 'border-gray-500', text: 'text-gray-600', shadow: 'shadow-gray-100' },
-              { id: 'shopping', label: 'Shop', icon: ShoppingBag, color: 'orange', border: 'border-orange-500', text: 'text-orange-600', shadow: 'shadow-orange-100' },
-              { id: 'food', label: 'Resto', icon: Zap, color: 'yellow', border: 'border-yellow-500', text: 'text-yellow-600', shadow: 'shadow-yellow-100' },
-            ].filter(v => v.id === 'all' || v.id === businessType).map(v => (
-              <button
-                key={v.id}
-                onClick={() => setSelectedVertical(v.id as 'all' | 'shopping' | 'food')}
-                className={`
-                  flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs md:text-sm font-bold transition-all whitespace-nowrap border-2
-                  ${selectedVertical === v.id
-                    ? `bg-white ${v.border} ${v.text} shadow-lg ${v.shadow}`
-                    : 'bg-white border-transparent text-gray-400 hover:text-gray-600 hover:bg-gray-50'}
-                `}
-              >
-                <v.icon size={16} />
-                {v.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-1.5 md:gap-2 bg-gray-100 p-0.5 md:p-1 rounded-lg md:rounded-xl w-fit">
-            <button
-              onClick={() => setProductType('all')}
-              className={`flex items-center justify-center gap-1.5 md:gap-2 px-3 py-1.5 md:px-6 md:py-2 rounded-md md:rounded-lg text-[10px] md:text-xs font-semibold transition-all whitespace-nowrap ${productType === 'all' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
-            >
-              Mode Mixte
-            </button>
-            <button
-              onClick={() => setProductType('pos')}
-              className={`flex items-center justify-center gap-1.5 md:gap-2 px-3 py-1.5 md:px-6 md:py-2 rounded-md md:rounded-lg text-[10px] md:text-xs font-semibold transition-all whitespace-nowrap ${productType === 'pos' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
-            >
-              POS Uniquement
-            </button>
-            <button
-              onClick={() => setProductType('marketplace')}
-              className={`flex items-center justify-center gap-1.5 md:gap-2 px-3 py-1.5 md:px-6 md:py-2 rounded-md md:rounded-lg text-[10px] md:text-xs font-semibold transition-all whitespace-nowrap ${productType === 'marketplace' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
-            >
-              En ligne (Store)
-            </button>
-          </div>
-        </div>
-
-        <div className="p-3 md:p-4 border-b border-gray-100 flex items-center justify-between gap-3 md:gap-4">
-          <div className="relative flex-grow max-w-md">
-            <Search size={16} className="absolute left-3 top-2.5 md:top-3 text-gray-400 md:w-[18px] md:h-[18px]" />
-            {isLoadingMore && (
-              <Loader2 size={16} className="absolute right-3 top-2.5 md:top-3 animate-spin text-brand spinner-always" />
-            )}
-            <input
-              type="text"
-              value={searchTerm}
-              placeholder="Rechercher..."
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 md:pl-10 pr-4 py-2 md:py-2.5 bg-gray-50 border border-gray-100 rounded-lg md:rounded-xl text-xs md:text-sm focus:outline-none focus:ring-2 focus:ring-brand/20"
-            />
-          </div>
-          <div className="hidden md:flex items-center border border-gray-100 rounded-xl p-1 bg-gray-50">
-            <button
-              onClick={() => setViewType('table')}
-              className={`p-1.5 rounded-lg transition-all ${viewType === 'table' ? 'bg-white shadow-sm text-brand' : 'text-gray-400 hover:text-gray-600'}`}
-            >
-              <List size={18} />
-            </button>
-            <button
-              onClick={() => setViewType('grid')}
-              className={`p-1.5 rounded-lg transition-all ${viewType === 'grid' ? 'bg-white shadow-sm text-brand' : 'text-gray-400 hover:text-gray-600'}`}
-            >
-              <LayoutGrid size={18} />
-            </button>
-          </div>
-        </div>
-
-        <div className="overflow-y-auto flex-grow custom-scrollbar">
-          {viewType === 'table' ? (
-            <div className="block md:table w-full">
-              <div className="hidden md:table-header-group bg-gray-50/80 backdrop-blur text-gray-400 uppercase text-[10px] font-semibold tracking-widest sticky top-0 z-10">
-                <div className="table-row">
-                  <div className="table-cell px-4 py-3 w-10">
-                    <input
-                      type="checkbox"
-                      className="w-4 h-4 rounded border-gray-300 text-brand focus:ring-brand"
-                      checked={filteredProducts.length > 0 && selectedIds.size === filteredProducts.length}
-                      onChange={toggleSelectAll}
-                    />
-                  </div>
-                  <div className="table-cell px-4 py-3">Produit</div>
-                  <div className="table-cell px-4 py-3">Type</div>
-                  <div className="table-cell px-4 py-3">Catégorie</div>
-                  <div className="table-cell px-4 py-3">Prix</div>
-                  <div className="table-cell px-4 py-3">Stock</div>
-                  <div className="table-cell px-4 py-3">Avis</div>
-                  <div className="table-cell px-4 py-3 text-right">Actions</div>
-                </div>
-              </div>
-              <div className="block md:table-row-group divide-y divide-gray-100">
-                {isLoadingMore && localProducts.length === 0 ? (
-                  Array.from({ length: 5 }).map((_, i) => (
-                    <div key={`skel-${i}`} className="table-row">
-                      <div className="table-cell px-4 py-3"><Skeleton className="h-4 w-4" /></div>
-                      <div className="table-cell px-4 py-3"><Skeleton className="h-10 w-40" /></div>
-                      <div className="table-cell px-4 py-3"><Skeleton className="h-6 w-20" /></div>
-                      <div className="table-cell px-4 py-3"><Skeleton className="h-6 w-24" /></div>
-                      <div className="table-cell px-4 py-3"><Skeleton className="h-6 w-16" /></div>
-                      <div className="table-cell px-4 py-3"><Skeleton className="h-6 w-16" /></div>
-                      <div className="table-cell px-4 py-3"><Skeleton className="h-6 w-20" /></div>
-                      <div className="table-cell px-4 py-3 text-right"><Skeleton className="h-8 w-16 ml-auto" /></div>
-                    </div>
-                  ))
-                ) : filteredProducts.length === 0 ? (
-                  <div className="block w-full p-12 text-center">
-                    <div className="flex flex-col items-center justify-center gap-2 text-gray-400">
-                      <Package size={40} className="opacity-20" />
-                      <p className="text-sm font-semibold text-gray-500">Aucun produit trouvé</p>
-                      <p className="text-xs">Essayez un autre terme ou élargissez vos filtres.</p>
-                    </div>
-                  </div>
-                ) : filteredProducts.map(product => (
-                  <div key={product.id} className={`block md:table-row transition-colors group ${selectedIds.has(product.id) ? 'bg-orange-50/60' : 'hover:bg-orange-50/10'}`}>
-                    <div className="hidden md:table-cell px-4 py-2.5 w-10">
-                      <input
-                        type="checkbox"
-                        className="w-4 h-4 rounded border-gray-300 text-brand focus:ring-brand"
-                        checked={selectedIds.has(product.id)}
-                        onChange={() => toggleSelect(product.id)}
-                      />
-                    </div>
-                    <div className="block md:table-cell px-2 md:px-4 py-1.5 md:py-2.5">
-                      <div className="flex items-center justify-between gap-2 md:gap-3">
-                        <div className="flex items-center gap-2 md:gap-3 min-w-0 flex-grow">
-                          <div className="md:hidden">
-                            <input
-                              type="checkbox"
-                              className="w-4 h-4 rounded border-gray-300 text-brand focus:ring-brand"
-                              checked={selectedIds.has(product.id)}
-                              onChange={() => toggleSelect(product.id)}
-                            />
-                          </div>
-                          <div className="w-8 h-8 md:w-10 md:h-10 flex-shrink-0">
-                            <ProductImage
-                              src={product.image}
-                              alt={product.name}
-                              sizes={IMAGE_SIZES.inventoryGrid}
-                              containerClassName="rounded-md md:rounded-lg border border-gray-100 shadow-sm"
-                              showZoomEffect={false}
-                            />
-                          </div>
-                          <div className="flex flex-col min-w-0">
-                            <div className="flex items-center gap-1.5 md:gap-2">
-                              <span className="font-semibold text-[10px] md:text-sm text-gray-900 truncate whitespace-nowrap max-w-[120px] md:max-w-[250px] inline-block">{product.name}</span>
-                              <span className={`text-[7px] md:text-[8px] font-bold px-1 md:px-1.5 py-0 md:py-0.5 rounded-full whitespace-nowrap ${product.isOnline !== false ? 'bg-green-100 text-green-600' : 'bg-blue-100 text-blue-600'}`}>
-                                {product.isOnline !== false ? 'MAR.' : 'POS'}
-                              </span>
-                            </div>
-                            <div className="flex md:hidden items-center gap-2 mt-0.5 whitespace-nowrap">
-                              <span className="text-[9px] font-bold text-brand">
-                                {formatCurrency(product.price)}
-                              </span>
-                              <span className="text-[9px] text-gray-300">|</span>
-                              <div className="flex items-center gap-1">
-                                <span className={`text-[9px] font-bold ${product.stock < lowStockOf(product) ? 'text-red-500' : 'text-gray-500'}`}>
-                                  {product.stock} {product.unit}
-                                </span>
-                                {product.stock < lowStockOf(product) && <AlertCircle size={9} className="text-red-500" />}
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Actions for Mobile - integrated in the same line */}
-                        <div className="flex md:hidden items-center gap-2 flex-shrink-0">
-                          {permissions.canManageInventory && (
-                            <button
-                              onClick={() => handleOpenModal(product)}
-                              className="p-2.5 text-brand bg-orange-50 rounded-xl active:scale-90 shadow-sm"
-                            >
-                              <Edit size={16} />
-                            </button>
-                          )}
-                          <ChevronRight size={18} className="text-gray-300" />
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="hidden md:table-cell px-4 py-2.5">
-                      <span className={`text-[8px] font-bold px-1.5 py-1 rounded-lg uppercase tracking-wider flex items-center gap-1 w-fit ${product.businessType === 'food' ? 'bg-yellow-100 text-yellow-700' :
-                          product.isOnline !== false ? 'bg-green-100 text-green-600' : 'bg-blue-100 text-blue-600'
-                        }`}>
-                        {product.businessType === 'food' ? <Clock size={8} /> : product.isOnline !== false ? <ShoppingBag size={8} /> : <Monitor size={8} />}
-                        {product.businessType === 'food' ? 'Food' : product.isOnline !== false ? 'Marketplace' : 'POS'}
-                      </span>
-                    </div>
-
-                    <div className="hidden md:table-cell px-4 py-2.5">
-                      <span className="text-[9px] font-bold px-1.5 py-0.5 bg-gray-100 text-gray-600 rounded-lg uppercase tracking-wider">{product.category}</span>
-                    </div>
-
-                    <div className="hidden md:table-cell px-4 py-2.5">
-                      <div className="flex flex-col">
-                        <div className="text-xs font-bold text-brand">
-                          {formatCurrency(product.price)}
-                          {product.unit && product.unit !== 'pièce' && <span className="text-[10px] font-semibold text-gray-500 ml-1">/{product.unit}</span>}
-                        </div>
-                        {product.wholesalePrice && (
-                          <div className="flex items-center gap-1 mt-0.5 whitespace-nowrap">
-                            <Zap size={8} className="text-brand" fill="currentColor" />
-                            <span className="text-[8px] text-gray-500 font-bold uppercase tracking-tighter">
-                              Gros: {formatCurrency(product.wholesalePrice)}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="hidden md:table-cell px-4 py-2.5">
-                      <div className="flex items-center gap-2">
-                          <>
-                            <span className={`text-xs font-bold ${product.stock < lowStockOf(product) ? 'text-red-500' : 'text-gray-700'}`}>{product.stock}</span>
-                            {product.stock < lowStockOf(product) && <AlertCircle size={12} className="text-red-500" />}
-                          </>
-                      </div>
-                    </div>
-
-                    <div className="hidden md:table-cell px-4 py-2.5">
-                      <div className="flex items-center gap-1">
-                        <Star size={10} className={product.rating && product.rating > 0 ? "text-yellow-400 fill-current" : "text-gray-200"} />
-                        <span className="text-xs font-bold text-gray-700">{product.rating ? product.rating.toFixed(1) : '—'}</span>
-                        <span className="text-[9px] text-gray-400">({formatNumber(product.reviewCount || 0)})</span>
-                      </div>
-                    </div>
-
-                    <div className="hidden md:table-cell px-4 py-2.5 text-right">
-                      {permissions.canManageInventory && (
-                        <div className="flex items-center justify-end gap-2">
-                          <button
-                            onClick={() => handleOpenModal(product)}
-                            className="p-2.5 text-brand bg-orange-50 rounded-xl transition-all active:scale-90 hover:bg-orange-100"
-                          >
-                            <Edit size={16} />
-                          </button>
-                          <button
-                            onClick={() => handleDelete(product.id)}
-                            className="p-2.5 text-red-600 bg-red-50 rounded-xl transition-all active:scale-90 hover:bg-red-100"
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ))}
+        <section className="rounded-2xl border border-stone-200/80 bg-white shadow-[0_8px_28px_rgba(41,37,36,0.04)] sm:rounded-3xl" aria-label="Catalogue de produits">
+          <div className="flex flex-col gap-3 border-b border-stone-100 p-3 sm:gap-4 sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div><h2 className="text-base font-extrabold text-stone-900">Vos produits <span className="ml-1 rounded-full bg-stone-100 px-2 py-1 text-xs font-bold text-stone-600">{totalProductsCount}</span></h2><p className="mt-1 text-xs text-stone-500">Retrouvez et gérez vos références.</p></div>
+              <div className="flex flex-wrap gap-1.5" aria-label="Outils du catalogue">
+                <button onClick={() => setIsExportModalOpen(true)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-stone-200 px-3 text-xs font-bold text-stone-600 hover:bg-stone-50"><Download size={15} /> Exporter</button>
+                <button onClick={() => setIsImagesModalOpen(true)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-stone-200 px-3 text-xs font-bold text-stone-600 hover:bg-stone-50"><ImageIcon size={15} /> Images</button>
+                {permissions.canManageInventory && <><button onClick={() => setIsImportModalOpen(true)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-stone-200 px-3 text-xs font-bold text-stone-600 hover:bg-stone-50"><Upload size={15} /> Importer</button><button onClick={() => setIsTransferModalOpen(true)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-stone-200 px-3 text-xs font-bold text-stone-600 hover:bg-stone-50"><ArrowRightLeft size={15} /> Transférer</button></>}
               </div>
             </div>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-2 p-2">
-              {isLoadingMore && localProducts.length === 0 ? (
-                Array.from({ length: 12 }).map((_, i) => <ProductSkeleton key={`skel-grid-${i}`} />)
-              ) : filteredProducts.length === 0 ? (
-                <div className="col-span-full flex flex-col items-center justify-center gap-2 py-16 text-gray-400">
-                  <Package size={40} className="opacity-20" />
-                  <p className="text-sm font-semibold text-gray-500">Aucun produit trouvé</p>
-                  <p className="text-xs">Essayez un autre terme ou élargissez vos filtres.</p>
-                </div>
-              ) : filteredProducts.map(product => (
-                <div
-                  key={product.id}
-                  onClick={() => toggleSelect(product.id)}
-                  className={`bg-white rounded-lg md:rounded-xl p-1.5 md:p-2 border shadow-sm hover:shadow-lg transition-all group relative flex flex-col min-w-0 cursor-pointer ${selectedIds.has(product.id) ? 'border-brand ring-2 ring-orange-100' : 'border-gray-100'}`}
-                >
-                  <div className="absolute top-1 left-1 z-20">
-                    <input
-                      type="checkbox"
-                      className="w-3.5 h-3.5 rounded border-gray-300 text-brand focus:ring-brand shadow-sm"
-                      checked={selectedIds.has(product.id)}
-                      onChange={(e) => { e.stopPropagation(); toggleSelect(product.id); }}
-                    />
-                  </div>
-                  {permissions.canManageInventory && !selectedIds.has(product.id) && (
-                    <div className="absolute top-1 right-1 flex gap-1 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity z-10">
-                      <button onClick={(e) => { e.stopPropagation(); handleOpenModal(product); }} className="bg-white/90 backdrop-blur p-1 rounded-full shadow-md text-brand hover:bg-brand hover:text-white transition-colors"><Edit size={10} /></button>
-                      <button onClick={(e) => { e.stopPropagation(); handleDelete(product.id); }} className="bg-white/90 backdrop-blur p-1 rounded-full shadow-md text-red-600 hover:bg-red-600 hover:text-white transition-colors"><Trash2 size={10} /></button>
-                    </div>
-                  )}
-                  <div className="aspect-square mb-1.5 md:mb-2 relative">
-                    <ProductImage
-                      src={product.image}
-                      alt={product.name}
-                      sizes={IMAGE_SIZES.inventoryGrid}
-                      containerClassName="rounded-md md:rounded-lg border border-gray-50 bg-white"
-                    />
-                    <span className={`absolute bottom-1 right-1 text-[7px] md:text-[8px] font-bold px-1 md:px-1.5 py-0 md:py-0.5 rounded-full whitespace-nowrap ${product.isOnline !== false ? 'bg-green-100/90 text-green-600' : 'bg-blue-100/90 text-blue-600'}`}>
-                      {product.isOnline !== false ? 'MAR.' : 'POS'}
-                    </span>
-                  </div>
-                  <h4 className="font-semibold text-gray-900 text-[11px] md:text-sm truncate whitespace-nowrap w-full">{product.name}</h4>
-                  <p className="text-[9px] text-gray-400 font-semibold mt-0.5 uppercase tracking-wider whitespace-nowrap">{product.category}</p>
-                  <div className="flex justify-between items-center mt-auto pt-1.5 md:pt-2">
-                    <span className="text-xs md:text-sm font-bold text-brand whitespace-nowrap">
-                      {formatCurrency(product.price)}
-                    </span>
-                    <span className={`text-[8px] md:text-[9px] font-bold px-1 py-0.5 rounded-full whitespace-nowrap ${product.stock < lowStockOf(product) ? 'bg-red-50 text-red-600' : 'bg-green-50 text-green-600'}`}>{product.stock}</span>
-                  </div>
-                </div>
-              ))}
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+              <div className="relative min-w-0 flex-1"><Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" /><input type="search" aria-label="Rechercher un produit" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} placeholder="Rechercher un produit..." className="h-11 w-full rounded-xl border border-stone-200 bg-stone-50/70 pl-10 pr-10 text-sm text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-100" />{isLoadingMore && <Loader2 size={16} className="absolute right-3 top-3.5 animate-spin text-orange-600" />}</div>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="sr-only" htmlFor="inventory-channel">Canal de vente</label><select id="inventory-channel" value={productType} onChange={e => setProductType(e.target.value as 'all' | 'pos' | 'marketplace')} className="h-11 min-w-0 flex-1 rounded-xl border border-stone-200 bg-white px-3 text-sm font-semibold text-stone-700 outline-none focus:border-orange-400 sm:flex-none"><option value="all">Tous les canaux</option><option value="pos">Caisse uniquement</option><option value="marketplace">En ligne</option></select>
+                <label className="sr-only" htmlFor="inventory-vertical">Type de catalogue</label><select id="inventory-vertical" value={selectedVertical} onChange={e => setSelectedVertical(e.target.value as 'all' | 'shopping' | 'food')} className="h-11 min-w-0 flex-1 rounded-xl border border-stone-200 bg-white px-3 text-sm font-semibold text-stone-700 outline-none focus:border-orange-400 sm:flex-none"><option value="all">Tous les flux</option><option value={businessType}>{businessType === 'food' ? 'Resto' : 'Shop'}</option></select>
+                <div className="flex rounded-xl border border-stone-200 bg-stone-50 p-1" aria-label="Mode d’affichage"><button type="button" aria-label="Afficher en liste" aria-pressed={viewType === 'table'} onClick={() => setViewType('table')} className={`rounded-lg p-2 ${viewType === 'table' ? 'bg-white text-orange-600 shadow-sm' : 'text-stone-400 hover:text-stone-700'}`}><List size={17} /></button><button type="button" aria-label="Afficher en grille" aria-pressed={viewType === 'grid'} onClick={() => setViewType('grid')} className={`rounded-lg p-2 ${viewType === 'grid' ? 'bg-white text-orange-600 shadow-sm' : 'text-stone-400 hover:text-stone-700'}`}><LayoutGrid size={17} /></button></div>
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center justify-between gap-3 border-b border-stone-100 px-4 py-3 sm:px-6">
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-stone-500"><input type="checkbox" aria-label="Sélectionner les produits affichés" checked={filteredProducts.length > 0 && filteredProducts.every(p => selectedIds.has(p.id))} onChange={toggleSelectAll} className="h-4 w-4 rounded border-stone-300 accent-orange-600" /> Sélectionner les produits affichés</label>
+            <span className="text-xs text-stone-400">{filteredProducts.length} affiché{filteredProducts.length > 1 ? 's' : ''}</span>
+          </div>
+          {isLoadingMore && localProducts.length === 0 ? <div className="space-y-3 p-6">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-20 w-full rounded-xl" />)}</div> : filteredProducts.length === 0 ? <div className="flex flex-col items-center px-6 py-20 text-center"><div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-stone-100 text-stone-400"><Package size={25} /></div><p className="mt-4 text-sm font-bold text-stone-800">Aucun produit trouvé</p><p className="mt-1 text-sm text-stone-500">Essayez une autre recherche ou modifiez vos filtres.</p></div> : (
+            <div className={viewType === 'grid' ? 'grid grid-cols-2 gap-2 p-2 sm:grid-cols-3 sm:gap-3 sm:p-6 lg:grid-cols-4 xl:grid-cols-5' : 'divide-y divide-stone-100'}>
+              {filteredProducts.map(product => {
+                const isSelected = selectedIds.has(product.id);
+                const lowStock = product.stock < lowStockOf(product);
+                return <article key={product.id} className={viewType === 'grid' ? `relative flex min-w-0 flex-col rounded-2xl border p-3 transition ${isSelected ? 'border-stone-400 bg-stone-50' : 'border-stone-200 hover:border-stone-300 hover:shadow-sm'}` : `grid grid-cols-[16px_48px_minmax(0,1fr)] items-start gap-x-2 gap-y-2 px-3 py-3 transition sm:flex sm:flex-wrap sm:items-center sm:gap-4 sm:px-6 sm:py-4 ${isSelected ? 'bg-stone-50' : 'hover:bg-stone-50/70'}`}>
+                  <label className={viewType === 'grid' ? 'absolute left-4 top-4 z-10 rounded-md bg-white/90 p-1 shadow-sm' : 'shrink-0'}><span className="sr-only">Sélectionner {product.name}</span><input type="checkbox" checked={isSelected} onChange={() => toggleSelect(product.id)} className="h-4 w-4 rounded border-stone-300 accent-orange-600" /></label>
+                  <div className={viewType === 'grid' ? 'relative mb-3 aspect-square w-full' : 'relative h-12 w-12 shrink-0 sm:h-20 sm:w-20'}><ProductImage src={product.image} alt={product.name} sizes={IMAGE_SIZES.inventoryGrid} containerClassName="rounded-xl border border-stone-100 bg-stone-50" /></div>
+                  <div className="min-w-0 flex-1"><h3 className="break-words text-xs font-bold text-stone-900 sm:truncate sm:text-sm" title={product.name}>{product.name}</h3><p className="mt-1 break-words text-xs text-stone-500 sm:truncate">{product.category || 'Sans catégorie'}</p><div className="mt-2 flex flex-wrap items-center gap-2"><span className={`site-badge rounded-md text-[11px] font-bold ${product.isOnline !== false ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700'}`}>{product.isOnline !== false ? 'En ligne et caisse' : 'Caisse uniquement'}</span>{!!product.rating && <span className="inline-flex items-center gap-1 text-xs text-stone-500"><Star size={12} className="fill-amber-400 text-amber-400" /> {product.rating.toFixed(1)} ({formatNumber(product.reviewCount || 0)})</span>}</div></div>
+                  <div className={viewType === 'grid' ? 'mt-3 flex flex-wrap items-end justify-between gap-2 sm:mt-4 sm:flex-nowrap' : 'col-start-3 flex w-full min-w-0 items-center justify-between gap-2 sm:ml-0 sm:w-auto sm:flex-none sm:justify-end sm:gap-4'}><div className="sm:min-w-28"><p className="text-sm font-extrabold text-stone-900">{formatCurrency(product.price)}{product.unit && product.unit !== 'pièce' && <span className="text-xs font-normal text-stone-500"> / {product.unit}</span>}</p>{!!product.wholesalePrice && <p className="mt-1 text-[11px] text-stone-500">Gros : {formatCurrency(product.wholesalePrice)}</p>}<p className={`mt-1 text-xs font-semibold ${lowStock ? 'text-red-600' : 'text-stone-500'}`}>{lowStock && <AlertCircle size={12} className="mr-1 inline" />}Stock : {product.stock}</p></div>
+                    {permissions.canManageInventory && <div className="flex shrink-0 gap-1"><button type="button" onClick={() => handleOpenModal(product)} aria-label={`Modifier ${product.name}`} className="rounded-lg p-2.5 text-stone-500 hover:bg-stone-100 hover:text-stone-900"><Edit size={16} /></button><button type="button" onClick={() => handleDelete(product.id, product.name)} aria-label={`Supprimer ${product.name}`} className="rounded-lg p-2.5 text-stone-400 hover:bg-red-50 hover:text-red-600"><Trash2 size={16} /></button></div>}</div>
+                </article>;
+              })}
             </div>
           )}
-
-          {/* Pagination Load More */}
-          {hasMore && (
-            <div className="p-6 md:p-10 flex justify-center border-t border-gray-100 bg-gray-50/10">
-              <button
-                onClick={handleLoadMore}
-                disabled={isLoadingMore}
-                className="flex items-center gap-2 px-8 py-3 bg-white border-2 border-gray-100 rounded-2xl shadow-sm text-sm font-bold text-gray-600 hover:text-brand hover:border-orange-100 transition-all active:scale-95 disabled:opacity-50"
-              >
-                {isLoadingMore ? (
-                  <Loader2 size={16} className="animate-spin text-brand spinner-always" />
-                ) : (
-                  <Plus size={16} className="text-brand" />
-                )}
-                {isLoadingMore ? 'Chargement...' : 'Voir plus de produits'}
-              </button>
-            </div>
-          )}
-
-          {!hasMore && localProducts.length > 5 && (
-            <div className="p-8 text-center text-gray-400 text-[10px] font-bold uppercase tracking-widest opacity-50 border-t border-gray-50 bg-gray-50/5">
-              Fin de l&apos;inventaire
-            </div>
-          )}
-        </div>
+          {hasMore && <div className="flex justify-center border-t border-stone-100 p-5"><button onClick={handleLoadMore} disabled={isLoadingMore} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-200 bg-white px-5 text-sm font-bold text-stone-700 hover:border-orange-300 hover:text-orange-600 disabled:opacity-50">{isLoadingMore ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}{isLoadingMore ? 'Chargement...' : 'Voir plus de produits'}</button></div>}
+        </section>
       </div>
-
-      {/* Modal Produit (Step Form) */}
+      </>}
+      {/* Product form page */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 md:p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-[28px] md:rounded-[32px] shadow-2xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[92vh] border border-gray-100">
-            {/* Header with Step Indicator */}
-            <div className="px-4 md:px-8 pt-4 md:pt-6 pb-4 md:pb-5 border-b border-gray-100 bg-white sticky top-0 z-20">
-              <div className="flex items-center justify-between mb-4 md:mb-6">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-orange-100 text-brand">
-                      {editingProduct ? 'Modification' : 'Création'}
-                    </span>
-                    <span className="text-gray-400 text-xs font-semibold">
-                      Étape {currentStep} sur 3
-                    </span>
-                  </div>
-                  <h2 className="text-lg md:text-2xl font-black text-gray-900 tracking-tight mt-1">
-                    {editingProduct ? (editingProduct.name || 'Modifier le produit') : (formData.isOnline ? 'Nouveau produit (boutique)' : 'Nouveau produit (caisse)')}
-                  </h2>
-                </div>
-                <button
-                  onClick={() => setIsModalOpen(false)}
-                  className="text-gray-400 hover:text-gray-700 transition-colors p-2 hover:bg-gray-100 rounded-full"
-                  aria-label="Fermer"
-                >
-                  <X size={20} />
-                </button>
-              </div>
-
-              {/* Step Progress Bar */}
-              <div className="flex items-center justify-between relative px-2 md:px-6">
-                <div className="absolute top-1/2 left-0 right-0 h-0.5 bg-gray-100 -translate-y-1/2 z-0 mx-8 md:mx-14" />
-                {[
-                  { s: 1, icon: Package, label: '1. Identité & Médias' },
-                  { s: 2, icon: DollarSign, label: '2. Tarifs & Stock' },
-                  { s: 3, icon: Layers, label: '3. Variantes' }
-                ].map((step) => {
-                  const isActive = currentStep === step.s;
-                  const isCompleted = currentStep > step.s;
-                  return (
-                    <button
-                      key={step.s}
-                      type="button"
+        <div className="mx-auto w-full max-w-[1200px] pb-6">
+          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_285px] lg:gap-6">
+            <div className="min-w-0 overflow-hidden rounded-2xl border border-stone-200/80 bg-white shadow-[0_8px_28px_rgba(41,37,36,0.04)] sm:rounded-3xl">
+              <nav aria-label="Étapes du formulaire produit" className="border-b border-stone-100 px-4 py-4 sm:px-7 sm:py-5">
+                <div className="grid grid-cols-3 gap-1 sm:gap-3">
+                  {[
+                    { s: 1, label: 'Informations', detail: 'Identité et médias' },
+                    { s: 2, label: 'Vente', detail: 'Prix et stock' },
+                    { s: 3, label: 'Variantes', detail: 'Options du produit' },
+                  ].map((step) => {
+                    const isActive = currentStep === step.s;
+                    const isCompleted = currentStep > step.s;
+                    return <button key={step.s} type="button" aria-current={isActive ? 'step' : undefined}
                       onClick={() => {
-                        // Allow clicking past or current steps, or next if current is valid
-                        if (step.s < currentStep) {
-                          setCurrentStep(step.s);
-                          setSubmitError(null);
-                        } else if (step.s === 2 && formData.name?.trim()) {
-                          setCurrentStep(2);
-                          setSubmitError(null);
-                        } else if (step.s === 3 && formData.name?.trim() && formData.price !== undefined) {
-                          setCurrentStep(3);
-                          setSubmitError(null);
+                        if (step.s < currentStep || (step.s === 2 && formData.name?.trim()) || (step.s === 3 && formData.name?.trim() && Number(formData.price) > 0)) {
+                          setCurrentStep(step.s); setSubmitError(null);
                         }
                       }}
-                      className="relative z-10 flex flex-col items-center gap-1.5 focus:outline-none group cursor-pointer"
-                    >
-                      <div className={`
-                        w-9 h-9 md:w-11 md:h-11 rounded-full flex items-center justify-center transition-all duration-300 font-bold
-                        ${isActive ? 'bg-brand text-white shadow-lg shadow-orange-200 ring-4 ring-orange-50 scale-105' :
-                          isCompleted ? 'bg-emerald-500 text-white shadow-xs' : 'bg-white border-2 border-gray-200 text-gray-400 group-hover:border-gray-300'}
-                      `}>
-                        {isCompleted ? <Check size={16} strokeWidth={3} className="md:size-5" /> : <step.icon size={16} className="md:size-5" />}
-                      </div>
-                      <span className={`text-[10px] md:text-xs font-bold whitespace-nowrap transition-colors ${isActive ? 'text-gray-900 font-extrabold' : isCompleted ? 'text-emerald-700' : 'text-gray-400'}`}>
-                        {step.label}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="flex-grow overflow-y-auto p-4 md:p-8 custom-scrollbar space-y-6">
+                      className={`flex min-w-0 flex-col items-center gap-1 rounded-xl p-1.5 text-center sm:flex-row sm:text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 sm:gap-3 sm:p-2 ${isActive ? 'bg-stone-100' : 'hover:bg-stone-50'}`}>
+                      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold sm:h-9 sm:w-9 ${isActive ? 'bg-orange-600 text-white' : isCompleted ? 'bg-emerald-100 text-emerald-700' : 'bg-stone-100 text-stone-400'}`}>{isCompleted ? <Check size={15} /> : String(step.s).padStart(2, '0')}</span>
+                      <span className="min-w-0"><span className={`block break-words text-[10px] leading-tight font-bold sm:truncate sm:text-sm ${isActive ? 'text-stone-900' : 'text-stone-500'}`}>{step.label}</span><span className="hidden truncate text-[11px] text-stone-400 sm:block">{step.detail}</span></span>
+                    </button>;
+                  })}
+                </div>
+              </nav>
+              <div className="p-4 sm:p-7 md:p-8">
+                <div className="mb-4 border-b border-stone-100 pb-3 sm:mb-7 sm:pb-5">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-orange-600">Étape {currentStep} sur 3</p>
+                  <h2 className="mt-1.5 text-lg font-extrabold tracking-tight text-stone-900 sm:text-xl">{currentStep === 1 ? 'Présentez votre produit' : currentStep === 2 ? 'Définissez vos conditions de vente' : 'Personnalisez vos variantes'}</h2>
+                  <p className="mt-1.5 text-sm leading-relaxed text-stone-500">{currentStep === 1 ? 'Les informations essentielles qui permettront de le reconnaître.' : currentStep === 2 ? 'Renseignez le prix, le stock et les options de vente.' : 'Ajoutez des options si votre produit existe en plusieurs versions.'}</p>
+                </div>
               {/* ============================================================ */}
               {/* STEP 1: IDENTITÉ & MÉDIAS                                    */}
               {/* ============================================================ */}
@@ -1195,7 +732,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                         if (submitError) setSubmitError(null);
                       }}
                       placeholder="Ex : T-shirt Oversize Bio, Burger Double Fromage, Robe d'été…"
-                      className="w-full px-4 md:px-5 py-3 md:py-3.5 bg-gray-50/80 border-2 border-gray-200 rounded-2xl text-sm md:text-base font-semibold text-gray-900 focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none placeholder:text-gray-400"
+                      className="w-full px-4 md:px-5 py-3 md:py-3.5 bg-stone-50/60 border border-stone-200 rounded-xl text-sm md:text-base font-semibold text-gray-900 focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none placeholder:text-gray-400"
                     />
                   </div>
 
@@ -1215,7 +752,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                           mainCategory: filteredCategoryMapping[newSub] || filteredMainCategories[0] || 'Divers'
                         });
                       }}
-                      className="w-full px-4 md:px-5 py-3 md:py-3.5 bg-gray-50/80 border-2 border-gray-200 rounded-2xl text-sm font-semibold text-gray-900 focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none cursor-pointer"
+                      className="w-full px-4 md:px-5 py-3 md:py-3.5 bg-stone-50/60 border border-stone-200 rounded-xl text-sm font-semibold text-gray-900 focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none cursor-pointer"
                     >
                       {filteredMainCategories.map(mainCat => {
                         const subCats = Object.keys(filteredCategoryMapping).filter(sub => filteredCategoryMapping[sub] === mainCat);
@@ -1233,19 +770,31 @@ const InventoryView: React.FC<InventoryViewProps> = ({
 
                   {/* Description */}
                   <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <label className="text-xs font-bold text-gray-700 uppercase tracking-wider">
-                        Description détaillée
-                      </label>
-                      <span className="text-[10px] text-gray-400 font-medium">Recommandé pour la boutique</span>
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-stone-100 text-stone-600"><PencilLine size={16} /></span>
+                        <span className="text-sm font-bold text-gray-800">Description détaillée</span>
+                      </div>
+                      <span className="site-badge rounded-full bg-orange-50 text-[11px] font-bold text-orange-700">Recommandé pour la boutique</span>
                     </div>
-                    <textarea
-                      value={formData.description || ''}
-                      onChange={e => setFormData({ ...formData, description: e.target.value })}
-                      placeholder="Décrivez votre produit : matière, caractéristiques, ingrédients, conseils d'utilisation…"
-                      rows={3}
-                      className="w-full px-4 md:px-5 py-3 bg-gray-50/80 border-2 border-gray-200 rounded-2xl text-sm text-gray-800 focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none resize-none placeholder:text-gray-400 leading-relaxed"
-                    />
+                    {descriptionBlocks === null ? <>
+                      <textarea
+                        value={decodeDescription(formData.description || '').plain}
+                        onChange={e => setFormData({ ...formData, description: e.target.value })}
+                        placeholder="Décrivez votre produit : matière, caractéristiques, ingrédients, conseils d'utilisation…"
+                        rows={3}
+                        className="w-full px-4 md:px-5 py-3 bg-stone-50/60 border border-stone-200 rounded-xl text-sm text-gray-800 focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none resize-none placeholder:text-gray-400 leading-relaxed"
+                      />
+                      <button type="button" className="mt-3 inline-flex items-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-orange-700" onClick={() => {
+                        const legacy = parseDescription(formData.description || '');
+                        setDescriptionBlocks(legacy.map(block => block.type === 'label' ? { type: 'paragraph', text: `${block.label} : ${block.value}` } : block.type === 'list' ? { type: 'list', items: block.items } : block));
+                      }}><Sparkles size={16} />Créer une présentation avec images</button>
+                    </> : <>
+                      <DescriptionBlocksEditor value={descriptionBlocks} onChange={setDescriptionBlocks} />
+                      <button type="button" onClick={() => setShowDescriptionPreview(v => !v)} className="mt-4 w-full rounded-xl border border-stone-200 bg-white px-4 py-3 text-sm font-bold text-stone-700 transition hover:bg-stone-50 sm:w-auto">{showDescriptionPreview ? 'Masquer l’aperçu' : 'Voir l’aperçu'}</button>
+                      {showDescriptionPreview && <div className="mt-4 rounded-2xl border bg-white p-4"><ProductDescription text={encodeDescription(descriptionBlocks)} productName={formData.name || 'Produit'} isFood={businessType === 'food'} preview /></div>}
+                    </>}
+
                   </div>
 
                   {/* Photos du produit */}
@@ -1259,7 +808,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                         {(formData.images || []).length} photo{(formData.images || []).length > 1 ? 's' : ''}
                       </span>
                     </div>
-                    <div className="p-4 bg-gray-50/70 border-2 border-dashed border-gray-200 rounded-2xl space-y-3">
+                    <div className="space-y-3 rounded-2xl border border-dashed border-stone-300 bg-stone-50/60 p-4">
                       <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3">
                         {(formData.images || []).map((img, idx) => (
                           <div key={idx} className="relative group aspect-square rounded-xl overflow-hidden border-2 border-gray-200 bg-white shadow-xs">
@@ -1283,7 +832,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                             )}
                           </div>
                         ))}
-                        <label className="aspect-square flex flex-col items-center justify-center border-2 border-dashed border-orange-200 bg-orange-50/40 hover:bg-orange-50 rounded-xl transition-all cursor-pointer group hover:border-brand">
+                        <label className="aspect-square flex flex-col items-center justify-center border-2 border-dashed border-stone-300 bg-stone-50 hover:bg-stone-100 rounded-xl transition-all cursor-pointer group hover:border-brand">
                           <div className="p-2 bg-white rounded-xl shadow-xs text-brand group-hover:scale-110 transition-transform">
                             <Plus size={18} strokeWidth={2.5} />
                           </div>
@@ -1296,11 +845,9 @@ const InventoryView: React.FC<InventoryViewProps> = ({
     onChange={async (e) => {
       const files = Array.from(e.target.files || []) as File[];
       let added = 0;
-      for (const file of files) {
-if (formData.images.length >= 8) {
-  setSubmitError("Vous ne pouvez pas ajouter plus de 8 images.");
-  break;
-}
+      const available = Math.max(0, 8 - formData.images.length);
+      const exceedsLimit = files.length > available;
+      for (const file of files.slice(0, available)) {
         try {
           const optimizedFile = await optimizeImage(file);
           const base64 = await fileToBase64(optimizedFile);
@@ -1317,14 +864,17 @@ if (formData.images.length >= 8) {
           console.error("Erreur lors de l'optimisation:", err);
         }
       }
-      if (added > 0) {
+      if (exceedsLimit) {
+        setSubmitError("Vous ne pouvez pas ajouter plus de 8 images.");
+      } else if (added > 0) {
         setSubmitError(null);
       }
+      e.target.value = '';
     }}
   />
                         </label>
                       </div>
-                      <p className="text-[10px] text-gray-500 font-medium flex items-center gap-1.5 pt-1">
+                      <p className="flex items-start gap-2 pt-1 text-xs leading-relaxed text-stone-500">
                         <Info size={12} className="text-brand shrink-0" />
                         La première photo est l&apos;image principale. Vous pourrez aussi assigner des photos par variante à l&apos;étape 3.
                       </p>
@@ -1332,7 +882,7 @@ if (formData.images.length >= 8) {
                   </div>
 
                   {/* Canal & Visibilité */}
-                  <div className="flex items-center justify-between p-4 bg-gradient-to-r from-orange-50/70 to-amber-50/40 rounded-2xl border border-orange-100">
+                  <div className="flex items-center justify-between p-4 bg-stone-50 rounded-2xl border border-stone-200">
                     <div className="flex items-center gap-3">
                       <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-white transition-colors ${formData.isOnline ? 'bg-brand shadow-md shadow-orange-200' : 'bg-gray-400'}`}>
                         {formData.isOnline ? <Globe size={20} /> : <Monitor size={20} />}
@@ -1379,7 +929,7 @@ if (formData.images.length >= 8) {
                             if (submitError) setSubmitError(null);
                           }}
                           placeholder="0"
-                          className="w-full pl-4 md:pl-5 pr-14 py-3 md:py-3.5 bg-gray-50/80 border-2 border-gray-200 rounded-2xl text-base md:text-lg font-black text-brand focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none"
+                          className="w-full pl-4 md:pl-5 pr-14 py-3 md:py-3.5 bg-stone-50/60 border border-stone-200 rounded-xl text-base md:text-lg font-black text-brand focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none"
                         />
                         <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 font-bold text-xs md:text-sm">XOF</span>
                       </div>
@@ -1395,7 +945,7 @@ if (formData.images.length >= 8) {
                         value={formData.stock ?? ''}
                         onChange={e => setFormData({ ...formData, stock: e.target.value ? parseInt(e.target.value) || 0 : undefined })}
                         placeholder="0"
-                        className="w-full px-4 md:px-5 py-3 md:py-3.5 bg-gray-50/80 border-2 border-gray-200 rounded-2xl text-base md:text-lg font-bold text-gray-800 focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none"
+                        className="w-full px-4 md:px-5 py-3 md:py-3.5 bg-stone-50/60 border border-stone-200 rounded-xl text-base md:text-lg font-bold text-gray-800 focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none"
                       />
                       <p className="text-xs text-gray-500 mt-1.5 font-medium">
                         {(formData.variants || []).length > 0
@@ -1418,7 +968,7 @@ if (formData.images.length >= 8) {
                         value={formData.barcode ?? ''}
                         onChange={e => setFormData({ ...formData, barcode: e.target.value })}
                         placeholder="Ex : 6001234567890"
-                        className="w-full px-4 md:px-5 py-3 bg-gray-50/80 border-2 border-gray-200 rounded-2xl text-sm md:text-base font-semibold text-gray-800 focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none"
+                        className="w-full px-4 md:px-5 py-3 bg-stone-50/60 border border-stone-200 rounded-xl text-sm md:text-base font-semibold text-gray-800 focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none"
                       />
                       <p className="text-[10px] text-gray-400 mt-1 font-medium">Scannez avec une douchette sur ce champ. Facultatif.</p>
                     </div>
@@ -1432,7 +982,7 @@ if (formData.images.length >= 8) {
                         value={formData.lowStockThreshold ?? ''}
                         onChange={e => setFormData({ ...formData, lowStockThreshold: e.target.value === '' ? undefined : Math.max(0, Math.floor(Number(e.target.value) || 0)) })}
                         placeholder="Défaut boutique"
-                        className="w-full px-4 md:px-5 py-3 bg-gray-50/80 border-2 border-gray-200 rounded-2xl text-sm md:text-base font-semibold text-gray-800 focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none"
+                        className="w-full px-4 md:px-5 py-3 bg-stone-50/60 border border-stone-200 rounded-xl text-sm md:text-base font-semibold text-gray-800 focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none"
                       />
                       <p className="text-[10px] text-gray-400 mt-1 font-medium">Sous ce nombre d’unités, le produit est signalé « stock bas ». Vide = seuil de la boutique.</p>
                     </div>
@@ -1454,7 +1004,7 @@ if (formData.images.length >= 8) {
                               setFormData({ ...formData, unit: e.target.value });
                             }
                           }}
-                          className="w-full px-4 md:px-5 py-3 md:py-3.5 bg-gray-50/80 border-2 border-gray-200 rounded-2xl text-sm font-semibold focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none cursor-pointer"
+                          className="w-full px-4 md:px-5 py-3 md:py-3.5 bg-stone-50/60 border border-stone-200 rounded-xl text-sm font-semibold focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none cursor-pointer"
                         >
                           <optgroup label="Standard">
                             <option value="pièce">Pièce</option>
@@ -1507,7 +1057,7 @@ if (formData.images.length >= 8) {
                     <select
                       value={formData.deliveryTime}
                       onChange={e => setFormData({ ...formData, deliveryTime: e.target.value })}
-                      className="w-full px-4 md:px-5 py-3 md:py-3.5 bg-gray-50/80 border-2 border-gray-200 rounded-2xl text-sm font-semibold focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none cursor-pointer"
+                      className="w-full px-4 md:px-5 py-3 md:py-3.5 bg-stone-50/60 border border-stone-200 rounded-xl text-sm font-semibold focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none cursor-pointer"
                     >
                       <option value="">Sélectionnez une durée indicative...</option>
                       <optgroup label="Restauration & Immédiat">
@@ -1533,7 +1083,7 @@ if (formData.images.length >= 8) {
                   {/* Wholesale Section (Vente en gros) */}
                   {formData.businessType === 'shopping' && (
                     <div className="pt-4 border-t border-gray-100">
-                      <div className="flex items-center justify-between p-4 bg-orange-50/50 rounded-2xl border border-orange-100 mb-3">
+                      <div className="flex items-center justify-between p-4 bg-stone-50 rounded-2xl border border-stone-200 mb-3">
                         <div className="flex items-center gap-3">
                           <div className="w-9 h-9 rounded-xl bg-orange-500 text-white flex items-center justify-center font-bold text-xs shadow-xs">
                             B2B
@@ -1733,7 +1283,7 @@ if (formData.images.length >= 8) {
               {currentStep === 3 && (
                 <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
                   {/* Bannière d'introduction */}
-                  <div className="flex items-start gap-3 p-4 bg-gradient-to-r from-orange-50 via-amber-50/60 to-orange-50/30 rounded-2xl border border-orange-100/80">
+                  <div className="flex items-start gap-3 p-4 bg-stone-50 rounded-2xl border border-stone-200">
                     <div className="w-9 h-9 rounded-xl bg-brand text-white flex items-center justify-center shrink-0 shadow-xs mt-0.5">
                       <Sparkles size={18} />
                     </div>
@@ -1771,8 +1321,8 @@ if (formData.images.length >= 8) {
                         <CheckCircle2 size={14} className="text-emerald-600" />
                         Aperçu avant enregistrement
                       </span>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                        Prêt
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">
+                        À vérifier
                       </span>
                     </div>
 
@@ -1825,9 +1375,9 @@ if (formData.images.length >= 8) {
             </div>
 
             {/* Sticky Navigation Footer */}
-            <div className="p-3 md:p-6 border-t border-gray-100 bg-gray-50/50 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div className="flex flex-col gap-3 border-t border-stone-100 bg-stone-50/60 px-4 py-4 sm:px-7 sm:py-5">
               {submitError && (
-                <div className="flex items-start gap-2 w-full md:w-auto px-3 py-2 bg-rose-50 border border-rose-200 rounded-xl text-xs font-bold text-rose-600">
+                <div role="alert" className="flex w-full items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm font-semibold text-rose-700">
                   <AlertCircle size={14} className="shrink-0 mt-0.5" />
                   <span className="min-w-0 break-words">{submitError}</span>
                   <button
@@ -1841,7 +1391,7 @@ if (formData.images.length >= 8) {
                 </div>
               )}
 
-              <div className="flex items-center justify-between gap-3 md:gap-4 w-full md:w-auto ml-auto">
+              <div className="flex w-full items-center justify-between gap-3">
                 <Button
                   type="button"
                   disabled={currentStep === 1 || isSubmitting}
@@ -1868,21 +1418,21 @@ if (formData.images.length >= 8) {
                             return;
                           }
                         } else if (currentStep === 2) {
-                          if (formData.price === undefined || formData.price === null || isNaN(Number(formData.price)) || Number(formData.price) < 0) {
-                            setSubmitError('Veuillez renseigner un prix de vente valide.');
+                          if (formData.price === undefined || formData.price === null || isNaN(Number(formData.price)) || Number(formData.price) <= 0) {
+                            setSubmitError('Veuillez renseigner un prix de vente supérieur à zéro.');
                             return;
                           }
                         }
                         setSubmitError(null);
                         setCurrentStep(prev => prev + 1);
                       }}
-                      variant="secondary"
+                      variant="primary"
                       size="md"
-                      className="font-bold text-xs md:text-sm"
+                      className="min-h-11 px-5 text-sm font-bold"
                       icon={<ChevronRight size={14} className="md:size-[18px]" />}
                       iconPosition="right"
                     >
-                      Suivant
+                      Continuer
                     </Button>
                   ) : (
                     <Button
@@ -1900,6 +1450,26 @@ if (formData.images.length >= 8) {
                 </div>
               </div>
             </div>
+            </div>
+            <aside className="hidden space-y-4 lg:sticky lg:top-0 lg:block lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto" aria-label="Résumé du produit">
+              <div className="overflow-hidden rounded-2xl border border-stone-200/80 bg-white p-5 shadow-[0_8px_28px_rgba(41,37,36,0.04)]">
+                <div className="flex items-center justify-between"><h2 className="text-sm font-bold text-stone-900">Votre fiche</h2><span className="site-badge rounded-full bg-stone-100 text-[11px] font-semibold text-stone-500">Aperçu</span></div>
+                <div className="mt-4 flex aspect-[4/3] items-center justify-center overflow-hidden rounded-xl bg-stone-50">
+                  {formData.images?.[0] ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={formData.images[0]} alt="Aperçu de la photo principale" className="h-full w-full object-cover" />
+                  ) : <div className="text-center text-stone-300"><Package size={28} className="mx-auto" /><span className="mt-2 block text-xs font-medium text-stone-400">Photo du produit</span></div>}
+                </div>
+                <p className="mt-4 break-words text-sm font-bold text-stone-900">{formData.name?.trim() || 'Nom du produit'}</p>
+                <p className="mt-1 text-xs text-stone-500">{formData.category || 'Catégorie à choisir'}</p>
+                <p className="mt-3 text-base font-extrabold text-orange-600">{formData.price !== undefined && Number(formData.price) > 0 ? formatCurrency(formData.price) : 'Prix à renseigner'}</p>
+                <div className="mt-4 space-y-2 border-t border-stone-100 pt-4 text-xs text-stone-500">
+                  <div className="flex justify-between gap-2"><span>Visibilité</span><span className="font-semibold text-stone-700">{formData.isOnline ? 'Boutique et caisse' : 'Caisse uniquement'}</span></div>
+                  <div className="flex justify-between gap-2"><span>Stock</span><span className="font-semibold text-stone-700">{(formData.variants || []).length ? 'Selon les variantes' : formData.stock ?? 'Non renseigné'}</span></div>
+                </div>
+              </div>
+              <div className="rounded-2xl border border-stone-200 bg-stone-50 p-4"><div className="flex items-center gap-2 text-sm font-bold text-stone-800"><Sparkles size={16} className="text-orange-600" /> Un conseil</div><p className="mt-2 text-xs leading-relaxed text-stone-600">Une description précise et de belles photos aident vos clients à mieux découvrir votre produit.</p></div>
+            </aside>
           </div>
         </div>
       )}

@@ -16,6 +16,7 @@ type StoreRowLite = {
   address?: string | null;
   ninea?: string | null;
   description?: string | null;
+  business_type?: string | null;
   settings?: StoreSettings | null;
 };
 
@@ -129,6 +130,7 @@ export default async function SettingsPage() {
       userName={user.user_metadata.full_name || user.email?.split('@')[0] || ''}
       userEmail={user.email}
       userAvatarUrl={user.avatarUrl}
+      businessType={currentStore?.business_type || undefined}
     />
   );
 }

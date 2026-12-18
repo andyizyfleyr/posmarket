@@ -6,7 +6,7 @@ import { db } from '@/db';
 import { subscriptionPayments } from '@/db/schema';
 import { SubscriptionTier, SubscriptionDuration } from '@/types';
 import { SUBSCRIPTION_PLANS } from '@/constants';
-import { createClient } from '@/utils/supabase/server';
+import { getAuthUserId } from '@/lib/authorization';
 import { notify, getProfilePhone, getProfileEmail } from '@/lib/notifications';
 import { eq, and } from 'drizzle-orm';
 import { activateSubscription, subscriptionAmount, isPayableTier } from '@/lib/subscription';
@@ -26,9 +26,10 @@ function durationLabel(d: string): string {
 
 export async function updateSubscriptionAction(tier: SubscriptionTier, duration: SubscriptionDuration) {
     try {
-        const supabase = await createClient();
-        const { data: { user }, error: authError } = await supabase.auth.getUser();
-        if (authError || !user) {
+        // Session applicative (Auth.js ou jeton mobile) : Supabase ne porte
+        // plus l'identité depuis la bascule vers les identifiants.
+        const userId = await getAuthUserId();
+        if (!userId) {
             return { success: false, error: 'Utilisateur non authentifié' };
         }
         // Une action serveur est appelable directement : elle ne doit pas
@@ -45,15 +46,16 @@ export async function updateSubscriptionAction(tier: SubscriptionTier, duration:
 
 export async function createSubscriptionPaymentAction(tier: SubscriptionTier, duration: SubscriptionDuration) {
     try {
-        const supabase = await createClient();
-        const { data: { user }, error: authError } = await supabase.auth.getUser();
-        if (authError || !user) {
+        // Session applicative (Auth.js ou jeton mobile) : Supabase ne porte
+        // plus l'identité depuis la bascule vers les identifiants.
+        const userId = await getAuthUserId();
+        if (!userId) {
             return { success: false, error: 'Utilisateur non authentifié' };
         }
         const config = await loadPaymentConfig();
         if (config.provider === 'saspay') {
           try {
-            return await createSaspaySubscriptionPayment(user.id, tier, duration, config.saspayApiKey);
+            return await createSaspaySubscriptionPayment(userId, tier, duration, config.saspayApiKey);
           } catch (error) {
             return { success: false, error: publicSaspayError(error) };
           }
@@ -79,7 +81,7 @@ export async function createSubscriptionPaymentAction(tier: SubscriptionTier, du
 
         const transactionId = randomUUID();
         await db.insert(subscriptionPayments).values({
-            userId: user.id,
+            userId: userId,
             tier,
             duration,
             amount,
@@ -108,10 +110,10 @@ export async function confirmKkiapayPaymentAction(
         if (config.provider !== 'kkiapay') {
             return { success: false, error: 'Le fournisseur de paiement actif n\'est pas Kkiapay.' };
         }
-        const supabase = await createClient();
-        const { data: { user }, error: authError } = await supabase.auth.getUser();
-        if (authError || !user) {
-            return { success: false, code: 'Unauthorized', error: 'Utilisateur non authentifié' };
+        // Session applicative (Auth.js ou jeton mobile).
+        const userId = await getAuthUserId();
+        if (!userId) {
+            return { success: false, code: 'Unauthorized', error: 'Utilisateur non authentifié' }
         }
         if (!kkiapayConfigured()) {
             return { success: false, error: 'Le paiement Kkiapay n\'est pas encore configuré.' };
@@ -128,7 +130,7 @@ export async function confirmKkiapayPaymentAction(
             .where(
                 and(
                     eq(subscriptionPayments.transactionId, String(transactionId).trim()),
-                    eq(subscriptionPayments.userId, user.id),
+                    eq(subscriptionPayments.userId, userId),
                 ),
             )
             .limit(1);
@@ -182,10 +184,10 @@ export async function confirmFedapayPaymentAction(
         if (config.provider !== 'fedapay') {
             return { success: false, error: 'Le fournisseur de paiement actif n\'est pas FedaPay.' };
         }
-        const supabase = await createClient();
-        const { data: { user }, error: authError } = await supabase.auth.getUser();
-        if (authError || !user) {
-            return { success: false, code: 'Unauthorized', error: 'Utilisateur non authentifié' };
+        // Session applicative (Auth.js ou jeton mobile).
+        const userId = await getAuthUserId();
+        if (!userId) {
+            return { success: false, code: 'Unauthorized', error: 'Utilisateur non authentifié' }
         }
         if (!fedapayConfigured()) {
             return { success: false, error: 'Le paiement FedaPay n\'est pas encore configuré.' };
@@ -202,7 +204,7 @@ export async function confirmFedapayPaymentAction(
             .where(
                 and(
                     eq(subscriptionPayments.transactionId, String(transactionId).trim()),
-                    eq(subscriptionPayments.userId, user.id),
+                    eq(subscriptionPayments.userId, userId),
                 ),
             )
             .limit(1);
@@ -243,9 +245,9 @@ export async function confirmFedapayPaymentAction(
         );
 
         await notify({
-            userId: user.id,
-            phone: await getProfilePhone(user.id),
-            email: await getProfileEmail(user.id),
+            userId: userId,
+            phone: await getProfilePhone(userId),
+            email: await getProfileEmail(userId),
             eventType: 'ABONNEMENT_ACTIVE',
             title: 'Abonnement activé',
             body: `Votre abonnement ${payment.tier} (${payment.duration}) a été validé avec succès via FedaPay.`,
@@ -271,10 +273,10 @@ export async function confirmFeexpayPaymentAction(
         if (config.provider !== 'feexpay') {
             return { success: false, error: 'Le fournisseur de paiement actif n\'est pas FeexPay.' };
         }
-        const supabase = await createClient();
-        const { data: { user }, error: authError } = await supabase.auth.getUser();
-        if (authError || !user) {
-            return { success: false, code: 'Unauthorized', error: 'Utilisateur non authentifié' };
+        // Session applicative (Auth.js ou jeton mobile).
+        const userId = await getAuthUserId();
+        if (!userId) {
+            return { success: false, code: 'Unauthorized', error: 'Utilisateur non authentifié' }
         }
         if (!feexpayConfigured()) {
             return { success: false, error: 'Le paiement FeexPay n\'est pas encore configuré.' };
@@ -291,7 +293,7 @@ export async function confirmFeexpayPaymentAction(
             .where(
                 and(
                     eq(subscriptionPayments.transactionId, String(transactionId).trim()),
-                    eq(subscriptionPayments.userId, user.id),
+                    eq(subscriptionPayments.userId, userId),
                 ),
             )
             .limit(1);
@@ -328,9 +330,9 @@ export async function confirmFeexpayPaymentAction(
         );
 
         await notify({
-            userId: user.id,
-            phone: await getProfilePhone(user.id),
-            email: await getProfileEmail(user.id),
+            userId: userId,
+            phone: await getProfilePhone(userId),
+            email: await getProfileEmail(userId),
             eventType: 'ABONNEMENT_ACTIVE',
             title: 'Abonnement activé',
             body: `Votre abonnement ${payment.tier} (${payment.duration}) a été validé avec succès via FeexPay.`,

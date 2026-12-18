@@ -1,0 +1,13 @@
+'use client';
+import { useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
+import { resolveServiceDisputeAction } from '@/app/actions/service-disputes';
+export type Dispute = { id: string; store_name: string; customer_name: string | null; snapshot: { name?: string }; reason: string; reported_at: string; decision: string | null; resolved_at: string | null };
+export default function DisputeList({ disputes }: { disputes: Dispute[] }) {
+  const [drafts,setDrafts]=useState<Record<string,string>>({});
+  const [message,setMessage]=useState('');
+  const [pending,startTransition]=useTransition();
+  const router=useRouter();
+  function resolve(id: string) { setMessage(''); startTransition(async () => { const result=await resolveServiceDisputeAction(id,drafts[id] || ''); setMessage(result.success ? 'Réponse enregistrée et visible par les participants.' : result.error || 'Erreur.'); if (result.success) router.refresh(); }); }
+  return <main className="mx-auto max-w-5xl space-y-4 p-4"><h1 className="text-xl font-bold">Litiges Services</h1><p className="text-sm text-stone-600">Examinez les signalements et renseignez une réponse. La clôture ne déclenche ni paiement ni remboursement.</p>{message && <p role="status" className="rounded bg-stone-100 p-3 text-sm">{message}</p>}{disputes.length === 0 && <p>Aucun signalement.</p>}<ul className="space-y-3">{disputes.map(d => <li key={d.id} className="space-y-2 rounded-xl border border-stone-200 bg-white p-4"><h2 className="font-semibold">{d.snapshot.name || 'Prestation'} · {d.store_name}</h2><p className="text-xs text-stone-500">{d.customer_name || 'Client'} · signalé le {new Date(d.reported_at).toLocaleString('fr-FR')} · {d.decision ? 'Clôturé' : 'À traiter'}</p><p className="whitespace-pre-wrap break-words text-sm"><strong>Motif :</strong> {d.reason}</p>{d.decision ? <p className="whitespace-pre-wrap break-words text-sm"><strong>Réponse :</strong> {d.decision}</p> : <><label className="block text-sm font-semibold">Réponse aux participants<textarea className="mt-1 block w-full rounded-lg border border-stone-300 p-2 font-normal" minLength={10} maxLength={2000} value={drafts[d.id] || ''} onChange={e => setDrafts(prev => ({...prev,[d.id]:e.target.value}))} /></label><button type="button" disabled={pending || (drafts[d.id] || '').trim().length < 10} onClick={() => resolve(d.id)} className="rounded-lg bg-orange-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Enregistrer et clôturer</button></>}</li>)}</ul>{disputes.length === 200 && <p className="text-xs text-amber-700">Affichage limité à 200 signalements.</p>}</main>;
+}

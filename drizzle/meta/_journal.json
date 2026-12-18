@@ -237,6 +237,76 @@
       "when": 1796000000000,
       "tag": "0039_storefront_grace_period",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797500000000,
+      "tag": "0040_user_password_credentials",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797600000000,
+      "tag": "0041_service_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797700000000,
+      "tag": "0042_service_dispute_reason",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797800000000,
+      "tag": "0043_service_booking_slots",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797900000000,
+      "tag": "0044_service_dispute_resolutions",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798000000000,
+      "tag": "0045_service_payments",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798100000000,
+      "tag": "0046_service_payment_states",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798200000000,
+      "tag": "0047_service_request_workflow",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1798300000000,
+      "tag": "0048_service_availability",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1798400000000,
+      "tag": "0049_service_reviews",
+      "breakpoints": true
     }
   ]
 }

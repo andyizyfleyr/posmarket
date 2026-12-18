@@ -1,3 +1,4 @@
+import { decodeDescription } from '@/lib/product-description-blocks';
 import type { Metadata } from "next";
 import { serializeJsonLd } from '@/lib/json-ld';
 import { StorefrontWrapper } from "@/components/StorefrontWrapper";
@@ -21,7 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const name = product.name || "Produit";
     const price = Math.round(product.price || 0);
     const desc =
-        product.description?.slice(0, 155) ||
+        decodeDescription(product.description || '').plain.slice(0, 155) ||
         `Achetez ${name} à ${price} FCFA sur PosMarket. Livraison rapide et sécurisée.`;
     const img = absoluteImage(product.image);
     return {
@@ -71,7 +72,7 @@ export default async function ProductPage({ params }: Props) {
             "@context": "https://schema.org",
             "@type": "Product",
             name: product.name,
-            description: product.description || undefined,
+            description: decodeDescription(product.description || '').plain || undefined,
             image: absoluteImage(product.image),
             brand: { "@type": "Brand", name: store.settings?.name || "PosMarket" },
             offers: {

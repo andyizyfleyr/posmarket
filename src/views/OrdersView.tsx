@@ -1,6 +1,6 @@
 'use client';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { ShoppingBag, Search, Filter, ChevronRight, Clock, CheckCircle2, CreditCard, Package, ArrowLeft, X, AlertCircle, Loader2, Trash2, Calendar, Zap, Download } from 'lucide-react';
+import { ShoppingBag, Search, ChevronRight, Clock, CheckCircle2, CreditCard, ArrowLeft, X, AlertCircle, Loader2, Trash2, Calendar, Download } from 'lucide-react';
 import { Order, CartItem, StaffPermissions, StaffRole } from '@/types';
 import { formatCurrency, formatPaymentMethod } from '@/utils';
 import { getEffectiveWholesaleUnitPrice } from '@/utils/wholesale';
@@ -50,8 +50,7 @@ const PaymentStatusBadge: React.FC<{ status?: string | null; provider?: string |
         label = 'À encaisser';
     }
     return (
-        <span className={`inline-flex items-center gap-1 text-[8px] md:text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full border whitespace-nowrap ${cls}`}>
-            <span className="w-1.5 h-1.5 rounded-full bg-current opacity-70" />
+        <span className={`inline-flex min-h-6 w-fit max-w-full items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold leading-tight ${cls}`}>
             {label}
         </span>
     );
@@ -225,6 +224,27 @@ const OrdersView: React.FC<OrdersViewProps> = ({
         }
     };
 
+    const renderOrderBadges = (order: Order) => (
+        <div className="ml-auto grid w-[264px] max-w-full grid-cols-[minmax(0,64fr)_minmax(0,82fr)_minmax(0,106fr)] items-center gap-1.5 text-left">
+            <span className={`inline-flex min-h-6 w-fit max-w-full items-center rounded-md px-2 py-0.5 text-[11px] font-semibold leading-tight ${order.type === 'PICKUP' ? 'bg-blue-50 text-blue-700' : 'bg-stone-100 text-stone-600'}`}>{order.type === 'PICKUP' ? 'En ligne' : 'Caisse'}</span>
+            <span className={`inline-flex min-h-6 w-fit max-w-full items-center rounded-md px-2 py-0.5 text-[11px] font-semibold leading-tight ${getStatusColor(order.status || 'READY')}`}>{getStatusLabel(order.status || 'READY')}</span>
+            <div className="min-w-0"><PaymentStatusBadge status={order.paymentStatus} provider={order.paymentProvider} /></div>
+        </div>
+    );
+
+    const renderMobileOrderStatus = (order: Order) => {
+        const payment = String(order.paymentStatus || 'PENDING').toUpperCase();
+        const offline = order.paymentProvider === 'cod' || order.paymentProvider === 'ussd';
+        const paymentLabel = payment === 'PAID' ? 'Payée' : payment === 'FAILED' ? 'Échec paiement' : offline ? 'À encaisser' : 'En attente';
+        const paymentColor = payment === 'PAID' ? 'text-green-700' : payment === 'FAILED' ? 'text-red-600' : offline ? 'text-blue-700' : 'text-amber-700';
+        const statusColor = order.status === 'COMPLETED' ? 'text-green-700' : order.status === 'PENDING' ? 'text-amber-700' : 'text-blue-700';
+        return <div className="grid w-full max-w-[300px] grid-cols-[minmax(0,64fr)_minmax(0,94fr)_minmax(0,130fr)] items-start gap-1 text-[11px] leading-4">
+            <span className="text-stone-600">{order.type === 'PICKUP' ? 'En ligne' : 'Caisse'}</span>
+            <span className={`flex min-w-0 items-baseline gap-1 ${statusColor}`}><span>{getStatusLabel(order.status || 'READY')}</span></span>
+            <span className={`flex min-w-0 items-baseline gap-1 ${paymentColor}`}>{order.paymentProvider && <span>{paymentLabel}</span>}</span>
+        </div>;
+    };
+
     const handleUpdateStatus = async (orderId: string, status?: Order['status']) => {
         if (!status || updatingOrderId) return;
         setUpdatingOrderId(orderId);
@@ -315,261 +335,55 @@ const OrdersView: React.FC<OrdersViewProps> = ({
     };
 
     return (
-        <div className="flex-grow overflow-hidden flex flex-col p-3 md:p-8 bg-gray-50/30">
-            <div className="flex flex-col md:flex-row md:items-center justify-between mb-3 md:mb-8 gap-3 md:gap-4">
-                <div className="whitespace-nowrap overflow-hidden">
-                    <h1 className="text-lg md:text-2xl font-bold text-gray-900 tracking-tight truncate">
-                        Commandes
-                    </h1>
-                    {/* Le filtre vertical n'a de sens que si la boutique n'a pas
-                       de verticale bloquée (sinon c'est la seule possible) —
-                       même convention que le tableau de bord. */}
-                    {!storeVertical && (
-                    <div className="flex items-center gap-2 mt-1 md:mt-2">
-                             {[
-                                { id: 'all' as const, label: 'Toutes', icon: Package, color: 'gray' },
-                                { id: 'shopping' as const, label: 'Shop', icon: ShoppingBag, color: 'orange' },
-                                { id: 'food' as const, label: 'Resto', icon: Zap, color: 'yellow' }
-                            ].map(v => (
-                                <button
-                                    key={v.id}
-                                    onClick={() => setSelectedVertical(v.id)}
-                                className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[9px] md:text-[10px] font-bold transition-all border-2 ${selectedVertical === v.id ? `bg-${v.color}-500 border-${v.color}-500 text-white` : 'bg-white border-gray-100 text-gray-400'}`}
-                            >
-                                <v.icon size={12} /> {v.label}
-                            </button>
-                        ))}
-                    </div>
-                    )}
-                </div>
-                <div className="flex items-center gap-2">
-                    <div className="relative flex-grow md:flex-none">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
-                        <input
-                            type="text"
-                            value={searchTerm}
-                            placeholder="Chercher une commande..."
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                            className="w-full md:w-64 pl-9 pr-4 py-1.5 md:py-2 bg-white border border-gray-100 rounded-lg md:rounded-xl text-xs md:text-sm font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-brand/20 transition-all"
-                        />
-                    </div>
-                    <button
-                        onClick={handleExportOrdersCsv}
-                        disabled={isExportingCsv}
-                        title="Exporter les ventes (CSV)"
-                        className="flex items-center gap-1.5 px-2.5 md:px-3 py-2 bg-white border border-gray-100 rounded-lg md:rounded-xl text-gray-500 hover:text-brand hover:border-orange-200 shadow-sm transition-colors"
-                    >
-                        {isExportingCsv ? <Loader2 size={18} className="animate-spin text-brand spinner-always" /> : <Download size={18} className="md:w-5 md:h-5" />}
-                        <span className="hidden lg:inline text-[11px] font-bold">Export CSV</span>
-                    </button>
-                    <button className="p-2 bg-white border border-gray-100 rounded-lg md:rounded-xl text-gray-400 hover:text-brand shadow-sm transition-colors relative">
-                        {isSearching ? <Loader2 size={18} className="animate-spin text-brand spinner-always" /> : <Filter size={18} className="md:w-5 md:h-5" />}
-                    </button>
-                </div>
-            </div>
-
-            <div className="bg-white border border-gray-100 rounded-3xl shadow-sm flex-grow overflow-hidden flex flex-col">
-                <div className="p-3 md:p-4 border-b border-gray-50 flex items-center gap-2 md:gap-4 overflow-x-auto no-scrollbar">
-                    <button
-                        onClick={() => setFilterStatus('ALL')}
-                        className={`px-3 py-1.5 md:px-4 md:py-2 rounded-lg md:rounded-xl text-[10px] md:text-xs font-bold transition-all whitespace-nowrap ${filterStatus === 'ALL' ? 'bg-brand text-white shadow-lg shadow-orange-100' : 'text-gray-400 hover:text-gray-900'}`}
-                    >
-                        Toutes ({localOrders.length})
-                    </button>
-                    <button
-                        onClick={() => setFilterStatus('PENDING')}
-                        className={`px-3 py-1.5 md:px-4 md:py-2 rounded-lg md:rounded-xl text-[10px] md:text-xs font-bold transition-all whitespace-nowrap ${filterStatus === 'PENDING' ? 'bg-amber-500 text-white shadow-lg shadow-amber-100' : 'text-gray-400 hover:text-gray-900'}`}
-                    >
-                        Commandées ({localOrders.filter(o => o.status === 'PENDING').length})
-                    </button>
-                    <button
-                        onClick={() => setFilterStatus('READY')}
-                        className={`px-3 py-1.5 md:px-4 md:py-2 rounded-lg md:rounded-xl text-[10px] md:text-xs font-bold transition-all whitespace-nowrap ${filterStatus === 'READY' ? 'bg-blue-500 text-white shadow-lg shadow-blue-100' : 'text-gray-400 hover:text-gray-900'}`}
-                    >
-                        En cours ({localOrders.filter(o => o.status === 'READY').length})
-                    </button>
-                    <button
-                        onClick={() => setFilterStatus('COMPLETED')}
-                        className={`px-3 py-1.5 md:px-4 md:py-2 rounded-lg md:rounded-xl text-[10px] md:text-xs font-bold transition-all whitespace-nowrap ${filterStatus === 'COMPLETED' ? 'bg-green-500 text-white shadow-lg shadow-green-100' : 'text-gray-400 hover:text-gray-900'}`}
-                    >
-                        Livrées ({localOrders.filter(o => o.status === 'COMPLETED').length})
-                    </button>
-                </div>
-
-                {/* Barre d'action de sélection groupée */}
-                <div className="bg-gray-50 border-b border-gray-100 p-2 md:p-3 px-3 md:px-4 flex items-center justify-between">
-                    <div className="flex items-center gap-2 md:gap-3">
-                        <input 
-                            type="checkbox"
-                            checked={filteredOrders.length > 0 && selectedOrderIds.length === filteredOrders.length}
-                            onChange={(e) => {
-                                if (e.target.checked) setSelectedOrderIds(filteredOrders.map(o => o.id));
-                                else setSelectedOrderIds([]);
-                            }}
-                            className="w-3.5 h-3.5 md:w-4 md:h-4 text-brand border-gray-300 rounded focus:ring-brand cursor-pointer"
-                        />
-                        <span className="text-[10px] md:text-xs font-semibold text-gray-500 whitespace-nowrap">
-                            {selectedOrderIds.length > 0 ? `${selectedOrderIds.length} sélectionnés` : 'Tout choisir'}
-                        </span>
-                    </div>
- 
-                    {selectedOrderIds.length > 0 && (
-                        <div className="flex items-center gap-1.5 md:gap-2">
-                            <button 
-                                onClick={() => handleBulkUpdateStatus('PENDING')}
-                                disabled={!!bulkUpdatingStatus}
-                                className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-[10px] md:text-xs font-bold transition-colors shadow-sm whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed flex items-center gap-1"
-                            >
-                                {bulkUpdatingStatus === 'PENDING' && <Loader2 size={12} className="animate-spin spinner-always" />}
-                                Commandées
-                            </button>
-                            <button 
-                                onClick={() => handleBulkUpdateStatus('READY')}
-                                disabled={!!bulkUpdatingStatus}
-                                className="px-2.5 py-1.5 bg-blue-500 hover:bg-blue-600 text-white rounded-lg text-[10px] md:text-xs font-bold transition-colors shadow-sm whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed flex items-center gap-1"
-                            >
-                                {bulkUpdatingStatus === 'READY' && <Loader2 size={12} className="animate-spin spinner-always" />}
-                                En cours
-                            </button>
-                            <button 
-                                onClick={() => handleBulkUpdateStatus('COMPLETED')}
-                                disabled={!!bulkUpdatingStatus}
-                                className="px-2.5 py-1.5 bg-green-500 hover:bg-green-600 text-white rounded-lg text-[10px] md:text-xs font-bold transition-colors shadow-sm whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed flex items-center gap-1"
-                            >
-                                {bulkUpdatingStatus === 'COMPLETED' && <Loader2 size={12} className="animate-spin spinner-always" />}
-                                Livrées
-                            </button>
-                            <button 
-                                onClick={handleBulkDelete}
-                                disabled={!!bulkUpdatingStatus}
-                                className="px-2.5 py-1.5 bg-red-50 text-red-600 border border-red-100 hover:bg-red-100 rounded-lg text-[10px] md:text-xs font-bold transition-colors shadow-sm whitespace-nowrap flex items-center gap-1 disabled:opacity-60 disabled:cursor-not-allowed"
-                            >
-                                <Trash2 size={12} /> Supprimer
-                            </button>
+        <div className="flex flex-grow min-h-0 flex-col overflow-y-auto bg-[#f8f7f4] px-0 py-0 sm:p-6 xl:p-8">
+            <div className="mx-auto w-full max-w-[1440px] space-y-3 sm:space-y-5 pb-20">
+                <header className="hidden sm:flex sm:flex-wrap sm:items-end sm:justify-between sm:gap-4">
+                    <div><p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-orange-600"><span className="h-px w-5 bg-orange-400" /> Gestion des ventes</p><h1 className="text-xl font-extrabold tracking-tight text-stone-900 sm:text-3xl">Commandes</h1><p className="mt-1.5 text-sm text-stone-500">Suivez vos ventes et leur progression au même endroit.</p></div>
+                    <button onClick={handleExportOrdersCsv} disabled={isExportingCsv} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-200 bg-white px-4 text-sm font-bold text-stone-700 shadow-sm transition hover:border-orange-200 hover:text-orange-600 disabled:opacity-50">{isExportingCsv ? <Loader2 size={16} className="animate-spin spinner-always" /> : <Download size={16} />} Exporter en CSV</button>
+                </header>
+                <section aria-label="Liste des commandes" className="overflow-hidden bg-[#f8f7f4] sm:bg-white sm:rounded-3xl sm:border sm:border-stone-200/80 sm:shadow-[0_8px_28px_rgba(41,37,36,0.04)]">
+                    <div className="space-y-2 border-0 bg-[#f8f7f4] px-3 pb-1 pt-3 sm:space-y-4 sm:border-b sm:border-stone-100 sm:bg-white sm:p-6">
+                        <div className="hidden flex-wrap items-center justify-between gap-3 sm:flex"><div><h2 className="text-base font-extrabold text-stone-900">Vos commandes</h2><p className="mt-1 text-xs text-stone-500">Consultez les détails et mettez à jour leur statut.</p></div><span className="rounded-full bg-stone-100 px-3 py-1.5 text-xs font-semibold text-stone-600">{filteredOrders.length} affichée{filteredOrders.length > 1 ? 's' : ''}</span></div>
+                        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+                            <div className="relative min-w-0 flex-1"><Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" /><input type="search" aria-label="Rechercher une commande" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} placeholder="Rechercher une commande" className="h-11 w-full rounded-full border-0 bg-white pl-10 pr-10 text-xs sm:rounded-xl sm:border sm:border-stone-200 sm:bg-stone-50 sm:text-sm text-stone-900 outline-none placeholder:text-stone-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-100" />{isSearching && <Loader2 size={16} className="absolute right-3 top-3.5 animate-spin spinner-always text-orange-600" />}</div>
+                            {!storeVertical && <><label htmlFor="orders-vertical" className="sr-only">Type de catalogue</label><select id="orders-vertical" value={selectedVertical} onChange={e => setSelectedVertical(e.target.value as 'all' | 'shopping' | 'food')} className="h-11 rounded-xl border border-stone-200 bg-white px-3 text-sm font-semibold text-stone-700 outline-none focus:border-orange-400"><option value="all">Tous les flux</option><option value="shopping">Shop</option><option value="food">Resto</option></select></>}
                         </div>
-                    )}
-                </div>
-
-                <div className="overflow-y-auto flex-grow custom-scrollbar">
-                    {filteredOrders.length > 0 ? (
-                        <>
-                        <div className="divide-y divide-gray-50">
-                            {filteredOrders.map(order => (
-                                    <div
-                                        key={order.id}
-                                        onClick={() => setSelectedOrder(order)}
-                                        className={`p-2.5 md:p-6 hover:bg-gray-50 transition-colors cursor-pointer group flex items-center gap-2 md:gap-3 ${selectedOrderIds.includes(order.id) ? 'bg-orange-50/30' : ''}`}
-                                    >
-                                        <div className="flex items-center" onClick={(e) => e.stopPropagation()}>
-                                            <input 
-                                                type="checkbox"
-                                                checked={selectedOrderIds.includes(order.id)}
-                                                onChange={(e) => {
-                                                    if (e.target.checked) setSelectedOrderIds([...selectedOrderIds, order.id]);
-                                                    else setSelectedOrderIds(selectedOrderIds.filter(id => id !== order.id));
-                                                }}
-                                                className="w-3.5 h-3.5 md:w-4 md:h-4 text-brand border-gray-300 rounded focus:ring-brand cursor-pointer"
-                                            />
-                                        </div>
-                                        <div className="w-7 h-7 md:w-12 md:h-12 rounded-lg md:rounded-xl bg-orange-50 text-brand flex items-center justify-center shadow-sm flex-shrink-0">
-                                            <ShoppingBag size={14} className="md:hidden" />
-                                            <ShoppingBag size={24} className="hidden md:block" />
-                                        </div>
- 
-                                        <div className="flex-grow min-w-0 flex items-center justify-between gap-2 overflow-hidden">
-                                            <div className="flex flex-col gap-1.5 min-w-0">
-                                                <div className="flex items-center gap-2">
-                                                    <span className="text-[11px] md:text-sm font-bold text-gray-900 whitespace-nowrap">#{order.id.slice(-6).toUpperCase()}</span>
-                                                    <span className="text-[9px] md:text-xs font-semibold text-gray-500 truncate max-w-[120px] md:max-w-none whitespace-nowrap">
-                                                        {order.customer?.name || 'Passage'}
-                                                    </span>
-                                                    <span className={`text-[7px] md:text-[8px] font-bold px-1.5 py-0.5 rounded whitespace-nowrap tracking-wider ${order.type === 'PICKUP' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-600'}`}>
-                                                        {order.type === 'PICKUP' ? 'WEB' : 'POS'}
-                                                    </span>
-                                                </div>
-                                                <div className="flex items-center gap-3 text-[9px] md:text-[10px] font-semibold text-gray-400">
-                                                    <span className="flex items-center gap-1"><Calendar size={10} className="md:w-3 md:h-3 text-brand" /> {new Date(order.date).toLocaleDateString('fr-FR')}</span>
-                                                    <span className="flex items-center gap-1"><Clock size={10} className="md:w-3 md:h-3 text-gray-400" /> {new Date(order.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
-                                                </div>
-
-                                            </div>
-                                            <div className="flex items-center gap-1.5 md:gap-2 flex-shrink-0">
-                                                <div className="text-right">
-                                                    <div className="text-[11px] md:text-sm font-bold text-brand whitespace-nowrap">
-                                                        {formatCurrency(order.total)}
-                                                    </div>
-                                                    <span className={`md:hidden text-[7px] font-bold px-1 py-0.5 rounded-full uppercase tracking-tighter whitespace-nowrap ${getStatusColor(order.status || 'READY')}`}>
-                                                        {getStatusLabel(order.status || 'READY')}
-                                                    </span>
-                                                </div>
-                                                
-                                                <div className="hidden md:block text-right">
-                                                    <div className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-tighter ${getStatusColor(order.status || 'READY')}`}>
-                                                        {getStatusLabel(order.status || 'READY')}
-                                                    </div>
-                                                    <div className="text-[10px] text-gray-400 font-semibold uppercase">{formatPaymentMethod(order.paymentMethod)}</div>
-                                                    {order.paymentProvider && (
-                                                        <div className="mt-1 flex justify-end">
-                                                            <PaymentStatusBadge status={order.paymentStatus} provider={order.paymentProvider} />
-                                                        </div>
-                                                    )}
-                                                </div>
-                                                
-                                                <ChevronRight className="text-gray-300 group-hover:text-brand transition-colors md:w-4 md:h-4" size={14} />
-                                            </div>
-                                        </div>
-                                    </div>
-                            ))}
-                        </div>
-
-                        {/* Pagination Load More */}
-                        {hasMore && (
-                            <div className="p-4 md:p-6 flex justify-center border-t border-gray-50 bg-gray-50/5">
-                                <button
-                                    onClick={handleLoadMore}
-                                    disabled={isLoadingMore}
-                                    className="flex items-center gap-2 px-6 py-2.5 bg-white border border-gray-100 rounded-xl shadow-sm text-xs font-bold text-gray-500 hover:text-brand hover:border-orange-100 transition-all active:scale-95 disabled:opacity-50"
-                                >
-                                    {isLoadingMore ? (
-                                        <Loader2 size={14} className="animate-spin text-brand spinner-always" />
-                                    ) : (
-                                        <Plus size={14} className="text-brand" />
-                                    )}
-                                    {isLoadingMore ? 'Chargement...' : 'Voir plus de commandes'}
-                                </button>
+                        <div className="grid grid-cols-4 gap-1 rounded-full bg-white p-1 sm:flex sm:gap-2 sm:overflow-x-auto sm:rounded-none sm:bg-transparent sm:p-0 sm:pb-1" aria-label="Filtrer par statut">{([{ id: 'ALL', label: 'Toutes' }, { id: 'PENDING', label: 'Commandées' }, { id: 'READY', label: 'En cours' }, { id: 'COMPLETED', label: 'Livrées' }] as const).map(filter => <button key={filter.id} type="button" aria-pressed={filterStatus === filter.id} onClick={() => setFilterStatus(filter.id)} className={`min-h-9 min-w-0 rounded-full px-1 text-[11px] font-bold leading-tight transition sm:min-h-10 sm:whitespace-nowrap sm:rounded-xl sm:px-4 sm:text-xs ${filterStatus === filter.id ? 'bg-orange-600 text-white sm:bg-stone-900' : 'text-stone-600 hover:text-stone-800 sm:bg-stone-50 sm:hover:bg-stone-100'}`}>{filter.label}</button>)}</div>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 bg-[#f8f7f4] px-4 py-2 sm:gap-3 sm:border-b sm:border-stone-100 sm:bg-white sm:px-6 sm:py-3">
+                        <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-stone-500"><input type="checkbox" aria-label="Sélectionner les commandes affichées" checked={filteredOrders.length > 0 && filteredOrders.every(order => selectedOrderIds.includes(order.id))} onChange={e => setSelectedOrderIds(prev => e.target.checked ? Array.from(new Set([...prev, ...filteredOrders.map(o => o.id)])) : prev.filter(id => !filteredOrders.some(order => order.id === id)))} className="h-4 w-4 rounded border-stone-300 accent-orange-600" />{selectedOrderIds.length ? `${selectedOrderIds.length} sélectionnée${selectedOrderIds.length > 1 ? 's' : ''}` : 'Sélectionner les commandes affichées'}</label>
+                        {selectedOrderIds.length > 0 && <div className="flex flex-wrap gap-1.5">{([{ id: 'PENDING', label: 'Commandées' }, { id: 'READY', label: 'En cours' }, { id: 'COMPLETED', label: 'Livrées' }] as const).map(action => <button key={action.id} onClick={() => handleBulkUpdateStatus(action.id)} disabled={!!bulkUpdatingStatus} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-stone-200 px-3 text-xs font-bold text-stone-700 hover:bg-stone-50 disabled:opacity-50">{bulkUpdatingStatus === action.id && <Loader2 size={12} className="animate-spin spinner-always" />}{action.label}</button>)}<button onClick={handleBulkDelete} disabled={!!bulkUpdatingStatus} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-red-100 bg-red-50 px-3 text-xs font-bold text-red-600 hover:bg-red-100 disabled:opacity-50"><Trash2 size={14} /> Supprimer</button></div>}
+                    </div>
+                    {filteredOrders.length === 0 ? <div className="flex flex-col items-center px-6 py-20 text-center"><div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-stone-100 text-stone-400">{isSearching ? <Loader2 size={24} className="animate-spin spinner-always" /> : <ShoppingBag size={24} />}</div><p className="mt-4 text-sm font-bold text-stone-800">{isSearching ? 'Recherche en cours…' : 'Aucune commande trouvée'}</p><p className="mt-1 text-sm text-stone-500">{isSearching ? 'Chargement de vos commandes.' : 'Essayez une autre recherche ou modifiez vos filtres.'}</p></div> : <div className="space-y-2 bg-[#f8f7f4] px-3 pb-3 sm:space-y-0 sm:px-0 sm:divide-y sm:divide-stone-100 sm:bg-white sm:pb-0">{filteredOrders.map(order => <div key={order.id} className={`relative flex items-start gap-0 rounded-2xl px-3 py-3 transition sm:items-center sm:gap-4 sm:rounded-none sm:px-6 sm:py-4 ${selectedOrderIds.includes(order.id) ? 'bg-stone-100/70' : 'bg-white hover:bg-stone-50/70'}`}>
+                        <label className="absolute left-3 top-4 z-10 shrink-0 sm:static sm:mt-0"><span className="sr-only">Sélectionner la commande {order.id.slice(-6).toUpperCase()}</span><input type="checkbox" checked={selectedOrderIds.includes(order.id)} onChange={e => setSelectedOrderIds(prev => e.target.checked ? [...prev, order.id] : prev.filter(id => id !== order.id))} className="h-4 w-4 rounded border-stone-300 accent-orange-600" /></label>
+                        <button type="button" onClick={() => setSelectedOrder(order)} className="min-w-0 flex-1 text-left sm:hidden" aria-label={`Voir la commande ${order.id.slice(-6).toUpperCase()}`}>
+                            <div className="flex items-start justify-between gap-2 pl-7">
+                                <div className="min-w-0 flex-1">
+                                    <p className="break-words text-[13px] font-bold leading-5 text-stone-900">{order.items?.[0]?.product?.name || order.customer?.name || 'Client de passage'}</p>
+                                    <p className="mt-0.5 text-[11px] leading-4 text-stone-500">#{order.id.slice(-6).toUpperCase()} · {new Date(order.date).toLocaleDateString('fr-FR')} à {new Date(order.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</p>
+                                </div>
+                                <div className="shrink-0 text-right"><p className="text-[13px] font-extrabold leading-5 text-stone-900">{formatCurrency(order.total)}</p><p className="mt-0.5 text-[11px] leading-4 text-stone-500">{formatPaymentMethod(order.paymentMethod)}</p></div>
                             </div>
-                        )}
-                        
-                        {!hasMore && localOrders.length > 5 && (
-                            <div className="p-6 text-center text-gray-400 text-[10px] font-bold uppercase tracking-widest opacity-50 border-t border-gray-50 bg-gray-50/5">
-                                Fin de liste
+                            <div className="mt-2.5">{renderMobileOrderStatus(order)}</div>
+                            <span className="mt-2.5 flex min-h-9 w-full items-center justify-center rounded-lg bg-stone-100 text-xs font-bold text-stone-700">Voir les détails</span>
+                        </button>
+                        <button type="button" onClick={() => setSelectedOrder(order)} className="group hidden min-w-0 flex-1 items-start justify-between gap-2 text-left sm:flex sm:items-center sm:gap-4" aria-label={`Voir la commande ${order.id.slice(-6).toUpperCase()}`}>
+                            <div className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-stone-600 sm:flex"><ShoppingBag size={20} /></div>
+                            <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1"><span className="text-sm font-extrabold text-stone-900">#{order.id.slice(-6).toUpperCase()}</span><span className="break-words text-xs text-stone-600 sm:truncate sm:text-sm">{order.customer?.name || 'Client de passage'}</span></div>
+                                <p className="mt-1 flex items-center gap-1 text-xs text-stone-400"><Calendar size={12} /> {new Date(order.date).toLocaleDateString('fr-FR')} · {new Date(order.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</p>
                             </div>
-                        )}
-                        </>
-                    ) : (
-                        <div className="h-full flex flex-col items-center justify-center p-20 text-center gap-4">
-                            {isSearching ? (
-                                <>
-                                    <Loader2 size={40} className="animate-spin text-brand/70 spinner-always" />
-                                    <div>
-                                        <p className="text-lg font-bold text-gray-900 leading-tight">Recherche en cours…</p>
-                                        <p className="text-xs text-gray-500 mt-1">Chargement de vos commandes.</p>
-                                    </div>
-                                </>
-                            ) : (
-                                <>
-                                    <div className="w-20 h-20 bg-gray-50 rounded-full flex items-center justify-center">
-                                        <ShoppingBag size={40} className="text-gray-200" />
-                                    </div>
-                                    <div>
-                                        <p className="text-lg font-bold text-gray-900 leading-tight">Aucune commande trouvée</p>
-                                        <p className="text-xs text-gray-500 mt-1">Ajustez vos filtres ou effectuez une nouvelle recherche.</p>
-                                    </div>
-                                </>
-                            )}
-                        </div>
-                    )}
-                </div>
+                            <div className="flex w-[44%] min-w-0 shrink-0 items-start justify-end gap-1 sm:w-[310px] sm:items-center sm:gap-3 lg:w-[360px]">
+                                <div className="flex min-w-0 flex-1 flex-col items-end gap-2 text-right">
+                                    <div><p className="break-words text-xs font-extrabold text-stone-900 sm:whitespace-nowrap sm:text-sm">{formatCurrency(order.total)}</p><p className="mt-1 text-xs text-stone-400">{formatPaymentMethod(order.paymentMethod)}</p></div>
+                                    {renderOrderBadges(order)}
+                                </div>
+                                <ChevronRight size={18} className="mt-0.5 shrink-0 text-stone-300 group-hover:text-orange-600 sm:mt-0" />
+                            </div>
+                        </button>
+                    </div>)}</div>}
+                    {hasMore && <div className="flex justify-center border-t border-stone-100 p-5"><button onClick={handleLoadMore} disabled={isLoadingMore} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-200 px-5 text-sm font-bold text-stone-700 hover:border-orange-300 hover:text-orange-600 disabled:opacity-50">{isLoadingMore ? <Loader2 size={16} className="animate-spin spinner-always" /> : <Plus size={16} />}{isLoadingMore ? 'Chargement...' : 'Voir plus de commandes'}</button></div>}
+                </section>
             </div>
 
             {/* Détails de commande sidebar/modal style */}
@@ -621,8 +435,8 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                                             {selectedOrder.customer?.name?.charAt(0) || '?'}
                                         </div>
                                         <div className="min-w-0">
-                                            <div className="font-bold text-gray-900 truncate">{selectedOrder.customer?.name || 'Client de passage'}</div>
-                                            <div className="text-[10px] md:text-xs text-gray-500 truncate">{selectedOrder.customer?.email || 'Sans email'}</div>
+                                            <div className="font-bold text-gray-900 break-words sm:truncate">{selectedOrder.customer?.name || 'Client de passage'}</div>
+                                            <div className="text-[10px] md:text-xs text-gray-500 break-all sm:truncate">{selectedOrder.customer?.email || 'Sans email'}</div>
                                             {selectedOrder.customer?.phone && <div className="text-[10px] md:text-xs text-gray-500 mt-0.5">{selectedOrder.customer.phone}</div>}
                                         </div>
                                     </div>
@@ -635,7 +449,7 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                                     </div>
                                     {loadingOrderItems ? (
                                         <div className="flex items-center justify-center py-8">
-                                            <Loader2 className="animate-spin text-brand spinner-always" size={20} />
+                                            <Loader2 className="animate-spin spinner-always text-brand spinner-always" size={20} />
                                         </div>
                                     ) : (
                                     <div className="space-y-2 md:space-y-3">
@@ -652,9 +466,9 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                                                     {product?.image ? <img src={product.image} alt="" className="w-full h-full object-cover" loading="lazy" decoding="async" /> : <div className="w-full h-full bg-gray-100" />}
                                                 </div>
                                                 <div className="flex-grow min-w-0">
-                                                    <div className="text-xs md:text-sm font-bold text-gray-900 truncate">{product?.name || 'Article'}</div>
+                                                    <div className="text-xs md:text-sm font-bold text-gray-900 break-words sm:truncate">{product?.name || 'Article'}</div>
                                                     {item.variantLabel && (
-                                                        <div className="text-[9px] md:text-[10px] text-gray-500 italic truncate">
+                                                        <div className="text-[9px] md:text-[10px] text-gray-500 italic break-words sm:truncate">
                                                             {item.variantLabel}
                                                             {item.variantSku ? ` · SKU ${item.variantSku}` : ''}
                                                         </div>
@@ -749,7 +563,7 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                                 }`}
                             >
                                 {updatingOrderId === selectedOrder.id ? (
-                                    <Loader2 size={16} className="animate-spin md:w-[18px] md:h-[18px] spinner-always" />
+                                    <Loader2 size={16} className="animate-spin spinner-always md:w-[18px] md:h-[18px] spinner-always" />
                                 ) : (
                                     <CheckCircle2 size={16} className="md:w-[18px] md:h-[18px]" />
                                 )}

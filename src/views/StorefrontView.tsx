@@ -1,4 +1,6 @@
 "use client";
+import { storeProfileFields } from '@/lib/store-profile';
+import { SOCIAL_NETWORKS, normalizeSocialUrl } from '@/lib/social-links';
 import React, {
   useState,
   useMemo,
@@ -17,7 +19,7 @@ const FeexPayWidget = dynamic(() => import("@/components/payments/FeexPayWidget"
 });
 import Image from "next/image";
 import { ProductSkeleton } from "@/components/Skeleton";
-import { ShoppingCart, Search, Store, MapPin, ChevronLeft, Star, X, CheckCircle2, User, ShieldCheck, Zap, ArrowRight, Loader2, ChevronRight, ShoppingBasketIcon, AlertCircle, RotateCcw, Mail, MailCheck, AlertTriangle } from "lucide-react";
+import { ShoppingCart, Search, Store, ChevronLeft, Star, X, CheckCircle2, User, Zap, ArrowRight, Loader2, ChevronRight, ShoppingBasketIcon, AlertCircle, RotateCcw, Mail, MailCheck, AlertTriangle } from "lucide-react";
 import {
   StoreData,
   Product,
@@ -50,6 +52,8 @@ import {
   writeLocalCache,
 } from "@/lib/localCache";
 import ProductCard from "../components/ProductCard";
+import { trackOnceForSession, VIEWED_PRODUCTS_KEY, VIEWED_STORES_KEY } from "@/lib/view-tracking";
+import StoreProfileHeader from "@/components/store/StoreProfileHeader";
 import Toast from "../components/Toast";
 import Button from "../components/Button";
 import { BottomSheet } from "../components/BottomSheet";
@@ -112,10 +116,6 @@ const SHEET_RESTORE_WINDOW_MS = 20_000;
 /** Sécurité : un loader de navigation ne doit jamais rester bloqué plus longtemps. */
 const NAV_LOADER_MAX_MS = 8_000;
 /** Identifiants déjà comptés (vues) pour la session en cours. */
-const VIEWED_STORES_KEY = "storefront_viewed_stores_v1";
-const VIEWED_PRODUCTS_KEY = "storefront_viewed_products_v1";
-/** Nombre maximum d'identifiants mémorisés par liste (mémoire bornée). */
-const VIEWED_MAX_ENTRIES = 300;
 
 /**
  * Cache du catalogue (localStorage) : versionné et périmé au bout de 12 h.
@@ -125,32 +125,6 @@ const VIEWED_MAX_ENTRIES = 300;
 const MARKETPLACE_CACHE_KEY = "marketplace_data_cache";
 const MARKETPLACE_CACHE_VERSION = 2;
 const MARKETPLACE_CACHE_MAX_AGE_MS = 12 * 60 * 60 * 1000;
-
-/**
- * `true` si `id` n'a pas encore été compté pendant cette session d'onglet.
- *
- * Le storefront est remonté à chaque navigation : un simple `useRef` était
- * réinitialisé au retour sur une page, ce qui recomptait les vues. On garde donc
- * la mémoire dans `sessionStorage` (par onglet, survit à un rechargement).
- */
-function trackOnceForSession(storageKey: string, id: string): boolean {
-  try {
-    const raw = sessionStorage.getItem(storageKey);
-    const parsed: unknown = raw ? JSON.parse(raw) : [];
-    const seen: string[] = Array.isArray(parsed) ? (parsed as string[]) : [];
-    if (seen.includes(id)) return false;
-    seen.push(id);
-    const trimmed =
-      seen.length > VIEWED_MAX_ENTRIES
-        ? seen.slice(seen.length - VIEWED_MAX_ENTRIES)
-        : seen;
-    sessionStorage.setItem(storageKey, JSON.stringify(trimmed));
-    return true;
-  } catch {
-    // sessionStorage indisponible (mode privé strict) : on ne bloque pas.
-    return true;
-  }
-}
 
 export type CheckoutStoreOrderDraft = {
   items: Array<{
@@ -2200,12 +2174,19 @@ const WHOLESALE_FILTER = "wholesale";
           onlineProducts.reduce((sum, product) => sum + (product.views ?? 0), 0);
         return { store, productCount: onlineProducts.length, salesCount, viewsCount };
       })
-      .filter(({ productCount }) => productCount > 0)
+      // Une boutique Services n'a pas de produits mais reste une vitrine :
+      // elle est proposée dans l'annuaire, avec un accès direct aux
+      // prestations (redirigé par /store/<slug>).
+      .filter(({ productCount, store }) => productCount > 0 || store.business_type === 'service')
       .sort(
         (a, b) =>
           (b.store.rating ?? 0) - (a.store.rating ?? 0) ||
           b.productCount - a.productCount,
-      );
+      )
+      // Deux prestataires au maximum en tête de liste : ils seraient sinon
+      // relégués derrière toutes les boutiques à produits et invisibles
+      // dans la rangée limitée à six cartes.
+      .sort((a, b) => Number(b.store.business_type === 'service') - Number(a.store.business_type === 'service'));
   }, [stores]);
 
   const buzz = () => {
@@ -3103,18 +3084,16 @@ const WHOLESALE_FILTER = "wholesale";
         );
       }
       return (
-        <div className="mb-5 md:mb-6 -mx-4 md:mx-0">
-          <div className="bg-white rounded-none md:rounded-[32px] overflow-hidden ring-1 ring-gray-100">
-            <div className="h-14 md:h-24 skeleton" />
-            <div className="px-4 md:px-8 pb-4">
-              <div className="flex items-end gap-3 -mt-6 md:-mt-8">
-                <div className="w-12 h-12 md:w-20 md:h-20 rounded-2xl skeleton ring-4 ring-white" />
-                <div className="flex-grow space-y-2 pb-1">
-                  <div className="h-4 w-1/3 skeleton rounded" />
-                  <div className="h-3 w-1/4 skeleton rounded" />
-                </div>
-              </div>
-              <div className="h-3 w-2/3 skeleton rounded mt-3" />
+        <div className="-mx-4 mb-5 bg-white px-4 py-5 md:mx-0 md:px-8 md:py-8" role="status" aria-label="Chargement du profil de la boutique">
+          <div className="mx-auto grid max-w-[935px] grid-cols-[80px_minmax(0,1fr)] gap-x-5 gap-y-4 sm:grid-cols-[100px_minmax(0,1fr)] md:grid-cols-[minmax(150px,1fr)_minmax(0,2fr)] md:gap-x-12">
+            <div className="row-span-2 flex justify-center md:row-span-3">
+              <div className="skeleton h-20 w-20 rounded-full sm:h-[100px] sm:w-[100px] md:h-[150px] md:w-[150px]" />
+            </div>
+            <div className="skeleton h-6 w-2/3 rounded" />
+            <div className="skeleton h-9 w-full rounded" />
+            <div className="col-span-2 space-y-2 md:col-span-1 md:col-start-2">
+              <div className="skeleton h-4 w-1/3 rounded" />
+              <div className="skeleton h-4 w-2/3 rounded" />
             </div>
           </div>
         </div>
@@ -3122,15 +3101,10 @@ const WHOLESALE_FILTER = "wholesale";
     }
     // Pas de texte de repli : la boutique n'a pas saisi de description, on
     // n'invente donc pas de promesse commerciale à sa place.
-    const descriptionText =
-      selectedStore.description ||
-      selectedStore.settings?.description ||
-      "";
-    const waDigits = (
-      selectedStore.phone ||
-      selectedStore.settings?.phone ||
-      ""
-    ).replace(/[^0-9]/g, "");
+    const { description: descriptionText, country: countryValue } = storeProfileFields(
+      selectedStore.settings || {},
+      { description: selectedStore.description, address: selectedStore.address ?? selectedStore.settings?.address },
+    );
     const productReviewTotal =
       selectedStore.products?.reduce(
         (sum, p) => sum + (p.reviewCount || 0),
@@ -3139,113 +3113,29 @@ const WHOLESALE_FILTER = "wholesale";
     const reviewCountTotal = selectedStore.reviewCount ?? productReviewTotal;
     const onlineProductsCount =
       selectedStore.products?.filter((p) => p.isOnline !== false).length || 0;
-    const countryValue =
-      selectedStore.address || selectedStore.settings?.address || "";
+    const totalViews =
+      (selectedStore.views || 0) +
+      (selectedStore.products?.filter((p) => p.isOnline !== false).reduce((sum, p) => sum + (p.views || 0), 0) || 0);
+    const storeName = selectedStore.settings.name || selectedStore.name || "Boutique";
+
     return (
-      <div className="mb-5 md:mb-6 -mx-4 md:mx-0">
-        <div className="bg-white rounded-none md:rounded-[32px] overflow-hidden shadow-sm ring-1 ring-gray-100">
-          {/* Cover : bandeau de couleur de la marque, sans décor */}
-          <div className="h-14 md:h-24 bg-gradient-to-r from-brand via-[#ff8a50] to-[#ffb26b]" />
-
-          {/* Body */}
-          <div className="px-4 md:px-8 pb-3.5 md:pb-4 relative">
-            {/* Logo + name */}
-            <div className="flex flex-col items-center -mt-6 md:-mt-8">
-              <div className="w-12 h-12 md:w-20 md:h-20 rounded-2xl bg-white ring-4 ring-white shadow-sm overflow-hidden flex-shrink-0 flex items-center justify-center z-10 relative">
-                {selectedStore.settings?.logo ? (
-                  <Image
-                    src={selectedStore.settings.logo}
-                    alt={selectedStore.name || "Boutique"}
-                    fill
-                    sizes="80px"
-                    className="object-cover"
-                  unoptimized={needsNoOptimization(selectedStore.settings.logo)}
-                  />
-                ) : (
-                  <Store size={24} className="text-brand md:w-7 md:h-7" />
-                )}
-              </div>
-              <div className="mt-1.5 md:mt-3 text-center min-w-0">
-                <h1 className="text-base md:text-2xl font-semibold tracking-[-0.01em] text-gray-900 max-w-full flex items-center justify-center gap-1.5 min-w-0 leading-tight">
-                  <span className="inline-block min-w-0 break-words">{selectedStore.settings.name}</span>
-                  <ShieldCheck
-                    size={14}
-                    strokeWidth={3}
-                    className="text-green-500 flex-shrink-0 md:w-4 md:h-4"
-                  />
-                </h1>
-                <div className="flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5 mt-1 text-[11px] md:text-xs font-medium text-gray-400">
-                  <Star size={11} fill="currentColor" className="text-yellow-400 md:w-3 md:h-3" />
-                  <span className="font-bold text-brand">
-                    {(selectedStore.rating || 0).toFixed(1)}
-                  </span>
-                  <span className="text-gray-400">({formatNumber(reviewCountTotal)} avis)</span>
-                  <span className="text-gray-300">·</span>
-                  <span>{onlineProductsCount} produits en ligne</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Meta : adresse complète, jamais tronquée */}
-            {countryValue && (
-              <p className="mt-1.5 flex items-start justify-center gap-1.5 text-[10px] md:text-[11px] font-medium text-gray-400">
-                <MapPin size={11} className="text-brand/70 shrink-0 mt-0.5 md:w-3 md:h-3" />
-                <span className="break-words text-center">{countryValue}</span>
-              </p>
-            )}
-
-            {/* Description : entièrement affichée */}
-            {descriptionText && (
-              <p className="mt-2 text-[11px] md:text-sm text-gray-500 leading-relaxed text-center break-words whitespace-pre-line">
-                {descriptionText}
-              </p>
-            )}
-
-            {/* CTAs */}
-            {waDigits && (
-              <a
-                href={`https://wa.me/${waDigits}?text=${encodeURIComponent(`Bonjour ${selectedStore.settings.name}, je vous contacte depuis PosMarket.`)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full h-10 md:h-11 mt-3 rounded-full border border-gray-200 bg-white text-[13px] md:text-sm font-semibold text-gray-800 flex items-center justify-center gap-2 transition-all hover:bg-gray-50 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/20"
-              >
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" className="text-[#25D366]" aria-hidden="true">
-                  <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z" />
-                </svg>
-                Contacter sur WhatsApp
-              </a>
-            )}
-          </div>
-
-          {/* Stats strip */}
-          <div className="grid grid-cols-3 divide-x divide-gray-200/60 border-t border-gray-100 bg-gray-50/60">
-            <div className="py-2.5 px-2 flex flex-col items-center">
-              <span className="text-sm md:text-xl font-bold text-gray-900 leading-none">
-                {selectedStore.products?.filter((p) => p.isOnline !== false && p.image).length || 0}
-              </span>
-              <span className="text-[8px] md:text-[9px] font-semibold text-gray-400 uppercase tracking-wider mt-1">
-                Produits
-              </span>
-            </div>
-            <div className="py-2.5 px-2 flex flex-col items-center">
-              <span className="text-sm md:text-xl font-bold text-gray-900 leading-none">
-                {formatNumber((selectedStore.views || 0) + (selectedStore.products?.filter((p) => p.isOnline !== false).reduce((sum, p) => sum + (p.views || 0), 0) || 0))}
-              </span>
-              <span className="text-[8px] md:text-[9px] font-semibold text-gray-400 uppercase tracking-wider mt-1">
-                Visiteurs
-              </span>
-            </div>
-            <div className="py-2.5 px-2 flex flex-col items-center">
-              <span className="text-sm md:text-xl font-bold text-gray-900 leading-none">
-                {(selectedStore.rating || 0).toFixed(1)}/5
-              </span>
-              <span className="text-[8px] md:text-[9px] font-semibold text-gray-400 uppercase tracking-wider mt-1">
-                Note
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
+      <StoreProfileHeader
+        className="-mx-4 mb-5 md:mx-0 md:mb-6"
+        name={storeName}
+        logo={selectedStore.settings?.logo ?? null}
+        verified={selectedStore.isVerified}
+        description={descriptionText}
+        country={countryValue}
+        socials={SOCIAL_NETWORKS.flatMap((network) => {
+          const url = normalizeSocialUrl(network.key, selectedStore.settings.socialLinks?.[network.key] ?? '');
+          return url ? [{ key: network.key, label: network.label, url }] : [];
+        })}
+        stats={[
+          { label: `Produit${onlineProductsCount > 1 ? 's' : ''}`, value: onlineProductsCount, icon: 'basket' },
+          { label: 'Vues', value: totalViews, icon: 'eye' },
+          { label: 'Avis', value: reviewCountTotal, icon: 'chat' },
+        ]}
+      />
     );
   };
 
@@ -4575,26 +4465,23 @@ const WHOLESALE_FILTER = "wholesale";
               <>
                 {renderStoreProfile()}
 
-                {/* Tabs Switcher - Native App Style */}
-                <div className={`grid grid-cols-2 gap-1 p-1 bg-white rounded-[20px] mb-5 max-w-full md:max-w-fit md:flex md:items-center md:mx-0 border border-gray-100/60 sticky top-0 md:static z-30 shadow-sm md:shadow-none ${tabsHidden ? "-translate-y-full opacity-0 pointer-events-none" : "translate-y-0 opacity-100"} transition-all duration-300`}>
+                {/* Navigation de la boutique : onglets sobres comme un profil. */}
+                <div className={`sticky top-0 z-30 -mx-4 mb-5 grid grid-cols-2 border-b border-gray-200 bg-white md:static md:mx-0 ${tabsHidden ? "-translate-y-full opacity-0 pointer-events-none" : "translate-y-0 opacity-100"} transition-all duration-300`}>
                   <button
+                    type="button"
                     onClick={() => setStoreTab("products")}
-                    className={`px-6 py-3 rounded-[16px] font-bold text-[13px] md:text-sm transition-all flex items-center justify-center gap-2 ${storeTab === "products" ? "bg-white text-gray-900 shadow-md shadow-gray-200/50" : "text-gray-500 active:bg-gray-200/50"}`}
+                    aria-pressed={storeTab === "products"}
+                    className={`flex min-h-12 items-center justify-center gap-2 border-b-2 px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-600 ${storeTab === "products" ? "border-gray-900 text-gray-900" : "border-transparent text-gray-500 hover:text-gray-900"}`}
                   >
-                    <ShoppingBasketIcon size={14} /> Produits
+                    <ShoppingBasketIcon size={16} aria-hidden="true" /> Produits
                   </button>
                   <button
+                    type="button"
                     onClick={() => setStoreTab("reviews")}
-                    className={`px-6 py-3 rounded-[16px] font-bold text-[13px] md:text-sm transition-all flex items-center justify-center gap-2 ${storeTab === "reviews" ? "bg-white text-gray-900 shadow-md shadow-gray-200/50" : "text-gray-500 active:bg-gray-200/50"}`}
+                    aria-pressed={storeTab === "reviews"}
+                    className={`flex min-h-12 items-center justify-center gap-2 border-b-2 px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-600 ${storeTab === "reviews" ? "border-gray-900 text-gray-900" : "border-transparent text-gray-500 hover:text-gray-900"}`}
                   >
-                    <Star
-                      size={14}
-                      className={
-                        storeTab === "reviews" ? "text-yellow-500" : ""
-                      }
-                      fill={storeTab === "reviews" ? "currentColor" : "none"}
-                    />{" "}
-                    Avis
+                    <Star size={16} aria-hidden="true" /> Avis
                   </button>
                 </div>
 

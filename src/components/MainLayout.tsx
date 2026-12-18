@@ -23,6 +23,10 @@ interface MainLayoutProps {
   currentView: ViewType;
   isSubscriptionValid: boolean;
   onViewChange: (view: ViewType) => void;
+  /** Chemin courant (les écrans Services sont imbriqués sous `/services`). */
+  currentPath?: string;
+  /** Navigation par URL (sections Services). */
+  onNavigate?: (href: string) => void;
   onLogout: () => Promise<void>;
   stores: StoreData[];
   currentStore: StoreData;
@@ -46,6 +50,8 @@ const MainLayout: React.FC<MainLayoutProps> = ({
   currentView,
   isSubscriptionValid,
   onViewChange,
+  currentPath,
+  onNavigate,
   onLogout,
   stores,
   currentStore,
@@ -121,7 +127,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({
             <Lock size={36} />
           </div>
           <h2 className="text-2xl font-bold text-slate-800 mb-3 tracking-tight">Abonnement Requis</h2>
-          <p className="text-slate-500 mb-8 font-normal">Un abonnement est désormais <span className="text-red-500 font-semibold">obligatoire</span> pour utiliser le Point de Vente et gérer votre commerce. Veuillez choisir une formule pour activer votre compte.</p>
+          <p className="text-slate-500 mb-8 font-normal">Un abonnement est désormais <span className="text-red-500 font-semibold">obligatoire</span> pour {currentStore?.business_type === 'service' ? 'publier vos prestations et recevoir des demandes' : 'utiliser le Point de Vente et gérer votre commerce'}. Veuillez choisir une formule pour activer votre compte.</p>
           <button
             onClick={() => { window.location.href = '/subscription'; }}
             className="w-full bg-brand hover:bg-[#d55a20] text-white font-bold py-4 px-6 rounded-xl transition-all shadow-lg shadow-orange-200 active:scale-[0.98] flex items-center justify-center gap-2"
@@ -328,6 +334,8 @@ const MainLayout: React.FC<MainLayoutProps> = ({
         onLogout={onLogout}
         userRole={currentUserRole}
         businessType={currentStore?.business_type}
+        currentPath={currentPath}
+        onNavigate={onNavigate}
       />
 
       <div className="flex flex-col flex-grow relative w-full min-w-0">
@@ -345,6 +353,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({
             userSubscription={userSubscription}
             isOnline={isOnline}
             userRole={currentUserRole}
+            businessType={currentStore?.business_type}
             onLogout={onLogout}
           />
         )}
@@ -378,7 +387,14 @@ const MainLayout: React.FC<MainLayoutProps> = ({
         </div>
       )}
 
-      <BottomNav currentView={currentView} onViewChange={onViewChange} userRole={currentUserRole} businessType={currentStore?.business_type} />
+      <BottomNav
+        currentView={currentView}
+        onViewChange={onViewChange}
+        userRole={currentUserRole}
+        businessType={currentStore?.business_type}
+        currentPath={currentPath}
+        onNavigate={onNavigate}
+      />
       {isSaving && (
         <div className="fixed inset-0 z-[9999] bg-slate-900/20 backdrop-blur-[1px] flex items-center justify-center animate-in fade-in duration-200">
           <div className="bg-white p-6 rounded-3xl shadow-2xl flex flex-col items-center gap-4">

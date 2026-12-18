@@ -1,3 +1,4 @@
+import type { SocialLinks } from '@/lib/social-links';
 
 export interface Review {
   id: string;
@@ -12,7 +13,8 @@ export interface Review {
   sellerReply?: string | null;
 }
 
-export type BusinessVertical = 'shopping' | 'food';
+/** Verticales de boutique : commerce, restauration et prestations de service. */
+export type BusinessVertical = 'shopping' | 'food' | 'service';
 
 export interface WholesaleTier {
   minQty: number;
@@ -146,7 +148,7 @@ export interface Invoice {
   notes?: string;
 }
 
-export type ViewType = 'dashboard' | 'pos' | 'orders' | 'inventory' | 'customers' | 'settings' | 'storefront' | 'subscription' | 'admin'; // Core application views
+export type ViewType = 'services' | 'dashboard' | 'pos' | 'orders' | 'inventory' | 'customers' | 'settings' | 'storefront' | 'subscription' | 'admin'; // Core application views
 
 export interface StoreSettings {
    businessType?: BusinessVertical;
@@ -157,6 +159,7 @@ export interface StoreSettings {
   country?: string;
   ninea: string;
   logo?: string;
+  socialLinks?: SocialLinks;
   currency?: string;
   language?: string;
   description?: string;
@@ -290,7 +293,11 @@ export type NotificationEvent =
   | 'RECAP_VENTES_JOUR'
   | 'ALERTE_TECHNIQUE'
   | 'PAIEMENT_INCIDENT'
-  | 'PAIEMENT_ECHOUE';
+  | 'PAIEMENT_ECHOUE'
+  | 'SERVICE_DEMANDE_RECUE'
+  | 'SERVICE_DEMANDE_MAJ'
+  | 'SERVICE_DATE_PROPOSEE'
+  | 'SERVICE_RAPPEL';
 
 export interface NotificationPreference {
   id: string;

@@ -58,6 +58,32 @@ export async function resolveCurrentStoreId(): Promise<string | null> {
   return access.staffStores.length > 0 ? access.staffStores[0].id : null;
 }
 
+export type StoreVertical = 'shopping' | 'food' | 'service';
+
+/**
+ * Verticale de la boutique courante (`shopping`, `food` ou `service`).
+ *
+ * Lue depuis `getAccountAccess`, déjà chargé par le layout : aucune requête
+ * supplémentaire. Sert aux gardes qui doivent aiguiller une boutique Services
+ * vers ses écrans (prestations, demandes, agenda) sans toucher aux boutiques
+ * Shop / Resto.
+ */
+export async function resolveCurrentStoreVertical(): Promise<StoreVertical | null> {
+  const storeId = await resolveCurrentStoreId();
+  if (!storeId) return null;
+
+  const user = await getSessionUser();
+  if (!user) return null;
+
+  const access = await getAccountAccess(user.id);
+  const store = [...access.ownedStores, ...access.staffStores].find((s) => s.id === storeId);
+  const raw = store?.businessType;
+
+  if (raw === 'service') return 'service';
+  if (raw === 'food') return 'food';
+  return raw ? 'shopping' : null;
+}
+
 export type StorePermissions = {
   permissions: Record<string, boolean>;
   role: string;

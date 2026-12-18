@@ -1,5 +1,7 @@
 'use server'
 
+import { storeProfileFields } from '@/lib/store-profile';
+
 import { db } from '@/db'
 import { stores, products, productStats, productReviews, orders, orderItems, buyerAddresses, profiles, coupons } from '@/db/schema'
 import { eq, sql, and, or, desc, inArray } from 'drizzle-orm'
@@ -78,6 +80,7 @@ async function fetchMarketplaceDataUncached(): Promise<StoreData[]> {
           ninea: stores.ninea,
           description: stores.description,
           views: stores.views,
+          businessType: stores.businessType,
           settings: sql<
             Record<string, unknown> | null
           >`${stores.settings} - 'logo'`,
@@ -210,7 +213,7 @@ async function fetchMarketplaceDataUncached(): Promise<StoreData[]> {
       if (s.hasLogo) {
         settingsObj.logo = `/api/image/s${s.id}`;
       }
-      const description = String(s.description || settingsObj.description || '');
+      const { description } = storeProfileFields(settingsObj, s);
       
       return {
         id: s.id,
@@ -221,6 +224,12 @@ async function fetchMarketplaceDataUncached(): Promise<StoreData[]> {
         rating: storeReviewsMap[s.id]?.rating || 0,
         reviewCount: storeReviewsMap[s.id]?.reviewCount || 0,
         isVerified: verifiedIds.has(s.id),
+        // Type de vitrine : une boutique Services se reconnaît à cette valeur
+        // (elle n'a pas de produits mais expose des prestations).
+        business_type:
+          (s.businessType as BusinessVertical) ||
+          (settingsObj.businessType as BusinessVertical) ||
+          undefined,
         settings: {
           name: s.name,
           email: s.email || '',
@@ -308,6 +317,7 @@ async function fetchHomeMarketplaceDataUncached(): Promise<StoreData[]> {
           name: stores.name,
           slug: stores.slug,
           views: stores.views,
+          businessType: stores.businessType,
           settings: sql<Record<string, unknown> | null>`${stores.settings} - 'logo'`,
           hasLogo: sql<boolean>`TRIM(COALESCE(${stores.settings}->>'logo','')) <> ''`,
           subTier: profiles.subscriptionTier,
@@ -413,7 +423,12 @@ async function fetchHomeMarketplaceDataUncached(): Promise<StoreData[]> {
           rating: storeReviewsMap[s.id]?.rating || 0,
           reviewCount: storeReviewsMap[s.id]?.reviewCount || 0,
           isVerified: verifiedIds.has(s.id),
-          business_type: (settingsObj.businessType as BusinessVertical) || undefined,
+          // Le type vient de la colonne, pas des réglages : une boutique
+          // Services n'a pas forcément de produits et doit rester listée.
+          business_type:
+            (s.businessType as BusinessVertical) ||
+            (settingsObj.businessType as BusinessVertical) ||
+            undefined,
           settings: {
             name: s.name,
             email: '',
@@ -462,7 +477,12 @@ async function fetchHomeMarketplaceDataUncached(): Promise<StoreData[]> {
           }),
         } as StoreData;
       })
-      .filter((store) => (store.products?.length || 0) > 0);
+      // Une boutique Services n'a pas de produits : elle reste visible dans
+      // l'annuaire pour que ses prestations soient accessibles depuis l'accueil.
+      .filter(
+        (store) =>
+          (store.products?.length || 0) > 0 || store.business_type === 'service',
+      );
   } catch (error: unknown) {
     console.error('Error fetching home marketplace data:', error);
     return [];

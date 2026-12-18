@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ShoppingBasket, Package, Users, LayoutDashboard, ShoppingBag, MoreHorizontal } from 'lucide-react';
+import { ShoppingBasket, Package, Users, LayoutDashboard, ShoppingBag, MoreHorizontal, CalendarDays, CalendarCheck, Clock } from 'lucide-react';
 import { ViewType, StaffRole } from '@/types';
 
 interface BottomNavItemProps {
@@ -74,20 +74,43 @@ interface BottomNavProps {
   onViewChange: (view: ViewType) => void;
   userRole?: StaffRole;
   businessType?: string;
+  /** Chemin courant : les écrans Services vivent sous `/services/...`. */
+  currentPath?: string;
+  /** Navigation par URL, nécessaire pour `/services/demandes` et `/services/agenda`. */
+  onNavigate?: (href: string) => void;
 }
 
-const BottomNav: React.FC<BottomNavProps> = ({ currentView, onViewChange, userRole }) => {
+type NavEntry = { id?: string; icon: React.ReactNode; label: string; view: ViewType; href?: string };
+
+const BottomNav: React.FC<BottomNavProps> = ({ currentView, onViewChange, userRole, businessType, currentPath, onNavigate }) => {
   const isSeller = userRole === 'SELLER';
+  const isService = businessType === 'service';
+  const path = currentPath || `/${currentView}`;
   const [showOverflow, setShowOverflow] = useState(false);
 
+  const go = (item: NavEntry) => {
+    if (item.href && onNavigate) onNavigate(item.href);
+    else onViewChange(item.view);
+  };
+  const isActive = (item: NavEntry) => (item.href ? path === item.href : currentView === item.view);
+
   // Primary items (always visible, max 5)
-  const primaryItems: { id?: string; icon: React.ReactNode; label: string; view: ViewType }[] = [
-    { id: 'tour-mobile-dashboard', icon: <LayoutDashboard />, label: 'Accueil', view: 'dashboard' },
-    { id: 'tour-mobile-pos', icon: <ShoppingBasket />, label: 'Vente', view: 'pos' },
-    { icon: <ShoppingBag />, label: 'Commandes', view: 'orders' },
-    { id: 'tour-mobile-inventory', icon: <Package />, label: 'Stocks', view: 'inventory' },
-    { icon: <Users />, label: 'Clients', view: 'customers' },
-  ];
+  // Boutique Services : le menu mobile ne parle que de prestations.
+  const primaryItems: NavEntry[] = isService
+    ? [
+        { id: 'tour-mobile-dashboard', icon: <LayoutDashboard />, label: 'Accueil', view: 'dashboard', href: '/dashboard' },
+        { icon: <CalendarDays />, label: 'Prestations', view: 'services', href: '/services' },
+        { icon: <CalendarCheck />, label: 'Demandes', view: 'services', href: '/services/demandes' },
+        { icon: <Clock />, label: 'Agenda', view: 'services', href: '/services/agenda' },
+        { icon: <Users />, label: 'Clients', view: 'customers', href: '/customers' },
+      ]
+    : [
+        { id: 'tour-mobile-dashboard', icon: <LayoutDashboard />, label: 'Accueil', view: 'dashboard' },
+        { id: 'tour-mobile-pos', icon: <ShoppingBasket />, label: 'Vente', view: 'pos' },
+        { icon: <ShoppingBag />, label: 'Commandes', view: 'orders' },
+        { id: 'tour-mobile-inventory', icon: <Package />, label: 'Stocks', view: 'inventory' },
+        { icon: <Users />, label: 'Clients', view: 'customers' },
+      ];
 
   // Overflow items (hidden behind "More" button)
   // Plus d'éléments débordant dans « Plus » depuis la suppression de la page Rapports.
@@ -109,12 +132,12 @@ const BottomNav: React.FC<BottomNavProps> = ({ currentView, onViewChange, userRo
       <div className="flex items-center justify-around px-1">
         {visiblePrimary.map(item => (
           <BottomNavItem
-            key={item.view}
+            key={item.href || item.view}
             id={item.id}
             icon={item.icon}
             label={item.label}
-            active={currentView === item.view}
-            onClick={() => onViewChange(item.view)}
+            active={isActive(item)}
+            onClick={() => go(item)}
           />
         ))}
         {showOverflowButton && (

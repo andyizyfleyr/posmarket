@@ -5,7 +5,7 @@ import Button from "@/components/Button";
 import ProductCard from "@/components/ProductCard";
 import { formatCurrency, formatNumber, maskName } from "@/utils";
 import { getNormalizedWholesaleTiers } from "@/utils/wholesale";
-import { ExpandableDescription } from "@/components/storefront/ExpandableDescription";
+import { ProductDescription } from "@/components/storefront/ProductDescription";
 import { generateProductSlug } from "@/utils/slug";
 import { needsNoOptimization } from "@/lib/imageOptimizer";
 import {
@@ -918,7 +918,6 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
 
     const reviewTotal =
       product.reviewCount || reviews.length || 0;
-    const accentText = isFood ? "text-green-600" : "text-brand";
 
     const openZoom = (img: string) => {
       setCurrentZoomImage(img);
@@ -955,7 +954,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
 
 
     return (
-      <div className="max-w-6xl mx-auto px-4 md:px-6 pb-40 lg:pb-16 bg-[#f8f9fc] lg:bg-transparent -mx-4 lg:mx-auto">
+      <div className="max-w-6xl mx-auto px-0 lg:px-6 pb-40 lg:pb-16 bg-[#f8f9fc] lg:bg-transparent">
         {/* Breadcrumb (desktop only) */}
         <nav
           aria-label="Fil d'Ariane"
@@ -992,7 +991,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
             Desktop (lg+) garde son fil d'Ariane. */}
         <div
           aria-hidden="true"
-          className="lg:hidden sticky top-0 z-[100] -mx-4 h-[3px] border-b border-gray-100/80 bg-white/95 backdrop-blur-md"
+          className="lg:hidden sticky top-0 z-[100] h-[3px] border-b border-gray-100/80 bg-white/95 backdrop-blur-md"
           style={{ marginTop: "env(safe-area-inset-top, 0px)" }}
         />
 
@@ -1001,10 +1000,8 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
           <div className="grid grid-cols-1 lg:grid-cols-[380px_1fr] xl:grid-cols-[420px_1fr] gap-6 lg:gap-8 items-start">
             {/* ---------- Colonne Gauche: Galerie + Description (Desktop) ---------- */}
             <div className="space-y-4">
-              {/* Mobile: Swipeable Carousel inside an M3 Card
-                  Full-bleed : `-mx-4` annule le px-4 du conteneur, l'image
-                  touche donc les bords de l'écran (pas de marge gauche/droite). */}
-              <div className="lg:hidden relative bg-white overflow-hidden -mx-4 border-b border-gray-100 mb-3.5 aspect-square">
+              {/* Galerie mobile en pleine largeur. */}
+              <div className="lg:hidden relative bg-white overflow-hidden border-b border-gray-100 mb-3.5 aspect-square">
                 <div
                   ref={mobileGalleryRef}
                   className="flex overflow-x-auto no-scrollbar snap-x snap-mandatory h-full"
@@ -1058,16 +1055,16 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                 <div className="absolute top-3 left-3 flex flex-col items-start gap-2 z-10 max-w-[calc(100%-24px)]">
                   {/* Discount badge */}
                   {discountPct > 0 && (
-                    <div className="bg-red-500 text-white text-[9px] font-bold uppercase tracking-widest px-2.5 py-1.5 rounded-full shadow-lg shadow-red-500/30 flex items-center gap-0.5">
+                    <div className="site-badge bg-red-500 text-white text-[9px] font-bold uppercase tracking-widest rounded-full shadow-lg shadow-red-500/30">
                       <Zap size={10} fill="currentColor" /> -{discountPct}%
                     </div>
                   )}
 
                   {/* Freshness strip (food) */}
                   {isFood && (
-                    <div className="max-w-full flex items-center gap-1.5 bg-white/95 backdrop-blur-md border border-green-50 text-green-700 text-[8px] font-bold uppercase tracking-widest px-2.5 py-1.5 rounded-full shadow-sm">
+                    <div className="site-badge bg-white/95 backdrop-blur-md border border-green-50 text-green-700 text-[8px] font-bold uppercase tracking-widest rounded-full shadow-sm">
                       <Clock size={10} className="flex-shrink-0" />
-                      <span className="truncate">
+                      <span className="min-w-0 break-words text-left">
                         Fraîchement préparé · {product.preparationTime || product.deliveryTime || "Délai non précisé"}
                       </span>
                     </div>
@@ -1445,7 +1442,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
               </div>
 
               {/* MOBILE CARD */}
-              <div className="lg:hidden bg-white rounded-[24px] border border-gray-100 shadow-[0_4px_16px_rgba(0,0,0,0.02)] p-4">
+              <div className="lg:hidden bg-white border-y border-gray-100 p-4">
                 <div className="mb-3">
                   <ProductSeller
                     product={product}
@@ -1617,46 +1614,21 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                 )}
               </div>
 
-              {/* Mobile Description Card */}
-              <div className="lg:hidden bg-white rounded-[24px] border border-gray-100 shadow-[0_4px_16px_rgba(0,0,0,0.02)] p-4">
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="w-1 h-3.5 bg-brand rounded-full" />
-                  <h3 className="text-[11px] font-semibold text-gray-900 uppercase tracking-wider">
-                    {isFood ? 'Détails du plat' : 'Description produit'}
-                  </h3>
-                </div>
-                <ExpandableDescription
-                  key={product?.id ? `m-desc-${product.id}` : undefined}
-                  text={descriptionText}
-                  accentClass={accentText}
-                />
-              </div>
+              {/* Même présentation éditoriale sur mobile et ordinateur. */}
+              <section className="lg:hidden bg-white border-y border-gray-100 px-4 py-6">
+                <ProductDescription text={descriptionText} productName={product.name} images={galleryImages} isFood={isFood} />
+              </section>
             </div>
           </div>
         </div>
 
-        {/* Description : pleine largeur, comme la section Avis qui suit. */}
-        <section className="hidden lg:block mt-3.5 lg:mt-10 bg-white rounded-[24px] lg:rounded-2xl border border-gray-100 shadow-[0_4px_16px_rgba(0,0,0,0.02)] p-4 lg:p-10">
-          <div className="flex items-center justify-between mb-4 lg:mb-6 flex-wrap gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="hidden md:block w-1 h-5 bg-brand rounded-full" />
-              <h3 className="text-[9px] md:text-sm font-bold text-gray-900 uppercase tracking-[0.12em]">
-                {isFood ? "Détails & Préparation" : "Description du produit"}
-              </h3>
-            </div>
-          </div>
-
-          <ExpandableDescription
-            key={product?.id ? `d-desc-${product.id}` : undefined}
-            text={descriptionText}
-            accentClass={accentText}
-            buttonClassName="mt-2 font-semibold text-[10px] uppercase tracking-wider flex items-center gap-0.5 active:scale-95 transition-transform touch-manipulation select-none text-brand"
-          />
+        <section className="hidden lg:block mt-10 rounded-2xl border border-gray-100 bg-white p-10 shadow-[0_4px_16px_rgba(0,0,0,0.02)]">
+          <ProductDescription text={descriptionText} productName={product.name} images={galleryImages} isFood={isFood} />
         </section>
         {/* ================= AVIS (CARD-BASED) ================= */}
         <section
           id="pd-avis"
-          className="mt-3.5 lg:mt-10 bg-white rounded-[24px] lg:rounded-2xl border border-gray-100 shadow-[0_4px_16px_rgba(0,0,0,0.02)] p-4 lg:p-10 scroll-mt-14"
+          className="mt-3.5 lg:mt-10 bg-white border-y lg:border lg:rounded-2xl border-gray-100 lg:shadow-[0_4px_16px_rgba(0,0,0,0.02)] p-4 lg:p-10 scroll-mt-14"
         >
           <div className="flex items-center justify-between mb-4 lg:mb-6 flex-wrap gap-3">
             <div className="flex items-center gap-2.5">
@@ -1818,7 +1790,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
 
         {/* ================= SIMILAIRES ================= */}
         {relatedProducts.length > 0 && (
-          <section id="pd-similaires" className="mt-3.5 lg:mt-14 scroll-mt-14">
+          <section id="pd-similaires" className="mt-3.5 lg:mt-14 px-4 lg:px-0 scroll-mt-14">
             <div className="flex items-center gap-2.5 mb-4 lg:mb-6 px-1">
               <div className="hidden md:block w-1 h-5 bg-brand rounded-full" />
               <h3 className="text-[9px] md:text-sm font-bold text-gray-900 uppercase tracking-[0.12em]">

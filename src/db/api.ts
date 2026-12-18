@@ -361,12 +361,12 @@ export async function adjustProductStock(
   );
 }
 
-async function getOrdersForStore(storeId: string, limit = 100) {
+async function getOrdersForStore(storeId: string, limit: number | null = 100) {
   const key = `orders:${storeId}:${limit}`;
   const hit = ordersCache.get(key);
   if (hit && Date.now() - hit.ts < ORDER_CACHE_TTL) return hit.data;
 
-  const rows = await db
+  const ordersQuery = db
     .select({
       id: orders.id,
       storeId: orders.storeId,
@@ -392,8 +392,8 @@ async function getOrdersForStore(storeId: string, limit = 100) {
     .from(orders)
     .leftJoin(customers, eq(orders.customerId, customers.id))
     .where(eq(orders.storeId, storeId))
-    .orderBy(desc(orders.date))
-    .limit(limit);
+    .orderBy(desc(orders.date));
+  const rows = await (limit === null ? ordersQuery : ordersQuery.limit(limit));
 
   const ordersRes: OrderRes[] = (rows || []).map((o) => ({
     id: o.id,
@@ -427,7 +427,8 @@ async function getOrdersForStore(storeId: string, limit = 100) {
 
   let itemsByOrder: Record<string, OrderItemBundle[]> = {};
   if (orderIds.length > 0) {
-    const joinedRows = await db
+    const chunks = Array.from({ length: Math.ceil(orderIds.length / 1000) }, (_, index) => orderIds.slice(index * 1000, (index + 1) * 1000));
+    const joinedRows = (await Promise.all(chunks.map(ids => db
       .select({
         orderId: orderItems.orderId,
         quantity: orderItems.quantity,
@@ -447,7 +448,7 @@ async function getOrdersForStore(storeId: string, limit = 100) {
       })
       .from(orderItems)
       .leftJoin(products, eq(orderItems.productId, products.id))
-      .where(inArray(orderItems.orderId, orderIds));
+      .where(inArray(orderItems.orderId, ids))))).flat();
 
     itemsByOrder = (joinedRows || []).reduce((acc: Record<string, OrderItemBundle[]>, item) => {
       if (!acc[item.orderId]) acc[item.orderId] = [];
@@ -512,7 +513,7 @@ function formatOrder(o: OrderRes, itemsByOrder: Record<string, OrderItemBundle[]
   };
 }
 
-export async function fetchFormattedOrders(storeId: string, limit = 100) {
+export async function fetchFormattedOrders(storeId: string, limit: number | null = 100) {
   const { ordersRes, itemsByOrder } = await getOrdersForStore(storeId, limit);
   return (ordersRes || []).map((o) => formatOrder(o, itemsByOrder));
 }
@@ -662,7 +663,7 @@ export async function dbCreateStore(userId: string, name: string, businessType: 
       phone: '',
       address: '',
       ninea: '',
-      businessType: businessType === 'food' ? 'food' : 'shopping',
+      businessType: businessType === 'food' ? 'food' : businessType === 'service' ? 'service' : 'shopping',
       settings: {},
     })
     .returning();
