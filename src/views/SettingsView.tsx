@@ -11,7 +11,6 @@ import { Store, User, ShieldCheck, Building, Mail, Save, ChevronRight, Users, Tr
 import { StorePaymentsSettings } from '@/components/settings/StorePaymentsSettings';
 import { SOCIAL_NETWORKS, validateSocialLinks } from '@/lib/social-links';
 import { SocialIcon } from '@/components/store/SocialIcon';
-import { PasswordSettings } from '@/components/auth/PasswordSettings';
 
 import { StoreSettings, Staff, StaffRole, StaffPermissions, NotificationType, StoreData, Coupon } from '@/types';
 import ConfirmationModal from '@/components/ConfirmationModal';
@@ -595,7 +594,6 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                             </div>
 
                             <div className="max-w-2xl mx-auto w-full space-y-8">
-                                <PasswordSettings />
                                 {/* Identity Section */}
                                 <section>
                                     <div className="flex items-center gap-3 mb-6">
