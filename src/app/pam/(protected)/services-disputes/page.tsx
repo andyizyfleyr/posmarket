@@ -1,9 +1,12 @@
 import { db } from '@/db';
+import { getAdminSession } from '@/app/actions/admin-auth';
+import { redirect } from 'next/navigation';
 import { sql } from 'drizzle-orm';
 import DisputeList, { type Dispute } from '@/components/admin/ServiceDisputes';
 
 export const dynamic = 'force-dynamic';
 export default async function ServiceDisputesPage() {
+  if (!(await getAdminSession())) redirect('/pam/login');
   const result = await db.execute(sql`
       SELECT r.id,r.created_at,r.snapshot,s.name AS store_name,p.full_name AS customer_name,
         e.reason,e.created_at AS reported_at,d.decision,d.created_at AS resolved_at
