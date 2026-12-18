@@ -67,9 +67,9 @@ interface SectionHeaderProps {
 }
 
 const SectionHeader = React.memo<SectionHeaderProps>(({ title, icon }) => (
-    <div className="mb-5 flex items-center gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-stone-600">{React.cloneElement(icon, { size: 19 })}</div>
-        <h3 className="text-base font-extrabold tracking-tight text-stone-900">{title}</h3>
+    <div className="mb-3 flex items-center gap-2 sm:mb-5 sm:gap-3">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-stone-100 text-stone-600 sm:h-10 sm:w-10 sm:rounded-xl">{React.cloneElement(icon, { size: 16, className: 'sm:size-[19px]' })}</div>
+        <h3 className="text-sm font-extrabold tracking-tight text-stone-900 sm:text-base">{title}</h3>
     </div>
 ));
 SectionHeader.displayName = 'SectionHeader';
@@ -341,30 +341,30 @@ const SettingsView: React.FC<SettingsViewProps> = ({
     };
 
     return (
-        <div className="flex min-h-0 flex-grow flex-col overflow-y-auto bg-[#f8f7f4] px-0 py-3 sm:p-6 xl:p-8">
+        <div className="seller-settings flex min-h-0 flex-grow flex-col overflow-y-auto bg-[#f8f7f4] px-1 py-2 sm:p-6 xl:p-8">
             <div className="mx-auto w-full max-w-[1440px] pb-16">
-                <header className="mb-6 flex flex-wrap items-end justify-between gap-2 px-3 sm:gap-4 sm:px-0">
-                    <div><p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-orange-600"><span className="h-px w-5 bg-orange-400" /> Votre espace</p><h1 className="text-xl font-extrabold tracking-tight text-stone-900 sm:text-3xl">Réglages</h1><p className="mt-1.5 text-sm text-stone-500">Gérez votre boutique, votre compte et vos préférences.</p></div>
-                    {activeTab === 'store' && <button onClick={handleSave} disabled={isSaving} className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold text-white shadow-sm transition disabled:opacity-60 ${saveFeedback ? 'bg-emerald-600' : 'bg-orange-600 hover:bg-orange-700'}`}>{isSaving ? <Loader2 size={17} className="animate-spin" /> : saveFeedback ? <ShieldCheck size={17} /> : <Save size={17} />}{isSaving ? 'Enregistrement...' : saveFeedback ? 'Enregistré' : 'Enregistrer'}</button>}
+                <header className="mb-3 flex flex-wrap items-end justify-between gap-2 px-2 sm:mb-6 sm:gap-4 sm:px-0">
+                    <div><p className="mb-1 flex items-center gap-2 text-[10px] sm:mb-2 sm:text-[11px] font-bold uppercase tracking-[0.16em] text-orange-600"><span className="h-px w-5 bg-orange-400" /> Votre espace</p><h1 className="text-lg font-extrabold tracking-tight text-stone-900 sm:text-3xl">Réglages</h1><p className="mt-1 text-xs text-stone-500 sm:mt-1.5 sm:text-sm">Gérez votre boutique, votre compte et vos préférences.</p></div>
+                    {activeTab === 'store' && <button onClick={handleSave} disabled={isSaving} className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-xs sm:min-h-11 sm:gap-2 sm:rounded-xl sm:px-5 sm:text-sm font-bold text-white shadow-sm transition disabled:opacity-60 ${saveFeedback ? 'bg-emerald-600' : 'bg-orange-600 hover:bg-orange-700'}`}>{isSaving ? <Loader2 size={17} className="animate-spin" /> : saveFeedback ? <ShieldCheck size={17} /> : <Save size={17} />}{isSaving ? 'Enregistrement...' : saveFeedback ? 'Enregistré' : 'Enregistrer'}</button>}
                 </header>
-                <div className="grid items-start gap-4 lg:grid-cols-[230px_minmax(0,1fr)] lg:gap-6">
-                    <nav aria-label="Sections des réglages" className="flex gap-1.5 overflow-x-auto rounded-2xl border border-stone-200/80 bg-white p-2 shadow-sm lg:sticky lg:top-0 lg:flex-col">
+                <div className="grid items-start gap-2 sm:gap-4 lg:grid-cols-[230px_minmax(0,1fr)] lg:gap-6">
+                    <nav aria-label="Sections des réglages" className="flex gap-1 overflow-x-auto rounded-xl border border-stone-200/80 bg-white p-1 shadow-sm sm:gap-1.5 sm:rounded-2xl sm:p-2 lg:sticky lg:top-0 lg:flex-col">
                         {[
                             { id: 'store', label: 'Boutique', detail: 'Informations et visibilité', icon: <Store size={18} /> },
                             { id: 'user', label: 'Profil', detail: 'Votre compte personnel', icon: <User size={18} /> },
                             { id: 'staff', label: 'Équipe', detail: 'Membres et accès', icon: <Users size={18} />, hidden: !permissions.canManageStaff },
                             { id: 'promos', label: 'Promotions', detail: 'Codes promotionnels', icon: <Tag size={18} /> },
                             { id: 'payments', label: 'Paiements', detail: 'Moyens de paiement', icon: <CreditCard size={18} /> },
-                        ].filter(tab => !tab.hidden).map(tab => <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} aria-current={activeTab === tab.id ? 'page' : undefined} className={`flex min-h-11 shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 lg:w-full ${activeTab === tab.id ? 'bg-stone-100 text-stone-900' : 'text-stone-500 hover:bg-stone-50 hover:text-stone-900'}`}><span className="shrink-0">{tab.icon}</span><span><span className="block whitespace-nowrap text-sm font-bold">{tab.label}</span><span className="mt-0.5 hidden text-[11px] font-medium text-stone-400 lg:block">{tab.detail}</span></span></button>)}
+                        ].filter(tab => !tab.hidden).map(tab => <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} aria-current={activeTab === tab.id ? 'page' : undefined} className={`flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-left sm:min-h-11 sm:gap-3 sm:rounded-xl sm:px-3 sm:py-2.5 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 lg:w-full ${activeTab === tab.id ? 'bg-stone-100 text-stone-900' : 'text-stone-500 hover:bg-stone-50 hover:text-stone-900'}`}><span className="shrink-0">{tab.icon}</span><span><span className="block whitespace-nowrap text-xs font-bold sm:text-sm">{tab.label}</span><span className="mt-0.5 hidden text-[11px] font-medium text-stone-400 lg:block">{tab.detail}</span></span></button>)}
                     </nav>
-                    <main className="min-w-0 rounded-2xl border border-stone-200/80 bg-white p-3 shadow-[0_8px_28px_rgba(41,37,36,0.04)] sm:rounded-3xl sm:p-6 lg:p-8">
+                    <main className="min-w-0 rounded-xl border border-stone-200/80 bg-white p-2 shadow-[0_8px_28px_rgba(41,37,36,0.04)] sm:rounded-3xl sm:p-6 lg:p-8">
                     {activeTab === 'store' && (
-                        <div className="space-y-5 sm:space-y-8">
+                        <div className="space-y-3 sm:space-y-8">
                             <div>
                                 <SectionHeader title="Informations de la Boutique" icon={<Store />} />
-                                <div className="mb-6 flex items-center gap-4">
+                                <div className="mb-3 flex items-center gap-3 sm:mb-6 sm:gap-4">
                                     <label className="relative group cursor-pointer">
-                                        <div className="w-20 h-20 md:w-24 md:h-24 rounded-2xl bg-gray-50 border-2 border-dashed border-gray-200 group-hover:border-brand group-hover:bg-stone-50 transition-all flex items-center justify-center overflow-hidden relative">
+                                        <div className="w-14 h-14 sm:w-20 sm:h-20 md:w-24 md:h-24 rounded-xl sm:rounded-2xl bg-gray-50 border-2 border-dashed border-gray-200 group-hover:border-brand group-hover:bg-stone-50 transition-all flex items-center justify-center overflow-hidden relative">
                                             {localSettings.logo ? (
                                                 <Image
                                                     src={localSettings.logo}
@@ -387,12 +387,12 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                             onChange={handleLogoUpload}
                                         />
                                     </label>
-                                    <p className="text-sm font-semibold text-stone-500">Logo de la boutique</p>
+                                    <p className="text-xs font-semibold text-stone-500 sm:text-sm">Logo de la boutique</p>
                                 </div>
                                 {settingsError && <p role="alert" className="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{settingsError}</p>}
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+                                <div className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 md:gap-6">
                                     <div>
-                                        <label className="block text-xs font-semibold text-stone-600 mb-2">Nom de la Boutique</label>
+                                        <label className="block text-xs font-semibold text-stone-600 mb-1 sm:mb-2">Nom de la Boutique</label>
                                         <div className="relative">
                                             <Building className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-300 md:size-4" size={14} />
                                             <input
@@ -403,7 +403,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                         </div>
                                     </div>
                                     <div>
-                                        <label className="block text-xs font-semibold text-stone-600 mb-2">Email de Contact</label>
+                                        <label className="block text-xs font-semibold text-stone-600 mb-1 sm:mb-2">Email de Contact</label>
                                         <div className="relative">
                                             <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-300 md:size-4" size={14} />
                                             <input
@@ -414,21 +414,21 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                         </div>
                                     </div>
                                     <div>
-                                        <label className="block text-xs font-semibold text-stone-600 mb-2">Numéro WhatsApp (Commande)</label>
+                                        <label className="block text-xs font-semibold text-stone-600 mb-1 sm:mb-2">Numéro WhatsApp (Commande)</label>
                                         <PhoneInput
                                             value={localSettings.phone}
                                             onChange={(val) => setLocalSettings(prev => ({ ...prev, phone: val }))}
                                         />
                                     </div>
                                     <div>
-                                        <label className="block text-xs font-semibold text-stone-600 mb-2">Pays</label>
+                                        <label className="block text-xs font-semibold text-stone-600 mb-1 sm:mb-2">Pays</label>
                                         <CountrySelect
                                             value={localSettings.country || ''}
                                             onChange={(name) => setLocalSettings(prev => ({ ...prev, country: name }))}
                                         />
                                     </div>
                                     <div className="md:col-span-2">
-                                        <label className="block text-xs font-semibold text-stone-600 mb-2">Description de la boutique</label>
+                                        <label className="block text-xs font-semibold text-stone-600 mb-1 sm:mb-2">Description de la boutique</label>
                                         <div className="relative">
                                             <FileText className="absolute left-3.5 top-3 text-gray-300 md:size-4" size={14} />
                                             <textarea

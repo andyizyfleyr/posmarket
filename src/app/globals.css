@@ -584,3 +584,20 @@ input[type="date"]::-webkit-clear-button {
     .font-semibold { font-weight: 500 !important; }
     .font-medium { font-weight: 400 !important; }
 }
+
+/* Compact seller settings on phones, without changing desktop or other views. */
+@media (max-width: 639px) {
+  .seller-settings main :is(input, select, textarea) {
+    font-size: 12px;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+  .seller-settings main :is(h2, h3, h4) { line-height: 1.25; }
+  .seller-settings main :is(p, label) { overflow-wrap: anywhere; }
+  .seller-settings main [class~="gap-4"] { gap: 0.625rem; }
+  .seller-settings main [class~="gap-5"] { gap: 0.75rem; }
+  .seller-settings main [class~="p-4"] { padding: 0.75rem; }
+  .seller-settings main [class~="p-5"] { padding: 0.75rem; }
+  .seller-settings main [class~="mb-8"] { margin-bottom: 1rem; }
+  .seller-settings main [class~="mb-6"] { margin-bottom: 0.75rem; }
+}
