@@ -121,7 +121,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
   const panelClass = 'min-w-0 rounded-xl border border-[#e4e6eb] bg-white p-3 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.06)] sm:p-6';
   const listButton = 'flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-[#f2f2f2] focus-visible:outline-2 focus-visible:outline-[#e55a1b]';
 
-  return <div className="min-h-0 flex-grow overflow-y-auto bg-gray-50/50 px-0 py-3 sm:py-5 sm:px-6 lg:px-8">
+  return <div className="min-h-0 flex-grow overflow-y-auto bg-gray-50/50 px-1 py-3 sm:py-5 sm:px-6 lg:px-8">
     <div className="mx-auto w-full max-w-[1250px] pb-16">
       <main className="space-y-5">
         <section id="tour-dashboard-stats" aria-label="Indicateurs clés">
