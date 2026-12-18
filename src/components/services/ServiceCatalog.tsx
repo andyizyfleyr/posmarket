@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { createServiceRequestAction } from '@/app/actions/services';
+import { listServiceSlotsAction } from '@/app/actions/service-availability';
 import ProductCard from '@/components/ProductCard';
 import StoreProfileHeader from '@/components/store/StoreProfileHeader';
 import type { Product } from '@/types';
@@ -103,6 +104,11 @@ export default function ServiceCatalog({
 }) {
   const [selected, setSelected] = useState<PublicOffering | null>(null);
   const [date, setDate] = useState('');
+  const [slotDate, setSlotDate] = useState('');
+  const [slot, setSlot] = useState('');
+  const [slots, setSlots] = useState<{ start: string; end: string }[]>([]);
+  const [hasAvailability, setHasAvailability] = useState<boolean | null>(null);
+  const [slotLoading, setSlotLoading] = useState(false);
   const [note, setNote] = useState('');
   const [message, setMessage] = useState('');
   const [sent, setSent] = useState(false);
@@ -125,14 +131,48 @@ export default function ServiceCatalog({
   function openRequest(offering: PublicOffering) {
     setSelected(offering);
     setDate('');
+    setSlotDate('');
+    setSlot('');
+    setSlots([]);
+    setHasAvailability(null);
     setNote('');
     setMessage('');
+  }
+
+  /**
+   * Charge les créneaux libres du jour choisi.
+   *
+   * Tant que le prestataire n'a publié aucun horaire, la vitrine garde le
+   * champ date libre de la V1 : le client n'est jamais bloqué par un agenda
+   * vide, il propose simplement un moment.
+   */
+  function loadSlots(offeringId: string, value: string) {
+    setSlotDate(value);
+    setSlot('');
+    if (!value) {
+      setSlots([]);
+      setHasAvailability(null);
+      return;
+    }
+    setSlotLoading(true);
+    void listServiceSlotsAction(offeringId, value).then((result) => {
+      setSlotLoading(false);
+      if (!result.success) {
+        setMessage(result.error || 'Créneaux indisponibles.');
+        setSlots([]);
+        setHasAvailability(null);
+        return;
+      }
+      setMessage('');
+      setSlots(result.slots || []);
+      setHasAvailability(result.hasAvailability);
+    });
   }
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selected) return;
-    const parsed = date ? new Date(date) : null;
+    const parsed = slot ? new Date(slot) : date ? new Date(date) : null;
     if (parsed && !Number.isFinite(parsed.getTime())) {
       setMessage('La date choisie est invalide.');
       return;
@@ -148,6 +188,10 @@ export default function ServiceCatalog({
       if (result.success) {
         setSelected(null);
         setDate('');
+        setSlotDate('');
+        setSlot('');
+        setSlots([]);
+        setHasAvailability(null);
         setNote('');
         setSent(true);
       } else {
@@ -319,14 +363,68 @@ export default function ServiceCatalog({
               </section>
 
               <label className="block text-xs font-semibold text-gray-700">
-                Date souhaitée <span className="font-normal text-gray-400">(facultatif)</span>
+                Jour souhaité <span className="font-normal text-gray-400">(facultatif)</span>
                 <input
-                  type="datetime-local"
-                  value={date}
-                  onChange={(event) => setDate(event.target.value)}
+                  type="date"
+                  value={slotDate}
+                  min={new Date().toISOString().slice(0, 10)}
+                  onChange={(event) => loadSlots(selected.id, event.target.value)}
                   className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-normal text-gray-900 focus:border-brand focus:outline-none"
                 />
               </label>
+
+              {slotLoading && <p className="text-xs font-semibold text-gray-500">Recherche des créneaux libres…</p>}
+
+              {!slotLoading && hasAvailability && slots.length > 0 && (
+                <fieldset>
+                  <legend className="text-xs font-semibold text-gray-700">Créneau libre</legend>
+                  <div className="mt-1 grid grid-cols-3 gap-1.5 sm:grid-cols-4">
+                    {slots.map((item) => {
+                      const label = new Date(item.start).toLocaleTimeString('fr-FR', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      });
+                      const active = slot === item.start;
+                      return (
+                        <button
+                          key={item.start}
+                          type="button"
+                          onClick={() => setSlot(item.start)}
+                          aria-pressed={active}
+                          className={`rounded-lg border px-2 py-2 text-xs font-bold transition-colors ${
+                            active
+                              ? 'border-orange-600 bg-orange-600 text-white'
+                              : 'border-gray-300 bg-white text-gray-700 hover:border-orange-300'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="mt-1 text-[11px] text-gray-500">
+                    Créneaux calculés sur les horaires du prestataire, hors rendez-vous déjà pris.
+                  </p>
+                </fieldset>
+              )}
+
+              {!slotLoading && hasAvailability && slots.length === 0 && slotDate && (
+                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
+                  Aucun créneau libre ce jour-là. Choisissez une autre date.
+                </p>
+              )}
+
+              {!slotLoading && hasAvailability === false && (
+                <label className="block text-xs font-semibold text-gray-700">
+                  Heure souhaitée <span className="font-normal text-gray-400">(le prestataire confirmera)</span>
+                  <input
+                    type="datetime-local"
+                    value={date}
+                    onChange={(event) => setDate(event.target.value)}
+                    className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-normal text-gray-900 focus:border-brand focus:outline-none"
+                  />
+                </label>
+              )}
 
               <label className="block text-xs font-semibold text-gray-700">
                 Précisions

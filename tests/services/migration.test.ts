@@ -98,5 +98,21 @@ test('migration services : cohérence des prix, isolation boutique et historique
     // Un seul rappel par demande, garanti par la clé primaire.
     await db.exec(`INSERT INTO service_reminders(request_id) SELECT id FROM service_requests LIMIT 1`);
     await assert.rejects(db.exec(`INSERT INTO service_reminders(request_id) SELECT id FROM service_requests LIMIT 1`));
+
+    // 0048 : horaires hebdomadaires et absences. Une plage trop courte ou
+    // inversée est refusée, et relancer la migration ne casse rien.
+    const availabilityMigration = await readFile('drizzle/0048_service_availability.sql', 'utf8');
+    await db.exec(availabilityMigration);
+    await db.exec(availabilityMigration);
+    await db.exec(`INSERT INTO service_availability(store_id,weekday,start_minute,end_minute,buffer_minutes)
+      VALUES ('11111111-1111-4111-8111-111111111111',2,540,720,30)`);
+    await assert.rejects(db.exec(`INSERT INTO service_availability(store_id,weekday,start_minute,end_minute)
+      VALUES ('11111111-1111-4111-8111-111111111111',3,720,600)`));
+    await assert.rejects(db.exec(`INSERT INTO service_availability(store_id,weekday,start_minute,end_minute)
+      VALUES ('11111111-1111-4111-8111-111111111111',7,540,720)`));
+    await assert.rejects(db.exec(`INSERT INTO service_time_off(store_id,starts_at,ends_at)
+      VALUES ('11111111-1111-4111-8111-111111111111','2027-01-02T10:00:00Z','2027-01-02T09:00:00Z')`));
+    await db.exec(`INSERT INTO service_time_off(store_id,starts_at,ends_at,reason)
+      VALUES ('11111111-1111-4111-8111-111111111111','2027-01-02T08:00:00Z','2027-01-02T17:00:00Z','Congé')`);
   } finally { await db.close(); }
 });

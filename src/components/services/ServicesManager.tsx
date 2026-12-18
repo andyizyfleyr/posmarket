@@ -31,6 +31,7 @@ import Link from 'next/link';
 import type { ServiceOffering, ServiceRequestStatus } from '@/lib/services/domain';
 import { durationLabel, priceLabel, statusLabels, statusTones, venueLabels } from '@/lib/services/ui';
 import RequestHistory from './RequestHistory';
+import AvailabilityPanel from './AvailabilityPanel';
 
 export type ManagedOffering = {
   id: string;
@@ -98,7 +99,7 @@ function coverFor(name: string) {
 const fieldClass =
   'mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-normal text-stone-900 focus:border-orange-500 focus:outline-none';
 
-export type ServiceSection = 'catalogue' | 'demandes' | 'agenda';
+export type ServiceSection = 'catalogue' | 'demandes' | 'agenda' | 'disponibilites';
 
 export default function ServicesManager({
   storeId,
@@ -159,6 +160,7 @@ export default function ServicesManager({
         count: requests.filter((r) => r.status === 'pending').length,
       },
       { key: 'agenda' as const, href: '/services/agenda', label: 'Agenda', count: agenda.length },
+      { key: 'disponibilites' as const, href: '/services/disponibilites', label: 'Horaires', count: null },
     ],
     [offerings.length, requests, agenda.length],
   );
@@ -239,13 +241,15 @@ export default function ServicesManager({
               }`}
             >
               {tab.label}
-              <span
-                className={`rounded-full px-1.5 text-[10px] font-bold tabular-nums ${
-                  tab.key === section ? 'bg-white/20' : 'bg-stone-100 text-stone-500'
-                }`}
-              >
-                {tab.count}
-              </span>
+              {tab.count !== null && (
+                <span
+                  className={`rounded-full px-1.5 text-[10px] font-bold tabular-nums ${
+                    tab.key === section ? 'bg-white/20' : 'bg-stone-100 text-stone-500'
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              )}
             </Link>
           ))}
         </nav>
@@ -621,6 +625,8 @@ export default function ServicesManager({
             </ul>
           )}
         </section>}
+
+        {section === 'disponibilites' && <AvailabilityPanel storeId={storeId} />}
 
         {section === 'agenda' && <section className="mt-4">
           <div className="flex items-center justify-between gap-2">

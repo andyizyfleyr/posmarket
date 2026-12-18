@@ -293,6 +293,13 @@
       "when": 1798200000000,
       "tag": "0047_service_request_workflow",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1798300000000,
+      "tag": "0048_service_availability",
+      "breakpoints": true
     }
   ]
 }
