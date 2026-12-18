@@ -52,6 +52,7 @@ import {
   writeLocalCache,
 } from "@/lib/localCache";
 import ProductCard from "../components/ProductCard";
+import { trackOnceForSession, VIEWED_PRODUCTS_KEY, VIEWED_STORES_KEY } from "@/lib/view-tracking";
 import StoreProfileHeader from "@/components/store/StoreProfileHeader";
 import Toast from "../components/Toast";
 import Button from "../components/Button";
@@ -115,10 +116,6 @@ const SHEET_RESTORE_WINDOW_MS = 20_000;
 /** Sécurité : un loader de navigation ne doit jamais rester bloqué plus longtemps. */
 const NAV_LOADER_MAX_MS = 8_000;
 /** Identifiants déjà comptés (vues) pour la session en cours. */
-const VIEWED_STORES_KEY = "storefront_viewed_stores_v1";
-const VIEWED_PRODUCTS_KEY = "storefront_viewed_products_v1";
-/** Nombre maximum d'identifiants mémorisés par liste (mémoire bornée). */
-const VIEWED_MAX_ENTRIES = 300;
 
 /**
  * Cache du catalogue (localStorage) : versionné et périmé au bout de 12 h.
@@ -128,32 +125,6 @@ const VIEWED_MAX_ENTRIES = 300;
 const MARKETPLACE_CACHE_KEY = "marketplace_data_cache";
 const MARKETPLACE_CACHE_VERSION = 2;
 const MARKETPLACE_CACHE_MAX_AGE_MS = 12 * 60 * 60 * 1000;
-
-/**
- * `true` si `id` n'a pas encore été compté pendant cette session d'onglet.
- *
- * Le storefront est remonté à chaque navigation : un simple `useRef` était
- * réinitialisé au retour sur une page, ce qui recomptait les vues. On garde donc
- * la mémoire dans `sessionStorage` (par onglet, survit à un rechargement).
- */
-function trackOnceForSession(storageKey: string, id: string): boolean {
-  try {
-    const raw = sessionStorage.getItem(storageKey);
-    const parsed: unknown = raw ? JSON.parse(raw) : [];
-    const seen: string[] = Array.isArray(parsed) ? (parsed as string[]) : [];
-    if (seen.includes(id)) return false;
-    seen.push(id);
-    const trimmed =
-      seen.length > VIEWED_MAX_ENTRIES
-        ? seen.slice(seen.length - VIEWED_MAX_ENTRIES)
-        : seen;
-    sessionStorage.setItem(storageKey, JSON.stringify(trimmed));
-    return true;
-  } catch {
-    // sessionStorage indisponible (mode privé strict) : on ne bloque pas.
-    return true;
-  }
-}
 
 export type CheckoutStoreOrderDraft = {
   items: Array<{

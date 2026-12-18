@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -16,6 +16,8 @@ import { createServiceRequestAction } from '@/app/actions/services';
 import ProductCard from '@/components/ProductCard';
 import StoreProfileHeader from '@/components/store/StoreProfileHeader';
 import type { Product } from '@/types';
+import { incrementStoreViews } from '@/supabase-api';
+import { trackOnceForSession, VIEWED_STORES_KEY } from '@/lib/view-tracking';
 
 export type PublicOffering = {
   terms_version: string;
@@ -32,6 +34,7 @@ export type PublicOffering = {
 };
 
 export type PublicStore = {
+  id: string;
   slug: string;
   name: string;
   description: string | null;
@@ -57,7 +60,9 @@ const venueIcons = {
 
 const priceLabel = (offering: Pick<PublicOffering, 'price_type' | 'price_xof'>) => {
   if (offering.price_type === 'quote') return 'Sur devis';
-  const amount = `${(offering.price_xof ?? 0).toLocaleString('fr-FR')} FCFA`;
+  // Prix 0 : la prestation est offerte, on ne laisse pas « 0 FCFA » à l'écran.
+  if (!offering.price_xof) return 'Gratuit';
+  const amount = `${offering.price_xof.toLocaleString('fr-FR')} FCFA`;
   return offering.price_type === 'from' ? `dès ${amount}` : amount;
 };
 
@@ -103,6 +108,14 @@ export default function ServiceCatalog({
   const [message, setMessage] = useState('');
   const [sent, setSent] = useState(false);
   const [pending, startTransition] = useTransition();
+
+  // Même comptage de vues que la boutique publique : une visite comptée par
+  // onglet, sinon le compteur affiché restait figé à zéro côté prestations.
+  useEffect(() => {
+    if (store.id && trackOnceForSession(VIEWED_STORES_KEY, store.id)) {
+      incrementStoreViews(store.id);
+    }
+  }, [store.id]);
 
   const sorted = useMemo(
     () => [...offerings].sort((a, b) => a.name.localeCompare(b.name, 'fr')),

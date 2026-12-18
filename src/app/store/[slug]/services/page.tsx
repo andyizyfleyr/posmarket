@@ -57,6 +57,7 @@ export default async function ServiceCatalogPage({ params }: { params: Promise<{
     { description: row.description, address: row.address },
   );
   const store: PublicStore = {
+    id: row.id,
     slug,
     name: row.name,
     description: profile.description,
