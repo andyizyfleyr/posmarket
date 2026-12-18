@@ -258,6 +258,13 @@
       "when": 1797700000000,
       "tag": "0042_service_dispute_reason",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797800000000,
+      "tag": "0043_service_booking_slots",
+      "breakpoints": true
     }
   ]
 }

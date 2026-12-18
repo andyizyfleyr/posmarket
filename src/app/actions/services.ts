@@ -84,7 +84,7 @@ export async function transitionServiceRequestAction(requestId: string, expected
         SELECT id,${userId},${previous.data},${target.data} FROM changed RETURNING request_id
       ) SELECT request_id FROM logged`);
     return updated.rows.length ? { success: true } : { success: false, error: 'La demande a changé. Actualisez la page.' };
-  } catch { return { success: false, error: 'Impossible de modifier la demande.' }; }
+  } catch { return { success: false, error: 'Impossible de modifier la demande : le créneau est peut-être déjà pris ou dépassé.' }; }
 }
 
 /** Catalogue public limité aux prestations actives des boutiques Services approuvées. */

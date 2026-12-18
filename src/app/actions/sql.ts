@@ -67,7 +67,7 @@ export async function execQuery(spec: QuerySpec) {
 
   if (!table) return denied('Table manquante');
   // Les données de services exigent des contrôles spécifiques par boutique ou client.
-  if (['service_offerings', 'service_requests', 'service_request_events'].includes(table)) return denied("Utilisez les actions sécurisées des services.");
+  if (['service_offerings', 'service_requests', 'service_request_events', 'service_reserved_minutes'].includes(table)) return denied("Utilisez les actions sécurisées des services.");
   if (method !== 'select' && WRITE_DENIED_TABLES.has(table)) {
     return denied("Cette table ne peut pas être modifiée via ce point d'entrée");
   }
