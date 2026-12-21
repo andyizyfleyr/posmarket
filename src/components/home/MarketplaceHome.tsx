@@ -18,59 +18,19 @@ interface MarketplaceHomeProps {
   onOpenProduct: (product: HomeProduct) => void;
   onQuickAdd: (product: HomeProduct) => void;
   onSelectCategory: (category: string) => void;
-  onSearchKeyword: (keyword: string) => void;
   onShowFullCatalog: () => void;
   onSelectStore: (slug: string) => void;
   onSell: () => void;
   onNavigate: (href: string) => void;
 }
 
-/** Nombre de cartes par allée sur l'accueil. */
+/** Nombre de cartes par allée sur l'accueil (le reste est derrière « Voir tout »). */
 const FLOOR_SIZE = 6;
-/** Une allée n'est affichée que si elle a au moins ce nombre de produits neufs. */
-const MIN_ITEMS = 3;
-
 /**
- * Allées éditoriales par matière.
- *
- * `include` / `exclude` sont testés sur « catégorie + nom » : sans l'exclusion,
- * une huile vendue en « flacon opaque » tombait aussi dans l'emballage, et une
- * boîte « pour sérum » dans les soins — d'où des produits visibles deux fois.
+ * Seuil des sections transversales (meilleures ventes, promotions, nouveautés) :
+ * une catégorie réelle, elle, s'affiche dès son premier produit publié.
  */
-const CURATED_FLOORS: Array<{
-  id: string;
-  title: string;
-  keyword: string;
-  include: RegExp;
-  exclude?: RegExp;
-}> = [
-  {
-    id: 'huiles',
-    title: 'Huiles essentielles',
-    keyword: 'huile',
-    include: /huile/i,
-  },
-  {
-    id: 'poudres',
-    title: 'Poudres cosmétiques',
-    keyword: 'poudre',
-    include: /poudre/i,
-  },
-  {
-    id: 'emballage',
-    title: 'Emballage & flacons',
-    keyword: 'boîte',
-    include: /emballage|conditionnement|bo[îi]te|flacon|pot\b|couvercle|bouteille/i,
-    exclude: /huile|poudre/i,
-  },
-  {
-    id: 'soins',
-    title: 'Soins & beauté',
-    keyword: 'soin',
-    include: /soin|sérum|serum|cr[èe]me|lotion|gel|beauté/i,
-    exclude: /bo[îi]te|flacon|pot\b|couvercle|bouteille/i,
-  },
-];
+const MIN_ITEMS = 3;
 
 function sortBySales(products: HomeProduct[]): HomeProduct[] {
   return [...products].sort((a, b) => (b.salesCount || 0) - (a.salesCount || 0));
@@ -159,7 +119,6 @@ export function MarketplaceHome({
   onOpenProduct,
   onQuickAdd,
   onSelectCategory,
-  onSearchKeyword,
   onShowFullCatalog,
   onSelectStore,
   onSell,
@@ -195,26 +154,6 @@ export function MarketplaceHome({
     () => catalog.filter((product) => (product.originalPrice || 0) > product.price),
     [catalog],
   );
-  const expressDeals = useMemo(() => {
-    const online = catalog.filter((product) => product.stock > 0);
-    return [...online].sort((a, b) => a.price - b.price);
-  }, [catalog]);
-
-  const curatedSections = useMemo(
-    () =>
-      CURATED_FLOORS.map((floor) => {
-        const items = sortBySales(
-          catalog.filter((product) => {
-            const haystack = `${product.mainCategory || ''} ${product.category || ''} ${product.name}`;
-            if (!floor.include.test(haystack)) return false;
-            return !floor.exclude || !floor.exclude.test(haystack);
-          }),
-        );
-        return { id: floor.id, title: floor.title, keyword: floor.keyword, items };
-      }).filter((floor) => floor.items.length >= MIN_ITEMS),
-    [catalog],
-  );
-
   /** Allées par catégorie principale, dans l'ordre choisi par l'admin. */
   const categoryFloors = useMemo(() => {
     if (!layout.categoriesEnabled) return [];
@@ -231,20 +170,20 @@ export function MarketplaceHome({
     const rest = [...groups.keys()]
       .filter((label) => !order.includes(label))
       .sort((a, b) => (groups.get(b)?.length || 0) - (groups.get(a)?.length || 0));
-    const labels = [...order, ...rest].slice(0, 6);
+    const labels = [...order, ...rest];
 
     return labels
       .map((label) => ({ label, items: sortBySales(groups.get(label) || []) }))
-      .filter((floor) => floor.items.length >= MIN_ITEMS);
+      .filter((floor) => floor.items.length > 0);
   }, [catalog, layout.categoriesEnabled, layout.categoryHidden, layout.categoryOrder]);
 
   /**
-   * Étages de l'accueil, dédoublonnés dans l'ordre d'affichage.
+   * Étages de l'accueil : **une allée par catégorie réelle du catalogue**,
+   * dans l'ordre choisi dans l'administration. Aucun thème inventé côté code :
+   * ce qui s'affiche ici est ce que les vendeurs ont réellement publié.
    *
-   * Un produit déjà posé dans un étage précédent n'est jamais reposé plus bas ;
-   * à l'intérieur d'un étage, deux fiches homonymes ne sont montrées qu'une
-   * fois. C'est ce qui supprime les redites entre « Offres express », les
-   * allées thématiques, les meilleures ventes et les allées par catégorie.
+   * Un produit déjà posé dans un étage précédent n'est jamais reposé plus bas,
+   * et deux fiches homonymes ne sont montrées qu'une fois.
    */
   const rows = useMemo<HomeRow[]>(() => {
     const seen = new Set<string>();
@@ -262,53 +201,40 @@ export function MarketplaceHome({
       return picked;
     };
 
-    const add = (id: string, title: string, items: HomeProduct[], onSeeAll: () => void, eager = false) => {
-      const fresh = take(items);
-      if (fresh.length < MIN_ITEMS) return;
-      rows.push({ type: 'floor', id, title, items: fresh, onSeeAll, eager });
-    };
-
-    add('express', 'Offres express', expressDeals, onShowFullCatalog, true);
-
-    curatedSections.forEach((floor) => {
-      add(`floor-${floor.id}`, floor.title, floor.items, () => onSearchKeyword(floor.keyword));
+    /** Une allée par catégorie réelle, dès le premier produit publié. */
+    categoryFloors.forEach((floor) => {
+      const fresh = take(floor.items);
+      if (fresh.length === 0) return;
+      rows.push({
+        type: 'floor',
+        id: `cat-${anchorFromLabel(floor.label)}`,
+        title: floor.label,
+        items: fresh,
+        onSeeAll: () => onSelectCategory(floor.label),
+      });
     });
 
-    if (layout.bestSellers) add('best-sellers', 'Meilleures ventes', bestSellers, onShowFullCatalog);
+    /** Sections transversales, uniquement si l'administration les laisse actives. */
+    const add = (id: string, title: string, items: HomeProduct[], onSeeAll: () => void) => {
+      const fresh = take(items);
+      if (fresh.length < MIN_ITEMS) return;
+      rows.push({ type: 'floor', id, title, items: fresh, onSeeAll });
+    };
 
     rows.push({ type: 'banner' });
 
+    if (layout.bestSellers) add('best-sellers', 'Meilleures ventes', bestSellers, onShowFullCatalog);
     if (layout.promotions) add('promotions', 'Promotions', promotions, onShowFullCatalog);
     if (layout.newArrivals) add('new-arrivals', 'Nouveautés', newArrivals, onShowFullCatalog);
-
-    /**
-     * Une allée par catégorie n'est posée que si aucune allée éditoriale ne
-     * traite déjà le même sujet : sans ce garde-fou, l'accueil affichait
-     * « Emballage & flacons » puis « Emballages et conditionnements », ou
-     * « Poudres cosmétiques » deux fois de suite.
-     */
-    const curatedRendered = new Set(rows.filter((row) => row.type === 'floor').map((row) => row.id));
-    categoryFloors.forEach((floor) => {
-      const coveredByCurated = CURATED_FLOORS.some((definition) => {
-        if (!curatedRendered.has(`floor-${definition.id}`)) return false;
-        if (!definition.include.test(floor.label)) return false;
-        return !definition.exclude || !definition.exclude.test(floor.label);
-      });
-      if (coveredByCurated) return;
-      add(`cat-${anchorFromLabel(floor.label)}`, floor.label, floor.items, () => onSelectCategory(floor.label));
-    });
 
     return rows;
   }, [
     bestSellers,
     categoryFloors,
-    curatedSections,
-    expressDeals,
     layout.bestSellers,
     layout.newArrivals,
     layout.promotions,
     newArrivals,
-    onSearchKeyword,
     onSelectCategory,
     onShowFullCatalog,
     promotions,

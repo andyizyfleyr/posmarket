@@ -3937,7 +3937,6 @@ const WHOLESALE_FILTER = "wholesale";
                     onOpenProduct={openHomeProduct}
                     onQuickAdd={quickAddHomeProduct}
                     onSelectCategory={selectHomeCategory}
-                    onSearchKeyword={(keyword) => submitHomeSearch(keyword, "produit")}
                     onShowFullCatalog={() => {
                       setShowFullCatalog(true);
                       if (typeof window !== "undefined") {
