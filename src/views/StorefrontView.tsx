@@ -9,7 +9,7 @@ import React, {
   useRef,
 } from "react";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
-import { highlightSegments, normalizeSearchTerm } from "@/utils/search";
+import { normalizeSearchTerm } from "@/utils/search";
 import dynamic from "next/dynamic";
 
 // Chargé uniquement au moment du paiement (pay-first) : le SDK FeexPay et sa
@@ -51,11 +51,7 @@ import { getTierUnitPrice } from "@/utils/wholesale";
 import { PRODUCT_BLUR_DATA_URL } from "../components/ProductImage";
 import { needsNoOptimization } from "@/lib/imageOptimizer";
 import { PartnerStoreCard } from "@/components/PartnerStoreCard";
-import {
-  clearLocalCache,
-  readLocalCache,
-  writeLocalCache,
-} from "@/lib/localCache";
+import { readLocalCache, writeLocalCache } from "@/lib/localCache";
 import { ProductTile } from "@/components/storefront/ProductTile";
 import { ProductRail } from "@/components/storefront/ProductRail";
 import { trackOnceForSession, VIEWED_PRODUCTS_KEY, VIEWED_STORES_KEY } from "@/lib/view-tracking";
@@ -323,6 +319,19 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   }, []);
 
   const [searchTerm, setSearchTerm] = useState("");
+  /** Portée réellement transmise au moteur (produit / fournisseur / unité). */
+  const [searchScope, setSearchScope] = useState<SearchScope>("produit");
+  /**
+   * Nombre de résultats demandés au serveur. Incrémenté par « Charger plus de
+   * résultats » : la recherche n'est plus plafonnée silencieusement à 30.
+   */
+  const [searchLimit, setSearchLimit] = useState(30);
+  /**
+   * Recherche interne à une boutique. Séparée du terme global : taper dans la
+   * boutique ne doit ni lancer la recherche du marché, ni laisser un terme
+   * fantôme en revenant à l'accueil.
+   */
+  const [storeSearchTerm, setStoreSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory || "all");
   const prefetchedProducts = useRef<Set<string>>(new Set());
 
@@ -517,14 +526,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
 
   // Autocomplete suggestions (fast, lightweight — fires at 150ms)
   const [suggestions, setSuggestions] = useState<Array<{ id: string; name: string; category: string; storeName: string }>>([]);
-  const [showSuggestions, setShowSuggestions] = useState(false);
   const suggestionsRef = useRef<{ abort: () => void } | null>(null);
 
   useEffect(() => {
     const normalized = searchTerm.trim().replace(/\s+/g, ' ');
     if (!normalized || normalized.length < 2) {
       setSuggestions([]);
-      setShowSuggestions(false);
       return;
     }
     const t = setTimeout(async () => {
@@ -536,7 +543,6 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         const res = await searchSuggestionsAction(normalized);
         if (!aborted && res.success) {
           setSuggestions(res.suggestions);
-          setShowSuggestions(res.suggestions.length > 0);
         }
       } catch {}
     }, 150);
@@ -557,7 +563,6 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       setFtsResults([]);
       setIsSearching(false);
       setIsSearchPending(false);
-      setShowSuggestions(false);
       return;
     }
 
@@ -567,9 +572,10 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     setIsSearchPending(true);
     setFtsResults([]);
 
-    // Clear the client-side cache so results come exclusively from the server.
-    // This prevents stale cached products from leaking into the search display.
-    clearLocalCache(MARKETPLACE_CACHE_KEY);
+    // Le cache du catalogue n'est plus vidé ici : les résultats de recherche
+    // viennent exclusivement de `ftsResults` (voir `filteredProducts`), donc
+    // aucun produit périmé ne peut s'y glisser. Vider le cache à chaque frappe
+    // obligeait l'accueil à tout re-télécharger au retour.
 
     const delayDebounceFn = setTimeout(async () => {
       if (ftsRequestRef.current) {
@@ -584,13 +590,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       try {
         const { searchProductsAction } = await import('@/app/actions/marketplace');
         // Pass normalized term — server action also normalizes, double-safe
-        const res = await searchProductsAction(normalized, 30);
+        const res = await searchProductsAction(normalized, searchLimit, searchScope);
 
         if (aborted) return;
 
         if (res.success && res.products) {
           setFtsResults(res.products);
-          setShowSuggestions(false); // dismiss autocomplete when full results arrive
         } else {
           setFtsResults([]);
         }
@@ -613,7 +618,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         ftsRequestRef.current.abort();
       }
     };
-  }, [searchTerm]);
+  }, [searchLimit, searchScope, searchTerm]);
 
 
   // ⚡ Performance: Loading state for Skeletons
@@ -972,7 +977,6 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       if (stockNoticeTimerRef.current) clearTimeout(stockNoticeTimerRef.current);
     };
   }, []);
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({});
 
   // Carousel auto-play du bandeau d'affiches (accueil) : défile toutes les
@@ -1074,9 +1078,11 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
 
   // 🔎 Recherches récentes (localStorage)
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  // Les recherches récentes alimentent le panneau de suggestions de l'en-tête :
+  // elles sont lues une fois au montage (localStorage indisponible au SSR).
   React.useEffect(() => {
-    if (isSearchOpen) setRecentSearches(loadRecentSearches());
-  }, [isSearchOpen]);
+    setRecentSearches(loadRecentSearches());
+  }, []);
 
   // 📲 Bannière d'installation PWA
   const [canInstallPwa, setCanInstallPwa] = useState(false);
@@ -1419,7 +1425,6 @@ const [selectedDetailImage, setSelectedDetailImage] = useState<string | null>(
   }, []);
   usePullToRefresh(
     (location.pathname === "/" || location.pathname.startsWith("/store/")) &&
-      !isSearchOpen &&
       !showAuthModal &&
       !isImageModalOpen &&
       !isBulkOrderOpen,
@@ -1432,15 +1437,14 @@ const [selectedDetailImage, setSelectedDetailImage] = useState<string | null>(
   // Verrouille le scroll de la page quand un modal/overlay plein écran est
   // ouvert (sinon la page défile derrière sur iOS).
   React.useEffect(() => {
-    const locked =
-      showAuthModal || isSearchOpen || isImageModalOpen;
+    const locked = showAuthModal || isImageModalOpen;
     if (!locked) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = previous;
     };
-  }, [showAuthModal, isSearchOpen, isImageModalOpen]);
+  }, [showAuthModal, isImageModalOpen]);
 
   // Pagination & Infinite Scroll State
   const [hasMore, setHasMore] = useState(true);
@@ -1894,6 +1898,22 @@ const WHOLESALE_FILTER = "wholesale";
 
   const filteredProducts = useMemo(() => {
     const normalized = searchTerm.trim().replace(/\s+/g, ' ');
+    const storeNormalized = normalizeSearchTerm(storeSearchTerm);
+
+    /**
+     * Recherche interne à une boutique : elle reste locale (nom du produit dans
+     * les fiches de cette boutique). Elle ne déclenche ni la recherche serveur
+     * du marché, ni le plancher de 30 résultats, et ne laisse aucun terme
+     * fantôme sur l'accueil.
+     */
+    if (selectedStoreId && storeNormalized.length >= 2) {
+      const term = normalizeSearchTerm(storeSearchTerm);
+      return allProducts.filter(
+        (p) =>
+          p.storeId === selectedStoreId &&
+          normalizeSearchTerm(p.name).includes(term),
+      );
+    }
 
     // 🔍 SEARCH MODE: results come exclusively from the server (ftsResults).
     // The server already applied pg_trgm + FTS + weighted ranking — no client-side
@@ -1957,6 +1977,7 @@ const WHOLESALE_FILTER = "wholesale";
     allProducts,
     ftsResults,
     searchTerm,
+    storeSearchTerm,
     selectedCategory,
     selectedStoreParam,
     selectedStoreId,
@@ -1985,6 +2006,8 @@ const WHOLESALE_FILTER = "wholesale";
   // Un terme de recherche « actif » est un terme d'au moins 2 caractères :
   // c'est la condition utilisée par le moteur de recherche serveur.
   const searchActive = searchTerm.trim().replace(/\s+/g, ' ').length >= 2;
+  /** Recherche interne à la boutique courante (locale, sans appel serveur). */
+  const storeSearchActive = normalizeSearchTerm(storeSearchTerm).length >= 2;
 
   // First batch computed synchronously on server AND client (identical output
   // => products are present in the SSR HTML, hydration-safe).
@@ -2098,9 +2121,15 @@ const WHOLESALE_FILTER = "wholesale";
     selectedStoreId,
     selectedCategory,
     searchTerm,
+    storeSearchTerm,
     location.pathname,
     loadPagedProducts,
   ]);
+
+  // Changer de boutique abandonne la recherche de la précédente.
+  useEffect(() => {
+    setStoreSearchTerm("");
+  }, [selectedStoreId]);
 
   // Synchronisation des résultats de recherche : la pagination ne se recalcule
   // qu'au changement de filtre, or la réponse serveur arrive après coup. Sans
@@ -3308,21 +3337,80 @@ const WHOLESALE_FILTER = "wholesale";
     [selectHomeCategory],
   );
 
-  /** Recherche lancée depuis l'en-tête : le terme pilote la liste historique. */
+  /**
+   * Écrit la recherche dans l'URL (`/?q=…&scope=…`) sans recharger : un lien
+   * partagé et un F5 retrouvent les mêmes résultats, et le bouton retour
+   * défait la recherche au lieu de quitter la page.
+   */
+  const writeSearchToUrl = useCallback((term: string, scope: SearchScope) => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (term) {
+      params.set('q', term);
+      if (scope !== 'produit') params.set('scope', scope);
+      else params.delete('scope');
+    } else {
+      params.delete('q');
+      params.delete('scope');
+    }
+    const query = params.toString();
+    const target = `${window.location.pathname}${query ? `?${query}` : ''}`;
+    // `history.state` est conservé : un state nul sortait du routeur Next.
+    window.history.replaceState(window.history.state, '', target);
+  }, []);
+
+  /** Recherche lancée depuis l'en-tête : elle pilote la liste du marché. */
   const submitHomeSearch = useCallback(
-    (term: string, _scope: SearchScope) => {
+    (term: string, scope: SearchScope) => {
+      const clean = term.trim().replace(/\s+/g, ' ');
+      if (clean.length < 2) return;
       setShowFullCatalog(false);
-      setSearchTerm(term);
+      setSearchScope(scope);
+      setSearchLimit(30);
+      setSearchTerm(clean);
       setSelectedCategory('all');
-      if (location.pathname.includes('/product/') || location.pathname.includes('/cart')) {
-        safeNavigate('/');
+      setRecentSearches(saveRecentSearch(clean));
+      const onMarketplace = location.pathname === '/' || location.pathname === '';
+      if (!onMarketplace) {
+        // On part d'une page produit/boutique : la recherche appartient à la
+        // liste du marché, on y retourne avec le terme déjà dans l'URL.
+        const params = new URLSearchParams({ q: clean });
+        if (scope !== 'produit') params.set('scope', scope);
+        safeNavigate(`/?${params.toString()}`);
+        return;
       }
+      writeSearchToUrl(clean, scope);
       if (typeof window !== 'undefined') {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     },
-    [location.pathname, safeNavigate],
+    [location.pathname, safeNavigate, writeSearchToUrl],
   );
+
+  /** Vide le champ, les résultats et le paramètre d'URL. */
+  const clearHomeSearch = useCallback(() => {
+    setSearchTerm('');
+    setSearchLimit(30);
+    writeSearchToUrl('', 'produit');
+  }, [writeSearchToUrl]);
+
+  /**
+   * Relecture de l'URL au premier rendu : une recherche partagée ou rechargée
+   * repart de `?q=`. Fait après montage pour ne pas casser l'hydratation
+   * (le serveur rend toujours un champ vide).
+   */
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const fromUrl = (params.get('q') || '').trim();
+    if (fromUrl.length < 2) return;
+    const scope = params.get('scope');
+    setSearchTerm(fromUrl);
+    setSearchScope(
+      scope === 'fournisseur' || scope === 'unite' ? (scope as SearchScope) : 'produit',
+    );
+  }, []);
+
 
   const openHomeAccount = useCallback(() => {
     if (user) {
@@ -3513,31 +3601,42 @@ const WHOLESALE_FILTER = "wholesale";
         </div>
       )}
 
-      {/* En-tête du marché : bandeau d'annonces 40 px + en-tête collant 120 px */}
-      {isMarketplaceHomePath && (
-        <>
-          <HomeTopBar />
-          <HomeHeader
-            categories={categories.filter(
-              (category) => category !== "all" && category !== WHOLESALE_FILTER,
-            )}
-            menu={homeMenu}
-            quickSuggestions={homeQuickSuggestions}
-            searchTerm={searchTerm}
-            onSearchTermChange={setSearchTerm}
-            onSearchSubmit={submitHomeSearch}
-            onSelectCategory={selectHomeCategory}
-            onSelectSubCategory={selectHomeSubCategory}
-            onOpenAccount={openHomeAccount}
-            onOpenCart={openHomeCart}
-            onOpenSeller={openHomeSeller}
-            onOpenHelp={openHomeHelp}
-            cartCount={cartItemsCount}
-            user={user}
-            loading={isInitialLoading}
-          />
-        </>
-      )}
+      {/* En-tête du marché : bandeau d'annonces + en-tête collant.
+          Il est présent sur TOUTES les pages du magasin : la recherche, le
+          panier et le compte ne doivent pas disparaître dès qu'on ouvre une
+          catégorie, une boutique ou une fiche produit. */}
+      <HomeTopBar />
+      <HomeHeader
+        categories={categories.filter(
+          (category) => category !== "all" && category !== WHOLESALE_FILTER,
+        )}
+        menu={homeMenu}
+        quickSuggestions={homeQuickSuggestions}
+        searchTerm={searchTerm}
+        onSearchTermChange={setSearchTerm}
+        onSearchSubmit={submitHomeSearch}
+        searchScope={searchScope}
+        onSearchScopeChange={setSearchScope}
+        onClearSearch={clearHomeSearch}
+        searching={isSearching || isSearchPending}
+        suggestions={suggestions}
+        recentSearches={recentSearches}
+        onClearRecentSearches={() => {
+          try {
+            localStorage.removeItem(RECENT_SEARCHES_KEY);
+          } catch {}
+          setRecentSearches([]);
+        }}
+        onSelectCategory={selectHomeCategory}
+        onSelectSubCategory={selectHomeSubCategory}
+        onOpenAccount={openHomeAccount}
+        onOpenCart={openHomeCart}
+        onOpenSeller={openHomeSeller}
+        onOpenHelp={openHomeHelp}
+        cartCount={cartItemsCount}
+        user={user}
+        loading={isInitialLoading}
+      />
 
       {stockNotice && (
         <div className="fixed top-4 right-4 left-4 md:left-auto md:w-[340px] z-[1200] px-2 md:px-0">
@@ -3616,300 +3715,6 @@ const WHOLESALE_FILTER = "wholesale";
                 style={{ animation: "shrink 4s linear forwards" }}
               />
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* Global Search Overlay */}
-      {isSearchOpen && (
-        <div className="fixed inset-0 z-[1000] bg-white   duration-300 flex flex-col">
-          <div className="p-4 border-b border-gray-100 flex items-center gap-3">
-            <button
-              onClick={() => {
-                // Fermer = abandon : on ne garde pas un filtre fantôme qui
-                // fausserait la grille d'accueil au retour.
-                setIsSearchOpen(false);
-                setSearchTerm("");
-                setShowSuggestions(false);
-              }}
-              className="p-2 hover:bg-gray-100 rounded-full transition-colors text-gray-500"
-              aria-label="Fermer la recherche"
-            >
-              <ChevronLeft size={24} />
-            </button>
-            <div className="flex-grow relative">
-              <Search
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-brand"
-                size={18}
-              />
-              <input
-                autoFocus
-                type="text"
-                placeholder="Chercher un produit, une boutique..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full bg-gray-50 pl-10 pr-4 py-3 rounded-2xl font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-orange-100 no-global-border border-none"
-              />
-              {searchTerm && (
-                <button
-                  onClick={() => { setSearchTerm(""); setSuggestions([]); setShowSuggestions(false); }}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-600 hover:text-gray-600"
-                >
-                  <X size={16} />
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Autocomplete suggestions — closes when results arrive or user taps outside */}
-          {showSuggestions && !isSearching && ftsResults.length === 0 && suggestions.length > 0 && (
-            <div className="mx-3 mb-1 bg-white rounded-2xl overflow-hidden"
-              style={{ boxShadow: '0 4px 24px rgba(0,0,0,0.10)', border: '1px solid #fff3ed' }}>
-              {suggestions.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onMouseDown={(e) => {
-                    // Use mousedown to fire before onBlur of input
-                    e.preventDefault();
-                    setSearchTerm(s.name);
-                    setShowSuggestions(false);
-                  }}
-                  className="w-full flex items-center gap-3 px-4 py-3.5 text-left transition-colors border-b border-gray-50/80 last:border-0 active:bg-orange-50"
-                  style={{ WebkitTapHighlightColor: 'transparent' }}
-                >
-                  {/* Search icon */}
-                  <svg className="shrink-0 opacity-40" width={13} height={13} viewBox="0 0 24 24" fill="none" stroke="#f56b2a" strokeWidth={2.5}>
-                    <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
-                  </svg>
-
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[12px] font-medium text-gray-800 truncate leading-tight">
-                      {highlightSegments(s.name, searchTerm).map((seg, j) =>
-                        seg.highlight
-                          ? <mark key={j} style={{ background: '#fff3ed', color: '#f56b2a', borderRadius: 3, padding: '0 2px', fontWeight: 800, fontStyle: 'normal' }}>{seg.text}</mark>
-                          : <span key={j}>{seg.text}</span>
-                      )}
-                    </p>
-                    {s.category && (
-                      <p className="text-[10px] text-gray-400 mt-0.5 leading-none">{s.category}</p>
-                    )}
-                  </div>
-
-                  {/* Arrow up-left to fill in search */}
-                  <svg className="shrink-0 opacity-25" width={11} height={11} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                    <path d="M7 17 17 7M7 7h10v10"/>
-                  </svg>
-                </button>
-              ))}
-            </div>
-          )}
-
-          <div className="flex-grow overflow-y-auto px-4 py-6">
-            {searchTerm ? (
-              <div className="space-y-8">
-                {/* Stores Results */}
-                {globalSearchStores.length > 0 && (
-                  <div className="  duration-500">
-                    <h3 className="text-[10px] font-bold text-gray-600 uppercase tracking-widest mb-4 flex items-center gap-2">
-                      <Store size={12} /> Boutiques ({globalSearchStores.length}
-                      )
-                    </h3>
-                    <div className="grid grid-cols-2 gap-3 pb-4">
-                      {globalSearchStores.map((store) => (
-                        <div
-                          key={store.id}
-                          onClick={() => {
-                            safeNavigate(`/store/${store.slug || store.id}`, {
-                              action: () => {
-                                setIsSearchOpen(false);
-                                setSearchTerm("");
-                              },
-                            });
-                          }}
-                          className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col items-center text-center group active:scale-[0.98]"
-                        >
-                          <div className="w-14 h-14 rounded-full bg-gray-50 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform shadow-inner overflow-hidden border-2 border-orange-50 relative">
-                            {store.settings?.logo ? (
-                              <Image
-                                src={store.settings.logo ?? ""}
-                                alt={store.name || "Boutique"}
-                                fill
-                                sizes="56px"
-                                className="object-cover"
-                              unoptimized={needsNoOptimization(store.settings.logo)}
-                              />
-                            ) : (
-                              <Store className="text-brand" size={28} />
-                            )}
-                          </div>
-                          <h3 className="font-semibold text-gray-800 text-[11px] mb-1 leading-tight line-clamp-1">
-                            {store.settings?.name || "Boutique"}
-                          </h3>
-                          <div className="flex flex-col gap-0.5">
-                            <p className="text-[9px] text-gray-600 font-bold uppercase tracking-tighter">
-                              {
-                                (store.products || []).filter(
-                                  (p) => p.isOnline !== false && p.image,
-                                ).length
-                              }{" "}
-                              PROD.
-                            </p>
-                            <p className="text-[9px] text-brand font-bold tracking-wider">
-                              @{(store.slug || "boutique").toLowerCase()}
-                            </p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Products Results (FTS Powered) */}
-                {(isSearching || ftsResults.length > 0) ? (
-                  <div className="  duration-500 ">
-                    <h3 className="text-[10px] font-bold text-gray-600 uppercase tracking-widest mb-4 flex items-center gap-2">
-                      <ShoppingCart size={12} />
-                      {isSearching ? (
-                        <span className="flex items-center gap-1.5">
-                          Recherche
-                          <span className="flex gap-0.5">
-                            {[0,1,2].map(i => (
-                              <span key={i} className="w-1 h-1 rounded-full bg-orange-400 animate-bounce"
-                                style={{ animationDelay: `${i * 0.15}s` }} />
-                            ))}
-                          </span>
-                        </span>
-                      ) : (
-                        <span>{ftsResults.length > 0 ? `Produits (${ftsResults.length})` : 'Produits'}</span>
-                      )}
-                    </h3>
-                    <div className="grid grid-cols-2 gap-2">
-                      {isSearching ? (
-                        Array.from({ length: 4 }).map((_, i) => <ProductSkeleton key={i} />)
-                      ) : (
-                        ftsResults.map((product) => (
-                          <div
-                            key={product.id}
-                            onClick={() => {
-                              if (searchTerm.trim().length >= 2) setRecentSearches(saveRecentSearch(searchTerm));
-                              setShowSuggestions(false);
-                              safeNavigate(
-                                `/product/${generateProductSlug(product)}`,
-                                {
-                                  action: () => {
-                                    setIsSearchOpen(false);
-                                    setSearchTerm("");
-                                  },
-                                },
-                              );
-                            }}
-                            className="cursor-pointer"
-                          >
-                            <ProductTile
-                              product={product}
-                              onClick={() =>
-                                safeNavigate(
-                                  `/store/${product.storeSlug || product.storeId}`,
-                                  {
-                                    action: () => {
-                                      setIsSearchOpen(false);
-                                      setSearchTerm("");
-                                    },
-                                  },
-                                )
-                              }
-                              onPrefetch={() => warmProduct({ id: product.id, image: product.image })}
-                              onAddToCart={handleCardAddToCart}
-                            />
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                   !isSearching && globalSearchStores.length === 0 && searchTerm.trim().length >= 2 && (
-                    <div className="flex flex-col items-center justify-center py-16 text-center px-6">
-                      <div className="w-16 h-16 rounded-full flex items-center justify-center mb-4"
-                        style={{ background: 'linear-gradient(135deg, #fff3ed, #ffe8d6)' }}>
-                        <Search size={26} className="text-orange-400" />
-                      </div>
-                      <p className="text-gray-800 font-bold text-[15px] mb-2">
-                        Aucun résultat pour « {searchTerm} »
-                      </p>
-                      <p className="text-gray-500 text-[12px] font-normal leading-relaxed">
-                        Essayez un autre mot, vérifiez l&apos;orthographe ou cherchez par catégorie.
-                      </p>
-                    </div>
-                  )
-                )}
-              </div>
-            ) : (
-              <div className="space-y-6">
-                {/* Recherches récentes */}
-                {recentSearches.length > 0 && (
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-[10px] font-bold text-gray-600 uppercase tracking-widest flex items-center gap-1.5">
-                        <RotateCcw size={12} /> Recherches récentes
-                      </h3>
-                      <button
-                        onClick={() => {
-                          localStorage.removeItem(RECENT_SEARCHES_KEY);
-                          setRecentSearches([]);
-                        }}
-                        className="text-[9px] font-bold uppercase tracking-widest text-gray-400 hover:text-red-500 transition-colors"
-                      >
-                        Effacer
-                      </button>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {recentSearches.map((term) => (
-                        <button
-                          key={term}
-                          onClick={() => {
-                            setSearchTerm(term);
-                            setRecentSearches(saveRecentSearch(term));
-                          }}
-                          className="px-3.5 py-2 bg-white hover:bg-orange-50 hover:text-brand rounded-full text-xs font-semibold text-gray-600 border border-gray-100 transition-all active:scale-95"
-                        >
-                          {term}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                <h3 className="text-[10px] font-bold text-gray-600 uppercase tracking-widest flex items-center gap-2">
-                  <Zap
-                    size={12}
-                    className="text-orange-500"
-                    fill="currentColor"
-                  />{" "}
-                  Recherches Populaires
-                </h3>
-                <div className="flex flex-wrap gap-2">
-                  {[
-                    "iPhone",
-                    "Samsung",
-                    "Mode",
-                    "Sneakers",
-                    "Parfums",
-                    "High-Tech",
-                  ].map((tag) => (
-                    <button
-                      key={tag}
-                      onClick={() => {
-                        setSearchTerm(tag);
-                        setRecentSearches(saveRecentSearch(tag));
-                      }}
-                      className="px-4 py-2 bg-gray-50 hover:bg-orange-50 hover:text-brand rounded-full text-xs font-semibold text-gray-600 border border-gray-100 transition-all active:scale-95"
-                    >
-                      {tag}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
         </div>
       )}
@@ -4131,6 +3936,12 @@ const WHOLESALE_FILTER = "wholesale";
                         <>
                           <ShoppingCart className="text-brand" size={20} />{" "}
                           Résultats produits
+                          {searchActive && ftsResults.length > 0 && (
+                            <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-bold text-brand">
+                              {formatNumber(ftsResults.length)}
+                              {ftsResults.length >= searchLimit ? '+' : ''}
+                            </span>
+                          )}
                         </>
                       ) : (
                         <>
@@ -4370,9 +4181,27 @@ const WHOLESALE_FILTER = "wholesale";
                           </p>
                         </div>
                       )}
-                      {!hasMore && pagedProducts.length > 0 && (
+                      {/* Recherche : le serveur renvoie `searchLimit` résultats.
+                          Tant qu'il en renvoie autant, il peut y en avoir plus —
+                          on propose d'en charger davantage au lieu d'affirmer
+                          faussement que tout a été vu. */}
+                      {!hasMore && searchActive && ftsResults.length >= searchLimit && searchLimit < 120 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSearchLimit((limit) => Math.min(limit + 30, 120));
+                            currentPageRef.current = 0;
+                          }}
+                          className="rounded-full border border-gray-200 bg-white px-5 py-2.5 text-sm font-semibold text-gray-700 transition-colors hover:border-brand hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                        >
+                          Charger plus de résultats
+                        </button>
+                      )}
+                      {!hasMore && pagedProducts.length > 0 && !(searchActive && ftsResults.length >= searchLimit && searchLimit < 120) && (
                         <p className="text-xs font-medium text-gray-400">
-                          Vous avez vu tous les produits de cette sélection.
+                          {searchActive
+                            ? 'Tous les résultats correspondants ont été affichés.'
+                            : 'Vous avez vu tous les produits de cette sélection.'}
                         </p>
                       )}
                     </div>
@@ -4447,7 +4276,7 @@ const WHOLESALE_FILTER = "wholesale";
                 {renderStoreProfile()}
 
                 {/* Navigation de la boutique : onglets sobres comme un profil. */}
-                <div className={`sticky top-0 z-30 -mx-4 mb-5 grid grid-cols-2 border-b border-gray-200 bg-white md:static md:mx-0 ${tabsHidden ? "-translate-y-full opacity-0 pointer-events-none" : "translate-y-0 opacity-100"} transition-all duration-300`}>
+                <div className={`sticky top-[116px] z-30 -mx-4 mb-5 grid grid-cols-2 border-b border-gray-200 bg-white lg:top-[120px] md:static md:mx-0 ${tabsHidden ? "-translate-y-full opacity-0 pointer-events-none" : "translate-y-0 opacity-100"} transition-all duration-300`}>
                   <button
                     type="button"
                     onClick={() => setStoreTab("products")}
@@ -4474,12 +4303,23 @@ const WHOLESALE_FILTER = "wholesale";
                         <Search size={16} strokeWidth={2.5} />
                       </div>
                       <input
-                        type="text"
+                        type="search"
                         placeholder="Chercher dans cette boutique..."
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        className="w-full pl-11 pr-4 py-3 bg-gray-50 border border-transparent rounded-full font-semibold text-xs md:text-sm text-gray-700 focus:bg-white focus:border-brand focus:shadow-lg focus:shadow-orange-100/40 transition-all no-global-border placeholder:text-gray-400"
+                        value={storeSearchTerm}
+                        onChange={(e) => setStoreSearchTerm(e.target.value)}
+                        aria-label="Chercher dans cette boutique"
+                        className="w-full pl-11 pr-10 py-3 bg-gray-50 border border-transparent rounded-full font-semibold text-xs md:text-sm text-gray-700 focus:bg-white focus:border-brand focus:shadow-lg focus:shadow-orange-100/40 transition-all no-global-border placeholder:text-gray-400 [&::-webkit-search-cancel-button]:hidden"
                       />
+                      {storeSearchTerm.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setStoreSearchTerm("")}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-gray-400 transition-colors hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                          aria-label="Effacer la recherche dans la boutique"
+                        >
+                          <X size={14} aria-hidden="true" />
+                        </button>
+                      )}
                     </div>
 
                     {/* Category page header */}
@@ -4507,7 +4347,7 @@ const WHOLESALE_FILTER = "wholesale";
                     )}
 
                     <div className="relative space-y-7 md:space-y-12">
-                      {searchActive && pagedProducts.length === 0 && (isSearchPending || filteredProducts.length > 0) ? (
+                      {storeSearchActive && pagedProducts.length === 0 && filteredProducts.length > 0 ? (
                         /* Recherche en cours dans la boutique : squelettes. */
                         <div
                           className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 md:gap-3"

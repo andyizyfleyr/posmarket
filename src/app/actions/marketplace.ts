@@ -1251,8 +1251,42 @@ export async function fetchBuyerProfileAction(fallbackIdOrEmail?: string) {
   };
 }
 
-const getCachedSearchProducts = (normalized: string, limit: number) =>
-  unstable_cache(
+/** Portée de la recherche : produit (défaut), fournisseur ou unité de vente. */
+export type MarketplaceSearchScope = 'produit' | 'fournisseur' | 'unite';
+
+const getCachedSearchProducts = (
+  normalized: string,
+  limit: number,
+  scope: MarketplaceSearchScope = 'produit',
+) => {
+  /**
+   * Le filtre et le plancher de pertinence dépendent de la portée.
+   *  - `produit`   : nom / description / catégorie, comme historiquement ;
+   *  - `fournisseur` : seules les fiches des boutiques dont le nom correspond ;
+   *  - `unite`     : seules les fiches vendues dans cette unité (kg, douzaine…).
+   * Pour ces deux dernières, la pertinence texte du nom de produit est nulle :
+   * le plancher de score doit donc tomber à zéro, sinon la recherche renvoie
+   * toujours une page vide.
+   */
+  const scopeCondition =
+    scope === 'fournisseur'
+      ? sql`(
+          immutable_unaccent(s.name) LIKE ${'%' + normalized + '%'}
+          OR immutable_unaccent(s.name) % immutable_unaccent(${normalized})
+          OR s.slug ILIKE ${'%' + normalized + '%'}
+        )`
+      : scope === 'unite'
+        ? sql`immutable_unaccent(coalesce(p.unit, '')) LIKE ${'%' + normalized + '%'}`
+        : sql`(
+            p.search_vector @@ websearch_to_tsquery('french', immutable_unaccent(${normalized}))
+            OR immutable_unaccent(p.name) % immutable_unaccent(${normalized})
+            OR immutable_unaccent(coalesce(p.description, '')) % immutable_unaccent(${normalized})
+            OR p.name ILIKE ${'%' + normalized + '%'}
+            OR s.name ILIKE ${'%' + normalized + '%'}
+          )`;
+  const rankFloor = scope === 'produit' ? 0.08 : 0;
+
+  return unstable_cache(
     async () => {
       const rows = await db.execute(sql`
         WITH ranked AS (
@@ -1309,21 +1343,10 @@ const getCachedSearchProducts = (normalized: string, limit: number) =>
           LEFT JOIN product_stats ps ON ps.product_id = p.id
           WHERE
             p.is_online = true
-            AND (
-              -- FTS match (unaccented)
-              p.search_vector @@ websearch_to_tsquery('french', immutable_unaccent(${normalized}))
-              -- Trigram fuzzy on name
-              OR immutable_unaccent(p.name) % immutable_unaccent(${normalized})
-              -- Trigram fuzzy on description
-              OR immutable_unaccent(coalesce(p.description, '')) % immutable_unaccent(${normalized})
-              -- ILIKE fallback (prefix / partial)
-              OR p.name ILIKE ${'%' + normalized + '%'}
-              -- Store name match
-              OR s.name ILIKE ${'%' + normalized + '%'}
-            )
+            AND ${scopeCondition}
         )
         SELECT * FROM ranked
-        WHERE rank_score > 0.08
+        WHERE rank_score >= ${rankFloor}
         ORDER BY rank_score DESC
         LIMIT ${limit}
       `);
@@ -1362,14 +1385,19 @@ const getCachedSearchProducts = (normalized: string, limit: number) =>
         rankScore: Number(p.rank_score) || 0,
       }));
     },
-    ['search-products', normalized, String(limit)],
+    ['search-products', scope, normalized, String(limit)],
     {
       tags: ['search', CATALOG_TAG],
       revalidate: 300,
-    }
+    },
   )();
+};
 
-export async function searchProductsAction(query: string, limit: number = 30) {
+export async function searchProductsAction(
+  query: string,
+  limit: number = 30,
+  scope: MarketplaceSearchScope = 'produit',
+) {
   // Normalize: trim, collapse spaces (accent handling done in SQL via unaccent)
   const normalized = query.trim().replace(/\s+/g, ' ');
   if (!normalized || normalized.length < 2) {
@@ -1377,7 +1405,7 @@ export async function searchProductsAction(query: string, limit: number = 30) {
   }
 
   try {
-    const products = await getCachedSearchProducts(normalized, limit);
+    const products = await getCachedSearchProducts(normalized, limit, scope);
     return { success: true, error: undefined, products };
   } catch (error) {
     console.error('[searchProductsAction] error:', error);

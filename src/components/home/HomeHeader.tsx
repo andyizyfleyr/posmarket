@@ -3,24 +3,13 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import {
-  ChevronDown,
-  Grid2X2,
-  Heart,
-  Menu,
-  Package,
-  Search,
-  ShoppingCart,
-  Store,
-  User,
-  X,
-} from 'lucide-react';
+import { ChevronDown, Grid2X2, Heart, Menu, Package, ShoppingCart, Store, User, X } from 'lucide-react';
 import {
   HOME_CONTAINER,
-  SEARCH_SCOPES,
   type HomeMenuSection,
   type SearchScope,
 } from './home-ui';
+import { HomeSearchBar, type SearchSuggestion } from './HomeSearchBar';
 
 interface HomeHeaderProps {
   /** Catégories principales présentes dans le catalogue (ordre d'affichage). */
@@ -32,6 +21,18 @@ interface HomeHeaderProps {
   searchTerm: string;
   onSearchTermChange: (value: string) => void;
   onSearchSubmit: (term: string, scope: SearchScope) => void;
+  /** Portée de la recherche, pilotée par la page (elle décide du moteur). */
+  searchScope: SearchScope;
+  onSearchScopeChange: (scope: SearchScope) => void;
+  /** Vide le champ et la recherche en cours. */
+  onClearSearch: () => void;
+  /** Recherche serveur en cours : la barre affiche un indicateur. */
+  searching?: boolean;
+  /** Suggestions de produits affichées sous le champ pendant la frappe. */
+  suggestions?: SearchSuggestion[];
+  /** Recherches récentes, proposées quand le champ est vide. */
+  recentSearches?: string[];
+  onClearRecentSearches?: () => void;
   onSelectCategory: (category: string) => void;
   onSelectSubCategory: (category: string, subCategory: string) => void;
   onOpenAccount: () => void;
@@ -59,6 +60,13 @@ export function HomeHeader({
   searchTerm,
   onSearchTermChange,
   onSearchSubmit,
+  searchScope,
+  onSearchScopeChange,
+  onClearSearch,
+  searching = false,
+  suggestions = [],
+  recentSearches = [],
+  onClearRecentSearches,
   onSelectCategory,
   onSelectSubCategory,
   onOpenAccount,
@@ -69,7 +77,6 @@ export function HomeHeader({
   user,
   loading = false,
 }: HomeHeaderProps) {
-  const [scope, setScope] = useState<SearchScope>('produit');
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -96,9 +103,14 @@ export function HomeHeader({
     closeTimer.current = null;
   };
 
-  const submit = (event: React.FormEvent) => {
-    event.preventDefault();
-    onSearchSubmit(searchTerm.trim(), scope);
+  /** Validation de la barre : le terme retenu arrive en argument. */
+  const submit = (value: string) => {
+    const term = value.trim();
+    if (term.length < 2) {
+      inputRef.current?.focus();
+      return;
+    }
+    onSearchSubmit(term, searchScope);
     inputRef.current?.blur();
   };
 
@@ -148,51 +160,19 @@ export function HomeHeader({
 
           {/* Recherche : au centre, la pièce maîtresse de l'en-tête. */}
           <div className="hidden min-w-0 flex-1 lg:block">
-            <form role="search" onSubmit={submit} className="relative">
-              <div className="flex h-11 items-stretch overflow-hidden rounded-full border-[1.5px] border-[#d64000] bg-white transition-shadow focus-within:shadow-[0_0_0_3px_rgba(214,64,0,0.14)]">
-                <label htmlFor="home-search-scope" className="sr-only">
-                  Chercher dans
-                </label>
-                <select
-                  id="home-search-scope"
-                  value={scope}
-                  onChange={(event) => setScope(event.target.value as SearchScope)}
-                  className="cursor-pointer rounded-l-full bg-transparent py-0 pl-4 pr-6 text-[13px] font-medium text-[#333333] outline-none focus-visible:bg-[#fff4ef]"
-                >
-                  {SEARCH_SCOPES.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-                <span className="my-2.5 w-px bg-[#ececec]" aria-hidden="true" />
-                <label htmlFor="home-search-input" className="sr-only">
-                  Rechercher un produit, un fournisseur ou une unité
-                </label>
-                <input
-                  id="home-search-input"
-                  ref={inputRef}
-                  type="search"
-                  value={searchTerm}
-                  onChange={(event) => onSearchTermChange(event.target.value)}
-                  placeholder={
-                    scope === 'fournisseur'
-                      ? 'Nom du fournisseur, boutique, @slug…'
-                      : scope === 'unite'
-                        ? 'Unité de vente : kg, douzaine, pièce…'
-                        : 'Huile essentielle, poudre de nila, boîte 50 g…'
-                  }
-                  className="min-w-0 flex-1 bg-transparent px-3 text-[14px] text-[#222222] outline-none placeholder:text-[#767676] [&::-webkit-search-cancel-button]:hidden"
-                />
-                <button
-                  type="submit"
-                  className="flex shrink-0 items-center gap-2 rounded-r-full bg-[#d64000] px-6 text-[14px] font-semibold text-white transition-colors hover:bg-[#cc3d00] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/80"
-                >
-                  <Search size={16} strokeWidth={2.5} aria-hidden="true" />
-                  Rechercher
-                </button>
-              </div>
-            </form>
+            <HomeSearchBar
+              variant="desktop"
+              term={searchTerm}
+              onTermChange={onSearchTermChange}
+              scope={searchScope}
+              onScopeChange={onSearchScopeChange}
+              onSubmit={submit}
+              onClear={onClearSearch}
+              suggestions={suggestions}
+              recentSearches={recentSearches}
+              searching={searching}
+              onClearRecentSearches={onClearRecentSearches}
+            />
 
             {quickSuggestions.length > 0 && (
               <ul className="mt-1.5 flex items-center gap-2 overflow-hidden text-[12px] text-[#767676]">
@@ -203,7 +183,7 @@ export function HomeHeader({
                       type="button"
                       onClick={() => {
                         onSearchTermChange(suggestion);
-                        onSearchSubmit(suggestion, scope);
+                        submit(suggestion);
                       }}
                       className="rounded px-1 transition-colors hover:text-[#d64000] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000]"
                     >
@@ -281,30 +261,21 @@ export function HomeHeader({
         </div>
 
         {/* Recherche mobile : pleine largeur, sous la rangée principale. */}
-        <form role="search" onSubmit={submit} className="pb-2 lg:hidden">
-          <div className="flex h-10 items-stretch overflow-hidden rounded-full border border-[#e2e5e9] bg-[#f7f7f7] focus-within:border-[#d64000] focus-within:bg-white">
-            <label htmlFor="home-search-mobile" className="sr-only">
-              Rechercher sur PosMarket
-            </label>
-            <span className="flex items-center pl-3 text-[#767676]" aria-hidden="true">
-              <Search size={15} />
-            </span>
-            <input
-              id="home-search-mobile"
-              type="search"
-              value={searchTerm}
-              onChange={(event) => onSearchTermChange(event.target.value)}
-              placeholder="Rechercher un produit, un fournisseur…"
-              className="min-w-0 flex-1 bg-transparent px-2.5 text-[13px] text-[#222222] outline-none placeholder:text-[#767676] [&::-webkit-search-cancel-button]:hidden"
-            />
-            <button
-              type="submit"
-              className="shrink-0 bg-[#d64000] px-4 text-[12px] font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/80"
-            >
-              OK
-            </button>
-          </div>
-        </form>
+        <div className="pb-2 lg:hidden">
+          <HomeSearchBar
+            variant="mobile"
+            term={searchTerm}
+            onTermChange={onSearchTermChange}
+            scope={searchScope}
+            onScopeChange={onSearchScopeChange}
+            onSubmit={submit}
+            onClear={onClearSearch}
+            suggestions={suggestions}
+            recentSearches={recentSearches}
+            searching={searching}
+            onClearRecentSearches={onClearRecentSearches}
+          />
+        </div>
 
         {/* Navigation catégories : 40 px, méga-menu au survol et au clavier. */}
         <nav
@@ -484,7 +455,8 @@ export function HomeHeader({
                     <button
                       type="button"
                       onClick={() => {
-                        onSearchSubmit(suggestion, scope);
+                        onSearchTermChange(suggestion);
+                        submit(suggestion);
                         setMobileMenuOpen(false);
                       }}
                       className="rounded-full border border-[#ececec] bg-[#f7f7f7] px-3 py-1.5 text-[12px] text-[#333333] transition-colors hover:border-[#d64000] hover:text-[#d64000] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000]"
