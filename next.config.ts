@@ -8,6 +8,19 @@ const nextConfig: NextConfig = {
 
   reactCompiler: true,
 
+  // Le type de boutique Service a été retiré : ses anciennes adresses, encore
+  // dans les favoris et dans l'index des moteurs, renverraient sinon vers la
+  // place de marché par la route attrape-tout (une page qui existe, donc un
+  // faux 200). Une redirection permanente les ramène à l'accueil.
+  async redirects() {
+    return [
+      { source: '/prestations', destination: '/', permanent: true },
+      { source: '/mes-prestations', destination: '/', permanent: true },
+      { source: '/services/:path*', destination: '/', permanent: true },
+      { source: '/store/:slug/services/:path*', destination: '/store/:slug', permanent: true },
+    ];
+  },
+
   images: {
     // Optimiseur Vercel désactivé (voir src/lib/imageLoader.ts) :
     // les octets sortent directement de R2 au lieu de transiter par l'edge.
