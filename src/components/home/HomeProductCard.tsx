@@ -1,7 +1,7 @@
 'use client';
 
-import ProductCard from '@/components/ProductCard';
 import type { Product } from '@/types';
+import { ProductTile } from '@/components/storefront/ProductTile';
 import type { HomeProduct } from './home-ui';
 
 interface HomeProductCardProps {
@@ -15,11 +15,12 @@ interface HomeProductCardProps {
 }
 
 /**
- * Carte de l'accueil de la place de marché.
+ * Carte de produit de la place de marché.
  *
- * L'intérieur de la carte (nom, ventes, note, prix FCFA, bouton `+`) est celui
- * de la carte historique, inchangé. Seul l'habillage diffère : une tuile
- * blanche bordée, pour tenir la grille dense de l'accueil.
+ * L'habillage (tuile blanche bordée) et l'intérieur (nom, ventes, note, prix
+ * FCFA, bouton `+`) viennent de `ProductTile`, partagé avec le catalogue, les
+ * catégories, les boutiques et la fiche produit : une seule carte sur tout le
+ * site, un seul endroit à retoucher.
  */
 export function HomeProductCard({
   product,
@@ -29,16 +30,12 @@ export function HomeProductCard({
   imageSizes,
 }: HomeProductCardProps) {
   return (
-    <article className="h-full rounded-xl border border-[#efefef] bg-white p-1.5 transition-shadow duration-200 hover:shadow-[0_10px_24px_-16px_rgba(0,0,0,0.35)]">
-      <ProductCard
-        product={product as unknown as Product}
-        onAddToCart={() => onQuickAdd(product)}
-        onClick={() => onOpen(product)}
-        eager={eager}
-        imageMode="auto"
-        imageSizes={imageSizes ?? '(max-width: 640px) 45vw, (max-width: 1024px) 30vw, 16vw'}
-        className="h-full"
-      />
-    </article>
+    <ProductTile
+      product={product as unknown as Product}
+      onAddToCart={() => onQuickAdd(product)}
+      onClick={() => onOpen(product)}
+      eager={eager}
+      imageSizes={imageSizes}
+    />
   );
 }

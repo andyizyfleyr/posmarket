@@ -56,7 +56,8 @@ import {
   readLocalCache,
   writeLocalCache,
 } from "@/lib/localCache";
-import ProductCard from "../components/ProductCard";
+import { ProductTile } from "@/components/storefront/ProductTile";
+import { ProductRail } from "@/components/storefront/ProductRail";
 import { trackOnceForSession, VIEWED_PRODUCTS_KEY, VIEWED_STORES_KEY } from "@/lib/view-tracking";
 import StoreProfileHeader from "@/components/store/StoreProfileHeader";
 import Toast from "../components/Toast";
@@ -3805,7 +3806,7 @@ const WHOLESALE_FILTER = "wholesale";
                             }}
                             className="cursor-pointer"
                           >
-                            <ProductCard
+                            <ProductTile
                               product={product}
                               onClick={() =>
                                 safeNavigate(
@@ -4154,17 +4155,7 @@ const WHOLESALE_FILTER = "wholesale";
                         </div>
                         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2 md:gap-3">
                           {[1, 2, 3, 4, 5, 6].map((i) => (
-                            <div
-                              key={i}
-                              className="bg-white rounded-2xl border border-gray-100 overflow-hidden h-64 flex flex-col"
-                            >
-                              <div className="aspect-square skeleton" />
-                              <div className="p-3 space-y-2">
-                                <div className="h-3 w-3/4 skeleton rounded" />
-                                <div className="h-4 w-1/2 skeleton rounded" />
-                                <div className="h-8 w-full skeleton rounded-xl mt-2" />
-                              </div>
-                            </div>
+                            <ProductSkeleton key={i} />
                           ))}
                         </div>
                       </div>
@@ -4230,10 +4221,11 @@ const WHOLESALE_FILTER = "wholesale";
                         </div>
                       )}
                       {(() => {
-                        const renderCard = (product: StorefrontProduct) => (
-                          <ProductCard
+                        const renderCard = (product: StorefrontProduct, index = 0) => (
+                          <ProductTile
                             key={`${product.storeId}-${product.id}`}
                             product={product}
+                            eager={index < 3}
                             onClick={() =>
                               safeNavigate(
                                 `/product/${generateProductSlug(product)}`,
@@ -4243,7 +4235,6 @@ const WHOLESALE_FILTER = "wholesale";
                               warmProduct({ id: product.id, image: product.image })
                             }
                             onAddToCart={handleCardAddToCart}
-                            className="w-full"
                           />
                         );
 
@@ -4339,9 +4330,13 @@ const WHOLESALE_FILTER = "wholesale";
                                   </div>
                                   {/* 6 produits par section ; « Voir tout »
                                       ouvre la section complete. */}
-                                  <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 md:gap-3">
-                                    {section.preview.map(renderCard)}
-                                  </div>
+                                  <ProductRail
+                                    items={section.preview}
+                                    ariaLabel={section.title}
+                                    desktopColumns={6}
+                                    keyOf={(product) => `${product.storeId}-${product.id}`}
+                                    renderItem={(product, index) => renderCard(product, index)}
+                                  />
                                 </div>
                               );
                             })
@@ -4530,10 +4525,11 @@ const WHOLESALE_FILTER = "wholesale";
                         activeStoreCategory ? (
                           /* Full category grid */
                           <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 md:gap-3">
-                            {pagedProducts.map((product) => (
-                              <ProductCard
+                            {pagedProducts.map((product, index) => (
+                              <ProductTile
                                 key={`${product.storeId}-${product.id}`}
                                 product={product}
+                                eager={index < 3}
                                 onClick={() =>
                                   safeNavigate(
                                     `/product/${generateProductSlug(product)}`,
@@ -4541,7 +4537,6 @@ const WHOLESALE_FILTER = "wholesale";
                                 }
                                 onPrefetch={() => warmProduct({ id: product.id, image: product.image })}
                                 onAddToCart={handleCardAddToCart}
-                                className="w-full"
                               />
                             ))}
                           </div>
@@ -4580,10 +4575,11 @@ const WHOLESALE_FILTER = "wholesale";
                             },
                           );
 
-                            const renderCard = (product: StorefrontProduct) => (
-                              <ProductCard
+                            const renderCard = (product: StorefrontProduct, index = 0) => (
+                              <ProductTile
                                 key={`${product.storeId}-${product.id}`}
                                 product={product}
+                                eager={index < 3}
                                 onAddToCart={handleCardAddToCart}
                                 onClick={() =>
                                   safeNavigate(
@@ -4591,7 +4587,6 @@ const WHOLESALE_FILTER = "wholesale";
                                   )
                                 }
                                 onPrefetch={() => warmProduct({ id: product.id, image: product.image })}
-                                className="w-full"
                               />
                             );
 
@@ -4653,9 +4648,13 @@ const WHOLESALE_FILTER = "wholesale";
                                     </button>
                                   </div>
                                 )}
-                                <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 md:gap-3">
-                                  {sectionItems.map(renderCard)}
-                                </div>
+                                <ProductRail
+                                  items={sectionItems}
+                                  ariaLabel={cat}
+                                  desktopColumns={5}
+                                  keyOf={(product) => `${product.storeId}-${product.id}`}
+                                  renderItem={(product, index) => renderCard(product, index)}
+                                />
                               </div>
                               );
                             });
@@ -5262,11 +5261,12 @@ const WHOLESALE_FILTER = "wholesale";
       >
         <div className="px-4 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]">
           {sheetCategoryProducts.length > 0 ? (
-            <div className="grid grid-cols-2 gap-x-2 gap-y-4">
-              {sheetCategoryProducts.map((product) => (
-                <ProductCard
+            <div className="grid grid-cols-2 gap-2">
+              {sheetCategoryProducts.map((product, index) => (
+                <ProductTile
                   key={`${product.storeId}-${product.id}`}
                   product={product}
+                  eager={index < 4}
                   onAddToCart={handleCardAddToCart}
                   onClick={() =>
                     safeNavigate(
@@ -5274,7 +5274,6 @@ const WHOLESALE_FILTER = "wholesale";
                     )
                   }
                   onPrefetch={() => warmProduct({ id: product.id, image: product.image })}
-                  className="w-full"
                 />
               ))}
             </div>

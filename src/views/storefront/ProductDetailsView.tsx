@@ -2,7 +2,8 @@ import React from "react";
 import Image from "next/image";
 import { Package, ArrowRight, ChevronRight, Maximize2, Zap, Clock, Star, ShoppingCart, AlertCircle, Check, MessageCircle, ShieldCheck, RotateCcw, Truck, ChevronLeft, Loader2, Store, CheckCircle2, X, ChevronDown } from "lucide-react";
 import Button from "@/components/Button";
-import ProductCard from "@/components/ProductCard";
+import { ProductTile } from "@/components/storefront/ProductTile";
+import { ProductRail } from "@/components/storefront/ProductRail";
 import { formatCurrency, formatNumber, maskName } from "@/utils";
 import { getNormalizedWholesaleTiers } from "@/utils/wholesale";
 import { ProductDescription } from "@/components/storefront/ProductDescription";
@@ -1797,20 +1798,23 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                 Dans la même boutique
               </h3>
             </div>
-            <div className="flex overflow-x-auto no-scrollbar gap-3 snap-x snap-mandatory pb-4 pr-4 -mr-4 md:mr-0 md:pb-0 md:pr-0 md:grid md:grid-cols-3 lg:grid-cols-6 md:gap-4">
-              {relatedProducts.slice(0, 6).map((relProduct: StorefrontProduct) => (
-                <ProductCard
-                  key={`${relProduct.storeId}-${relProduct.id}`}
+            <ProductRail
+              items={relatedProducts.slice(0, 6)}
+              ariaLabel="Dans la même boutique"
+              desktopColumns={6}
+              keyOf={(relProduct) => `${relProduct.storeId}-${relProduct.id}`}
+              renderItem={(relProduct, index) => (
+                <ProductTile
                   product={relProduct}
+                  eager={index < 2}
                   onAddToCart={handleCardAddToCart}
                   onClick={() =>
                     safeNavigate(`/product/${generateProductSlug(relProduct)}`)
                   }
                   onPrefetch={() => warmProduct({ id: relProduct.id, image: relProduct.image })}
-                  className="w-[145px] xs:w-[160px] md:w-auto flex-shrink-0 md:flex-shrink snap-start"
                 />
-              ))}
-            </div>
+              )}
+            />
           </section>
         )}
 
