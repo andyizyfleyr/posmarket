@@ -3937,7 +3937,6 @@ const WHOLESALE_FILTER = "wholesale";
                     slides={homeHeroSlides}
                     onOpenProduct={openHomeProduct}
                     onQuickAdd={quickAddHomeProduct}
-                    onSelectCategory={selectHomeCategory}
                     onShowFullCatalog={() => {
                       setShowFullCatalog(true);
                       if (typeof window !== "undefined") {

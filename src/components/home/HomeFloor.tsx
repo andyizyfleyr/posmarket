@@ -8,7 +8,11 @@ import { HOME_CONTAINER, type HomeProduct } from './home-ui';
 interface HomeFloorProps {
   /** Identifiant d'ancrage, sert aussi au `aria-labelledby` du titre. */
   id: string;
-  title: string;
+  /**
+   * Titre de l'allée. Facultatif : les allées de catégorie de l'accueil
+   * n'en portent pas — la rangée parle d'elle-même.
+   */
+  title?: string;
   items: HomeProduct[];
   /** Nombre de cartes affichées (le reste est accessible via « Voir tout »). */
   limit?: number;
@@ -71,8 +75,13 @@ export function HomeFloor({
   };
 
   return (
-    <section aria-labelledby={`${id}-title`} className="py-4 lg:py-6">
+    <section
+      aria-labelledby={title ? `${id}-title` : undefined}
+      aria-label={title ? undefined : 'Produits'}
+      className={title ? 'py-4 lg:py-6' : 'py-2.5 lg:py-3.5'}
+    >
       <div className={HOME_CONTAINER}>
+        {title && (
         <div className="mb-2.5 flex items-end justify-between gap-3 lg:mb-3">
           <h2
             id={`${id}-title`}
@@ -92,6 +101,7 @@ export function HomeFloor({
             </button>
           )}
         </div>
+        )}
 
         <ul
           ref={trackRef}

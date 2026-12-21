@@ -17,7 +17,6 @@ interface MarketplaceHomeProps {
   slides?: HeroSlide[];
   onOpenProduct: (product: HomeProduct) => void;
   onQuickAdd: (product: HomeProduct) => void;
-  onSelectCategory: (category: string) => void;
   onShowFullCatalog: () => void;
   onSelectStore: (slug: string) => void;
   onSell: () => void;
@@ -62,9 +61,10 @@ type HomeRow =
   | {
       type: 'floor';
       id: string;
-      title: string;
+      /** Absent sur les allées de catégorie : elles n'affichent pas de titre. */
+      title?: string;
       items: HomeProduct[];
-      onSeeAll: () => void;
+      onSeeAll?: () => void;
       eager?: boolean;
     }
   | { type: 'banner' };
@@ -118,7 +118,6 @@ export function MarketplaceHome({
   slides = [],
   onOpenProduct,
   onQuickAdd,
-  onSelectCategory,
   onShowFullCatalog,
   onSelectStore,
   onSell,
@@ -233,7 +232,12 @@ export function MarketplaceHome({
       return picked;
     };
 
-    const add = (id: string, title: string, items: HomeProduct[], onSeeAll: () => void) => {
+    const add = (
+      id: string,
+      title: string | undefined,
+      items: HomeProduct[],
+      onSeeAll: (() => void) | undefined,
+    ) => {
       const fresh = take(items);
       if (fresh.length < MIN_ITEMS) return;
       rows.push({ type: 'floor', id, title, items: fresh, onSeeAll });
@@ -244,16 +248,18 @@ export function MarketplaceHome({
     add('top-rated', 'Les mieux notés', topRated, onShowFullCatalog);
     add('most-viewed', 'Les plus consultés', mostViewed, onShowFullCatalog);
 
-    /** Une allée par catégorie réelle, dès le premier produit publié. */
+    /**
+     * Une allée par catégorie réelle, dès le premier produit publié — mais
+     * sans titre : sur l'accueil, les catégories se lisent dans les produits,
+     * pas dans un sommaire. La navigation par catégorie reste dans l'en-tête.
+     */
     categoryFloors.forEach((floor) => {
       const fresh = take(floor.items);
       if (fresh.length === 0) return;
       rows.push({
         type: 'floor',
         id: `cat-${anchorFromLabel(floor.label)}`,
-        title: floor.label,
         items: fresh,
-        onSeeAll: () => onSelectCategory(floor.label),
       });
     });
 
@@ -271,7 +277,6 @@ export function MarketplaceHome({
     layout.promotions,
     mostViewed,
     newArrivals,
-    onSelectCategory,
     onShowFullCatalog,
     promotions,
     topRated,
