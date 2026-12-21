@@ -183,14 +183,14 @@ function ProductVisual({
 
   return (
     <div
-      className={`relative aspect-square w-full overflow-hidden rounded-[10px] ${
-        contain ? 'bg-white' : 'bg-[#f5f5f5]'
+      className={`relative aspect-square w-full overflow-hidden rounded-xl ${
+        contain ? 'bg-white' : 'bg-[#f7f7f7]'
       }`}
     >
       {status === 'loading' && (
         <span
           aria-hidden="true"
-          className="absolute inset-0 animate-pulse bg-gradient-to-br from-[#f2f2f2] via-[#ececec] to-[#f2f2f2]"
+          className="absolute inset-0 animate-pulse bg-gradient-to-br from-[#f4f4f4] via-[#ededed] to-[#f4f4f4]"
         />
       )}
 
@@ -221,7 +221,7 @@ function ProductVisual({
             className="object-contain p-6 opacity-70"
             unoptimized
           />
-          <span className="absolute inset-x-0 bottom-2 flex items-center justify-center gap-1 text-[11px] text-[#9a9a9a]">
+          <span className="absolute inset-x-0 bottom-2 flex items-center justify-center gap-1 text-[11px] text-ink/35">
             <ImageOff size={11} aria-hidden="true" />
             Visuel indisponible
           </span>
@@ -318,7 +318,7 @@ const ProductCard: React.FC<ProductCardProps> = memo(
 
       if (product.storeVerified) {
         items.push(
-          <span key="verified" className="inline-flex shrink-0 items-center gap-0.5 text-[#2f7d32]">
+          <span key="verified" className="inline-flex shrink-0 items-center gap-0.5 text-brand">
             <BadgeCheck size={12} aria-hidden="true" />
             <span className="sr-only">Boutique vérifiée</span>
           </span>,
@@ -367,10 +367,10 @@ const ProductCard: React.FC<ProductCardProps> = memo(
               ? 'Ajouté au panier'
               : `Ajouter ${product.name} au panier`)
         }
-        className={`relative ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition-colors duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000] focus-visible:ring-offset-1 ${
+        className={`relative ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition-colors duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-1 ${
           adding
-            ? 'border-[#ffd9c6] bg-[#fff4ef] text-[#d64000]'
-            : 'border-[#e5e5e5] bg-white text-[#222222] hover:border-[#d64000] hover:bg-[#d64000] hover:text-white'
+            ? 'border-brand-tint bg-brand-soft text-brand'
+            : 'border-line bg-white text-ink hover:border-brand hover:bg-brand hover:text-white'
         }`}
       >
         {adding ? (
@@ -388,7 +388,7 @@ const ProductCard: React.FC<ProductCardProps> = memo(
     return (
       <div
         className={`group relative flex h-full flex-col ${
-          isTile ? 'overflow-hidden rounded-xl border border-[#efefef] bg-white' : ''
+          isTile ? 'overflow-hidden rounded-2xl border border-line bg-white' : ''
         } ${isTile ? 'p-1.5' : ''} ${className}`}
       >
         {/* Visuel carré : le lien est la seule cible de navigation. */}
@@ -397,7 +397,7 @@ const ProductCard: React.FC<ProductCardProps> = memo(
           onTouchStart={onPrefetch}
           onMouseEnter={onPrefetch}
           onClick={openCard}
-          className="block rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000] focus-visible:ring-offset-2"
+          className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
           aria-label={linkAriaLabel ?? `${product.name}, ${formatXof(displayPrice)}`}
         >
           {imageArea}
@@ -405,28 +405,28 @@ const ProductCard: React.FC<ProductCardProps> = memo(
 
         <div className={`flex flex-1 flex-col gap-1 ${isTile ? 'px-1.5 pb-1 pt-2' : 'px-0.5 pb-0.5 pt-2'}`}>
           {/* Titre : deux lignes maximum, hauteur réservée pour l'alignement. */}
-          <h3 className="min-h-[2.6em] text-[13px] font-normal leading-[1.3] text-[#222222] md:text-[14px]">
+          <h3 className="min-h-[2.6em] text-[13px] font-normal leading-[1.3] text-ink md:text-[13.5px]">
             <a
               href={href}
               onTouchStart={onPrefetch}
               onMouseEnter={onPrefetch}
               onClick={openCard}
-              className="line-clamp-2 break-words transition-colors hover:text-[#d64000] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000] focus-visible:rounded"
+              className="line-clamp-2 break-words transition-colors hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:rounded"
             >
               {product.name}
             </a>
           </h3>
 
           {/* Métadonnées 12 px : vérifié, volume de ventes, MOQ ou rupture. */}
-          <div className="flex min-h-[16px] items-center gap-1 overflow-hidden text-[12px] leading-none text-[#666666]">
+          <div className="flex min-h-[16px] items-center gap-1 overflow-hidden text-[12px] leading-none text-ink/55">
             {secondaryLine ? (
               secondaryLine
             ) : isOutOfStock ? (
-              <span className="font-semibold text-[#767676]">Rupture de stock</span>
+              <span className="font-normal text-ink/45">Rupture de stock</span>
             ) : (
               meta.map((item, index) => (
                 <React.Fragment key={index}>
-                  {index > 0 && <span aria-hidden="true" className="shrink-0 text-[#c9c9c9]">·</span>}
+                  {index > 0 && <span aria-hidden="true" className="shrink-0 text-ink/20">·</span>}
                   {item}
                 </React.Fragment>
               ))
@@ -444,20 +444,20 @@ const ProductCard: React.FC<ProductCardProps> = memo(
                   <>
                     <span
                       className={`text-[16px] font-bold leading-none tracking-tight md:text-[17px] ${
-                        isOutOfStock ? 'text-[#9a9a9a]' : 'text-[#d64000]'
+                        isOutOfStock ? 'text-ink/35' : 'text-brand'
                       }`}
                     >
                       {formatXofAmount(displayPrice)}
                     </span>
                     <span
                       className={`text-[11px] font-semibold leading-none ${
-                        isOutOfStock ? 'text-[#9a9a9a]' : 'text-[#d64000]'
+                        isOutOfStock ? 'text-ink/35' : 'text-brand'
                       }`}
                     >
                       FCFA
                     </span>
                     {product.unit ? (
-                      <span className="truncate text-[12px] leading-none text-[#767676]">
+                      <span className="truncate text-[12px] leading-none text-ink/45">
                         / {product.unit}
                       </span>
                     ) : null}
@@ -467,9 +467,9 @@ const ProductCard: React.FC<ProductCardProps> = memo(
 
               {!priceLabel && (discount > 0 || (product.originalPrice || 0) > product.price) && (
                 <p className="mt-1 flex items-center gap-1.5 text-[12px] leading-none">
-                  <s className="text-[#9a9a9a]">{formatXof(product.originalPrice as number)}</s>
+                  <s className="text-ink/35">{formatXof(product.originalPrice as number)}</s>
                   {discount > 0 && (
-                    <span className="font-semibold text-[#d64000]">-{discount} %</span>
+                    <span className="font-medium text-brand">-{discount} %</span>
                   )}
                 </p>
               )}
