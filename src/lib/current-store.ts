@@ -58,29 +58,6 @@ export async function resolveCurrentStoreId(): Promise<string | null> {
   return access.staffStores.length > 0 ? access.staffStores[0].id : null;
 }
 
-export type StoreVertical = 'shopping' | 'food';
-
-/**
- * Verticale de la boutique courante (`shopping` ou `food`).
- *
- * Lue depuis `getAccountAccess`, déjà chargé par le layout : aucune requête
- * supplémentaire. Une valeur historique inconnue retombe sur `shopping`.
- */
-export async function resolveCurrentStoreVertical(): Promise<StoreVertical | null> {
-  const storeId = await resolveCurrentStoreId();
-  if (!storeId) return null;
-
-  const user = await getSessionUser();
-  if (!user) return null;
-
-  const access = await getAccountAccess(user.id);
-  const store = [...access.ownedStores, ...access.staffStores].find((s) => s.id === storeId);
-  const raw = store?.businessType;
-
-  if (raw === 'food') return 'food';
-  return raw ? 'shopping' : null;
-}
-
 export type StorePermissions = {
   permissions: Record<string, boolean>;
   role: string;
