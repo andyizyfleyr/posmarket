@@ -224,8 +224,7 @@ async function fetchMarketplaceDataUncached(): Promise<StoreData[]> {
         rating: storeReviewsMap[s.id]?.rating || 0,
         reviewCount: storeReviewsMap[s.id]?.reviewCount || 0,
         isVerified: verifiedIds.has(s.id),
-        // Type de vitrine : une boutique Services se reconnaît à cette valeur
-        // (elle n'a pas de produits mais expose des prestations).
+        // Type de vitrine (commerce ou restauration).
         business_type:
           (s.businessType as BusinessVertical) ||
           (settingsObj.businessType as BusinessVertical) ||
@@ -423,8 +422,7 @@ async function fetchHomeMarketplaceDataUncached(): Promise<StoreData[]> {
           rating: storeReviewsMap[s.id]?.rating || 0,
           reviewCount: storeReviewsMap[s.id]?.reviewCount || 0,
           isVerified: verifiedIds.has(s.id),
-          // Le type vient de la colonne, pas des réglages : une boutique
-          // Services n'a pas forcément de produits et doit rester listée.
+          // Le type vient de la colonne, pas des réglages.
           business_type:
             (s.businessType as BusinessVertical) ||
             (settingsObj.businessType as BusinessVertical) ||
@@ -477,12 +475,9 @@ async function fetchHomeMarketplaceDataUncached(): Promise<StoreData[]> {
           }),
         } as StoreData;
       })
-      // Une boutique Services n'a pas de produits : elle reste visible dans
-      // l'annuaire pour que ses prestations soient accessibles depuis l'accueil.
-      .filter(
-        (store) =>
-          (store.products?.length || 0) > 0 || store.business_type === 'service',
-      );
+      // Un annuaire de vitrines vides n'apporte rien : seules les boutiques
+      // qui ont au moins un produit publié sont listées.
+      .filter((store) => (store.products?.length || 0) > 0);
   } catch (error: unknown) {
     console.error('Error fetching home marketplace data:', error);
     return [];

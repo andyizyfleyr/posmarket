@@ -2174,19 +2174,13 @@ const WHOLESALE_FILTER = "wholesale";
           onlineProducts.reduce((sum, product) => sum + (product.views ?? 0), 0);
         return { store, productCount: onlineProducts.length, salesCount, viewsCount };
       })
-      // Une boutique Services n'a pas de produits mais reste une vitrine :
-      // elle est proposée dans l'annuaire, avec un accès direct aux
-      // prestations (redirigé par /store/<slug>).
-      .filter(({ productCount, store }) => productCount > 0 || store.business_type === 'service')
+      // Seules les vitrines qui ont au moins un produit en ligne sont listées.
+      .filter(({ productCount }) => productCount > 0)
       .sort(
         (a, b) =>
           (b.store.rating ?? 0) - (a.store.rating ?? 0) ||
           b.productCount - a.productCount,
-      )
-      // Deux prestataires au maximum en tête de liste : ils seraient sinon
-      // relégués derrière toutes les boutiques à produits et invisibles
-      // dans la rangée limitée à six cartes.
-      .sort((a, b) => Number(b.store.business_type === 'service') - Number(a.store.business_type === 'service'));
+      );
   }, [stores]);
 
   const buzz = () => {

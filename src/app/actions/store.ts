@@ -81,11 +81,11 @@ export async function fetchStoreData(storeId: string, ownerId?: string, fields?:
  */
 export async function quickCreateStoreAction(name: string, businessType: string) {
   try {
-    if (typeof name !== 'string' || !name.trim() || name.trim().length > 120 || !['shopping', 'food', 'service'].includes(businessType)) return { success: false, error: 'Nom ou type de boutique invalide.' };
+    if (typeof name !== 'string' || !name.trim() || name.trim().length > 120 || !['shopping', 'food'].includes(businessType)) return { success: false, error: 'Nom ou type de boutique invalide.' };
     name = name.trim();
     // Session NextAuth : createClient() Supabase ne porte plus l'identité
     // depuis la bascule vers les identifiants, ce qui rendait la création
-    // (notamment d'une boutique Services) impossible hors Supabase.
+    // (identifiant, type de boutique) impossible hors Supabase.
     const userId = await getAuthUserId();
     if (!userId) return { success: false, error: 'Non authentifié' };
 

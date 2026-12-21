@@ -7,7 +7,7 @@ import { and, eq } from 'drizzle-orm';
 import { FULL_PERMISSIONS } from '@/utils/permissions';
 import NoStoreFound from '@/components/NoStoreFound';
 import { Product, Customer, StaffPermissions, StoreSettings } from '@/types';
-import { resolveCurrentStoreId, resolveCurrentStoreVertical, resolveStorePermissions } from '@/lib/current-store';
+import { resolveCurrentStoreId, resolveStorePermissions } from '@/lib/current-store';
 import { toClientProducts } from '@/lib/product-image-url';
 
 export default async function POSPage() {
@@ -17,8 +17,6 @@ export default async function POSPage() {
 
   if (!storeId) return <NoStoreFound />;
 
-  // Une boutique Services ne tient pas de caisse : elle reçoit des demandes.
-  if ((await resolveCurrentStoreVertical()) === 'service') redirect('/services');
 
   // Données POS + coupons actifs en parallèle (les coupons étaient rechargés
   // côté client au montage : ce double aller-retour est supprimé).

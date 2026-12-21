@@ -1,22 +1,11 @@
 import DashboardView from '@/views/DashboardView';
-import ServiceDashboardView from '@/views/ServiceDashboardView';
 import { fetchStoreData } from '@/app/actions/store';
 import { loadOrdersForStore } from '@/lib/load-store-data';
 import { FULL_PERMISSIONS } from '@/utils/permissions';
 import { getAccountAccess, getSessionUser } from '@/lib/request-cache';
 import NoStoreFound from '@/components/NoStoreFound';
 import { Product, Order, StaffRole, StaffPermissions } from '@/types';
-import { resolveCurrentStoreId, resolveCurrentStoreVertical, resolveStorePermissions } from '@/lib/current-store';
-import {
-  listManagedServiceOfferingsAction,
-  listStoreServiceRequestsAction,
-  listServiceAgendaAction,
-} from '@/app/actions/services';
-import type {
-  Appointment,
-  ManagedOffering,
-  ManagedRequest,
-} from '@/components/services/ServicesManager';
+import { resolveCurrentStoreId, resolveStorePermissions } from '@/lib/current-store';
 import { toClientOrders, toClientProducts } from '@/lib/product-image-url';
 
 export default async function DashboardPage() {
@@ -29,27 +18,6 @@ export default async function DashboardPage() {
 
   if (!storeId) return <NoStoreFound />;
 
-  // Une boutique Services n'a ni panier, ni stock, ni panier moyen : elle a des
-  // demandes et des rendez-vous. Le tableau de bord Shop / Resto ci-dessous
-  // reste inchangé, cet écran ne s'affiche que pour `business_type = service`.
-  if ((await resolveCurrentStoreVertical()) === 'service') {
-    const [serviceData, offerings, requests, agenda] = await Promise.all([
-      fetchStoreData(storeId, undefined, { orders: false, customers: false, invoices: false, productStats: false }),
-      listManagedServiceOfferingsAction(storeId),
-      listStoreServiceRequestsAction(storeId),
-      listServiceAgendaAction(storeId),
-    ]);
-    const serviceStore = serviceData.store as { views?: number | null } | null | undefined;
-    return (
-      <ServiceDashboardView
-        storeViews={serviceStore?.views || 0}
-        offerings={(offerings.offerings || []) as unknown as ManagedOffering[]}
-        requests={(requests.requests || []) as unknown as ManagedRequest[]}
-        agenda={(agenda.appointments || []) as unknown as Appointment[]}
-      />
-    );
-  }
-  
   const [orders, storeData] = await Promise.all([
     loadOrdersForStore(storeId, null),
     fetchStoreData(storeId, undefined, { orders: false, customers: false, invoices: false })

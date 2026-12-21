@@ -342,6 +342,13 @@
       "when": 1798900000000,
       "tag": "0054_service_staff_delete",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1799000000000,
+      "tag": "0055_drop_service_vertical",
+      "breakpoints": true
     }
   ]
 }

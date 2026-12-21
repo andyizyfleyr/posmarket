@@ -4,7 +4,7 @@ import { saveCustomerAction, deleteCustomerAction, bulkDeleteCustomersAction } f
 import { FULL_PERMISSIONS } from '@/utils/permissions';
 import NoStoreFound from '@/components/NoStoreFound';
 import { Customer, StaffRole, StaffPermissions } from '@/types';
-import { resolveCurrentStoreId, resolveCurrentStoreVertical, resolveStorePermissions } from '@/lib/current-store';
+import { resolveCurrentStoreId, resolveStorePermissions } from '@/lib/current-store';
 
 export default async function CustomersPage() {
   // La boutique courante est dédupliquée par requête : le layout a déjà
@@ -13,10 +13,12 @@ export default async function CustomersPage() {
 
   if (!storeId) return <NoStoreFound />;
   
-  const [storeData, vertical] = await Promise.all([
-    fetchStoreData(storeId, undefined, { products: false, orders: false, invoices: false, customersLimit: 10 }),
-    resolveCurrentStoreVertical(),
-  ]);
+  const storeData = await fetchStoreData(storeId, undefined, {
+    products: false,
+    orders: false,
+    invoices: false,
+    customersLimit: 10,
+  });
   const { customers } = storeData;
   const { permissions, role } = await resolveStorePermissions(storeId, FULL_PERMISSIONS);
 
@@ -45,7 +47,6 @@ export default async function CustomersPage() {
       onSaveCustomer={onSaveCustomer}
       onDeleteCustomer={onDeleteCustomer}
       onBulkDeleteCustomers={onBulkDeleteCustomers}
-      businessType={vertical || undefined}
     />
   );
 }

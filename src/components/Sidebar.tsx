@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { ShoppingBasket, Package, Users, Settings, LogOut, LayoutDashboard, CreditCard, ShoppingBag, CalendarDays, CalendarCheck, CalendarRange, Clock } from 'lucide-react';
+import { ShoppingBasket, Package, Users, Settings, LogOut, LayoutDashboard, CreditCard, ShoppingBag } from 'lucide-react';
 import { ViewType, StaffRole } from '@/types';
 
 interface SidebarItemProps {
@@ -34,15 +34,14 @@ interface SidebarProps {
   onLogout?: () => void;
   userRole?: StaffRole;
   businessType?: string;
-  /** Chemin courant : les écrans Services vivent sous `/services/...`. */
+  /** Chemin courant, pour activer l'entrée correspondante. */
   currentPath?: string;
-  /** Navigation par URL, nécessaire pour `/services/demandes` et `/services/agenda`. */
+  /** Navigation par URL, pour les entrées qui n'ont pas de vue locale. */
   onNavigate?: (href: string) => void;
 }
 
-const Sidebar: React.FC<SidebarProps> = ({ currentView, onViewChange, onLogout, userRole, businessType, currentPath, onNavigate }) => {
+const Sidebar: React.FC<SidebarProps> = ({ currentView, onViewChange, onLogout, userRole, currentPath, onNavigate }) => {
   const isSeller = userRole === 'SELLER';
-  const isService = businessType === 'service';
   const path = currentPath || `/${currentView}`;
   const goPath = (href: string) => {
     if (onNavigate) onNavigate(href);
@@ -59,63 +58,27 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, onViewChange, onLogout, 
           active={currentView === 'dashboard'}
           onClick={() => onViewChange('dashboard')}
         />
-        {isService ? (
-          <>
-            {/* Boutique Services : le menu ne parle que de prestations. */}
-            <SidebarItem
-              id="tour-sidebar-services"
-              icon={<CalendarDays size={22} />}
-              label="Prestations"
-              active={path === '/services'}
-              onClick={() => goPath('/services')}
-            />
-            <SidebarItem
-              icon={<CalendarCheck size={22} />}
-              label="Demandes"
-              active={path === '/services/demandes'}
-              onClick={() => goPath('/services/demandes')}
-            />
-            <SidebarItem
-              icon={<Clock size={22} />}
-              label="Agenda"
-              active={path === '/services/agenda'}
-              onClick={() => goPath('/services/agenda')}
-            />
-            {/* Les horaires ne figuraient que dans les onglets de l'écran
-                Prestations : sans eux, la page devenait inatteignable. */}
-            <SidebarItem
-              id="tour-sidebar-services-hours"
-              icon={<CalendarRange size={22} />}
-              label="Horaires"
-              active={path === '/services/disponibilites'}
-              onClick={() => goPath('/services/disponibilites')}
-            />
-          </>
-        ) : (
-          <>
-            <SidebarItem
-              id="tour-sidebar-pos"
-              icon={<ShoppingBasket size={22} />}
-              label="Vente"
-              active={currentView === 'pos'}
-              onClick={() => onViewChange('pos')}
-            />
-            <SidebarItem
-              id="tour-sidebar-orders"
-              icon={<ShoppingBag size={22} />}
-              label="Commandes"
-              active={currentView === 'orders'}
-              onClick={() => onViewChange('orders')}
-            />
-            <SidebarItem
-              id="tour-sidebar-inventory"
-              icon={<Package size={22} />}
-              label="Stocks"
-              active={currentView === 'inventory'}
-              onClick={() => onViewChange('inventory')}
-            />
-          </>
-        )}
+        <SidebarItem
+          id="tour-sidebar-pos"
+          icon={<ShoppingBasket size={22} />}
+          label="Vente"
+          active={currentView === 'pos'}
+          onClick={() => onViewChange('pos')}
+        />
+        <SidebarItem
+          id="tour-sidebar-orders"
+          icon={<ShoppingBag size={22} />}
+          label="Commandes"
+          active={currentView === 'orders'}
+          onClick={() => onViewChange('orders')}
+        />
+        <SidebarItem
+          id="tour-sidebar-inventory"
+          icon={<Package size={22} />}
+          label="Stocks"
+          active={currentView === 'inventory'}
+          onClick={() => onViewChange('inventory')}
+        />
         <SidebarItem
           id="tour-sidebar-customers"
           icon={<Users size={22} />}

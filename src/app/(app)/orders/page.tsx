@@ -5,7 +5,7 @@ import { loadOrdersForStore } from '@/lib/load-store-data';
 import { FULL_PERMISSIONS } from '@/utils/permissions';
 import NoStoreFound from '@/components/NoStoreFound';
 import { Order, StaffRole, StaffPermissions } from '@/types';
-import { resolveCurrentStoreId, resolveCurrentStoreVertical, resolveStorePermissions } from '@/lib/current-store';
+import { resolveCurrentStoreId, resolveStorePermissions } from '@/lib/current-store';
 import { toClientOrders } from '@/lib/product-image-url';
 
 export default async function OrdersPage() {
@@ -15,9 +15,6 @@ export default async function OrdersPage() {
 
   if (!storeId) return <NoStoreFound />;
 
-  // Boutique Services : les commandes n'ont pas de sens, les demandes vivent
-  // dans l'espace prestataire. Les boutiques Shop / Resto ne sont pas touchées.
-  if ((await resolveCurrentStoreVertical()) === 'service') redirect('/services/demandes');
   
   const [orders, storeData] = await Promise.all([
     loadOrdersForStore(storeId, 10),

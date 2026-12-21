@@ -28,12 +28,11 @@ const TEMPLATES = [
     icon: UtensilsCrossed,
     chips: ['Menu', 'Préparation'],
   },
-  { id: 'service' as const, label: 'SERVICES', desc: 'Prestations & rendez-vous', icon: CalendarDays, chips: ['Prestations', 'Demandes'] },
 ];
 
 export default function NoStoreFound() {
   const [storeName, setStoreName] = useState('');
-  const [businessType, setBusinessType] = useState<'shopping' | 'food' | 'service'>('shopping');
+  const [businessType, setBusinessType] = useState<'shopping' | 'food'>('shopping');
   const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,7 +47,7 @@ export default function NoStoreFound() {
       const result = await quickCreateStoreAction(storeName.trim(), businessType);
       if (result.success) {
         // Success! Re-validate and reload
-        window.location.href = businessType === 'service' ? '/services' : '/dashboard';
+        window.location.href = '/dashboard';
       } else {
         setError(result.error || 'Une erreur est survenue');
       }

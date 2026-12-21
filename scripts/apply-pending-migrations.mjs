@@ -151,31 +151,37 @@ const MIGRATIONS = [
   },
   {
     file: '0041_service_requests.sql',
+    feature: 'service',
     describe: 'tables des prestations et demandes',
     probe: `SELECT 1 WHERE to_regclass('service_offerings') IS NOT NULL AND to_regclass('service_requests') IS NOT NULL AND to_regclass('service_request_events') IS NOT NULL`,
   },
   {
     file: '0042_service_dispute_reason.sql',
+    feature: 'service',
     describe: 'motif de signalement et contrainte',
     probe: `SELECT 1 FROM information_schema.columns WHERE table_name='service_request_events' AND column_name='reason' AND EXISTS (SELECT 1 FROM pg_constraint WHERE conname='service_event_reason_length' AND conrelid='service_request_events'::regclass)`,
   },
   {
     file: '0043_service_booking_slots.sql',
+    feature: 'service',
     describe: 'protection des créneaux confirmés',
     probe: `SELECT 1 WHERE to_regclass('service_reserved_minutes') IS NOT NULL AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgname='service_reservation_sync' AND NOT tgisinternal)`,
   },
   {
     file: '0044_service_dispute_resolutions.sql',
+    feature: 'service',
     describe: 'clôture des litiges Services',
     probe: `SELECT 1 WHERE to_regclass('service_dispute_resolutions') IS NOT NULL`,
   },
   {
     file: '0045_service_payments.sql',
+    feature: 'service',
     describe: 'paiements des prestations',
     probe: `SELECT 1 WHERE to_regclass('service_payments') IS NOT NULL AND to_regclass('service_payments_transaction_idx') IS NOT NULL`,
   },
   {
     file: '0046_service_payment_states.sql',
+    feature: 'service',
     describe: 'états failed et cancelled des paiements Services',
     probe: `SELECT 1 WHERE EXISTS (
       SELECT 1 FROM pg_constraint
@@ -185,6 +191,7 @@ const MIGRATIONS = [
   },
   {
     file: '0047_service_request_workflow.sql',
+    feature: 'service',
     describe: 'contre-proposition, motif d’annulation et rappels Services',
     probe: `SELECT 1 FROM information_schema.columns
             WHERE table_name = 'service_requests' AND column_name = 'proposed_at'
@@ -192,28 +199,33 @@ const MIGRATIONS = [
   },
   {
     file: '0048_service_availability.sql',
+    feature: 'service',
     describe: 'horaires d’ouverture et absences',
     probe: `SELECT 1 WHERE to_regclass('service_availability') IS NOT NULL AND to_regclass('service_time_off') IS NOT NULL`,
   },
   {
     file: '0049_service_reviews.sql',
+    feature: 'service',
     describe: 'avis des prestations',
     probe: `SELECT 1 WHERE to_regclass('service_reviews') IS NOT NULL`,
   },
   {
     file: '0050_service_description_rich.sql',
+    feature: 'service',
     describe: 'description riche des prestations',
     probe: `SELECT 1 FROM information_schema.columns
             WHERE table_name = 'service_offerings' AND column_name = 'description_rich'`,
   },
   {
     file: '0051_service_payments_tracking.sql',
+    feature: 'service',
     describe: 'suivi et réconciliation des paiements Services',
     probe: `SELECT 1 FROM information_schema.columns
             WHERE table_name = 'service_payments' AND column_name = 'last_checked_at'`,
   },
   {
     file: '0052_service_offerings_catalog.sql',
+    feature: 'service',
     describe: 'image, catégorie et acompte des prestations',
     probe: `SELECT 1 FROM information_schema.columns
             WHERE table_name = 'service_offerings' AND column_name = 'deposit_pct'
@@ -221,16 +233,24 @@ const MIGRATIONS = [
   },
   {
     file: '0053_service_staff.sql',
+    feature: 'service',
     describe: 'collaborateurs de l’agenda',
     probe: `SELECT 1 WHERE to_regclass('service_staff') IS NOT NULL`,
   },
   {
     file: '0054_service_staff_delete.sql',
+    feature: 'service',
     describe: 'retrait d’un collaborateur sans perte du rendez-vous',
     probe: `SELECT 1 FROM pg_constraint
             WHERE conname = 'service_requests_staff_fk'
               AND conrelid = 'service_requests'::regclass
               AND pg_get_constraintdef(oid) LIKE '%SET NULL (staff_id)%'`,
+  },
+  {
+    file: '0055_drop_service_vertical.sql',
+    describe: 'retrait du type de boutique Service (boutique, données et tables)',
+    feature: 'service',
+    probe: `SELECT 1 WHERE to_regclass('service_offerings') IS NULL`,
   },
 ];
 
@@ -290,7 +310,26 @@ try {
 let applied = 0;
 let pending = 0;
 
+/**
+ * Le type de boutique Service a été retiré du produit (migration 0055).
+ *
+ * Sur une base qui a déjà connu la fonctionnalité, les sondes des migrations
+ * 0041 à 0054 ne trouvent plus leurs tables : elles seraient rejouées. On
+ * vérifie donc une fois, avant la boucle, que la verticale a bien disparu —
+ * `stores` existant déjà, ce n'est pas une base neuve.
+ */
+const serviceVerticalRemoved =
+  (await runner(
+    `SELECT 1 WHERE to_regclass('service_offerings') IS NULL
+       AND to_regclass('stores') IS NOT NULL`,
+  )).length > 0;
+
 for (const migration of MIGRATIONS) {
+  if (migration.feature === 'service' && serviceVerticalRemoved) {
+    console.log(`= ${migration.file} — caduque (type Service retiré)`);
+    continue;
+  }
+
   const filePath = path.resolve('drizzle', migration.file);
   if (!fs.existsSync(filePath)) {
     console.error(`✗ fichier introuvable : ${migration.file}`);

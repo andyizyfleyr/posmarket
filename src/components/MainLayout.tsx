@@ -23,9 +23,9 @@ interface MainLayoutProps {
   currentView: ViewType;
   isSubscriptionValid: boolean;
   onViewChange: (view: ViewType) => void;
-  /** Chemin courant (les écrans Services sont imbriqués sous `/services`). */
+  /** Chemin courant, pour activer l'entrée de navigation correspondante. */
   currentPath?: string;
-  /** Navigation par URL (sections Services). */
+  /** Navigation par URL (entrées qui n'ont pas de vue locale). */
   onNavigate?: (href: string) => void;
   onLogout: () => Promise<void>;
   stores: StoreData[];
@@ -127,7 +127,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({
             <Lock size={36} />
           </div>
           <h2 className="text-2xl font-bold text-slate-800 mb-3 tracking-tight">Abonnement Requis</h2>
-          <p className="text-slate-500 mb-8 font-normal">Un abonnement est désormais <span className="text-red-500 font-semibold">obligatoire</span> pour {currentStore?.business_type === 'service' ? 'publier vos prestations et recevoir des demandes' : 'utiliser le Point de Vente et gérer votre commerce'}. Veuillez choisir une formule pour activer votre compte.</p>
+          <p className="text-slate-500 mb-8 font-normal">Un abonnement est désormais <span className="text-red-500 font-semibold">obligatoire</span> pour utiliser le Point de Vente et gérer votre commerce. Veuillez choisir une formule pour activer votre compte.</p>
           <button
             onClick={() => { window.location.href = '/subscription'; }}
             className="w-full bg-brand hover:bg-[#d55a20] text-white font-bold py-4 px-6 rounded-xl transition-all shadow-lg shadow-orange-200 active:scale-[0.98] flex items-center justify-center gap-2"

@@ -8,7 +8,6 @@ import {
   sendWeeklyAdminReport,
 } from '@/lib/notifications';
 import { isAuthorizedCronRequest } from '@/lib/cron-auth';
-import { sendServiceReminders } from '@/lib/services/reminders';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -20,8 +19,6 @@ async function handleCron(request: NextRequest) {
 
   try {
     const due = await processDueNotifications();
-    // Rappels de prestations : adossés à `service_reminders`, donc idempotents.
-    const serviceReminders = await sendServiceReminders();
     const expirations = await checkSubscriptionExpirations();
     const reviewRequests = await sendPendingReviewRequests();
     const staffRecap = await sendStaffDailyRecap();
@@ -32,7 +29,6 @@ async function handleCron(request: NextRequest) {
     return NextResponse.json({
       ok: true,
       queue: due,
-      serviceReminders,
       subscriptions: expirations,
       reviewRequests,
       staffRecap,

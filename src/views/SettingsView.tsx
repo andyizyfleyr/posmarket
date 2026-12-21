@@ -28,8 +28,7 @@ interface SettingsViewProps {
     userName?: string;
     userEmail?: string;
     userAvatarUrl?: string | null;
-    /** Verticale de la boutique : vocabulaire et options Services. */
-    businessType?: string;
+    /** Verticale de la boutique (commerce ou restauration). */
 }
 
 // Sub-components for better performance (memoization)
@@ -86,12 +85,9 @@ const SettingsView: React.FC<SettingsViewProps> = ({
     currentStoreId,
     currentUserId,
     userName,
-    userEmail,
-    businessType
+    userEmail
 }) => {
     const router = useRouter();
-    // Boutique Services : ni stock, ni codes promo sur commande.
-    const isServiceStore = businessType === 'service';
     const searchParams = useSearchParams();
     
     const currentStoreData = stores.find(s => s.id === currentStoreId);
@@ -349,16 +345,16 @@ const SettingsView: React.FC<SettingsViewProps> = ({
         <div className="seller-settings flex min-h-0 flex-grow flex-col overflow-y-auto bg-[#f8f7f4] px-1 py-2 sm:p-6 xl:p-8">
             <div className="mx-auto w-full max-w-[1440px] pb-16">
                 <header className="mb-3 flex flex-wrap items-end justify-between gap-2 px-2 sm:mb-6 sm:gap-4 sm:px-0">
-                    <div><p className="mb-1 flex items-center gap-2 text-[10px] sm:mb-2 sm:text-[11px] font-bold uppercase tracking-[0.16em] text-orange-600"><span className="h-px w-5 bg-orange-400" /> Votre espace</p><h1 className="text-lg font-extrabold tracking-tight text-stone-900 sm:text-3xl">Réglages</h1><p className="mt-1 text-xs text-stone-500 sm:mt-1.5 sm:text-sm">{isServiceStore ? 'Gérez votre espace prestataire, votre compte et vos préférences.' : 'Gérez votre boutique, votre compte et vos préférences.'}</p></div>
+                    <div><p className="mb-1 flex items-center gap-2 text-[10px] sm:mb-2 sm:text-[11px] font-bold uppercase tracking-[0.16em] text-orange-600"><span className="h-px w-5 bg-orange-400" /> Votre espace</p><h1 className="text-lg font-extrabold tracking-tight text-stone-900 sm:text-3xl">Réglages</h1><p className="mt-1 text-xs text-stone-500 sm:mt-1.5 sm:text-sm">Gérez votre boutique, votre compte et vos préférences.</p></div>
                     {activeTab === 'store' && <button onClick={handleSave} disabled={isSaving} className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-xs sm:min-h-11 sm:gap-2 sm:rounded-xl sm:px-5 sm:text-sm font-bold text-white shadow-sm transition disabled:opacity-60 ${saveFeedback ? 'bg-emerald-600' : 'bg-orange-600 hover:bg-orange-700'}`}>{isSaving ? <Loader2 size={17} className="animate-spin spinner-always" /> : saveFeedback ? <ShieldCheck size={17} /> : <Save size={17} />}{isSaving ? 'Enregistrement...' : saveFeedback ? 'Enregistré' : 'Enregistrer'}</button>}
                 </header>
                 <div className="grid items-start gap-2 sm:gap-4 lg:grid-cols-[230px_minmax(0,1fr)] lg:gap-6">
                     <nav aria-label="Sections des réglages" className="flex gap-1 overflow-x-auto rounded-xl border border-stone-200/80 bg-white p-1 shadow-sm sm:gap-1.5 sm:rounded-2xl sm:p-2 lg:sticky lg:top-0 lg:flex-col">
                         {[
-                            { id: 'store', label: isServiceStore ? 'Prestataire' : 'Boutique', detail: 'Informations et visibilité', icon: <Store size={18} /> },
+                            { id: 'store', label: 'Boutique', detail: 'Informations et visibilité', icon: <Store size={18} /> },
                             { id: 'user', label: 'Profil', detail: 'Votre compte personnel', icon: <User size={18} /> },
                             { id: 'staff', label: 'Équipe', detail: 'Membres et accès', icon: <Users size={18} />, hidden: !permissions.canManageStaff },
-                            { id: 'promos', label: 'Promotions', detail: 'Codes promotionnels', icon: <Tag size={18} />, hidden: isServiceStore },
+                            { id: 'promos', label: 'Promotions', detail: 'Codes promotionnels', icon: <Tag size={18} /> },
                             { id: 'payments', label: 'Paiements', detail: 'Moyens de paiement', icon: <CreditCard size={18} /> },
                         ].filter(tab => !tab.hidden).map(tab => <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} aria-current={activeTab === tab.id ? 'page' : undefined} className={`flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-left sm:min-h-11 sm:gap-3 sm:rounded-xl sm:px-3 sm:py-2.5 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 lg:w-full ${activeTab === tab.id ? 'bg-stone-100 text-stone-900' : 'text-stone-500 hover:bg-stone-50 hover:text-stone-900'}`}><span className="shrink-0">{tab.icon}</span><span><span className="block whitespace-nowrap text-xs font-bold sm:text-sm">{tab.label}</span><span className="mt-0.5 hidden text-[11px] font-medium text-stone-400 lg:block">{tab.detail}</span></span></button>)}
                     </nav>
@@ -533,8 +529,8 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                         </div>
                                     )}
 
-                                    {/* Alerte de stock bas — sans objet pour une boutique Services. */}
-                                    {!isServiceStore && <div className="p-4 bg-gray-50 rounded-2xl border border-gray-100 space-y-2">
+                                    {/* Alerte de stock bas. */}
+                                    <div className="p-4 bg-gray-50 rounded-2xl border border-gray-100 space-y-2">
                                         <label className="block text-[10px] md:text-xs font-bold text-gray-700 uppercase tracking-wider">
                                             Seuil d&apos;alerte stock bas (unités)
                                         </label>
@@ -558,7 +554,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                         <p className="text-[9px] md:text-[10px] text-gray-500 font-normal">
                                             Sous ce nombre d&apos;unités, un produit est signalé « stock bas » dans vos notifications et le POS. Modifiable produit par produit depuis la fiche produit. Vide = 10 unités.
                                         </p>
-                                    </div>}
+                                    </div>
                                 </div>
                             </div>
 

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ShoppingBasket, Package, Users, LayoutDashboard, ShoppingBag, MoreHorizontal, CalendarDays, CalendarCheck, CalendarRange, Clock } from 'lucide-react';
+import { ShoppingBasket, Package, Users, LayoutDashboard, ShoppingBag, MoreHorizontal } from 'lucide-react';
 import { ViewType, StaffRole } from '@/types';
 
 interface BottomNavItemProps {
@@ -76,14 +76,13 @@ interface BottomNavProps {
   onViewChange: (view: ViewType) => void;
   userRole?: StaffRole;
   businessType?: string;
-  /** Chemin courant : les écrans Services vivent sous `/services/...`. */
+  /** Chemin courant, pour activer l'entrée correspondante. */
   currentPath?: string;
-  /** Navigation par URL, nécessaire pour `/services/demandes` et `/services/agenda`. */
+  /** Navigation par URL, pour les entrées qui n'ont pas de vue locale. */
   onNavigate?: (href: string) => void;
 }
 
-const BottomNav: React.FC<BottomNavProps> = ({ currentView, onViewChange, businessType, currentPath, onNavigate }) => {
-  const isService = businessType === 'service';
+const BottomNav: React.FC<BottomNavProps> = ({ currentView, onViewChange, currentPath, onNavigate }) => {
   const path = currentPath || `/${currentView}`;
   const [showOverflow, setShowOverflow] = useState(false);
 
@@ -94,34 +93,17 @@ const BottomNav: React.FC<BottomNavProps> = ({ currentView, onViewChange, busine
   const isActive = (item: NavEntry) => (item.href ? path === item.href : currentView === item.view);
 
   // Primary items (always visible, max 5)
-  // Boutique Services : le menu mobile ne parle que de prestations.
-  const primaryItems: NavEntry[] = isService
-    ? [
-        { id: 'tour-mobile-dashboard', icon: <LayoutDashboard />, label: 'Accueil', view: 'dashboard', href: '/dashboard' },
-        { icon: <CalendarDays />, label: 'Prestations', view: 'services', href: '/services' },
-        { icon: <CalendarCheck />, label: 'Demandes', view: 'services', href: '/services/demandes' },
-        { icon: <Clock />, label: 'Agenda', view: 'services', href: '/services/agenda' },
-        { icon: <Users />, label: 'Clients', view: 'customers', href: '/customers' },
-      ]
-    : [
-        { id: 'tour-mobile-dashboard', icon: <LayoutDashboard />, label: 'Accueil', view: 'dashboard' },
-        { id: 'tour-mobile-pos', icon: <ShoppingBasket />, label: 'Vente', view: 'pos' },
-        { icon: <ShoppingBag />, label: 'Commandes', view: 'orders' },
-        { id: 'tour-mobile-inventory', icon: <Package />, label: 'Stocks', view: 'inventory' },
-        { icon: <Users />, label: 'Clients', view: 'customers' },
-      ];
+  const primaryItems: NavEntry[] = [
+    { id: 'tour-mobile-dashboard', icon: <LayoutDashboard />, label: 'Accueil', view: 'dashboard' },
+    { id: 'tour-mobile-pos', icon: <ShoppingBasket />, label: 'Vente', view: 'pos' },
+    { icon: <ShoppingBag />, label: 'Commandes', view: 'orders' },
+    { id: 'tour-mobile-inventory', icon: <Package />, label: 'Stocks', view: 'inventory' },
+    { icon: <Users />, label: 'Clients', view: 'customers' },
+  ];
 
   // Overflow items (hidden behind "More" button)
   // Plus d'éléments débordant dans « Plus » depuis la suppression de la page Rapports.
-  // Une boutique Services a six destinations pour cinq places : « Horaires » et
-  // « Clients » vivent dans « Plus », de sorte que la page des horaires reste
-  // joignable depuis le téléphone.
-  const overflowItems: NavEntry[] = isService
-    ? [
-        { icon: <CalendarRange />, label: 'Horaires', view: 'services', href: '/services/disponibilites' },
-        { icon: <Users />, label: 'Clients', view: 'customers', href: '/customers' },
-      ]
-    : [];
+  const overflowItems: NavEntry[] = [];
 
   // If there are overflow items and we'd have 6+ total, show max 4 primary + More
   const showOverflowButton = overflowItems.length > 0;

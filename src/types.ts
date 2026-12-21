@@ -13,8 +13,8 @@ export interface Review {
   sellerReply?: string | null;
 }
 
-/** Verticales de boutique : commerce, restauration et prestations de service. */
-export type BusinessVertical = 'shopping' | 'food' | 'service';
+/** Verticales de boutique : commerce et restauration. */
+export type BusinessVertical = 'shopping' | 'food';
 
 export interface WholesaleTier {
   minQty: number;
@@ -148,7 +148,7 @@ export interface Invoice {
   notes?: string;
 }
 
-export type ViewType = 'services' | 'dashboard' | 'pos' | 'orders' | 'inventory' | 'customers' | 'settings' | 'storefront' | 'subscription' | 'admin'; // Core application views
+export type ViewType = 'dashboard' | 'pos' | 'orders' | 'inventory' | 'customers' | 'settings' | 'storefront' | 'subscription' | 'admin'; // Core application views
 
 export interface StoreSettings {
    businessType?: BusinessVertical;
@@ -293,11 +293,7 @@ export type NotificationEvent =
   | 'RECAP_VENTES_JOUR'
   | 'ALERTE_TECHNIQUE'
   | 'PAIEMENT_INCIDENT'
-  | 'PAIEMENT_ECHOUE'
-  | 'SERVICE_DEMANDE_RECUE'
-  | 'SERVICE_DEMANDE_MAJ'
-  | 'SERVICE_DATE_PROPOSEE'
-  | 'SERVICE_RAPPEL';
+  | 'PAIEMENT_ECHOUE';
 
 export interface NotificationPreference {
   id: string;

@@ -22,11 +22,10 @@ interface NavbarProps {
   userSubscription?: UserSubscription;
   isOnline?: boolean;
   userRole?: StaffRole;
-  /** Verticale de la boutique courante : vocabulaire Services. */
   businessType?: string;
 }
 
-const Navbar: React.FC<NavbarProps> = ({ currentView, onViewChange, stores = [], currentStore, currentPlan, onStoreChange, onDeleteStore, onLogout, userEmail, userAvatarUrl, userSubscription, isOnline = true, userRole, businessType }) => {
+const Navbar: React.FC<NavbarProps> = ({ currentView, onViewChange, stores = [], currentStore, currentPlan, onStoreChange, onDeleteStore, onLogout, userEmail, userAvatarUrl, userSubscription, isOnline = true, userRole }) => {
   const router = useRouter();
   const { startTour } = useOnboarding();
   const isSeller = userRole === 'SELLER';
@@ -34,11 +33,10 @@ const Navbar: React.FC<NavbarProps> = ({ currentView, onViewChange, stores = [],
   const storeMenuRef = React.useRef<HTMLDivElement>(null);
   const [pendingStoreId, setPendingStoreId] = useState<string | null>(null);
   const isSwitching = pendingStoreId !== null && pendingStoreId !== currentStore?.id;
-  const isService = businessType === 'service';
-  const storeName = currentStore?.settings?.name || currentStore?.name || (isService ? 'Mon espace' : 'Ma boutique');
-  const activeLabel = isService ? 'Prestataire actif' : 'Boutique active';
-  const viewLabel = isService ? 'Ma vitrine' : 'Voir la boutique';
-  const viewAria = isService ? 'Voir mes prestations' : 'Voir ma boutique';
+  const storeName = currentStore?.settings?.name || currentStore?.name || 'Ma boutique';
+  const activeLabel = 'Boutique active';
+  const viewLabel = 'Voir la boutique';
+  const viewAria = 'Voir ma boutique';
   const canSwitch = !!currentStore && !!onStoreChange && stores.length > 0 && !(isSeller && stores.length === 1);
   const hasNoPlan = !userSubscription || userSubscription.status === 'NONE' || !userSubscription.tier || userSubscription.tier === 'NONE' || userSubscription.tier === 'UNKNOWN';
   const endDate = userSubscription?.endDate ? new Date(userSubscription.endDate) : null;
@@ -59,9 +57,7 @@ const Navbar: React.FC<NavbarProps> = ({ currentView, onViewChange, stores = [],
   const openStore = () => {
     const target = currentStore?.slug || currentStore?.id;
     if (!target) return;
-    // Une boutique Services s'ouvre directement sur ses prestations.
-    const path = isService ? `/store/${encodeURIComponent(target)}/services` : `/store/${encodeURIComponent(target)}`;
-    window.open(path, '_blank', 'noopener,noreferrer');
+    window.open(`/store/${encodeURIComponent(target)}`, '_blank', 'noopener,noreferrer');
   };
 
   const avatar = (size: string) => <span className={`${size} flex shrink-0 items-center justify-center overflow-hidden rounded-xl bg-orange-100 text-sm font-extrabold text-orange-700`}>{userAvatarUrl ? <img src={userAvatarUrl} alt="" className="h-full w-full object-cover" /> : (userEmail?.trim().charAt(0).toUpperCase() || <UserRound size={18} />)}</span>;
@@ -74,7 +70,7 @@ const Navbar: React.FC<NavbarProps> = ({ currentView, onViewChange, stores = [],
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600"><Store size={19} /></span><span className="min-w-0"><span className="hidden text-[10px] font-bold uppercase tracking-wider text-stone-400 sm:block">{activeLabel}</span><span className={`block text-sm font-bold leading-tight text-stone-900 sm:max-w-[210px] sm:truncate ${currentView === 'pos' ? 'max-w-[100px] truncate' : 'max-w-[45vw] break-words'}`}>{storeName}</span></span>{isSwitching ? <Loader size="sm" /> : <ChevronDown size={16} className={`shrink-0 text-stone-400 transition ${openMenu === 'store' ? 'rotate-180' : ''}`} />}
         </button> : <div className="flex min-h-11 items-center gap-2"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600"><Store size={19} /></span><span className="min-w-0"><span className="hidden text-[10px] font-bold uppercase tracking-wider text-stone-400 sm:block">{activeLabel}</span><span className={`block text-sm font-bold leading-tight text-stone-900 sm:max-w-[210px] sm:truncate ${currentView === 'pos' ? 'max-w-[100px] truncate' : 'max-w-[45vw] break-words'}`}>{storeName}</span></span></div>}
         {openMenu === 'store' && <div id="navbar-stores" className="absolute left-0 top-[calc(100%+10px)] w-[min(320px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-stone-200 bg-white p-2 shadow-[0_18px_50px_rgba(28,25,23,0.15)]">
-          <div className="px-3 pb-2 pt-3"><p className="text-sm font-bold text-stone-900">{isService ? 'Vos espaces' : 'Vos boutiques'}</p><p className="mt-0.5 text-xs text-stone-500">{stores.length} {isService ? 'espace' : 'boutique'}{stores.length > 1 ? 's' : ''}{currentPlan?.features?.maxStores ? ` · ${currentPlan.features.maxStores} maximum` : ''}</p></div>
+          <div className="px-3 pb-2 pt-3"><p className="text-sm font-bold text-stone-900">Vos boutiques</p><p className="mt-0.5 text-xs text-stone-500">{stores.length} boutique{stores.length > 1 ? 's' : ''}{currentPlan?.features?.maxStores ? ` · ${currentPlan.features.maxStores} maximum` : ''}</p></div>
           <div className="max-h-[min(40vh,320px)] space-y-1 overflow-y-auto">{stores.map(store => <div key={store.id} className="flex items-center gap-1"><button type="button" onClick={() => { if (store.id !== currentStore?.id) { setPendingStoreId(store.id); onStoreChange?.(store.id); } setOpenMenu(null); }} className={`flex min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-3 text-left ${currentStore?.id === store.id ? 'bg-orange-50 text-orange-700' : 'text-stone-700 hover:bg-stone-50'}`}><Store size={17} className="shrink-0" /><span className="min-w-0 flex-1 break-words text-sm font-semibold sm:truncate">{store.settings?.name || store.name || 'Boutique'}</span>{currentStore?.id === store.id && <Check size={16} className="shrink-0" />}</button>{stores.length > 1 && !isSeller && onDeleteStore && <button type="button" onClick={() => { setOpenMenu(null); onDeleteStore(store.id); }} aria-label={`Supprimer ${store.settings?.name || store.name || 'la boutique'}`} className="rounded-lg p-2.5 text-stone-400 hover:bg-red-50 hover:text-red-600"><Trash2 size={16} /></button>}</div>)}</div>
           {stores.length < (currentPlan?.features?.maxStores || 0) && !isSeller && <div className="mt-2 border-t border-stone-100 pt-2"><button type="button" onClick={() => { setOpenMenu(null); router.push('/new-store'); }} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-orange-600 text-sm font-bold text-white hover:bg-orange-700"><Plus size={17} /> Nouvelle boutique</button></div>}
         </div>}

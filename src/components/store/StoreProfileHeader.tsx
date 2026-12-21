@@ -9,7 +9,7 @@ import type { SocialNetwork } from '@/lib/social-links';
  * En-tête de boutique public.
  *
  * Extrait de `StorefrontView` pour être partagé tel quel entre la boutique
- * (produits) et le catalogue de prestations (type Service) : même photo, même
+ * (produits) et les pages publiques de la boutique : même photo, même
  * badge de vérification, même description, mêmes compteurs. Une seule source
  * de vérité, donc aucun risque de voir les deux pages diverger.
  */

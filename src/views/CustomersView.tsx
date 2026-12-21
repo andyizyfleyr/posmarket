@@ -17,8 +17,6 @@ interface CustomersViewProps {
   userRole?: StaffRole;
   permissions: StaffPermissions;
   currentStoreId?: string;
-  /** Verticale de la boutique : une boutique Services ne vend pas d'articles. */
-  businessType?: string;
 }
 
 const CustomersView: React.FC<CustomersViewProps> = ({
@@ -28,27 +26,18 @@ const CustomersView: React.FC<CustomersViewProps> = ({
   onBulkDeleteCustomers,
   userRole,
   permissions,
-  currentStoreId,
-  businessType
+  currentStoreId
 }) => {
-  // Boutique Services : les colonnes « commandes » et « dépenses » mesurent des
-  // achats d'articles. On n'affiche pas ces chiffres à zéro, qui laisseraient
-  // croire à une activité commerciale inexistante.
-  const isServiceStore = businessType === 'service';
-  const segments: Array<{ id: 'all' | 'vip' | 'inactive'; label: string }> = isServiceStore
-    ? [{ id: 'all', label: 'Tous' }]
-    : [
-        { id: 'all', label: 'Tous' },
-        { id: 'vip', label: 'VIP' },
-        { id: 'inactive', label: 'Inactifs' },
-      ];
-  const sortOptions: Array<{ key: 'name' | 'ordersCount' | 'totalSpent'; label: string }> = isServiceStore
-    ? [{ key: 'name', label: 'Nom' }]
-    : [
-        { key: 'name', label: 'Nom' },
-        { key: 'ordersCount', label: 'Commandes' },
-        { key: 'totalSpent', label: 'Dépenses' },
-      ];
+  const segments: Array<{ id: 'all' | 'vip' | 'inactive'; label: string }> = [
+    { id: 'all', label: 'Tous' },
+    { id: 'vip', label: 'VIP' },
+    { id: 'inactive', label: 'Inactifs' },
+  ];
+  const sortOptions: Array<{ key: 'name' | 'ordersCount' | 'totalSpent'; label: string }> = [
+    { key: 'name', label: 'Nom' },
+    { key: 'ordersCount', label: 'Commandes' },
+    { key: 'totalSpent', label: 'Dépenses' },
+  ];
   const [searchTerm, setSearchTerm] = useState('');
   const [localCustomers, setLocalCustomers] = useState<Customer[]>(initialCustomers || []);
   const [offset, setOffset] = useState(initialCustomers?.length || 0);
@@ -359,7 +348,7 @@ const CustomersView: React.FC<CustomersViewProps> = ({
     <div className="flex min-h-0 flex-grow flex-col overflow-y-auto bg-[#f8f7f4] px-0 py-3 sm:p-6 xl:p-8">
       <div className="mx-auto w-full max-w-[1440px] space-y-3 sm:space-y-5 pb-20">
         <header className="flex flex-wrap items-end justify-between gap-2 px-3 sm:gap-4 sm:px-0">
-          <div><p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-orange-600"><span className="h-px w-5 bg-orange-400" /> Votre clientèle</p><h1 className="text-xl font-extrabold tracking-tight text-stone-900 sm:text-3xl">Clients</h1><p className="mt-1.5 text-sm text-stone-500">{isServiceStore ? 'Retrouvez vos contacts et leurs coordonnées.' : 'Retrouvez vos contacts et suivez leurs achats.'}</p></div>
+          <div><p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-orange-600"><span className="h-px w-5 bg-orange-400" /> Votre clientèle</p><h1 className="text-xl font-extrabold tracking-tight text-stone-900 sm:text-3xl">Clients</h1><p className="mt-1.5 text-sm text-stone-500">Retrouvez vos contacts et suivez leurs achats.</p></div>
           <div className="flex flex-wrap gap-2"><button onClick={handleExportCustomersCsv} disabled={isExportingCsv} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-200 bg-white px-4 text-sm font-bold text-stone-700 shadow-sm hover:border-orange-200 hover:text-orange-600 disabled:opacity-50">{isExportingCsv ? <Loader2 size={16} className="animate-spin spinner-always" /> : <Download size={16} />} Exporter en CSV</button>{permissions.canManageCustomers && <button onClick={() => handleOpenModal()} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-orange-600 px-4 text-sm font-bold text-white shadow-sm hover:bg-orange-700"><Plus size={17} /> Nouveau client</button>}</div>
         </header>
         <section aria-label="Liste des clients" className="overflow-hidden rounded-2xl border border-stone-200/80 bg-white shadow-[0_8px_28px_rgba(41,37,36,0.04)] sm:rounded-3xl">
@@ -374,8 +363,8 @@ const CustomersView: React.FC<CustomersViewProps> = ({
             return <article key={customer.id} className={`flex items-start gap-3 px-3 py-3 sm:py-4 sm:items-center sm:gap-4 sm:px-6 ${selectedIds.has(customer.id) ? 'bg-stone-100/70' : 'hover:bg-stone-50/70'}`}>
               <label className="mt-1 shrink-0 sm:mt-0"><span className="sr-only">Sélectionner {customer.name}</span><input type="checkbox" checked={selectedIds.has(customer.id)} onChange={() => toggleSelect(customer.id)} className="h-4 w-4 rounded border-stone-300 accent-orange-600" /></label>
               <div className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-sm font-extrabold text-stone-700 sm:flex">{customer.name.trim().split(/\s+/).slice(0, 2).map(n => n[0]).join('').toUpperCase()}</div>
-              <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="break-words text-xs font-bold text-stone-900 sm:text-sm">{customer.name}</h3>{isVIP && <span className="site-badge rounded-md bg-amber-50 text-[11px] font-semibold text-amber-700"><Star size={11} fill="currentColor" /> VIP</span>}{isInactive && <span className="site-badge rounded-md bg-stone-100 text-[11px] font-semibold text-stone-600">Inactif</span>}</div><p className="mt-1.5 flex items-center gap-1.5 text-xs text-stone-500"><Phone size={13} className="shrink-0 text-stone-400" /> {customer.phone ? formatPhoneNumber(customer.phone) : 'Téléphone non renseigné'}</p>{!isServiceStore && <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-stone-500 sm:hidden"><span>{customer.ordersCount || 0} commande{(customer.ordersCount || 0) > 1 ? 's' : ''}</span><span className="font-bold text-stone-800">{formatCurrency(customer.totalSpent || 0)} dépensés</span></div>}</div>
-              {!isServiceStore && <><div className="hidden w-24 shrink-0 text-left sm:block"><p className="text-[11px] text-stone-400">Commandes</p><p className="mt-1 text-sm font-bold text-stone-800">{customer.ordersCount || 0}</p></div><div className="hidden w-32 shrink-0 text-right sm:block"><p className="text-[11px] text-stone-400">Total dépensé</p><p className="mt-1 whitespace-nowrap text-sm font-bold text-stone-900">{formatCurrency(customer.totalSpent || 0)}</p></div></>}
+              <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="break-words text-xs font-bold text-stone-900 sm:text-sm">{customer.name}</h3>{isVIP && <span className="site-badge rounded-md bg-amber-50 text-[11px] font-semibold text-amber-700"><Star size={11} fill="currentColor" /> VIP</span>}{isInactive && <span className="site-badge rounded-md bg-stone-100 text-[11px] font-semibold text-stone-600">Inactif</span>}</div><p className="mt-1.5 flex items-center gap-1.5 text-xs text-stone-500"><Phone size={13} className="shrink-0 text-stone-400" /> {customer.phone ? formatPhoneNumber(customer.phone) : 'Téléphone non renseigné'}</p><div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-stone-500 sm:hidden"><span>{customer.ordersCount || 0} commande{(customer.ordersCount || 0) > 1 ? 's' : ''}</span><span className="font-bold text-stone-800">{formatCurrency(customer.totalSpent || 0)} dépensés</span></div></div>
+              <><div className="hidden w-24 shrink-0 text-left sm:block"><p className="text-[11px] text-stone-400">Commandes</p><p className="mt-1 text-sm font-bold text-stone-800">{customer.ordersCount || 0}</p></div><div className="hidden w-32 shrink-0 text-right sm:block"><p className="text-[11px] text-stone-400">Total dépensé</p><p className="mt-1 whitespace-nowrap text-sm font-bold text-stone-900">{formatCurrency(customer.totalSpent || 0)}</p></div></>
               {permissions.canManageCustomers && !isSeller && <div className="flex shrink-0 items-center gap-0.5 sm:ml-2"><button onClick={() => handleOpenModal(customer)} aria-label={`Modifier ${customer.name}`} className="rounded-lg p-2.5 text-stone-500 hover:bg-stone-100 hover:text-stone-900"><Edit size={16} /></button><button onClick={() => handleDelete(customer.id, customer.name)} aria-label={`Supprimer ${customer.name}`} className="rounded-lg p-2.5 text-stone-400 hover:bg-red-50 hover:text-red-600"><Trash2 size={16} /></button></div>}
             </article>;
           })}</div>}

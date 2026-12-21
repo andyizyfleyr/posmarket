@@ -130,7 +130,6 @@ export default async function SettingsPage() {
       userName={user.user_metadata.full_name || user.email?.split('@')[0] || ''}
       userEmail={user.email}
       userAvatarUrl={user.avatarUrl}
-      businessType={currentStore?.business_type || undefined}
     />
   );
 }

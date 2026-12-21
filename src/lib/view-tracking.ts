@@ -1,7 +1,7 @@
 /**
  * Compteurs de vues publics (boutique et produit).
  *
- * Partagé entre la boutique (`StorefrontView`) et le catalogue de prestations :
+ * Partagé entre la boutique (`StorefrontView`) et les pages produit :
  * une visite est comptée une seule fois par onglet, sinon revenir sur la page
  * regonflait le compteur affiché.
  */

@@ -293,10 +293,6 @@ const SUBJECTS: Record<string, string> = {
   ALERTE_TECHNIQUE: 'Alerte technique PosMarket',
   PAIEMENT_INCIDENT: 'Paiement en erreur',
   PAIEMENT_ECHOUE: 'Paiement non abouti',
-  SERVICE_DEMANDE_RECUE: 'Nouvelle demande de prestation',
-  SERVICE_DEMANDE_MAJ: 'Votre demande de prestation a changé',
-  SERVICE_DATE_PROPOSEE: 'Une autre date vous est proposée',
-  SERVICE_RAPPEL: 'Rappel de votre rendez-vous',
 };
 
 // ---------------------------------------------------------------------------

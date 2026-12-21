@@ -30,11 +30,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         const stores = await fetchMarketplaceData();
         for (const store of stores) {
             const storeSlug = store.slug || store.id;
-            // Une boutique Services n'a pas de produits : son URL publique est
-            // le catalogue de prestations, /store/<slug> ne fait qu'y rediriger.
-            const isService = store.business_type === "service";
             entries.push({
-                url: `${SITE}/store/${storeSlug}${isService ? "/services" : ""}`,
+                url: `${SITE}/store/${storeSlug}`,
                 changeFrequency: "daily",
                 priority: 0.8,
             });

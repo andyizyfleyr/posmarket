@@ -4,7 +4,7 @@ import { fetchStoreData } from '@/app/actions/store';
 import { FULL_PERMISSIONS } from '@/utils/permissions';
 import NoStoreFound from '@/components/NoStoreFound';
 import { BusinessVertical, Product, StaffRole, StaffPermissions } from '@/types';
-import { resolveCurrentStoreId, resolveCurrentStoreVertical, resolveStorePermissions } from '@/lib/current-store';
+import { resolveCurrentStoreId, resolveStorePermissions } from '@/lib/current-store';
 import { toClientProducts } from '@/lib/product-image-url';
 
 export default async function InventoryPage() {
@@ -14,9 +14,6 @@ export default async function InventoryPage() {
 
   if (!storeId) return <NoStoreFound />;
 
-  // Pas de stock pour une boutique Services : son catalogue se gère dans
-  // `/services`, avec ses durées, lieux et modes de réservation.
-  if ((await resolveCurrentStoreVertical()) === 'service') redirect('/services');
   
   const { products, productsTotal, subscription, store } = await fetchStoreData(storeId, undefined, { orders: false, customers: false, invoices: false, productsLimit: 10 });
   const { permissions, role } = await resolveStorePermissions(storeId, FULL_PERMISSIONS);

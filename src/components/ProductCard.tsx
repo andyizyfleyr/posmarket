@@ -14,13 +14,13 @@ interface ProductCardProps {
   onPrefetch?: () => void;
   className?: string;
   /**
-   * Personnalisations utilisées par le catalogue de prestations (type Service).
+   * Personnalisations optionnelles de la carte (vitrine, listes publiques).
    * Toutes sont facultatives : sans elles, la carte produit se comporte
    * exactement comme avant.
    */
   /** Cible du clic (par défaut la fiche produit). */
   href?: string;
-  /** Remplaçant du bloc « X vendus / note » (ex. lieu et durée d'une prestation). */
+  /** Remplaçant du bloc « X vendus / note ». */
   secondaryLine?: React.ReactNode;
   /** Remplaçant du prix formaté (ex. « Sur devis »). */
   priceLabel?: React.ReactNode;
@@ -28,7 +28,7 @@ interface ProductCardProps {
   actionAriaLabel?: string;
   /** Libellé du lien de la carte (par défaut nom + prix formaté). */
   linkAriaLabel?: string;
-  /** Contenu superposé au visuel (ex. couverture d'une prestation). */
+  /** Contenu superposé au visuel. */
   mediaOverlay?: React.ReactNode;
 }
 
