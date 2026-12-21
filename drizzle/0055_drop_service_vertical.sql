@@ -19,10 +19,10 @@ BEGIN
     -- ajoutée, et la suppression de la boutique échouerait sur une contrainte.
     --
     -- L'ordre des contraintes est arbitraire et certaines sont en RESTRICT
-    -- (une demande référence sa prestation) : on repasse donc jusqu'à ce qu'un
-    -- passage ne supprime plus rien. Un passage bloqué est ignoré, le suivant
-    -- aura supprimé l'enfant qui le gênait.
-    FOR pass IN 1..5 LOOP
+    -- (une demande référence sa prestation, SQLSTATE 23001 — pas 23503) : on
+    -- repasse donc jusqu'à ce qu'un passage ne supprime plus rien. Un passage
+    -- bloqué est ignoré, le suivant aura supprimé l'enfant qui le gênait.
+    FOR pass IN 1..10 LOOP
       total := 0;
       FOR fk IN
         SELECT c.conrelid::regclass AS tbl, a.attname AS col
@@ -36,8 +36,9 @@ BEGIN
           EXECUTE format('DELETE FROM %s WHERE %I = $1', fk.tbl, fk.col) USING target;
           GET DIAGNOSTICS removed = ROW_COUNT;
           total := total + removed;
-        EXCEPTION WHEN foreign_key_violation THEN
-          NULL;
+        EXCEPTION
+          WHEN foreign_key_violation OR restrict_violation THEN
+            NULL;
         END;
       END LOOP;
       EXIT WHEN total = 0;

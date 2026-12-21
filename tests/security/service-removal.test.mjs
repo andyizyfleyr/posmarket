@@ -90,6 +90,25 @@ test('0055 retire les tables Service, sa boutique et ses données, sans toucher 
       [SERVICE_STORE, OWNER],
     );
 
+    // Le balayage des contraintes suit leur ordre de création : en recréant les
+    // clés étrangères de `service_requests`, on force la migration à tenter
+    // `service_offerings` d'abord — le cas RESTRICT qui a fait échouer le
+    // premier déploiement (SQLSTATE 23001, pas 23503).
+    await pg.exec(`
+      ALTER TABLE service_requests DROP CONSTRAINT service_requests_store_id_fkey;
+      ALTER TABLE service_requests ADD CONSTRAINT service_requests_store_id_fkey
+        FOREIGN KEY (store_id) REFERENCES stores(id) ON DELETE RESTRICT;
+      ALTER TABLE service_requests DROP CONSTRAINT service_requests_service_id_store_id_fkey;
+      ALTER TABLE service_requests ADD CONSTRAINT service_requests_service_id_store_id_fkey
+        FOREIGN KEY (service_id, store_id) REFERENCES service_offerings(id, store_id) ON DELETE RESTRICT;
+    `);
+
+    // Témoin : dans cet ordre, supprimer la prestation avant la demande est refusé.
+    await assert.rejects(
+      pg.query(`DELETE FROM service_offerings WHERE store_id = $1`, [SERVICE_STORE]),
+      /service_requests_service_id_store_id_fkey/,
+    );
+
     await run(await readFile(path.join(dir, '0055_drop_service_vertical.sql'), 'utf8'));
 
     const tables = await pg.query(
