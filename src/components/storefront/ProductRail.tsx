@@ -79,7 +79,7 @@ export function ProductRail<T>({
         ref={trackRef}
         onScroll={handleScroll}
         aria-label={ariaLabel}
-        className={`flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 no-scrollbar sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-3 sm:overflow-visible sm:px-0 sm:pb-0 ${
+        className={`flex snap-x snap-mandatory scroll-pl-4 gap-2 overflow-x-auto pb-1 no-scrollbar sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-3 sm:scroll-pl-0 sm:overflow-visible sm:px-0 sm:pb-0 ${
           bleed ? '-mx-4 px-4' : ''
         } ${DESKTOP_GRID[desktopColumns]}`}
       >

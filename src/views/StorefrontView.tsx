@@ -4056,7 +4056,7 @@ const WHOLESALE_FILTER = "wholesale";
                           </p>
                         </div>
                       </div>
-                      <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2 md:pb-3 -mx-4 px-4 snap-x snap-mandatory">
+                      <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2 md:pb-3 -mx-4 px-4 snap-x snap-mandatory scroll-pl-4 md:scroll-pl-0">
                         {partnerStores.slice(0, 6).map(({ store, salesCount, viewsCount }) => (
                           <PartnerStoreCard
                             key={store.id}
