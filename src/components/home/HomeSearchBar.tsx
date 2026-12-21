@@ -43,10 +43,12 @@ const PLACEHOLDERS: Record<SearchScope, string> = {
   unite: 'Unité de vente : kg, douzaine, pièce…',
 };
 
+// Sur téléphone, le sélecteur de portée mange la moitié de la largeur :
+// ces rappels doivent tenir dans les ~150 px restants, sinon ils sont coupés.
 const MOBILE_PLACEHOLDERS: Record<SearchScope, string> = {
-  produit: 'Rechercher un produit…',
-  fournisseur: 'Rechercher un fournisseur…',
-  unite: 'Unité : kg, douzaine…',
+  produit: 'Produit, marque…',
+  fournisseur: 'Boutique, vendeur…',
+  unite: 'kg, douzaine…',
 };
 
 /**
@@ -192,11 +194,15 @@ export function HomeSearchBar({
           <label htmlFor={`${listId}-scope`} className="sr-only">
             Chercher dans
           </label>
+          {/* `no-global-border` neutralise la règle de base de `globals.css` :
+              sans elle, le navigateur dessine une bordure rose, un fond blanc et
+              24 px de padding vertical DANS la capsule — la barre paraît alors
+              faite de trois boîtes collées au lieu d'un seul champ. */}
           <select
             id={`${listId}-scope`}
             value={scope}
             onChange={(event) => onScopeChange(event.target.value as SearchScope)}
-            className={`cursor-pointer rounded-l-full bg-transparent py-0 font-medium text-[#333333] outline-none focus-visible:bg-[#fff4ef] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#d64000] ${
+            className={`no-global-border cursor-pointer rounded-l-full rounded-r-none border-0 bg-transparent py-0 font-medium text-[#333333] shadow-none outline-none focus-visible:bg-[#fff4ef] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#d64000] ${
               isDesktop ? 'pl-4 pr-6 text-[13px]' : 'pl-3 pr-4 text-[11.5px]'
             }`}
             aria-label="Portée de la recherche"
@@ -238,7 +244,7 @@ export function HomeSearchBar({
             aria-expanded={showPanel}
             aria-controls={`${listId}-panel`}
             aria-autocomplete="list"
-            className={`min-w-0 flex-1 bg-transparent text-[#222222] outline-none placeholder:text-[#767676] [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden ${
+            className={`no-global-border min-w-0 flex-1 appearance-none rounded-none border-0 bg-transparent py-0 text-[#222222] shadow-none outline-none placeholder:text-[#767676] [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden ${
               isDesktop ? 'px-3 text-[14px]' : 'px-2.5 text-[13px]'
             }`}
           />
