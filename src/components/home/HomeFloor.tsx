@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { HomeProductCard } from './HomeProductCard';
 import { HOME_CONTAINER, type HomeProduct } from './home-ui';
 
@@ -8,81 +8,79 @@ interface HomeFloorProps {
   /** Identifiant d'ancrage, sert aussi au `aria-labelledby` du titre. */
   id: string;
   title: string;
-  /** Phrase d'accroche optionnelle : une seule ligne, jamais deux. */
   subtitle?: string;
+  accent?: string;
   items: HomeProduct[];
   /** Nombre de cartes affichées (le reste est accessible via « Voir tout »). */
   limit?: number;
+  onSeeAll?: () => void;
   onOpen: (product: HomeProduct) => void;
   onQuickAdd: (product: HomeProduct) => void;
-  onSeeAll?: () => void;
-  /** Libellé du lien de fin de rangée. */
-  seeAllLabel?: string;
-  /** Première rangée de la page : images chargées sans attendre le défilement. */
+  /** Les images de la première rangée sont chargées sans attendre. */
   eager?: boolean;
 }
 
 /**
- * Rangée de produits.
- *
- * Version sobre : un titre de 16/18 px, un lien « Voir tout » discret, une
- * seule ligne de cartes (2 colonnes en mobile, 3 en tablette, 6 en desktop).
- * Aucune décoration, aucun fond de bloc : c'est le produit qui porte la page.
+ * Une « allée » de produits : titre, sous-titre, lien « Voir tout > » à droite,
+ * puis une grille responsive — qui devient une rangée à défilement horizontal
+ * sur mobile, avec accroche (`snap`) pour que le geste reste net.
  */
 export function HomeFloor({
   id,
   title,
   subtitle,
+  accent,
   items,
-  limit = 12,
+  limit = 6,
+  onSeeAll,
   onOpen,
   onQuickAdd,
-  onSeeAll,
-  seeAllLabel = 'Voir tout',
   eager = false,
 }: HomeFloorProps) {
+  if (items.length === 0) return null;
   const visible = items.slice(0, limit);
-  if (visible.length === 0) return null;
 
   return (
-    <section aria-labelledby={`${id}-title`} className="py-6 md:py-8">
+    <section aria-labelledby={`${id}-title`} className="py-4 lg:py-6">
       <div className={HOME_CONTAINER}>
-        <div className="mb-4 flex items-baseline justify-between gap-4">
+        <div className="mb-3 flex items-end justify-between gap-4">
           <div className="min-w-0">
             <h2
               id={`${id}-title`}
-              className="text-[16px] font-semibold tracking-[-0.01em] text-ink md:text-[18px]"
+              className="flex items-center gap-2 text-[20px] font-bold leading-tight text-[#222222] lg:text-[28px]"
             >
-              {title}
+              {accent && (
+                <span aria-hidden="true" className="text-[18px] lg:text-[22px]">
+                  {accent}
+                </span>
+              )}
+              <span className="truncate">{title}</span>
             </h2>
             {subtitle && (
-              <p className="mt-0.5 truncate text-[13px] text-ink/50">{subtitle}</p>
+              <p className="mt-1 line-clamp-1 text-[12px] text-[#767676] lg:text-[14px]">{subtitle}</p>
             )}
           </div>
+
           {onSeeAll && (
             <button
               type="button"
               onClick={onSeeAll}
-              className="group inline-flex shrink-0 items-center gap-1 rounded text-[13px] font-medium text-ink-soft transition-colors hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+              className="flex shrink-0 items-center gap-0.5 rounded px-1 py-1 text-[12px] font-medium text-[#666666] transition-colors hover:text-[#d64000] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000] lg:text-[14px]"
             >
-              {seeAllLabel}
-              <ArrowRight
-                size={14}
-                aria-hidden="true"
-                className="transition-transform group-hover:translate-x-0.5"
-              />
+              Voir tout
+              <ChevronRight size={15} aria-hidden="true" />
             </button>
           )}
         </div>
 
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 md:gap-4">
+        <ul className="-mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 pb-1 no-scrollbar sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-3 sm:overflow-visible sm:px-0 lg:grid-cols-6">
           {visible.map((product, index) => (
-            <li key={`${product.storeId || 'store'}-${product.id}`} className="min-w-0">
+            <li key={`${product.storeId}-${product.id}`} className="w-[46%] min-w-[46%] snap-start sm:w-auto sm:min-w-0">
               <HomeProductCard
                 product={product}
                 onOpen={onOpen}
                 onQuickAdd={onQuickAdd}
-                eager={eager && index < 6}
+                eager={eager && index < 3}
               />
             </li>
           ))}
@@ -92,19 +90,21 @@ export function HomeFloor({
   );
 }
 
-/** Squelette de rangée, aligné sur la grille réelle. */
-export function HomeFloorSkeleton({ id }: { id: string }) {
+/** Squelette d'allée : mêmes dimensions, aucune secousse au chargement. */
+export function HomeFloorSkeleton({ cards = 6 }: { cards?: number }) {
   return (
-    <section aria-labelledby={`${id}-skeleton-title`} aria-busy="true" className="py-6 md:py-8">
+    <section aria-hidden="true" className="py-4 lg:py-6">
       <div className={HOME_CONTAINER}>
-        <div className="mb-4 h-5 w-40 animate-pulse rounded bg-ink/5" />
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 md:gap-4">
-          {Array.from({ length: 6 }).map((_, index) => (
-            <li key={index} className="animate-pulse">
-              <div className="aspect-square w-full rounded-xl bg-ink/5" />
-              <div className="mt-2 h-3 w-4/5 rounded bg-ink/5" />
-              <div className="mt-1.5 h-3 w-1/2 rounded bg-ink/5" />
-              <div className="mt-2 h-4 w-2/3 rounded bg-ink/5" />
+        <div className="mb-3 h-6 w-48 animate-pulse rounded bg-[#e9e9e9] lg:h-7 lg:w-64" />
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-6">
+          {Array.from({ length: cards }).map((_, index) => (
+            <li key={index} className="overflow-hidden rounded-lg border border-[#efefef] bg-white">
+              <div className="aspect-square w-full animate-pulse bg-[#f0f0f0]" />
+              <div className="space-y-2 p-2.5">
+                <div className="h-3 w-4/5 animate-pulse rounded bg-[#f0f0f0]" />
+                <div className="h-3 w-2/5 animate-pulse rounded bg-[#f0f0f0]" />
+                <div className="h-4 w-3/5 animate-pulse rounded bg-[#f0f0f0]" />
+              </div>
             </li>
           ))}
         </ul>

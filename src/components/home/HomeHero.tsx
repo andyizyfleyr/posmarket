@@ -19,7 +19,7 @@ interface HomeHeroProps {
   onNavigate: (href: string) => void;
 }
 
-const AUTOPLAY_MS = 7000;
+const AUTOPLAY_MS = 6500;
 
 /**
  * Bandeau carrousel pleine largeur (ratio ≈ 22 %, 320 px maximum).
@@ -76,9 +76,9 @@ export function HomeHero({ slides, onNavigate }: HomeHeroProps) {
         }
       }}
     >
-      <div className={`${HOME_CONTAINER} py-4 md:py-5`}>
+      <div className={`${HOME_CONTAINER} py-3 lg:py-4`}>
         <div
-          className="relative overflow-hidden rounded-2xl bg-[#f7f7f7]"
+          className="relative overflow-hidden rounded-xl bg-[#f5f5f5]"
           style={{ touchAction: 'pan-y' }}
           onTouchStart={(event) => {
             const touch = event.touches[0];
@@ -126,7 +126,7 @@ export function HomeHero({ slides, onNavigate }: HomeHeroProps) {
                     }
                     onNavigate(slide.href);
                   }}
-                  className="block w-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
+                  className="block w-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#d64000]"
                   aria-label={slide.alt}
                 >
                   <picture>
@@ -140,7 +140,7 @@ export function HomeHero({ slides, onNavigate }: HomeHeroProps) {
                       loading={slideIndex === 0 ? 'eager' : 'lazy'}
                       fetchPriority={slideIndex === 0 ? 'high' : 'auto'}
                       decoding="async"
-                      className="block h-auto max-h-[240px] w-full object-cover aspect-[16/9] sm:aspect-[2.6/1] lg:aspect-[1400/330] lg:max-h-[300px]"
+                      className="block h-auto max-h-[320px] w-full object-cover aspect-[16/9] sm:aspect-[2.4/1] lg:aspect-[1400/310] lg:max-h-[320px]"
                     />
                   </picture>
                 </button>
@@ -154,20 +154,20 @@ export function HomeHero({ slides, onNavigate }: HomeHeroProps) {
                 type="button"
                 onClick={() => go(index - 1)}
                 aria-label="Campagne précédente"
-                className="absolute left-3 top-1/2 hidden h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-ink shadow-sm transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand lg:flex"
+                className="absolute left-3 top-1/2 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur transition-colors hover:bg-black/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white lg:flex"
               >
-                <ChevronLeft size={16} aria-hidden="true" />
+                <ChevronLeft size={20} aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={() => go(index + 1)}
                 aria-label="Campagne suivante"
-                className="absolute right-3 top-1/2 hidden h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-ink shadow-sm transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand lg:flex"
+                className="absolute right-3 top-1/2 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur transition-colors hover:bg-black/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white lg:flex"
               >
-                <ChevronRight size={16} aria-hidden="true" />
+                <ChevronRight size={20} aria-hidden="true" />
               </button>
 
-              <div className="absolute bottom-2.5 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-ink/25 px-2.5 py-1 backdrop-blur-sm">
+              <div className="absolute bottom-2.5 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/25 px-2.5 py-1 backdrop-blur-sm">
                 {slides.map((slide, slideIndex) => (
                   <button
                     key={slide.id}

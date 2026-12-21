@@ -3,7 +3,7 @@
 import React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ChevronDown, Globe } from 'lucide-react';
+import { ChevronDown, Globe, Mail, ShieldCheck } from 'lucide-react';
 import { HOME_CONTAINER } from './home/home-ui';
 
 interface FooterColumn {
@@ -12,38 +12,49 @@ interface FooterColumn {
 }
 
 /**
- * Pied de page de la place de marché — version sobre.
+ * Pied de page de la place de marché.
  *
- * Bloc marque discret et trois colonnes de liens réels (aucun lien mort),
- * séparés par un filet. Pas de slogans empilés ni de bandeau de réassurance :
- * le pied de page sert à naviguer, pas à convaincre.
+ * Bloc marque + accroche, quatre colonnes de liens (Acheteurs, Vendeurs,
+ * Support, Légal), sélecteur devise/langue et mention de copyright. Les liens
+ * pointent vers les pages réelles du site (aucun lien mort).
  */
 const COLUMNS: FooterColumn[] = [
   {
-    title: 'Acheter',
+    title: 'Acheteurs',
     links: [
       { label: 'Tout le catalogue', href: '/' },
       { label: 'Vente en gros', href: '/' },
+      { label: 'Suivre ma commande', href: '/mon-compte/commandes' },
       { label: 'Mon panier', href: '/cart' },
-      { label: 'Mes commandes', href: '/mon-compte/commandes' },
+      { label: 'Mon compte', href: '/mon-compte/apercu' },
     ],
   },
   {
-    title: 'Vendre',
+    title: 'Vendeurs',
     links: [
       { label: 'Vendre sur PosMarket', href: '/login' },
+      { label: 'Ouvrir une boutique', href: '/login' },
       { label: 'Gérer mon catalogue', href: '/inventory' },
-      { label: 'Commandes reçues', href: '/orders' },
-      { label: 'Abonnement', href: '/subscription' },
+      { label: 'Mes commandes', href: '/orders' },
+      { label: 'Tarifs et abonnements', href: '/subscription' },
     ],
   },
   {
-    title: 'Aide & légal',
+    title: 'Support',
     links: [
       { label: 'Centre d’aide', href: '/docs' },
-      { label: 'Conditions de vente', href: '/cgv' },
-      { label: 'Confidentialité', href: '/confidentialite' },
-      { label: 'Nous contacter', href: 'mailto:contact@posmarket.app' },
+      { label: 'Livraison et délais', href: '/docs' },
+      { label: 'Paiement Mobile Money', href: '/docs' },
+      { label: 'Nous contacter', href: '/docs' },
+    ],
+  },
+  {
+    title: 'Légal',
+    links: [
+      { label: 'Conditions générales de vente', href: '/cgv' },
+      { label: 'Politique de confidentialité', href: '/confidentialite' },
+      { label: 'Politique de retour', href: '/cgv' },
+      { label: 'Mentions légales', href: '/cgv' },
     ],
   },
 ];
@@ -52,19 +63,20 @@ export const MarketplaceFooter: React.FC<{ reserveCartBar?: boolean }> = ({
   reserveCartBar = true,
 }) => {
   return (
-    <footer className="border-t border-line bg-white">
+    <footer className="mt-2 border-t border-[#ececec] bg-white">
       <div
-        className={`${HOME_CONTAINER} pt-8 ${
+        className={`${HOME_CONTAINER} pt-8 lg:pt-10 ${
           reserveCartBar
             ? 'pb-[calc(80px+env(safe-area-inset-bottom,0px))]'
             : 'pb-[calc(24px+env(safe-area-inset-bottom,0px))]'
         }`}
       >
-        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))]">
-          <div className="max-w-xs">
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))]">
+          {/* Bloc marque */}
+          <div className="max-w-sm">
             <Link
               href="/"
-              className="inline-flex items-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              className="inline-flex items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000]"
               aria-label="PosMarket — retour à l'accueil"
             >
               <Image
@@ -73,25 +85,31 @@ export const MarketplaceFooter: React.FC<{ reserveCartBar?: boolean }> = ({
                 width={1767}
                 height={401}
                 unoptimized
-                className="h-6 w-auto"
+                className="h-7 w-auto"
               />
             </Link>
-            <p className="mt-2.5 text-[13px] leading-relaxed text-ink/55">
-              La place de marché des vendeurs et des acheteurs au Bénin.
+            <p className="mt-3 text-[14px] leading-relaxed text-[#666666]">
+              Place de marché reliant les vendeurs et les acheteurs.
+            </p>
+            <p className="mt-2 flex items-center gap-1.5 text-[12px] text-[#767676]">
+              <ShieldCheck size={14} className="shrink-0 text-[#d64000]" aria-hidden="true" />
+              Paiements Mobile Money sécurisés · Livraison express au Bénin et dans la sous-région
             </p>
             <a
               href="mailto:contact@posmarket.app"
-              className="mt-2 inline-block rounded text-[13px] text-ink-soft transition-colors hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              className="mt-3 inline-flex items-center gap-1.5 rounded text-[12px] text-[#333333] transition-colors hover:text-[#d64000] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000]"
             >
+              <Mail size={14} aria-hidden="true" />
               contact@posmarket.app
             </a>
           </div>
 
+          {/* Colonnes de liens */}
           {COLUMNS.map((column) => (
             <nav key={column.title} aria-labelledby={`footer-${column.title}`}>
               <h2
                 id={`footer-${column.title}`}
-                className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-ink/40"
+                className="mb-2.5 text-[12px] font-bold uppercase tracking-wide text-[#222222]"
               >
                 {column.title}
               </h2>
@@ -100,7 +118,7 @@ export const MarketplaceFooter: React.FC<{ reserveCartBar?: boolean }> = ({
                   <li key={`${column.title}-${link.label}`}>
                     <Link
                       href={link.href}
-                      className="inline-block rounded text-[13px] leading-snug text-ink-soft transition-colors hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                      className="inline-block rounded text-[13px] leading-snug text-[#666666] transition-colors hover:text-[#d64000] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000]"
                     >
                       {link.label}
                     </Link>
@@ -111,19 +129,25 @@ export const MarketplaceFooter: React.FC<{ reserveCartBar?: boolean }> = ({
           ))}
         </div>
 
-        <div className="mt-8 flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <button
-            type="button"
-            aria-label="Devise et langue : FCFA, français"
-            className="flex w-fit items-center gap-1.5 rounded-full border border-line px-2.5 py-1.5 text-[12px] text-ink-soft transition-colors hover:border-brand/40 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-          >
-            <Globe size={13} aria-hidden="true" />
-            FCFA · FR
-            <ChevronDown size={12} aria-hidden="true" className="text-ink/35" />
-          </button>
+        {/* Sélecteurs + copyright */}
+        <div className="mt-8 flex flex-col gap-3 border-t border-[#efefef] pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2">
+            <span className="sr-only" id="footer-preference-label">
+              Devise et langue
+            </span>
+            <button
+              type="button"
+              aria-labelledby="footer-preference-label"
+              className="flex items-center gap-1.5 rounded-md border border-[#e2e5e9] px-2.5 py-1.5 text-[12px] font-medium text-[#333333] transition-colors hover:border-[#d64000] hover:text-[#d64000] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000]"
+            >
+              <Globe size={13} aria-hidden="true" />
+              FCFA · FR
+              <ChevronDown size={12} aria-hidden="true" className="text-[#767676]" />
+            </button>
+          </div>
 
-          <p className="text-[12px] text-ink/40">
-            © {new Date().getFullYear()} PosMarket
+          <p className="text-[12px] text-[#767676]">
+            © {new Date().getFullYear()} PosMarket — Tous droits réservés
           </p>
         </div>
       </div>

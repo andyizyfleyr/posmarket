@@ -33,7 +33,8 @@ import { MAIN_CATEGORIES, verticalOfProduct } from "@/constants";
 import { buildHomeSections } from "@/lib/home-sections";
 import { DEFAULT_HOMEPAGE_LAYOUT, type HomepageLayout } from "@/lib/homepage-layout";
 import { HomeHeader } from "@/components/home/HomeHeader";
-import { MarketplaceHome } from "@/components/home/MarketplaceHome";
+import { HomeTopBar } from "@/components/home/HomeTopBar";
+import { MarketplaceHome, buildMenuSections } from "@/components/home/MarketplaceHome";
 import type { HeroSlide } from "@/components/home/HomeHero";
 import type { HomeProduct, SearchScope } from "@/components/home/home-ui";
 import { formatCurrency, formatNumber, formatPhoneNumber, isValidPhoneNumber, formatPhoneSN, isValidPhoneSN, playSuccessSound, maskName } from "@/utils";
@@ -3203,6 +3204,22 @@ const WHOLESALE_FILTER = "wholesale";
    */
   const [showFullCatalog, setShowFullCatalog] = useState(false);
 
+  const homeMenu = useMemo(() => buildMenuSections(allProducts as HomeProduct[]), [allProducts]);
+
+  const homeQuickSuggestions = useMemo(() => {
+    const counts = new Map<string, number>();
+    allProducts.forEach((product) => {
+      const label = (product.mainCategory || product.category || '').trim();
+      if (label) counts.set(label, (counts.get(label) || 0) + 1);
+    });
+    const fromCategories = [...counts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([label]) => label)
+      .slice(0, 4);
+    const fallback = ['Huile essentielle', 'Poudre de nila', 'Boîte 50 g', 'Vente en gros'];
+    return (fromCategories.length > 0 ? fromCategories : fallback).slice(0, 5);
+  }, [allProducts]);
+
   /** Affiches du carrousel : les trois campagnes déjà livrées dans /public. */
   const homeHeroSlides = useMemo<HeroSlide[]>(
     () => [
@@ -3281,6 +3298,13 @@ const WHOLESALE_FILTER = "wholesale";
       if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
     },
     [location.pathname, safeNavigate],
+  );
+
+  const selectHomeSubCategory = useCallback(
+    (_parent: string, child: string) => {
+      selectHomeCategory(child);
+    },
+    [selectHomeCategory],
   );
 
   /** Recherche lancée depuis l'en-tête : le terme pilote la liste historique. */
@@ -3488,24 +3512,30 @@ const WHOLESALE_FILTER = "wholesale";
         </div>
       )}
 
-      {/* En-tête de la place de marché : une barre, une rangée de catégories */}
+      {/* En-tête du marché : bandeau d'annonces 40 px + en-tête collant 120 px */}
       {isMarketplaceHomePath && (
-        <HomeHeader
-          categories={categories.filter(
-            (category) => category !== "all" && category !== WHOLESALE_FILTER,
-          )}
-          searchTerm={searchTerm}
-          onSearchTermChange={setSearchTerm}
-          onSearchSubmit={submitHomeSearch}
-          onSelectCategory={selectHomeCategory}
-          onOpenAccount={openHomeAccount}
-          onOpenCart={openHomeCart}
-          onOpenSeller={openHomeSeller}
-          onOpenHelp={openHomeHelp}
-          cartCount={cartItemsCount}
-          user={user}
-          loading={isInitialLoading}
-        />
+        <>
+          <HomeTopBar />
+          <HomeHeader
+            categories={categories.filter(
+              (category) => category !== "all" && category !== WHOLESALE_FILTER,
+            )}
+            menu={homeMenu}
+            quickSuggestions={homeQuickSuggestions}
+            searchTerm={searchTerm}
+            onSearchTermChange={setSearchTerm}
+            onSearchSubmit={submitHomeSearch}
+            onSelectCategory={selectHomeCategory}
+            onSelectSubCategory={selectHomeSubCategory}
+            onOpenAccount={openHomeAccount}
+            onOpenCart={openHomeCart}
+            onOpenSeller={openHomeSeller}
+            onOpenHelp={openHomeHelp}
+            cartCount={cartItemsCount}
+            user={user}
+            loading={isInitialLoading}
+          />
+        </>
       )}
 
       {stockNotice && (

@@ -2,143 +2,41 @@
 
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
-import { BadgeCheck, Check, ChevronRight, ImageOff, Plus } from 'lucide-react';
 import { Product } from '@/types';
-import { formatNumber, variantPriceRange } from '@/utils';
+import { Check, ChevronRight, ImageOff, Plus, Star } from 'lucide-react';
+import { formatCurrency, formatNumber, formatRating, variantPriceRange } from '@/utils';
 import { needsNoOptimization } from '@/lib/imageOptimizer';
 import { generateProductSlug } from '@/utils/slug';
 
+
 /**
- * Carte produit de la place de marché.
+ * Cadrage du visuel produit.
  *
- * Rendu calqué sur les tuiles Alibaba :
- *   • visuel **strictement carré** (aspect-ratio 1/1), coins 10 px, fond neutre
- *     `#f5f5f5` qui harmonise des photos de provenances très diverses ;
- *   • aucun badge ni texte posé sur l'image — la remise, le MOQ et la rupture
- *     sont écrits dans la zone d'informations, jamais sur la photo ;
- *   • cadrage pilotable (`imageMode`) : `contain` pour les détourages (flacons,
- *     sachets, cosmétiques) afin de ne jamais couper un bouchon ou une étiquette,
- *     `cover` pour les photos studio/lifestyle, `auto` pour laisser la carte
- *     décider à partir de l'URL et de la catégorie ;
- *   • squelette de chargement discret + visuel de secours PosMarket si l'image
- *     est cassée (404, R2 indisponible, URL expirée) ;
- *   • titre sur 2 lignes, métadonnées 12 px, prix FCFA en gras avec unité
- *     discrète, toutes les cartes de la ligne à la même hauteur.
+ * `cover` : photos studio/lifestyle plein cadre. `contain` : détourages
+ * (flacons, sachets, cosmétiques) pour ne jamais couper un bouchon ou une
+ * étiquette. `auto` : `contain` si l'URL désigne un détourage, `cover` sinon.
  */
-
-/** Cadrage du visuel produit. */
 export type ProductImageMode = 'cover' | 'contain' | 'auto';
-
-export interface ProductCardProps {
-  product: Product;
-  onAddToCart: (product: Product) => void;
-  onClick?: () => void;
-  onPrefetch?: () => void;
-  className?: string;
-
-  /**
-   * Cadrage demandé. `auto` (par défaut) : `contain` quand l'URL désigne un
-   * détourage (PNG/SVG, nom de fichier « detour »/« packshot »/« sans-fond »),
-   * `cover` sinon.
-   */
-  imageMode?: ProductImageMode;
-  /** Visuel de secours (par défaut le placeholder PosMarket). */
-  imageFallbackSrc?: string;
-  /** Largeur d'affichage annoncée au navigateur (grille 2 → 6 colonnes). */
-  imageSizes?: string;
-  /** Première rangée visible : chargement de l'image en priorité. */
-  eager?: boolean;
-  /**
-   * `tile` (défaut) : tuile blanche bordée, coins arrondis — rendu Alibaba.
-   * `plain` : contenu nu, pour les bandeaux déjà posés sur une surface blanche.
-   */
-  variant?: 'plain' | 'tile';
-
-  /* ---- Personnalisations héritées (vitrines, listes publiques) ---- */
-  /** Cible du clic (par défaut la fiche produit). */
-  href?: string;
-  /** Remplaçant du bloc de métadonnées (« X vendus », MOQ, vérifié). */
-  secondaryLine?: React.ReactNode;
-  /** Remplaçant du prix formaté (ex. « Sur devis »). */
-  priceLabel?: React.ReactNode;
-  /** Libellé d'action lisible par les lecteurs d'écran. */
-  actionAriaLabel?: string;
-  /** Libellé du lien de la carte (par défaut nom + prix formaté). */
-  linkAriaLabel?: string;
-  /** Contenu superposé au visuel (aucun badge par défaut). */
-  mediaOverlay?: React.ReactNode;
-}
 
 /** Visuel de secours, servi localement (aucune dépendance réseau). */
 export const PRODUCT_IMAGE_FALLBACK = '/images/product-placeholder.svg';
 
-const IMAGE_SIZES_DEFAULT = '(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 17vw';
-
-/* -------------------------------------------------------------------------
- * Formatage des prix
- * ---------------------------------------------------------------------- */
-
-/**
- * Montant FCFA groupé par milliers avec une espace insécable fine.
- *
- * Formatage manuel : `toLocaleString` ne produit pas le même caractère
- * d'espace côté serveur et côté navigateur, ce qui provoquait des écarts
- * d'hydratation sur les prix.
- */
-export function formatXofAmount(value: number): string {
-  const rounded = Math.round(Number.isFinite(value) ? value : 0);
-  const sign = rounded < 0 ? '-' : '';
-  const grouped = Math.abs(rounded).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
-  return `${sign}${grouped}`;
-}
-
-/** « 2 500 FCFA ». */
-export function formatXof(value: number): string {
-  return `${formatXofAmount(value)} FCFA`;
-}
-
-/** Remise en pourcentage, ou `0` si le prix barré n'est pas crédible. */
-function discountPercent(product: Pick<Product, 'price' | 'originalPrice'>): number {
-  const original = Number(product.originalPrice) || 0;
-  const price = Number(product.price) || 0;
-  if (!original || original <= price) return 0;
-  return Math.round(((original - price) / original) * 100);
-}
-
-/* -------------------------------------------------------------------------
- * Cadrage intelligent
- * ---------------------------------------------------------------------- */
-
-/** Extensions qui trahissent un packshot détouré (fond transparent). */
+/** Extensions qui trahissent un packshot détouré. */
 const CUTOUT_EXTENSION = /\.(png|svg)(\?.*)?$/i;
 
-/**
- * Marqueurs explicites d'un détourage dans le nom de fichier. Volontairement
- * étroits : chercher « flacon » ou « cosmétique » dans le nom du produit
- * classerait en `contain` des photos studio pleines (un coffret de flacons
- * photographié plein cadre), et rognerait donc l'image pour rien.
- */
+/** Marqueurs explicites d'un détourage dans le nom de fichier. */
 const CUTOUT_KEYWORDS = /d[eé]tour|cutout|packshot|transparent|sans[-_ ]fond/i;
 
-/**
- * Applique la règle de cadrage. Exportée pour être testée et pour permettre
- * aux écrans qui le savent déjà (fiche produit, back-office) d'imposer un mode.
- */
 export function resolveImageMode(
   src: string | null | undefined,
   requested: ProductImageMode = 'auto',
-  hint?: string | null,
 ): Exclude<ProductImageMode, 'auto'> {
   if (requested === 'cover' || requested === 'contain') return requested;
   if (!src || !src.trim()) return 'contain';
   if (CUTOUT_EXTENSION.test(src)) return 'contain';
-  if (CUTOUT_KEYWORDS.test(`${src} ${hint || ''}`)) return 'contain';
+  if (CUTOUT_KEYWORDS.test(src)) return 'contain';
   return 'cover';
 }
-
-/* -------------------------------------------------------------------------
- * Visuel
- * ---------------------------------------------------------------------- */
 
 interface ProductVisualProps {
   src?: string | null;
@@ -151,24 +49,11 @@ interface ProductVisualProps {
 }
 
 /**
- * Carré d'image : squelette pendant le chargement, `object-contain` /
- * `object-cover` selon le mode, visuel de secours en cas d'erreur.
+ * Carré d'image : squelette discret pendant le chargement, `contain`/`cover`
+ * selon le mode, visuel PosMarket si l'image est cassée.
  */
-function ProductVisual({
-  src,
-  alt,
-  mode,
-  sizes,
-  eager,
-  fallbackSrc,
-  children,
-}: ProductVisualProps) {
+function ProductVisual({ src, alt, mode, sizes, eager, fallbackSrc, children }: ProductVisualProps) {
   const hasSource = Boolean(src && src.trim());
-  /**
-   * Résultat du chargement, mémorisé avec l'URL qui l'a produit : quand la
-   * carte est réutilisée pour un autre visuel (listes virtualisées, filtres),
-   * l'état repart automatiquement en chargement sans passer par un effet.
-   */
   const [loaded, setLoaded] = useState<{ src: string; state: 'ready' | 'error' } | null>(null);
   const status: 'loading' | 'ready' | 'error' = !hasSource
     ? 'error'
@@ -176,21 +61,19 @@ function ProductVisual({
       ? loaded.state
       : 'loading';
 
-  const contain = mode === 'contain';
-  const imageClassName = contain
-    ? 'object-contain p-3'
-    : 'object-cover object-center';
+  const imageClassName =
+    mode === 'contain' ? 'object-contain p-3' : 'object-cover object-center';
 
   return (
     <div
-      className={`relative aspect-square w-full overflow-hidden rounded-xl ${
-        contain ? 'bg-white' : 'bg-[#f7f7f7]'
+      className={`relative aspect-square w-full overflow-hidden rounded-lg md:rounded-xl ${
+        mode === 'contain' ? 'bg-white' : 'bg-gray-50'
       }`}
     >
       {status === 'loading' && (
         <span
           aria-hidden="true"
-          className="absolute inset-0 animate-pulse bg-gradient-to-br from-[#f4f4f4] via-[#ededed] to-[#f4f4f4]"
+          className="absolute inset-0 animate-pulse bg-gradient-to-br from-gray-100 via-gray-50 to-gray-100"
         />
       )}
 
@@ -200,9 +83,9 @@ function ProductVisual({
           alt={alt}
           fill
           sizes={sizes}
-          className={`${imageClassName} transition-[opacity,transform] duration-300 ease-out ${
+          className={`${imageClassName} transition-opacity duration-300 ${
             status === 'ready' ? 'opacity-100' : 'opacity-0'
-          } group-hover:scale-[1.02]`}
+          }`}
           onLoad={() => setLoaded({ src: src as string, state: 'ready' })}
           onError={() => setLoaded({ src: src as string, state: 'error' })}
           loading={eager ? 'eager' : 'lazy'}
@@ -221,7 +104,7 @@ function ProductVisual({
             className="object-contain p-6 opacity-70"
             unoptimized
           />
-          <span className="absolute inset-x-0 bottom-2 flex items-center justify-center gap-1 text-[11px] text-ink/35">
+          <span className="absolute inset-x-0 bottom-2 flex items-center justify-center gap-1 text-[11px] text-gray-400">
             <ImageOff size={11} aria-hidden="true" />
             Visuel indisponible
           </span>
@@ -233,9 +116,64 @@ function ProductVisual({
   );
 }
 
-/* -------------------------------------------------------------------------
- * Carte
- * ---------------------------------------------------------------------- */
+interface ProductCardProps {
+  product: Product;
+  onAddToCart: (product: Product) => void;
+  onClick?: () => void;
+  onPrefetch?: () => void;
+  className?: string;
+  /**
+   * Personnalisations utilisées par le catalogue de prestations (type Service).
+   * Toutes sont facultatives : sans elles, la carte produit se comporte
+   * exactement comme avant.
+   */
+  /** Cible du clic (par défaut la fiche produit). */
+  href?: string;
+  /** Remplaçant du bloc « X vendus / note » (ex. lieu et durée d'une prestation). */
+  secondaryLine?: React.ReactNode;
+  /** Remplaçant du prix formaté (ex. « Sur devis »). */
+  priceLabel?: React.ReactNode;
+  /** Libellé d'action lisible par les lecteurs d'écran. */
+  actionAriaLabel?: string;
+  /** Libellé du lien de la carte (par défaut nom + prix formaté). */
+  linkAriaLabel?: string;
+  /** Contenu superposé au visuel (ex. couverture d'une prestation). */
+  mediaOverlay?: React.ReactNode;
+
+  /* ---- Visuel : ajouté à la refonte, le bloc d'informations reste inchangé ---- */
+  /** Cadrage demandé (`auto` par défaut). */
+  imageMode?: ProductImageMode;
+  /** Visuel de secours en cas d'image cassée. */
+  imageFallbackSrc?: string;
+  /** Largeur d'affichage annoncée au navigateur. */
+  imageSizes?: string;
+  /** Première rangée visible : chargement immédiat de l'image. */
+  eager?: boolean;
+}
+
+const STAR_SIZE = 9;
+
+/** Étoiles pleines superposées aux étoiles vides (notation lisible). */
+function Stars({ rating }: { rating: number }) {
+  const ratio = Math.max(0, Math.min(5, rating)) / 5;
+  return (
+    <span className="relative inline-flex align-middle" aria-hidden="true">
+      <span className="inline-flex gap-[1px]">
+        {[0, 1, 2, 3, 4].map((index) => (
+          <Star key={`empty-${index}`} size={STAR_SIZE} strokeWidth={2} className="text-gray-300" fill="none" />
+        ))}
+      </span>
+      <span
+        className="absolute inset-y-0 left-0 overflow-hidden inline-flex gap-[1px]"
+        style={{ width: `${ratio * 100}%` }}
+      >
+        {[0, 1, 2, 3, 4].map((index) => (
+          <Star key={`full-${index}`} size={STAR_SIZE} strokeWidth={2} className="text-yellow-500" fill="currentColor" />
+        ))}
+      </span>
+    </span>
+  );
+}
 
 const ProductCard: React.FC<ProductCardProps> = memo(
   ({
@@ -244,19 +182,22 @@ const ProductCard: React.FC<ProductCardProps> = memo(
     onClick,
     onPrefetch,
     className = '',
-    imageMode = 'auto',
-    imageFallbackSrc = PRODUCT_IMAGE_FALLBACK,
-    imageSizes = IMAGE_SIZES_DEFAULT,
-    eager = false,
-    variant = 'tile',
     href: hrefProp,
     secondaryLine,
     priceLabel,
     actionAriaLabel,
     linkAriaLabel,
     mediaOverlay,
+    imageMode = 'auto',
+    imageFallbackSrc = PRODUCT_IMAGE_FALLBACK,
+    imageSizes = '(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 17vw',
+    eager = false,
   }) => {
     const href = hrefProp ?? `/product/${generateProductSlug(product)}`;
+    const resolvedImageMode = useMemo(
+      () => resolveImageMode(product.image, imageMode),
+      [product.image, imageMode],
+    );
     const hasOptions =
       (Array.isArray(product.options) && product.options.length > 0) ||
       (Array.isArray(product.variants) && product.variants.length > 0);
@@ -271,24 +212,22 @@ const ProductCard: React.FC<ProductCardProps> = memo(
       };
     }, []);
 
-    const discount = discountPercent(product);
+
     const salesCount = product.salesCount ?? 0;
-    const moq = Number(product.wholesaleMinQty ?? 0);
+    const rating = product.rating ?? 0;
+    const reviewCount = product.reviewCount ?? 0;
 
     // Un produit à variantes affiche « dès X » : le prix dépend des options.
     const priceRange = variantPriceRange(product);
     const displayPrice = priceRange?.min ?? (Number(product.price) || 0);
-    const pricePrefix = priceRange && priceRange.max > priceRange.min ? 'dès' : '';
-
-    const mode = useMemo(
-      () => resolveImageMode(product.image, imageMode),
-      [product.image, imageMode],
-    );
+    const pricePrefix =
+      priceRange && priceRange.max > priceRange.min ? 'dès ' : '';
 
     const handleAddToCart = useCallback(
       (e: React.MouseEvent) => {
         e.stopPropagation();
         e.preventDefault();
+        // Produit en rupture : on n'ajoute rien.
         if (isOutOfStock) return;
         // Produit à options obligatoires : la fiche produit permet de choisir.
         if (hasOptions) {
@@ -303,179 +242,144 @@ const ProductCard: React.FC<ProductCardProps> = memo(
       [product, onAddToCart, onClick, isOutOfStock, hasOptions],
     );
 
-    const openCard = useCallback(
-      (e: React.MouseEvent<HTMLAnchorElement>) => {
-        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-        e.preventDefault();
-        onClick?.();
-      },
-      [onClick],
-    );
-
-    /** Métadonnées : « Vérifié · 37 vendus · dès 12 pièces ». */
-    const meta = useMemo(() => {
-      const items: React.ReactNode[] = [];
-
-      if (product.storeVerified) {
-        items.push(
-          <span key="verified" className="inline-flex shrink-0 items-center gap-0.5 text-brand">
-            <BadgeCheck size={12} aria-hidden="true" />
-            <span className="sr-only">Boutique vérifiée</span>
-          </span>,
-        );
-      }
-      if (salesCount > 0) {
-        items.push(
-          <span key="sales" className="truncate">
-            {formatNumber(salesCount)} vendu{salesCount > 1 ? 's' : ''}
-          </span>,
-        );
-      }
-      if (moq > 1) {
-        items.push(
-          <span key="moq" className="shrink-0">
-            dès {formatNumber(moq)} pièces
-          </span>,
-        );
-      }
-
-      return items;
-    }, [product.storeVerified, salesCount, moq]);
-
-    const imageArea = (
-      <ProductVisual
-        src={product.image}
-        alt={product.name}
-        mode={mode}
-        sizes={imageSizes}
-        eager={eager}
-        fallbackSrc={imageFallbackSrc}
-      >
-        {mediaOverlay}
-      </ProductVisual>
-    );
-
-    const addButton = isOutOfStock ? null : (
-      <button
-        type="button"
-        onClick={handleAddToCart}
-        aria-label={
-          actionAriaLabel ??
-          (hasOptions
-            ? `Choisir les options de ${product.name}`
-            : adding
-              ? 'Ajouté au panier'
-              : `Ajouter ${product.name} au panier`)
-        }
-        className={`relative ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition-colors duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-1 ${
-          adding
-            ? 'border-brand-tint bg-brand-soft text-brand'
-            : 'border-line bg-white text-ink hover:border-brand hover:bg-brand hover:text-white'
-        }`}
-      >
-        {adding ? (
-          <Check size={14} strokeWidth={3} aria-hidden="true" />
-        ) : hasOptions ? (
-          <ChevronRight size={14} strokeWidth={2.8} aria-hidden="true" />
-        ) : (
-          <Plus size={14} strokeWidth={2.6} aria-hidden="true" />
-        )}
-      </button>
-    );
-
-    const isTile = variant === 'tile';
+    const handleClick = useCallback(() => {
+      onClick?.();
+    }, [onClick]);
 
     return (
       <div
-        className={`group relative flex h-full flex-col ${
-          isTile ? 'overflow-hidden rounded-2xl border border-line bg-white' : ''
-        } ${isTile ? 'p-1.5' : ''} ${className}`}
+        className={`group relative flex h-full flex-col will-change-transform ${className}`}
       >
-        {/* Visuel carré : le lien est la seule cible de navigation. */}
-        <a
-          href={href}
-          onTouchStart={onPrefetch}
-          onMouseEnter={onPrefetch}
-          onClick={openCard}
-          className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
-          aria-label={linkAriaLabel ?? `${product.name}, ${formatXof(displayPrice)}`}
-        >
-          {imageArea}
-        </a>
+        {/* Image + badges */}
+        <div className="relative">
+          <a
+            href={href}
+            onTouchStart={onPrefetch}
+            onMouseEnter={onPrefetch}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+              e.preventDefault();
+              handleClick();
+            }}
+            className="relative block aspect-square w-full cursor-pointer overflow-hidden rounded-lg bg-gray-50 md:rounded-xl"
+            aria-label={linkAriaLabel ?? `${product.name}, ${formatCurrency(product.price)}`}
+          >
+            <ProductVisual
+              src={product.image}
+              alt={product.name}
+              mode={resolvedImageMode}
+              sizes={imageSizes}
+              eager={eager}
+              fallbackSrc={imageFallbackSrc}
+            >
+              {mediaOverlay}
+            </ProductVisual>
 
-        <div className={`flex flex-1 flex-col gap-1 ${isTile ? 'px-1.5 pb-1 pt-2' : 'px-0.5 pb-0.5 pt-2'}`}>
-          {/* Titre : deux lignes maximum, hauteur réservée pour l'alignement. */}
-          <h3 className="min-h-[2.6em] text-[13px] font-normal leading-[1.3] text-ink md:text-[13.5px]">
+          </a>
+
+        </div>
+
+        {/* Informations : titre, ventes / note, prix */}
+        <div className="flex flex-grow flex-col px-[1px] pb-[1px] pt-[6px]">
+          <a
+            href={href}
+            onTouchStart={onPrefetch}
+            onMouseEnter={onPrefetch}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+              e.preventDefault();
+              handleClick();
+            }}
+            className="flex-grow cursor-pointer"
+          >
+            <h3 className="line-clamp-1 text-[11px] font-normal leading-tight text-gray-800 md:text-[12px]">
+              {product.name}
+            </h3>
+
+            {secondaryLine ? (
+              <div className="mt-0.5 flex min-h-[14px] items-center gap-1 overflow-hidden">{secondaryLine}</div>
+            ) : (
+            <div className="mt-0.5 flex min-h-[14px] items-center gap-1 overflow-hidden">
+              {salesCount > 0 ? (
+                <span className="truncate text-[9.5px] text-gray-500">
+                  {formatNumber(salesCount)} vendu{salesCount > 1 ? 's' : ''}
+                </span>
+              ) : null}
+
+              {salesCount > 0 && rating > 0 ? (
+                <span className="mx-1 h-[9px] w-px shrink-0 bg-gray-300" />
+              ) : null}
+
+              {rating > 0 ? (
+                <span className="flex shrink-0 items-center gap-1">
+                  <Stars rating={rating} />
+                  <span className="text-[9.5px] font-semibold text-gray-600">
+                    {formatRating(rating)}
+                  </span>
+                  {reviewCount > 0 ? (
+                    <span className="text-[9px] text-gray-500">({formatNumber(reviewCount)})</span>
+                  ) : null}
+                </span>
+              ) : null}
+
+            </div>
+            )}
+          </a>
+
+          <div className="mt-auto flex items-baseline pt-1">
             <a
               href={href}
               onTouchStart={onPrefetch}
               onMouseEnter={onPrefetch}
-              onClick={openCard}
-              className="line-clamp-2 break-words transition-colors hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:rounded"
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                e.preventDefault();
+                handleClick();
+              }}
+              className="flex min-w-0 items-baseline gap-1"
             >
-              {product.name}
-            </a>
-          </h3>
-
-          {/* Métadonnées 12 px : vérifié, volume de ventes, MOQ ou rupture. */}
-          <div className="flex min-h-[16px] items-center gap-1 overflow-hidden text-[12px] leading-none text-ink/55">
-            {secondaryLine ? (
-              secondaryLine
-            ) : isOutOfStock ? (
-              <span className="font-normal text-ink/45">Rupture de stock</span>
-            ) : (
-              meta.map((item, index) => (
-                <React.Fragment key={index}>
-                  {index > 0 && <span aria-hidden="true" className="shrink-0 text-ink/20">·</span>}
-                  {item}
-                </React.Fragment>
-              ))
-            )}
-          </div>
-
-          {/* Prix FCFA : montant en gras, devise et unité discrètes. */}
-          <div className="mt-auto flex items-end gap-1.5 pt-1.5">
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-baseline gap-x-1 gap-y-0.5">
-                {pricePrefix ? (
-                  <span className="text-[11px] font-normal text-[#767676]">{pricePrefix}</span>
-                ) : null}
-                {priceLabel ?? (
-                  <>
-                    <span
-                      className={`text-[16px] font-bold leading-none tracking-tight md:text-[17px] ${
-                        isOutOfStock ? 'text-ink/35' : 'text-brand'
-                      }`}
-                    >
-                      {formatXofAmount(displayPrice)}
-                    </span>
-                    <span
-                      className={`text-[11px] font-semibold leading-none ${
-                        isOutOfStock ? 'text-ink/35' : 'text-brand'
-                      }`}
-                    >
-                      FCFA
-                    </span>
-                    {product.unit ? (
-                      <span className="truncate text-[12px] leading-none text-ink/45">
-                        / {product.unit}
-                      </span>
-                    ) : null}
-                  </>
-                )}
-              </div>
-
-              {!priceLabel && (discount > 0 || (product.originalPrice || 0) > product.price) && (
-                <p className="mt-1 flex items-center gap-1.5 text-[12px] leading-none">
-                  <s className="text-ink/35">{formatXof(product.originalPrice as number)}</s>
-                  {discount > 0 && (
-                    <span className="font-medium text-brand">-{discount} %</span>
-                  )}
-                </p>
+              {pricePrefix ? (
+                <span className="text-[9px] font-semibold text-gray-400">{pricePrefix}</span>
+              ) : null}
+              <span className="truncate text-[12px] font-bold text-[#1a1a1a] md:text-[13px]">
+                {priceLabel ?? formatCurrency(displayPrice)}
+              </span>
+              {product.originalPrice && product.originalPrice > product.price && (
+                <span className="text-[9px] text-gray-400 line-through">
+                  {formatCurrency(product.originalPrice)}
+                </span>
               )}
-            </div>
-
-            {addButton}
+              {product.unit ? (
+                <span className="truncate text-[9px] text-gray-400">/ {product.unit}</span>
+              ) : null}
+            </a>
+            {!isOutOfStock && (
+              <button
+                type="button"
+                onClick={handleAddToCart}
+                aria-label={
+                  actionAriaLabel ??
+                  (hasOptions
+                    ? `Choisir les options de ${product.name}`
+                    : adding
+                      ? 'Ajouté au panier'
+                      : `Ajouter ${product.name} au panier`)
+                }
+                className={`relative ml-auto flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border shadow-sm transition-all duration-200 active:scale-90 ${
+                  adding
+                    ? 'border-brand/30 bg-brand-soft text-brand'
+                    : 'border-gray-100 bg-white/95 text-gray-900 hover:border-brand hover:bg-brand hover:text-white'
+                }`}
+              >
+                {adding ? (
+                  <Check size={12} strokeWidth={3} className="text-brand" />
+                ) : hasOptions ? (
+                  <ChevronRight size={13} strokeWidth={2.8} className="text-gray-900" />
+                ) : (
+                  <Plus size={12} strokeWidth={2.6} className="text-gray-900" />
+                )}
+              </button>
+            )}
           </div>
         </div>
       </div>

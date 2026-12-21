@@ -1,13 +1,13 @@
 'use client';
 
 import { useMemo } from 'react';
-import { ArrowRight, BadgeCheck, Store } from 'lucide-react';
+import { ArrowRight, BadgeCheck, Banknote, ShieldCheck, Truck, Zap } from 'lucide-react';
 import type { HomepageLayout } from '@/lib/homepage-layout';
 import type { StoreData } from '@/types';
 import { HomeFloor, HomeFloorSkeleton } from './HomeFloor';
 import { HomeHero, type HeroSlide } from './HomeHero';
 import type { HomeMenuSection, HomeProduct } from './home-ui';
-import { HOME_CONTAINER } from './home-ui';
+import { HOME_CONTAINER, formatXof } from './home-ui';
 
 interface MarketplaceHomeProps {
   products: HomeProduct[];
@@ -25,6 +25,65 @@ interface MarketplaceHomeProps {
   onNavigate: (href: string) => void;
 }
 
+/** Motifs de recherche utilisés pour les allées éditoriales. */
+const CURATED_FLOORS: Array<{
+  id: string;
+  title: string;
+  subtitle: string;
+  accent: string;
+  keyword: string;
+  test: RegExp;
+}> = [
+  {
+    id: 'huiles',
+    title: 'Huiles essentielles',
+    subtitle: 'Distillation, cosmétique et soins capillaires — au litre ou au détail',
+    accent: '🌿',
+    keyword: 'huile',
+    test: /huile/i,
+  },
+  {
+    id: 'poudres',
+    title: 'Poudres cosmétiques',
+    subtitle: 'Argiles, poudres de plante et actifs — matière première prête à formuler',
+    accent: '🥣',
+    keyword: 'poudre',
+    test: /poudre/i,
+  },
+  {
+    id: 'emballage',
+    title: 'Emballage & flacons',
+    subtitle: 'Pots, boîtes et couvercles par douzaine, livrés au dépôt',
+    accent: '🧴',
+    keyword: 'boîte',
+    test: /bo[îi]te|flacon|pot\b|couvercle|emballage|bouteille/i,
+  },
+  {
+    id: 'soins',
+    title: 'Soins & beauté',
+    subtitle: 'Sérums, crèmes et actifs finis, prêts à la revente',
+    accent: '✨',
+    keyword: 'soin',
+    test: /soin|sérum|serum|cr[èe]me|beauté|lotion|gel/i,
+  },
+];
+
+/** Icône de repli par grande famille de catégorie (aucune image requise). */
+function categoryGlyph(category: string): string {
+  const value = category.toLowerCase();
+  if (value.includes('cosmétique') || value.includes('beauté')) return '🧪';
+  if (value.includes('électronique') || value.includes('high-tech')) return '💻';
+  if (value.includes('mode')) return '👕';
+  if (value.includes('épicerie') || value.includes('restauration')) return '🛒';
+  if (value.includes('mobilier')) return '🛋️';
+  if (value.includes('auto')) return '🛞';
+  if (value.includes('sport')) return '⚽';
+  if (value.includes('bricolage')) return '🔧';
+  if (value.includes('livres')) return '📚';
+  if (value.includes('jouets')) return '🧩';
+  return '🏷️';
+}
+
 function sortBySales(products: HomeProduct[]): HomeProduct[] {
   return [...products].sort((a, b) => (b.salesCount || 0) - (a.salesCount || 0));
 }
@@ -38,16 +97,13 @@ function sortByNewness(products: HomeProduct[]): HomeProduct[] {
 }
 
 /**
- * Accueil de la place de marché — version sobre.
+ * Page d'accueil de la place de marché.
  *
- * Cinq blocs seulement, séparés par de l'air : le carrousel, les catégories en
- * texte, les meilleures ventes, les promotions (si elles existent), les
- * nouveautés, puis les allées par catégorie (trois au maximum) et un accès au
- * catalogue complet. Pas de bandeau de réassurance, pas de blocs éditoriaux,
- * pas de grande bannière vendeur : la page respire et reste en charte PosMarket.
- *
- * Les interrupteurs de l'administration (`HomepageLayout`) sont respectés :
- * chaque bloc masqué disparaît sans laisser de trou.
+ * Architecture en « étages » : bandeau d'accès rapides, carrousel, offres
+ * express, allées par matière (huiles, poudres, emballage), meilleures ventes,
+ * nouveautés, promotions, boutiques partenaires, puis une allée par catégorie
+ * principale. Chaque étage est masquable depuis l'administration
+ * (`HomepageLayout`), et le dernier bouton ouvre le catalogue complet.
  */
 export function MarketplaceHome({
   products,
@@ -64,6 +120,12 @@ export function MarketplaceHome({
   onSell,
   onNavigate,
 }: MarketplaceHomeProps) {
+  /**
+   * Le catalogue ne garde que ce qui peut réellement être commandé : un prix
+   * renseigné. Un produit sans visuel reste visible (la carte affiche alors un
+   * emplacement « Sans visuel ») — le masquer retirerait de l'accueil des
+   * articles pourtant en vente, ce que faisait la grille historique.
+   */
   const verifiedStoreIds = useMemo(
     () => new Set(stores.filter((store) => store.isVerified).map((store) => store.id)),
     [stores],
@@ -79,33 +141,36 @@ export function MarketplaceHome({
     [products, verifiedStoreIds],
   );
 
-  const bestSellers = useMemo(
-    () => sortBySales(catalog.filter((product) => (product.salesCount || 0) > 0)),
-    [catalog],
-  );
-
-  const promotions = useMemo(
-    () => catalog.filter((product) => (product.originalPrice || 0) > product.price),
-    [catalog],
-  );
-
-  const newArrivals = useMemo(() => sortByNewness(catalog), [catalog]);
-
-  /** Catégories principales, de la plus fournie à la moins fournie. */
-  const quickCategories = useMemo(() => {
+  const categoryCounts = useMemo(() => {
     const counts = new Map<string, number>();
     catalog.forEach((product) => {
       const key = product.mainCategory || product.category || 'Divers';
       counts.set(key, (counts.get(key) || 0) + 1);
     });
-    return [...counts.entries()]
-      .filter(([label]) => !layout.categoryHidden.includes(label))
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 10)
-      .map(([label, count]) => ({ label, count }));
-  }, [catalog, layout.categoryHidden]);
+    return counts;
+  }, [catalog]);
 
-  /** Trois allées de catégorie au maximum, dans l'ordre choisi par l'admin. */
+  const bestSellers = useMemo(() => sortBySales(catalog.filter((p) => (p.salesCount || 0) > 0)), [catalog]);
+  const newArrivals = useMemo(() => sortByNewness(catalog), [catalog]);
+  const promotions = useMemo(
+    () => catalog.filter((product) => (product.originalPrice || 0) > product.price),
+    [catalog],
+  );
+  const expressDeals = useMemo(() => {
+    const online = catalog.filter((product) => product.stock > 0);
+    return [...online].sort((a, b) => a.price - b.price).slice(0, 18);
+  }, [catalog]);
+
+  const curatedSections = useMemo(
+    () =>
+      CURATED_FLOORS.map((floor) => ({
+        ...floor,
+        items: sortBySales(catalog.filter((product) => floor.test.test(`${product.category || ''} ${product.name}`))),
+      })).filter((floor) => floor.items.length >= 3),
+    [catalog],
+  );
+
+  /** Allées par catégorie principale, dans l'ordre choisi par l'admin. */
   const categoryFloors = useMemo(() => {
     if (!layout.categoriesEnabled) return [];
     const groups = new Map<string, HomeProduct[]>();
@@ -121,13 +186,14 @@ export function MarketplaceHome({
     const rest = [...groups.keys()]
       .filter((label) => !order.includes(label))
       .sort((a, b) => (groups.get(b)?.length || 0) - (groups.get(a)?.length || 0));
+    const labels = [...order, ...rest].slice(0, 6);
 
-    return [...order, ...rest]
-      .slice(0, 3)
+    return labels
       .map((label) => ({ label, items: sortBySales(groups.get(label) || []) }))
-      .filter((floor) => floor.items.length > 0);
+      .filter((floor) => floor.items.length >= 3);
   }, [catalog, layout.categoriesEnabled, layout.categoryHidden, layout.categoryOrder]);
 
+  /** Boutiques partenaires : celles qui publient le plus de produits. */
   const partners = useMemo(
     () =>
       stores
@@ -136,195 +202,306 @@ export function MarketplaceHome({
           slug: store.slug || store.id || '',
           name: store.settings?.name || store.name || 'Boutique',
           logo: store.settings?.logo || '',
+          count: (store.products || []).filter((product) => product.isOnline !== false).length,
           verified: Boolean(store.isVerified),
         }))
-        .filter((store) => Boolean(store.slug))
-        .slice(0, 8),
+        .filter((store) => store.count > 0 && store.slug)
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 10),
     [stores],
   );
 
+  const quickCategories = useMemo(
+    () =>
+      [...categoryCounts.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 10)
+        .map(([label, count]) => ({ label, count })),
+    [categoryCounts],
+  );
+
+  const cheapestPrice = useMemo(() => {
+    const prices = catalog.map((product) => product.price).filter((price) => price > 0);
+    return prices.length > 0 ? Math.min(...prices) : 0;
+  }, [catalog]);
+
   const hasCatalog = catalog.length > 0;
-
-  if (loading && !hasCatalog) {
-    return (
-      <div className="bg-white">
-        {layout.hero && slides.length > 0 && (
-          <div className="mx-auto w-full max-w-[1440px] px-4 pt-1 sm:px-6 md:px-8 lg:px-10 xl:px-[60px] md:pt-2">
-            <div className="aspect-[16/9] w-full animate-pulse rounded-2xl bg-ink/5 sm:aspect-[2.6/1] lg:aspect-[1400/330]" />
-          </div>
-        )}
-        <HomeFloorSkeleton id="home-skeleton-1" />
-        <HomeFloorSkeleton id="home-skeleton-2" />
-      </div>
-    );
-  }
-
-  if (!hasCatalog) {
-    return (
-      <div className={`${HOME_CONTAINER} py-16 md:py-24`}>
-        <div className="mx-auto max-w-md text-center">
-          <p className="text-[16px] font-semibold text-ink">Le catalogue arrive</p>
-          <p className="mt-2 text-[14px] leading-relaxed text-ink/55">
-            Aucune boutique ne publie encore de produit. Les nouveaux arrivages apparaîtront ici
-            dès leur mise en ligne.
-          </p>
-          <button
-            type="button"
-            onClick={onSell}
-            className="mt-6 inline-flex items-center gap-2 rounded-full bg-brand px-5 py-2.5 text-[14px] font-medium text-white transition-colors hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
-          >
-            Ouvrir une boutique
-            <ArrowRight size={15} aria-hidden="true" />
-          </button>
-        </div>
-      </div>
-    );
-  }
+  const showSkeletons = loading && !hasCatalog;
 
   return (
-    <div className="bg-white pb-10 md:pb-14">
-      {/* Carrousel : un seul bloc visuel, sans texte superposé */}
-      {layout.hero && slides.length > 0 && (
-        <div className="pt-1 md:pt-2">
-          <HomeHero slides={slides} onNavigate={onNavigate} />
-        </div>
-      )}
-
-      {/* Catégories : texte seul */}
+    <div className="bg-[#f5f5f5] pb-6">
+      {/* Accès rapides : la densité d'Alibaba, sans image à charger. */}
       {quickCategories.length > 0 && (
-        <nav aria-label="Parcourir par catégorie" className={`${HOME_CONTAINER} pt-5 md:pt-6`}>
-          <ul className="flex flex-wrap gap-2">
+        <nav aria-label="Accès rapides par catégorie" className="border-b border-[#ececec] bg-white">
+          <div className={`${HOME_CONTAINER} flex gap-1 overflow-x-auto py-2 no-scrollbar lg:justify-between lg:gap-2`}>
             {quickCategories.map((category) => (
-              <li key={category.label}>
-                <button
-                  type="button"
-                  onClick={() => onSelectCategory(category.label)}
-                  className="rounded-full border border-line px-3.5 py-1.5 text-[13px] text-ink-soft transition-colors hover:border-brand/40 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+              <button
+                key={category.label}
+                type="button"
+                onClick={() => onSelectCategory(category.label)}
+                className="group flex min-w-[74px] shrink-0 flex-col items-center gap-1 rounded-md px-1.5 py-1.5 text-center transition-colors hover:bg-[#fff4ef] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000] lg:min-w-0 lg:flex-1"
+              >
+                <span
+                  aria-hidden="true"
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-[#f5f5f5] text-[15px] transition-colors group-hover:bg-white"
                 >
+                  {categoryGlyph(category.label)}
+                </span>
+                <span className="line-clamp-2 text-[11px] leading-tight text-[#333333] group-hover:text-[#d64000]">
                   {category.label}
-                </button>
-              </li>
+                </span>
+                <span className="text-[10px] tabular-nums text-[#767676]">{category.count}</span>
+              </button>
             ))}
-          </ul>
+          </div>
         </nav>
       )}
 
-      {layout.bestSellers && bestSellers.length >= 3 && (
-        <HomeFloor
-          id="meilleures-ventes"
-          title="Meilleures ventes"
-          items={bestSellers}
-          limit={12}
-          eager
-          onOpen={onOpenProduct}
-          onQuickAdd={onQuickAdd}
-          onSeeAll={() => onSearchKeyword('')}
-        />
-      )}
+      {layout.hero && slides.length > 0 && <HomeHero slides={slides} onNavigate={onNavigate} />}
 
-      {layout.promotions && promotions.length >= 3 && (
-        <HomeFloor
-          id="promotions"
-          title="Prix réduits"
-          items={promotions}
-          limit={6}
-          onOpen={onOpenProduct}
-          onQuickAdd={onQuickAdd}
-          onSeeAll={() => onSearchKeyword('promo')}
-          seeAllLabel="Toutes les offres"
-        />
-      )}
-
-      {layout.newArrivals && newArrivals.length >= 3 && (
-        <HomeFloor
-          id="nouveautes"
-          title="Nouveautés"
-          items={newArrivals}
-          limit={12}
-          onOpen={onOpenProduct}
-          onQuickAdd={onQuickAdd}
-          onSeeAll={() => onSearchKeyword('')}
-        />
-      )}
-
-      {categoryFloors.map((floor, index) => (
-        <HomeFloor
-          key={floor.label}
-          id={`categorie-${index}`}
-          title={floor.label}
-          items={floor.items}
-          limit={12}
-          onOpen={onOpenProduct}
-          onQuickAdd={onQuickAdd}
-          onSeeAll={() => onSelectCategory(floor.label)}
-        />
-      ))}
-
-      {/* Boutiques : une ligne discrète, sans cartes */}
-      {layout.partners && partners.length > 0 && (
-        <section aria-labelledby="boutiques-title" className={`${HOME_CONTAINER} border-t border-line pt-6 md:pt-8`}>
-          <h2
-            id="boutiques-title"
-            className="text-[16px] font-semibold tracking-[-0.01em] text-ink md:text-[18px]"
-          >
-            Boutiques
-          </h2>
-          <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
-            {partners.map((store) => (
-              <li key={store.id}>
-                <button
-                  type="button"
-                  onClick={() => onSelectStore(store.slug)}
-                  className="inline-flex items-center gap-1.5 rounded text-[13px] text-ink-soft transition-colors hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
-                >
-                  {store.logo ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- logos de boutiques, chargement paresseux natif
-                    <img
-                      src={store.logo}
-                      alt=""
-                      loading="lazy"
-                      decoding="async"
-                      className="h-5 w-5 rounded-full object-cover"
-                    />
-                  ) : (
-                    <Store size={14} aria-hidden="true" className="text-ink/40" />
-                  )}
-                  {store.name}
-                  {store.verified && (
-                    <BadgeCheck size={13} aria-hidden="true" className="text-brand" />
-                  )}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {/* Accès au catalogue complet : un lien, pas une carte */}
-      <div className={`${HOME_CONTAINER} pt-6 md:pt-8`}>
-        <button
-          type="button"
-          onClick={onShowFullCatalog}
-          className="group inline-flex items-center gap-1.5 rounded text-[14px] font-medium text-ink transition-colors hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
-        >
-          Parcourir tout le catalogue
-          <ArrowRight
-            size={15}
-            aria-hidden="true"
-            className="transition-transform group-hover:translate-x-0.5"
-          />
-        </button>
+      {/* Bandeau de réassurance : paiement, livraison, vérification. */}
+      <div className="border-y border-[#ececec] bg-white">
+        <div className={`${HOME_CONTAINER} grid grid-cols-2 gap-x-4 gap-y-2 py-2.5 sm:grid-cols-4`}>
+          {[
+            { icon: Truck, title: 'Livraison express', text: 'Cotonou le jour même' },
+            { icon: Banknote, title: 'Mobile Money', text: 'Paiement sécurisé' },
+            { icon: BadgeCheck, title: 'Fournisseurs vérifiés', text: 'Boutiques contrôlées' },
+            { icon: ShieldCheck, title: 'Prix de gros', text: 'Dès 12 pièces' },
+          ].map(({ icon: Icon, title, text }) => (
+            <div key={title} className="flex items-center gap-2">
+              <Icon size={18} className="shrink-0 text-[#d64000]" aria-hidden="true" />
+              <p className="min-w-0 leading-tight">
+                <span className="block truncate text-[12px] font-semibold text-[#222222]">{title}</span>
+                <span className="block truncate text-[11px] text-[#767676]">{text}</span>
+              </p>
+            </div>
+          ))}
+        </div>
       </div>
+
+      {showSkeletons ? (
+        <>
+          <HomeFloorSkeleton />
+          <HomeFloorSkeleton />
+          <HomeFloorSkeleton />
+        </>
+      ) : (
+        <>
+          {expressDeals.length > 0 && (
+            <div className="bg-white">
+              <HomeFloor
+                id="express"
+                title="Offres express"
+                subtitle={
+                  cheapestPrice > 0
+                    ? `À partir de ${formatXof(cheapestPrice)} — stock disponible, expédition immédiate`
+                    : 'Stock disponible, expédition immédiate'
+                }
+                accent="⚡"
+                items={expressDeals}
+                limit={6}
+                onSeeAll={onShowFullCatalog}
+                onOpen={onOpenProduct}
+                onQuickAdd={onQuickAdd}
+                eager
+              />
+            </div>
+          )}
+
+          {curatedSections.map((floor) => (
+            <div key={floor.id} className="bg-white">
+              <HomeFloor
+                id={`floor-${floor.id}`}
+                title={floor.title}
+                subtitle={floor.subtitle}
+                accent={floor.accent}
+                items={floor.items}
+                limit={6}
+                onSeeAll={() => onSearchKeyword(floor.keyword)}
+                onOpen={onOpenProduct}
+                onQuickAdd={onQuickAdd}
+              />
+            </div>
+          ))}
+
+          {layout.bestSellers && bestSellers.length > 0 && (
+            <div className="bg-white">
+              <HomeFloor
+                id="best-sellers"
+                title="Meilleures ventes"
+                subtitle="Les références les plus commandées par les revendeurs"
+                accent="🔥"
+                items={bestSellers}
+                limit={6}
+                onSeeAll={onShowFullCatalog}
+                onOpen={onOpenProduct}
+                onQuickAdd={onQuickAdd}
+              />
+            </div>
+          )}
+
+          {/* Bandeau vendeur : respiration entre deux étages de produits. */}
+          <div className={`${HOME_CONTAINER} py-4 lg:py-6`}>
+            <div className="flex flex-col items-start justify-between gap-3 overflow-hidden rounded-xl bg-gradient-to-r from-[#d64000] to-[#cc3d00] px-5 py-4 sm:flex-row sm:items-center">
+              <div className="min-w-0">
+                <p className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide text-white/80">
+                  <Zap size={13} aria-hidden="true" /> Vendez en gros, livrez en express
+                </p>
+                <p className="mt-1 text-[16px] font-bold leading-snug text-white lg:text-[20px]">
+                  Ouvrez votre boutique PosMarket en 5 minutes
+                </p>
+                <p className="mt-0.5 text-[12px] text-white/85 lg:text-[14px]">
+                  Catalogue, caisse et suivi des commandes inclus — sans abonnement pour démarrer.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onSell}
+                className="flex shrink-0 items-center gap-1.5 rounded-full bg-white px-5 py-2.5 text-[13px] font-bold text-[#d64000] transition-colors hover:bg-[#fff4ef] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              >
+                Devenir fournisseur
+                <ArrowRight size={15} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+
+          {layout.promotions && promotions.length > 0 && (
+            <div className="bg-white">
+              <HomeFloor
+                id="promotions"
+                title="Promotions"
+                subtitle="Prix barrés : la remise est appliquée au panier"
+                accent="🏷️"
+                items={promotions}
+                limit={6}
+                onSeeAll={onShowFullCatalog}
+                onOpen={onOpenProduct}
+                onQuickAdd={onQuickAdd}
+              />
+            </div>
+          )}
+
+          {layout.newArrivals && newArrivals.length > 0 && (
+            <div className="bg-white">
+              <HomeFloor
+                id="new-arrivals"
+                title="Nouveautés"
+                subtitle="Les derniers arrivages publiés par les fournisseurs"
+                accent="🆕"
+                items={newArrivals}
+                limit={6}
+                onSeeAll={onShowFullCatalog}
+                onOpen={onOpenProduct}
+                onQuickAdd={onQuickAdd}
+              />
+            </div>
+          )}
+
+          {categoryFloors.map((floor) => (
+            <div key={floor.label} className="bg-white">
+              <HomeFloor
+                id={`cat-${floor.label.replace(/[^a-zA-Z0-9]+/g, '-').toLowerCase()}`}
+                title={floor.label}
+                subtitle={`${floor.items.length} référence${floor.items.length > 1 ? 's' : ''} disponibles`}
+                items={floor.items}
+                limit={6}
+                onSeeAll={() => onSelectCategory(floor.label)}
+                onOpen={onOpenProduct}
+                onQuickAdd={onQuickAdd}
+              />
+            </div>
+          ))}
+
+          {layout.partners && partners.length > 0 && (
+            <section aria-labelledby="partners-title" className="py-4 lg:py-6">
+              <div className={HOME_CONTAINER}>
+                <div className="mb-3 flex items-end justify-between gap-4">
+                  <h2
+                    id="partners-title"
+                    className="text-[20px] font-bold leading-tight text-[#222222] lg:text-[28px]"
+                  >
+                    Boutiques partenaires
+                  </h2>
+                  <span className="text-[12px] text-[#767676] lg:text-[14px]">
+                    {partners.length} fournisseurs actifs
+                  </span>
+                </div>
+                <ul className="-mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 pb-1 no-scrollbar sm:mx-0 sm:grid sm:grid-cols-4 sm:gap-3 sm:overflow-visible sm:px-0 lg:grid-cols-5">
+                  {partners.map((store) => (
+                    <li key={store.id} className="w-[42%] min-w-[42%] snap-start sm:w-auto sm:min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => onSelectStore(store.slug)}
+                        className="flex h-full w-full items-center gap-2.5 rounded-lg border border-[#efefef] bg-white p-2.5 text-left transition-shadow hover:border-[#e4e4e4] hover:shadow-[0_10px_24px_-16px_rgba(0,0,0,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000]"
+                      >
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md bg-[#f7f7f7]">
+                          {store.logo ? (
+                            // eslint-disable-next-line @next/next/no-img-element -- logo R2 distant
+                            <img
+                              src={store.logo}
+                              alt=""
+                              loading="lazy"
+                              decoding="async"
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <span className="text-[15px]" aria-hidden="true">
+                              🏪
+                            </span>
+                          )}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="flex items-center gap-1">
+                            <span className="truncate text-[13px] font-semibold text-[#222222]">{store.name}</span>
+                            {store.verified && (
+                              <BadgeCheck size={13} className="shrink-0 text-[#d64000]" aria-label="Boutique vérifiée" />
+                            )}
+                          </span>
+                          <span className="block truncate text-[11px] text-[#767676]">
+                            {store.count} produit{store.count > 1 ? 's' : ''}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </section>
+          )}
+
+          {/* Pied de page éditorial : l'accès au catalogue complet. */}
+          <div className={`${HOME_CONTAINER} pb-2 pt-4`}>
+            <div className="flex flex-col items-center gap-2 rounded-xl border border-[#ececec] bg-white px-4 py-5 text-center">
+              <p className="text-[16px] font-semibold text-[#222222] lg:text-[20px]">
+                {hasCatalog ? 'Tout le catalogue PosMarket' : 'Le catalogue arrive'}
+              </p>
+              <p className="max-w-xl text-[12px] leading-relaxed text-[#666666] lg:text-[14px]">
+                {hasCatalog
+                  ? 'Parcourez les références par catégorie, filtrez par fournisseur ou par unité de vente, et commandez au détail comme en gros.'
+                  : 'Aucune boutique ne publie encore de produit. Les nouveaux arrivages apparaîtront ici dès leur mise en ligne.'}
+              </p>
+              <button
+                type="button"
+                onClick={onShowFullCatalog}
+                className="mt-1 flex items-center gap-1.5 rounded-full bg-[#d64000] px-5 py-2.5 text-[13px] font-bold text-white transition-colors hover:bg-[#cc3d00] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000] focus-visible:ring-offset-2"
+              >
+                Voir les {catalog.length} produits
+                <ArrowRight size={15} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }
 
-/** Une entrée de menu par catégorie principale (conservé pour l'en-tête). */
+/** Construit l'arborescence du méga-menu à partir des produits visibles. */
 export function buildMenuSections(products: HomeProduct[]): HomeMenuSection[] {
   const sections = new Map<string, Map<string, number>>();
   products.forEach((product) => {
-    const parent = (product.mainCategory || product.category || 'Divers').trim();
-    const child = (product.category || parent).trim();
+    const parent = product.mainCategory || product.category || 'Divers';
+    const child = product.category || parent;
     if (!sections.has(parent)) sections.set(parent, new Map());
     const children = sections.get(parent)!;
     children.set(child, (children.get(child) || 0) + 1);
@@ -333,7 +510,7 @@ export function buildMenuSections(products: HomeProduct[]): HomeMenuSection[] {
   return [...sections.entries()]
     .map(([label, children]) => ({
       label,
-      count: [...children.values()].reduce((total, value) => total + value, 0),
+      count: [...children.values()].reduce((sum, value) => sum + value, 0),
       children: [...children.entries()]
         .map(([childLabel, count]) => ({ label: childLabel, count }))
         .sort((a, b) => b.count - a.count),
