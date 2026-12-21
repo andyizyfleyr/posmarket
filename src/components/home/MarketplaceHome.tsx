@@ -7,7 +7,7 @@ import type { StoreData } from '@/types';
 import { HomeFloor, HomeFloorSkeleton } from './HomeFloor';
 import { HomeHero, type HeroSlide } from './HomeHero';
 import type { HomeMenuSection, HomeProduct } from './home-ui';
-import { HOME_CONTAINER, formatXof } from './home-ui';
+import { HOME_CONTAINER } from './home-ui';
 
 interface MarketplaceHomeProps {
   products: HomeProduct[];
@@ -29,35 +29,30 @@ interface MarketplaceHomeProps {
 const CURATED_FLOORS: Array<{
   id: string;
   title: string;
-  subtitle: string;
   keyword: string;
   test: RegExp;
 }> = [
   {
     id: 'huiles',
     title: 'Huiles essentielles',
-    subtitle: 'Distillation, cosmétique et soins capillaires — au litre ou au détail',
     keyword: 'huile',
     test: /huile/i,
   },
   {
     id: 'poudres',
     title: 'Poudres cosmétiques',
-    subtitle: 'Argiles, poudres de plante et actifs — matière première prête à formuler',
     keyword: 'poudre',
     test: /poudre/i,
   },
   {
     id: 'emballage',
     title: 'Emballage & flacons',
-    subtitle: 'Pots, boîtes et couvercles par douzaine, livrés au dépôt',
     keyword: 'boîte',
     test: /bo[îi]te|flacon|pot\b|couvercle|emballage|bouteille/i,
   },
   {
     id: 'soins',
     title: 'Soins & beauté',
-    subtitle: 'Sérums, crèmes et actifs finis, prêts à la revente',
     keyword: 'soin',
     test: /soin|sérum|serum|cr[èe]me|beauté|lotion|gel/i,
   },
@@ -181,11 +176,6 @@ export function MarketplaceHome({
     [stores],
   );
 
-  const cheapestPrice = useMemo(() => {
-    const prices = catalog.map((product) => product.price).filter((price) => price > 0);
-    return prices.length > 0 ? Math.min(...prices) : 0;
-  }, [catalog]);
-
   const hasCatalog = catalog.length > 0;
   const showSkeletons = loading && !hasCatalog;
 
@@ -206,11 +196,6 @@ export function MarketplaceHome({
               <HomeFloor
                 id="express"
                 title="Offres express"
-                subtitle={
-                  cheapestPrice > 0
-                    ? `À partir de ${formatXof(cheapestPrice)} — stock disponible, expédition immédiate`
-                    : 'Stock disponible, expédition immédiate'
-                }
                 items={expressDeals}
                 limit={6}
                 onSeeAll={onShowFullCatalog}
@@ -226,7 +211,6 @@ export function MarketplaceHome({
               <HomeFloor
                 id={`floor-${floor.id}`}
                 title={floor.title}
-                subtitle={floor.subtitle}
                 items={floor.items}
                 limit={6}
                 onSeeAll={() => onSearchKeyword(floor.keyword)}
@@ -241,7 +225,6 @@ export function MarketplaceHome({
               <HomeFloor
                 id="best-sellers"
                 title="Meilleures ventes"
-                subtitle="Les références les plus commandées par les revendeurs"
                 items={bestSellers}
                 limit={6}
                 onSeeAll={onShowFullCatalog}
@@ -281,7 +264,6 @@ export function MarketplaceHome({
               <HomeFloor
                 id="promotions"
                 title="Promotions"
-                subtitle="Prix barrés : la remise est appliquée au panier"
                 items={promotions}
                 limit={6}
                 onSeeAll={onShowFullCatalog}
@@ -296,7 +278,6 @@ export function MarketplaceHome({
               <HomeFloor
                 id="new-arrivals"
                 title="Nouveautés"
-                subtitle="Les derniers arrivages publiés par les fournisseurs"
                 items={newArrivals}
                 limit={6}
                 onSeeAll={onShowFullCatalog}
@@ -311,7 +292,6 @@ export function MarketplaceHome({
               <HomeFloor
                 id={`cat-${floor.label.replace(/[^a-zA-Z0-9]+/g, '-').toLowerCase()}`}
                 title={floor.label}
-                subtitle={`${floor.items.length} référence${floor.items.length > 1 ? 's' : ''} disponibles`}
                 items={floor.items}
                 limit={6}
                 onSeeAll={() => onSelectCategory(floor.label)}
@@ -375,28 +355,6 @@ export function MarketplaceHome({
               </div>
             </section>
           )}
-
-          {/* Pied de page éditorial : l'accès au catalogue complet. */}
-          <div className={`${HOME_CONTAINER} pb-2 pt-4`}>
-            <div className="flex flex-col items-center gap-2 rounded-xl border border-[#ececec] bg-white px-4 py-5 text-center">
-              <p className="text-[16px] font-semibold text-[#222222] lg:text-[20px]">
-                {hasCatalog ? 'Tout le catalogue PosMarket' : 'Le catalogue arrive'}
-              </p>
-              <p className="max-w-xl text-[12px] leading-relaxed text-[#666666] lg:text-[14px]">
-                {hasCatalog
-                  ? 'Parcourez les références par catégorie, filtrez par fournisseur ou par unité de vente, et commandez au détail comme en gros.'
-                  : 'Aucune boutique ne publie encore de produit. Les nouveaux arrivages apparaîtront ici dès leur mise en ligne.'}
-              </p>
-              <button
-                type="button"
-                onClick={onShowFullCatalog}
-                className="mt-1 flex items-center gap-1.5 rounded-full bg-[#d64000] px-5 py-2.5 text-[13px] font-bold text-white transition-colors hover:bg-[#cc3d00] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000] focus-visible:ring-offset-2"
-              >
-                Voir les {catalog.length} produits
-                <ArrowRight size={15} aria-hidden="true" />
-              </button>
-            </div>
-          </div>
         </>
       )}
     </div>

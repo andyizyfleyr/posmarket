@@ -1,5 +1,6 @@
 'use client';
 
+import { useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { HomeProductCard } from './HomeProductCard';
 import { HOME_CONTAINER, type HomeProduct } from './home-ui';
@@ -8,7 +9,6 @@ interface HomeFloorProps {
   /** Identifiant d'ancrage, sert aussi au `aria-labelledby` du titre. */
   id: string;
   title: string;
-  subtitle?: string;
   items: HomeProduct[];
   /** Nombre de cartes affichées (le reste est accessible via « Voir tout »). */
   limit?: number;
@@ -19,19 +19,23 @@ interface HomeFloorProps {
   eager?: boolean;
 }
 
+/** Gouttière entre deux cartes du carrousel mobile (alignée sur `gap-2`). */
+const GAP = 8;
+/** Cartes visibles par page du carrousel (deux, la troisième dépasse légèrement). */
+const CARDS_PER_PAGE = 2;
+
 /**
- * Une « allée » de produits : titre, sous-titre, lien « Voir tout > » à droite,
- * puis une grille responsive.
+ * Une « allée » de produits : titre, lien « Voir tout > » à droite, puis les
+ * cartes.
  *
- * La grille est utilisée à toutes les largeurs — 2 colonnes sur téléphone,
- * 3 sur tablette, 6 sur ordinateur. Aucune rangée à défilement horizontal :
- * sur mobile, les cartes qui débordaient étaient invisibles tant que
- * l'acheteur ne devinait pas le balayage.
+ * Sur téléphone, les cartes défilent dans un carrousel à accroche (`snap`),
+ * avec des puces de pagination sous la rangée : le balayage se voit, et l'on
+ * sait combien de pages restent. À partir de la tablette, c'est une grille —
+ * 3 colonnes, puis 6 sur ordinateur.
  */
 export function HomeFloor({
   id,
   title,
-  subtitle,
   items,
   limit = 6,
   onSeeAll,
@@ -39,26 +43,43 @@ export function HomeFloor({
   onQuickAdd,
   eager = false,
 }: HomeFloorProps) {
+  const trackRef = useRef<HTMLUListElement>(null);
+  const [pageIndex, setPageIndex] = useState(0);
+
   if (items.length === 0) return null;
   const visible = items.slice(0, limit);
+  const pageCount = Math.ceil(visible.length / CARDS_PER_PAGE);
+
+  const step = () => {
+    const card = trackRef.current?.firstElementChild as HTMLElement | null;
+    return card ? card.offsetWidth + GAP : 0;
+  };
+
+  const scrollToPage = (page: number) => {
+    const track = trackRef.current;
+    if (!track) return;
+    track.scrollTo({ left: page * step() * CARDS_PER_PAGE, behavior: 'smooth' });
+  };
+
+  const handleScroll = () => {
+    const track = trackRef.current;
+    if (!track) return;
+    const unit = step();
+    if (unit <= 0) return;
+    const page = Math.round(track.scrollLeft / (unit * CARDS_PER_PAGE));
+    setPageIndex(Math.max(0, Math.min(pageCount - 1, page)));
+  };
 
   return (
     <section aria-labelledby={`${id}-title`} className="py-4 lg:py-6">
       <div className={HOME_CONTAINER}>
         <div className="mb-2.5 flex items-end justify-between gap-3 lg:mb-3">
-          <div className="min-w-0">
-            <h2
-              id={`${id}-title`}
-              className="line-clamp-2 text-[18px] font-bold leading-tight text-[#222222] lg:line-clamp-1 lg:text-[28px]"
-            >
-              {title}
-            </h2>
-            {subtitle && (
-              <p className="mt-1 line-clamp-2 text-[12px] leading-snug text-[#767676] sm:line-clamp-1 lg:text-[14px]">
-                {subtitle}
-              </p>
-            )}
-          </div>
+          <h2
+            id={`${id}-title`}
+            className="line-clamp-2 text-[18px] font-bold leading-tight text-[#222222] lg:line-clamp-1 lg:text-[28px]"
+          >
+            {title}
+          </h2>
 
           {onSeeAll && (
             <button
@@ -72,9 +93,16 @@ export function HomeFloor({
           )}
         </div>
 
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-6">
+        <ul
+          ref={trackRef}
+          onScroll={handleScroll}
+          className="-mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 pb-1 no-scrollbar sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-3 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-6"
+        >
           {visible.map((product, index) => (
-            <li key={`${product.storeId}-${product.id}`} className="min-w-0">
+            <li
+              key={`${product.storeId}-${product.id}`}
+              className="w-[47%] min-w-[47%] shrink-0 snap-start sm:w-auto sm:min-w-0"
+            >
               <HomeProductCard
                 product={product}
                 onOpen={onOpen}
@@ -84,6 +112,24 @@ export function HomeFloor({
             </li>
           ))}
         </ul>
+
+        {/* Puces du carrousel : uniquement là où il y a un carrousel. */}
+        {pageCount > 1 && (
+          <div className="mt-2.5 flex items-center justify-center gap-1.5 sm:hidden">
+            {Array.from({ length: pageCount }).map((_, page) => (
+              <button
+                key={page}
+                type="button"
+                onClick={() => scrollToPage(page)}
+                aria-label={`Aller à la page ${page + 1} sur ${pageCount}`}
+                aria-current={page === pageIndex}
+                className={`h-1.5 rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000] ${
+                  page === pageIndex ? 'w-5 bg-[#d64000]' : 'w-1.5 bg-[#c9c9c9] hover:bg-[#b0b0b0]'
+                }`}
+              />
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );
