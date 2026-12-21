@@ -32,6 +32,11 @@ import { generateProductSlug } from "@/utils/slug";
 import { MAIN_CATEGORIES, verticalOfProduct } from "@/constants";
 import { buildHomeSections } from "@/lib/home-sections";
 import { DEFAULT_HOMEPAGE_LAYOUT, type HomepageLayout } from "@/lib/homepage-layout";
+import { HomeHeader } from "@/components/home/HomeHeader";
+import { HomeTopBar } from "@/components/home/HomeTopBar";
+import { MarketplaceHome, buildMenuSections } from "@/components/home/MarketplaceHome";
+import type { HeroSlide } from "@/components/home/HomeHero";
+import type { HomeProduct, SearchScope } from "@/components/home/home-ui";
 import { formatCurrency, formatNumber, formatPhoneNumber, isValidPhoneNumber, formatPhoneSN, isValidPhoneSN, playSuccessSound, maskName } from "@/utils";
 import { detectCountryAction } from "@/app/actions/geo";
 import { fetchStorePaymentMethodsAction } from "@/app/actions/storePayments";
@@ -1043,16 +1048,6 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       e.stopPropagation();
     }
   };
-
-  // Header compact au scroll (mobile) : recherche + catégories se replient
-  // pour rendre le contenu accessible plus vite sur petits écrans.
-  const [headerCompact, setHeaderCompact] = useState(false);
-  React.useEffect(() => {
-    const onScroll = () => setHeaderCompact(window.scrollY > 120);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
 
   // ⌨️ Décalage clavier : la barre checkout remonte au-dessus du clavier
   const keyboardOffset = useKeyboardOffset();
@@ -3202,6 +3197,161 @@ const WHOLESALE_FILTER = "wholesale";
   );
 
   /**
+   * Accueil éditorial : la nouvelle place de marché remplace la liste
+   * historique tant qu'aucune recherche ni catégorie n'est active. Les
+   * boutons « Voir tout » de l'accueil basculent vers cette liste
+   * (`showFullCatalog`), qui reste donc accessible en un clic.
+   */
+  const [showFullCatalog, setShowFullCatalog] = useState(false);
+
+  const homeMenu = useMemo(() => buildMenuSections(allProducts as HomeProduct[]), [allProducts]);
+
+  const homeQuickSuggestions = useMemo(() => {
+    const counts = new Map<string, number>();
+    allProducts.forEach((product) => {
+      const label = (product.mainCategory || product.category || '').trim();
+      if (label) counts.set(label, (counts.get(label) || 0) + 1);
+    });
+    const fromCategories = [...counts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([label]) => label)
+      .slice(0, 4);
+    const fallback = ['Huile essentielle', 'Poudre de nila', 'Boîte 50 g', 'Vente en gros'];
+    return (fromCategories.length > 0 ? fromCategories : fallback).slice(0, 5);
+  }, [allProducts]);
+
+  /** Affiches du carrousel : les trois campagnes déjà livrées dans /public. */
+  const homeHeroSlides = useMemo<HeroSlide[]>(
+    () => [
+      {
+        id: 'vendeurs',
+        alt: 'Offre commerçant — boostez votre visibilité et attirez plus de clients',
+        mobile: {
+          src: '/affiches/affiche_mobile_1x.webp',
+          srcSet: '/affiches/affiche_mobile_1x.webp 1x, /affiches/affiche_mobile_2x.webp 2x',
+        },
+        desktop: {
+          src: '/affiches/affiche_desktop_1x.webp',
+          srcSet: '/affiches/affiche_desktop_1x.webp 1x, /affiches/affiche_desktop_2x.webp 2x',
+        },
+        href: '/login',
+      },
+      {
+        id: 'acheteurs',
+        alt: 'Pour les acheteurs — commandez au détail ou en gros, livraison express',
+        mobile: {
+          src: '/affiches/affiche_acheteurs_mobile_1x.webp',
+          srcSet: '/affiches/affiche_acheteurs_mobile_1x.webp 1x, /affiches/affiche_acheteurs_mobile_2x.webp 2x',
+        },
+        desktop: {
+          src: '/affiches/affiche_acheteurs_desktop_1x.webp',
+          srcSet: '/affiches/affiche_acheteurs_desktop_1x.webp 1x, /affiches/affiche_acheteurs_desktop_2x.webp 2x',
+        },
+        href: '/login',
+      },
+      {
+        id: 'gros',
+        alt: 'Vente en gros — prix dégressifs dès 12 pièces',
+        mobile: {
+          src: '/affiches/affiche_vente_gros_mobile_1x.webp',
+          srcSet: '/affiches/affiche_vente_gros_mobile_1x.webp 1x, /affiches/affiche_vente_gros_mobile_2x.webp 2x',
+        },
+        desktop: {
+          src: '/affiches/affiche_vente_gros_desktop_1x.webp',
+          srcSet: '/affiches/affiche_vente_gros_desktop_1x.webp 1x, /affiches/affiche_vente_gros_desktop_2x.webp 2x',
+        },
+        href: '/login',
+      },
+    ],
+    [],
+  );
+
+  const openHomeProduct = useCallback(
+    (product: HomeProduct) => {
+      safeNavigate(`/product/${generateProductSlug(product as StorefrontProduct)}`);
+    },
+    [safeNavigate],
+  );
+
+  /**
+   * Ajout rapide : un produit à variantes se choisit sur sa fiche (taille,
+   * couleur, format), un produit simple part directement au panier.
+   */
+  const quickAddHomeProduct = (product: HomeProduct) => {
+    const hasChoices =
+      (product.variants?.length || 0) > 0 || (product.options?.length || 0) > 0;
+    if (hasChoices) {
+      openHomeProduct(product);
+      return;
+    }
+    addToCart(product as StorefrontProduct);
+  };
+
+  /** Toute sélection de catégorie quitte l'accueil éditorial. */
+  const selectHomeCategory = useCallback(
+    (category: string) => {
+      setShowFullCatalog(false);
+      setSelectedCategory(category);
+      if (location.pathname.includes('/product/') || location.pathname.includes('/cart')) {
+        safeNavigate('/');
+      }
+      if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [location.pathname, safeNavigate],
+  );
+
+  const selectHomeSubCategory = useCallback(
+    (_parent: string, child: string) => {
+      selectHomeCategory(child);
+    },
+    [selectHomeCategory],
+  );
+
+  /** Recherche lancée depuis l'en-tête : le terme pilote la liste historique. */
+  const submitHomeSearch = useCallback(
+    (term: string, _scope: SearchScope) => {
+      setShowFullCatalog(false);
+      setSearchTerm(term);
+      setSelectedCategory('all');
+      if (location.pathname.includes('/product/') || location.pathname.includes('/cart')) {
+        safeNavigate('/');
+      }
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    },
+    [location.pathname, safeNavigate],
+  );
+
+  const openHomeAccount = useCallback(() => {
+    if (user) {
+      safeNavigate('/mon-compte/apercu');
+    } else {
+      setAuthMode('login');
+      setShowAuthModal(true);
+    }
+  }, [safeNavigate, user]);
+
+  const openHomeCart = useCallback(() => {
+    if (checkoutStage === 'success') {
+      setCheckoutStage('cart');
+      setCompletedOrderStores([]);
+      setCompletedOrderItems([]);
+      setCompletedOrderTotal(0);
+    }
+    safeNavigate('/cart');
+  }, [checkoutStage, safeNavigate]);
+
+  const openHomeSeller = useCallback(() => safeNavigate('/login'), [safeNavigate]);
+  const openHomeHelp = useCallback(() => safeNavigate('/docs'), [safeNavigate]);
+
+  const showEditorialHome =
+    !showFullCatalog &&
+    !searchTerm.trim() &&
+    selectedCategory === 'all' &&
+    !activeHomeCategory;
+
+  /**
    * La barre panier fixe ne s'affiche que sur les pages de découverte
    * (accueil, boutique), quand le panier contient quelque chose et qu'aucun
    * autre écran de paiement n'a la main. La fiche produit a sa propre barre.
@@ -3362,214 +3512,30 @@ const WHOLESALE_FILTER = "wholesale";
         </div>
       )}
 
-      {/* Premium Sticky Header */}
-      {(location.pathname === "/" ||
-        !location.pathname ||
-        location.pathname === "") && (
-        <header className="bg-gray-50 border-b border-gray-100 sticky top-0 z-[100] [overflow-anchor:none]" style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}>
-          <div className="container mx-auto px-4">
-            {/* Top Utility Bar - Hidden on scroll or simplified for mobile */}
-
-            {/* Main Interaction Bar */}
-            <div className="flex items-center justify-between py-4">
-              {/* Logo with modern typography */}
-              <Link
-                to="/"
-                className="flex items-center cursor-pointer group flex-shrink-0"
-                aria-label="PosMarket - Retour à l'accueil"
-                onClick={() => {
-                  setSearchTerm("");
-                  setSelectedCategory("all");
-                }}
-              >
-                <Image
-                  src="/logo-trimmed.png"
-                  alt="PosMarket - Local & Express"
-                  width={1767}
-                  height={401}
-                  priority
-                  className="h-7 md:h-9 w-auto group-hover:opacity-80 transition-opacity"
-                />
-              </Link>
-
-              {/* Search Bar - Desktop Only version */}
-              <form
-                className="hidden md:block flex-grow max-w-[600px] mx-8 relative"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  // La recherche est live : on amène l'utilisateur sur la
-                  // grille de résultats (accueil) si nécessaire.
-                  if (!location.pathname.startsWith("/store/")) {
-                    safeNavigate("/");
-                  }
-                }}
-              >
-                <div className="flex items-center bg-white rounded-2xl overflow-hidden border-[1.5px] border-line hover:border-brand focus-within:border-brand focus-within:shadow-xl focus-within:shadow-orange-100/20 transition-all group">
-                  <div className="pl-4 text-gray-600 group-focus-within:text-brand">
-                    <Search size={18} strokeWidth={2.5} />
-                  </div>
-                  <input
-                    id="desktop-search-input"
-                    type="text"
-                    aria-label="Rechercher un produit ou une boutique"
-                    placeholder="Chercher un produit, une boutique..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="w-full bg-transparent py-3 px-3 text-sm font-semibold text-gray-800 focus:outline-none placeholder-gray-400 no-global-border border-none"
-                  />
-                  <button
-                    type="submit"
-                    aria-label="Lancer la recherche"
-                    className="bg-brand hover:bg-[#d55a20] active:bg-[#c04e15] text-white px-6 py-3 font-bold text-sm transition-all cursor-pointer select-none"
-                  >
-                    Rechercher
-                  </button>
-                </div>
-              </form>
-
-              {/* Action Buttons */}
-              <div className="flex items-center gap-2">
-                <div className="relative group">
-                  <Link
-                    to="/cart"
-                    aria-label={`Panier${cartItemsCount > 0 ? ` (${cartItemsCount} articles)` : ""}`}
-                    onClick={() => {
-                      if (checkoutStage === "success") {
-                        setCheckoutStage("cart");
-                        setCompletedOrderStores([]);
-                        setCompletedOrderItems([]);
-                        setCompletedOrderTotal(0);
-                      }
-                    }}
-                    className="w-11 h-11 md:w-12 md:h-12 bg-gray-50 rounded-2xl flex items-center justify-center text-gray-900 group-hover:bg-brand group-hover:text-white transition-all active:scale-90"
-                  >
-                    <ShoppingCart
-                      size={20}
-                      className="md:hidden"
-                      strokeWidth={2.5}
-                    />
-                    <ShoppingCart
-                      size={22}
-                      className="hidden md:block"
-                      strokeWidth={2.5}
-                    />
-                    {cartItemsCount > 0 && (
-                      <div key={cartItemsCount} className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-brand border-2 border-white rounded-full flex items-center justify-center text-[10px] font-bold text-white animate-pop">
-                        {cartItemsCount}
-                      </div>
-                    )}
-                  </Link>
-                </div>
-
-                {/* User Profile Button */}
-                <div className="ml-1 md:ml-3">
-                  <button
-                    onClick={() => {
-                      if (user) {
-                        safeNavigate("/mon-compte/apercu");
-                      } else {
-                        setAuthMode("login");
-                        setShowAuthModal(true);
-                      }
-                    }}
-                    className={`flex items-center gap-2.5 p-2 md:px-4 md:py-2.5 rounded-2xl transition-all active:scale-[0.98] group/auth border-[1.5px] ${user ? "bg-brand/5 border-brand/20 text-brand" : "bg-gray-50 border-gray-100 text-gray-700 hover:bg-brand/10 hover:text-brand hover:border-brand/20"}`}
-                  >
-                    <div
-                      className={`w-7 h-7 md:w-8 md:h-8 rounded-xl flex items-center justify-center shadow-sm transition-all overflow-hidden ${user ? "bg-brand text-white" : "bg-white text-gray-400 group-hover/auth:bg-brand group-hover/auth:text-white"}`}
-                    >
-                      {user?.avatarUrl ? (
-                        <img
-                          src={user.avatarUrl}
-                          alt=""
-                          className="w-full h-full object-cover" loading="lazy" decoding="async" />
-                      ) : (
-                        <User size={18} strokeWidth={3} />
-                      )}
-                    </div>
-                    <div className="hidden md:flex flex-col items-start leading-none pr-1">
-                      <span className="text-[9px] font-bold uppercase tracking-wider opacity-60 mb-0.5">
-                        {user ? "Mon Compte" : "Bienvenue"}
-                      </span>
-                      <span className="text-xs font-bold truncate max-w-[100px]">
-                        {user ? user.name : "Se connecter"}
-                      </span>
-                    </div>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Full Width Search Bar - Mobile Only (se replie au scroll) */}
-            <div
-              className={`md:hidden overflow-hidden ${headerCompact ? "h-0 opacity-0" : "opacity-100"}`}
-            >
-              <div className="flex items-center bg-white rounded-xl overflow-hidden border-[1.5px] border-line hover:border-brand focus-within:border-brand focus-within:shadow-xl transition-all group">
-                <div className="pl-3 text-gray-600 group-focus-within:text-brand">
-                  <Search size={16} strokeWidth={2.5} />
-                </div>
-                <input
-                  id="mobile-search-input"
-                  type="text"
-                  aria-label="Rechercher un produit ou une boutique"
-                  placeholder="Je cherche..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  onFocus={() => setIsSearchOpen(true)}
-                  className="w-full bg-transparent py-2 px-3 text-[11px] font-semibold text-gray-800 focus:outline-none placeholder-gray-400 no-global-border border-none cursor-pointer"
-                />
-              </div>
-            </div>
-
-            {/* Dynamic Horizontal Categories - Desktop only (causes jitter on mobile sticky header) */}
-            <div
-              className={`relative overflow-hidden hidden md:block ${headerCompact ? "h-0 opacity-0 md:h-auto md:opacity-100" : "opacity-100"}`}
-            >
-              {/* En vue catégorie (?cat=), le header de page affiche déjà le
-                  titre : pas de rangée de chips en doublon (mobile ET desktop). */}
-              <div className={`items-center gap-2 py-2 overflow-x-auto no-scrollbar mask-fade-right -mx-4 px-4 whitespace-nowrap scroll-smooth ${!searchTerm && activeHomeCategory ? "hidden" : "flex"}`}>
-                {categories.map((cat) => (
-                <button
-                  key={cat}
-                  onClick={() => {
-                    setSelectedCategory(cat);
-                    if (
-                      location.pathname.includes("/product/") ||
-                      location.pathname.includes("/cart")
-                    ) {
-                      safeNavigate("/");
-                    }
-                  }}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-[10px] uppercase tracking-wider transition-all border-2 active:scale-95 whitespace-nowrap ${
-                    selectedCategory === cat
-                      ? cat === WHOLESALE_FILTER
-                        ? "bg-gradient-to-r from-brand to-orange-500 border-brand text-white shadow-md shadow-orange-500/20"
-                        : "bg-brand border-brand text-white shadow-md"
-                      : cat === WHOLESALE_FILTER
-                        ? "bg-orange-50 border-orange-200 text-[#d55a20] hover:border-brand"
-                        : "bg-white border-gray-100 text-gray-600 hover:border-gray-200"
-                  }`}
-                >
-                  {cat === WHOLESALE_FILTER ? (
-                    <Zap size={11} fill="currentColor" className="flex-shrink-0" />
-                  ) : (
-                    <div
-                      className={`w-1.5 h-1.5 rounded-full ${selectedCategory === cat ? "bg-white" : "bg-gray-200"}`}
-                    />
-                  )}
-                  {cat === "all" ? "Tout voir" : cat === WHOLESALE_FILTER ? "Vente en gros" : cat}
-                </button>
-              ))}
-                <button
-                  onClick={() => setIsBulkOrderOpen(true)}
-                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-[10px] uppercase tracking-wider transition-all shadow-sm active:scale-95 whitespace-nowrap ml-1 flex-shrink-0"
-                >
-                  <Zap size={12} fill="currentColor" className="flex-shrink-0" />
-                  Commande rapide
-                </button>
-              </div>
-            </div>
-          </div>
-        </header>
+      {/* En-tête du marché : bandeau d'annonces 40 px + en-tête collant 120 px */}
+      {isMarketplaceHomePath && (
+        <>
+          <HomeTopBar />
+          <HomeHeader
+            categories={categories.filter(
+              (category) => category !== "all" && category !== WHOLESALE_FILTER,
+            )}
+            menu={homeMenu}
+            quickSuggestions={homeQuickSuggestions}
+            searchTerm={searchTerm}
+            onSearchTermChange={setSearchTerm}
+            onSearchSubmit={submitHomeSearch}
+            onSelectCategory={selectHomeCategory}
+            onSelectSubCategory={selectHomeSubCategory}
+            onOpenAccount={openHomeAccount}
+            onOpenCart={openHomeCart}
+            onOpenSeller={openHomeSeller}
+            onOpenHelp={openHomeHelp}
+            cartCount={cartItemsCount}
+            user={user}
+            loading={isInitialLoading}
+          />
+        </>
       )}
 
       {stockNotice && (
@@ -3948,7 +3914,11 @@ const WHOLESALE_FILTER = "wholesale";
       )}
 
       <main
-        className={`container mx-auto ${selectedProductId ? "px-0" : isCartView ? "px-2 md:px-4" : "px-4"} ${selectedStoreParam || selectedProductId ? "pt-0 pb-4" : "py-4"} md:py-8 ${showStickyCartBar && !isMarketplaceHomePath ? "pb-28 md:pb-8" : ""}`}
+        className={
+          showEditorialHome && isMarketplaceHomePath
+            ? "w-full"
+            : `container mx-auto ${selectedProductId ? "px-0" : isCartView ? "px-2 md:px-4" : "px-4"} ${selectedStoreParam || selectedProductId ? "pt-0 pb-4" : "py-4"} md:py-8 ${showStickyCartBar && !isMarketplaceHomePath ? "pb-28 md:pb-8" : ""}`
+        }
       >
         <Routes>
           <Route
@@ -3957,6 +3927,29 @@ const WHOLESALE_FILTER = "wholesale";
               <>
                 <h1 className="sr-only">PosMarket — acheter et vendre en ligne</h1>
 
+                {showEditorialHome ? (
+                  <MarketplaceHome
+                    products={allProducts as HomeProduct[]}
+                    stores={activeStores}
+                    layout={homepageLayout}
+                    loading={isInitialLoading}
+                    slides={homeHeroSlides}
+                    onOpenProduct={openHomeProduct}
+                    onQuickAdd={quickAddHomeProduct}
+                    onSelectCategory={selectHomeCategory}
+                    onSearchKeyword={(keyword) => submitHomeSearch(keyword, "produit")}
+                    onShowFullCatalog={() => {
+                      setShowFullCatalog(true);
+                      if (typeof window !== "undefined") {
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                      }
+                    }}
+                    onSelectStore={(slug) => safeNavigate(`/store/${slug}`)}
+                    onSell={openHomeSeller}
+                    onNavigate={(href) => safeNavigate(href)}
+                  />
+                ) : (
+                  <>
                 {!searchTerm && selectedCategory === "all" && homepageLayout.hero && (
                   <div
                     className="mb-6 mt-1 md:mb-10 md:mt-6 relative group overflow-hidden border border-brand-tint rounded-[24px] md:rounded-[32px]"
@@ -4449,6 +4442,8 @@ const WHOLESALE_FILTER = "wholesale";
                       </p>
                     )}
                   </div>
+                )}
+                  </>
                 )}
               </>
             }
