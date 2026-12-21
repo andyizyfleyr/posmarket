@@ -1,29 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import {
-  ArrowRight,
-  BadgeCheck,
-  Banknote,
-  BookOpen,
-  Car,
-  Droplets,
-  Dumbbell,
-  FlaskConical,
-  Laptop,
-  Package,
-  Puzzle,
-  ShieldCheck,
-  Shirt,
-  ShoppingBasket,
-  Sofa,
-  Store,
-  Tag,
-  Truck,
-  Wrench,
-  Zap,
-  type LucideIcon,
-} from 'lucide-react';
+import { ArrowRight, BadgeCheck, Store, Zap } from 'lucide-react';
 import type { HomepageLayout } from '@/lib/homepage-layout';
 import type { StoreData } from '@/types';
 import { HomeFloor, HomeFloorSkeleton } from './HomeFloor';
@@ -85,27 +63,6 @@ const CURATED_FLOORS: Array<{
   },
 ];
 
-/**
- * Icône de repli par grande famille de catégorie : un pictogramme sobre du jeu
- * Lucide, jamais un emoji — le rendu reste identique d'un système à l'autre.
- */
-function categoryIcon(category: string): LucideIcon {
-  const value = category.toLowerCase();
-  if (value.includes('huile')) return Droplets;
-  if (value.includes('poudre') || value.includes('cosmétique') || value.includes('beauté')) return FlaskConical;
-  if (value.includes('emballage') || value.includes('conditionnement') || value.includes('flacon')) return Package;
-  if (value.includes('électronique') || value.includes('high-tech') || value.includes('informatique')) return Laptop;
-  if (value.includes('mode') || value.includes('vêtement') || value.includes('habillement')) return Shirt;
-  if (value.includes('épicerie') || value.includes('restauration') || value.includes('alimentaire')) return ShoppingBasket;
-  if (value.includes('mobilier') || value.includes('maison') || value.includes('décoration')) return Sofa;
-  if (value.includes('auto') || value.includes('moto')) return Car;
-  if (value.includes('sport') || value.includes('loisir')) return Dumbbell;
-  if (value.includes('bricolage') || value.includes('outillage') || value.includes('quincaillerie')) return Wrench;
-  if (value.includes('livre') || value.includes('papeterie')) return BookOpen;
-  if (value.includes('jouet') || value.includes('enfant')) return Puzzle;
-  return Tag;
-}
-
 function sortBySales(products: HomeProduct[]): HomeProduct[] {
   return [...products].sort((a, b) => (b.salesCount || 0) - (a.salesCount || 0));
 }
@@ -162,15 +119,6 @@ export function MarketplaceHome({
         ),
     [products, verifiedStoreIds],
   );
-
-  const categoryCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    catalog.forEach((product) => {
-      const key = product.mainCategory || product.category || 'Divers';
-      counts.set(key, (counts.get(key) || 0) + 1);
-    });
-    return counts;
-  }, [catalog]);
 
   const bestSellers = useMemo(() => sortBySales(catalog.filter((p) => (p.salesCount || 0) > 0)), [catalog]);
   const newArrivals = useMemo(() => sortByNewness(catalog), [catalog]);
@@ -233,15 +181,6 @@ export function MarketplaceHome({
     [stores],
   );
 
-  const quickCategories = useMemo(
-    () =>
-      [...categoryCounts.entries()]
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 10)
-        .map(([label, count]) => ({ label, count })),
-    [categoryCounts],
-  );
-
   const cheapestPrice = useMemo(() => {
     const prices = catalog.map((product) => product.price).filter((price) => price > 0);
     return prices.length > 0 ? Math.min(...prices) : 0;
@@ -252,61 +191,7 @@ export function MarketplaceHome({
 
   return (
     <div className="bg-[#f5f5f5] pb-6">
-      {/* Accès rapides : la densité d'Alibaba, sans image à charger. */}
-      {quickCategories.length > 0 && (
-        <nav aria-label="Accès rapides par catégorie" className="border-b border-[#ececec] bg-white">
-          {/* Grille, jamais de rail horizontal : sur téléphone les cinq dernières
-              catégories étaient hors écran et donc invisibles. */}
-          <div
-            className={`${HOME_CONTAINER} grid grid-cols-4 gap-x-1 gap-y-2 py-2.5 sm:grid-cols-5 lg:flex lg:justify-between lg:gap-2`}
-          >
-            {quickCategories.map((category) => {
-              const Icon = categoryIcon(category.label);
-              return (
-                <button
-                  key={category.label}
-                  type="button"
-                  onClick={() => onSelectCategory(category.label)}
-                  className="group flex min-w-0 flex-col items-center gap-1 rounded-md px-1 py-1 text-center transition-colors hover:bg-[#fff4ef] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000] lg:flex-1"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="flex h-9 w-9 items-center justify-center rounded-full bg-[#fff4ef] text-[#d64000] transition-colors group-hover:bg-[#ffe2d3]"
-                  >
-                    <Icon size={17} strokeWidth={1.9} />
-                  </span>
-                  <span className="line-clamp-2 text-[11px] leading-tight text-[#333333] group-hover:text-[#d64000]">
-                    {category.label}
-                  </span>
-                  <span className="text-[10px] tabular-nums text-[#767676]">{category.count}</span>
-                </button>
-              );
-            })}
-          </div>
-        </nav>
-      )}
-
       {layout.hero && slides.length > 0 && <HomeHero slides={slides} onNavigate={onNavigate} />}
-
-      {/* Bandeau de réassurance : paiement, livraison, vérification. */}
-      <div className="border-y border-[#ececec] bg-white">
-        <div className={`${HOME_CONTAINER} grid grid-cols-2 gap-x-4 gap-y-2 py-2.5 sm:grid-cols-4`}>
-          {[
-            { icon: Truck, title: 'Livraison express', text: 'Cotonou le jour même' },
-            { icon: Banknote, title: 'Mobile Money', text: 'Paiement sécurisé' },
-            { icon: BadgeCheck, title: 'Fournisseurs vérifiés', text: 'Boutiques contrôlées' },
-            { icon: ShieldCheck, title: 'Prix de gros', text: 'Dès 12 pièces' },
-          ].map(({ icon: Icon, title, text }) => (
-            <div key={title} className="flex items-center gap-2">
-              <Icon size={18} className="shrink-0 text-[#d64000]" aria-hidden="true" />
-              <p className="min-w-0 leading-tight">
-                <span className="block text-[12px] font-semibold text-[#222222]">{title}</span>
-                <span className="block text-[11px] text-[#767676]">{text}</span>
-              </p>
-            </div>
-          ))}
-        </div>
-      </div>
 
       {showSkeletons ? (
         <>
