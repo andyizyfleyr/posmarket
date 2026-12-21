@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import { ArrowRight, BadgeCheck, Store, Zap } from 'lucide-react';
+import { BadgeCheck, Store } from 'lucide-react';
 import type { HomepageLayout } from '@/lib/homepage-layout';
 import type { StoreData } from '@/types';
 import { HomeFloor, HomeFloorSkeleton } from './HomeFloor';
@@ -19,7 +19,6 @@ interface MarketplaceHomeProps {
   onQuickAdd: (product: HomeProduct) => void;
   onShowFullCatalog: () => void;
   onSelectStore: (slug: string) => void;
-  onSell: () => void;
   onNavigate: (href: string) => void;
 }
 
@@ -66,37 +65,7 @@ type HomeRow =
       items: HomeProduct[];
       onSeeAll?: () => void;
       eager?: boolean;
-    }
-  | { type: 'banner' };
-
-/** Bandeau vendeur : respiration entre deux étages de produits. */
-function SellerBanner({ onSell }: { onSell: () => void }) {
-  return (
-    <div className={`${HOME_CONTAINER} py-4 lg:py-6`}>
-      <div className="flex flex-col items-start justify-between gap-3 overflow-hidden rounded-xl bg-gradient-to-r from-[#d64000] to-[#cc3d00] px-4 py-4 sm:flex-row sm:items-center sm:px-5">
-        <div className="min-w-0">
-          <p className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide text-white/80">
-            <Zap size={13} aria-hidden="true" /> Vendez en gros, livrez en express
-          </p>
-          <p className="mt-1 text-[16px] font-bold leading-snug text-white lg:text-[20px]">
-            Ouvrez votre boutique PosMarket en 5 minutes
-          </p>
-          <p className="mt-0.5 text-[12px] text-white/85 lg:text-[14px]">
-            Catalogue, caisse et suivi des commandes inclus — sans abonnement pour démarrer.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={onSell}
-          className="flex w-full shrink-0 items-center justify-center gap-1.5 rounded-full bg-white px-5 py-2.5 text-[13px] font-bold text-[#d64000] transition-colors hover:bg-[#fff4ef] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:w-auto"
-        >
-          Devenir fournisseur
-          <ArrowRight size={15} aria-hidden="true" />
-        </button>
-      </div>
-    </div>
-  );
-}
+    };
 
 /**
  * Page d'accueil de la place de marché.
@@ -120,7 +89,6 @@ export function MarketplaceHome({
   onQuickAdd,
   onShowFullCatalog,
   onSelectStore,
-  onSell,
   onNavigate,
 }: MarketplaceHomeProps) {
   /**
@@ -211,7 +179,7 @@ export function MarketplaceHome({
    * 2. promotions et nouveautés, qui parlent du moment présent ;
    * 3. **une allée par catégorie réelle du catalogue**, dans l'ordre choisi
    *    dans l'administration ;
-   * 4. le bandeau vendeur.
+   * 4. rien d'autre : pas de bandeau publicitaire intercalé.
    *
    * Aucun thème inventé côté code : tout sort des données publiées par les
    * vendeurs. Un produit déjà posé n'est jamais reposé plus bas, et deux
@@ -272,8 +240,6 @@ export function MarketplaceHome({
       });
     });
 
-    rows.push({ type: 'banner' });
-
     return rows;
   }, [
     bestSellers,
@@ -329,24 +295,20 @@ export function MarketplaceHome({
         </>
       ) : (
         <>
-          {rows.map((row) =>
-            row.type === 'banner' ? (
-              <SellerBanner key="seller-banner" onSell={onSell} />
-            ) : (
-              <div key={row.id} className="bg-white">
-                <HomeFloor
-                  id={row.id}
-                  title={row.title}
-                  items={row.items}
-                  limit={row.items.length}
-                  onSeeAll={row.onSeeAll}
-                  onOpen={onOpenProduct}
-                  onQuickAdd={onQuickAdd}
-                  eager={row.eager}
-                />
-              </div>
-            ),
-          )}
+          {rows.map((row) => (
+            <div key={row.id} className="bg-white">
+              <HomeFloor
+                id={row.id}
+                title={row.title}
+                items={row.items}
+                limit={row.items.length}
+                onSeeAll={row.onSeeAll}
+                onOpen={onOpenProduct}
+                onQuickAdd={onQuickAdd}
+                eager={row.eager}
+              />
+            </div>
+          ))}
 
           {layout.partners && partners.length > 0 && (
             <section aria-labelledby="partners-title" className="py-4 lg:py-6">

@@ -3944,7 +3944,6 @@ const WHOLESALE_FILTER = "wholesale";
                       }
                     }}
                     onSelectStore={(slug) => safeNavigate(`/store/${slug}`)}
-                    onSell={openHomeSeller}
                     onNavigate={(href) => safeNavigate(href)}
                   />
                 ) : (
