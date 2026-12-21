@@ -208,9 +208,10 @@ export function MarketplaceHome({
    * Étages de l'accueil, dans l'ordre d'affichage :
    * 1. les classements réels (les plus vendus, les mieux notés, les plus
    *    consultés) — ils passent en premier pour rester les vrais sommets ;
-   * 2. **une allée par catégorie réelle du catalogue**, dans l'ordre choisi
+   * 2. promotions et nouveautés, qui parlent du moment présent ;
+   * 3. **une allée par catégorie réelle du catalogue**, dans l'ordre choisi
    *    dans l'administration ;
-   * 3. le bandeau vendeur, puis promotions et nouveautés.
+   * 4. le bandeau vendeur.
    *
    * Aucun thème inventé côté code : tout sort des données publiées par les
    * vendeurs. Un produit déjà posé n'est jamais reposé plus bas, et deux
@@ -249,6 +250,14 @@ export function MarketplaceHome({
     add('most-viewed', 'Les plus consultés', mostViewed, onShowFullCatalog);
 
     /**
+     * Promotions et nouveautés juste derrière les classements : ce sont les
+     * deux seules rangées qui parlent du moment présent, elles ne peuvent pas
+     * finir en pied de page, après toutes les catégories.
+     */
+    if (layout.promotions) add('promotions', 'Promotions', promotions, onShowFullCatalog);
+    if (layout.newArrivals) add('new-arrivals', 'Nouveautés', newArrivals, onShowFullCatalog);
+
+    /**
      * Une allée par catégorie réelle, dès le premier produit publié — mais
      * sans titre : sur l'accueil, les catégories se lisent dans les produits,
      * pas dans un sommaire. La navigation par catégorie reste dans l'en-tête.
@@ -264,9 +273,6 @@ export function MarketplaceHome({
     });
 
     rows.push({ type: 'banner' });
-
-    if (layout.promotions) add('promotions', 'Promotions', promotions, onShowFullCatalog);
-    if (layout.newArrivals) add('new-arrivals', 'Nouveautés', newArrivals, onShowFullCatalog);
 
     return rows;
   }, [
