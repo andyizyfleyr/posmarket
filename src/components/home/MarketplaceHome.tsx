@@ -281,7 +281,20 @@ export function MarketplaceHome({
     if (layout.promotions) add('promotions', 'Promotions', promotions, onShowFullCatalog);
     if (layout.newArrivals) add('new-arrivals', 'Nouveautés', newArrivals, onShowFullCatalog);
 
+    /**
+     * Une allée par catégorie n'est posée que si aucune allée éditoriale ne
+     * traite déjà le même sujet : sans ce garde-fou, l'accueil affichait
+     * « Emballage & flacons » puis « Emballages et conditionnements », ou
+     * « Poudres cosmétiques » deux fois de suite.
+     */
+    const curatedRendered = new Set(rows.filter((row) => row.type === 'floor').map((row) => row.id));
     categoryFloors.forEach((floor) => {
+      const coveredByCurated = CURATED_FLOORS.some((definition) => {
+        if (!curatedRendered.has(`floor-${definition.id}`)) return false;
+        if (!definition.include.test(floor.label)) return false;
+        return !definition.exclude || !definition.exclude.test(floor.label);
+      });
+      if (coveredByCurated) return;
       add(`cat-${anchorFromLabel(floor.label)}`, floor.label, floor.items, () => onSelectCategory(floor.label));
     });
 
