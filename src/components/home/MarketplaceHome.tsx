@@ -151,21 +151,25 @@ export function MarketplaceHome({
   );
 
   /**
-   * Les mieux notés : note moyenne décroissante, à nombre d'avis suffisant pour
-   * que la note veuille dire quelque chose (trois avis minimum, un seul si le
-   * catalogue n'en a pas encore assez).
+   * Les mieux notés : note moyenne décroissante, puis nombre d'avis. Les fiches
+   * qui ont un vrai socle d'avis (trois et plus) passent devant celles notées
+   * sur un ou deux avis seulement — la note veut alors dire quelque chose — et
+   * ces dernières complètent la rangée quand le socle ne suffit pas à la remplir.
    */
   const topRated = useMemo(() => {
-    const rated = catalog.filter((product) => (product.rating || 0) > 0);
-    const solid = rated.filter((product) => (product.reviewCount || 0) >= 3);
-    const pool = solid.length >= 3 ? solid : rated.filter((product) => (product.reviewCount || 0) > 0);
-    return [...pool].sort((a, b) => {
+    const rated = catalog.filter(
+      (product) => (product.rating || 0) > 0 && (product.reviewCount || 0) > 0,
+    );
+    const compare = (a: HomeProduct, b: HomeProduct) => {
       const rating = (b.rating || 0) - (a.rating || 0);
       if (rating !== 0) return rating;
       const reviews = (b.reviewCount || 0) - (a.reviewCount || 0);
       if (reviews !== 0) return reviews;
       return (b.salesCount || 0) - (a.salesCount || 0);
-    });
+    };
+    const solid = rated.filter((product) => (product.reviewCount || 0) >= 3).sort(compare);
+    const thin = rated.filter((product) => (product.reviewCount || 0) < 3).sort(compare);
+    return [...solid, ...thin];
   }, [catalog]);
 
   /** Les plus consultés : nombre de vues du produit, décroissant. */
