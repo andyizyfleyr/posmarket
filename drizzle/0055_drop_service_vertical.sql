@@ -2,9 +2,38 @@
 --
 -- Le produit ne propose plus l'onglet Prestations : les écrans, les actions, les
 -- crons et le webhook FedaPay correspondants ont été supprimés du code. Ce
--- fichier retire la contrepartie en base — les données, puis les tables.
+-- fichier retire la contrepartie en base — les tables, puis la boutique.
 --
--- 1. Les boutiques de type `service` et tout ce qui les référence.
+-- L'ordre compte : les tables de la fonctionnalité se référencent entre elles en
+-- RESTRICT (une demande référence sa prestation, ses événements, ses paiements).
+-- Les supprimer ligne à ligne depuis `stores` ne converge pas — une table enfant
+-- sans `store_id` bloque son parent pour toujours. On supprime donc d'abord les
+-- tables, ce qui fait disparaître toutes leurs clés étrangères, puis on nettoie
+-- ce qui rattache encore la boutique au reste du schéma.
+
+-- 1. Le déclencheur d'agenda et sa fonction.
+DO $$
+BEGIN
+  IF to_regclass('service_requests') IS NOT NULL THEN
+    DROP TRIGGER IF EXISTS service_reservation_sync ON service_requests;
+  END IF;
+END $$;
+DROP FUNCTION IF EXISTS sync_service_reserved_minutes() CASCADE;
+
+-- 2. Les tables de la fonctionnalité, des enfants vers les parents.
+DROP TABLE IF EXISTS service_reminders CASCADE;
+DROP TABLE IF EXISTS service_reviews CASCADE;
+DROP TABLE IF EXISTS service_time_off CASCADE;
+DROP TABLE IF EXISTS service_availability CASCADE;
+DROP TABLE IF EXISTS service_staff CASCADE;
+DROP TABLE IF EXISTS service_reserved_minutes CASCADE;
+DROP TABLE IF EXISTS service_dispute_resolutions CASCADE;
+DROP TABLE IF EXISTS service_request_events CASCADE;
+DROP TABLE IF EXISTS service_payments CASCADE;
+DROP TABLE IF EXISTS service_requests CASCADE;
+DROP TABLE IF EXISTS service_offerings CASCADE;
+
+-- 3. La boutique de type `service` et ce qui la référence encore.
 DO $$
 DECLARE
   target uuid;
@@ -14,14 +43,12 @@ DECLARE
   total integer;
 BEGIN
   FOR target IN SELECT id FROM stores WHERE business_type = 'service' LOOP
-    -- On vide d'abord chaque table qui pointe vers `stores`, quel que soit son
-    -- nom : une liste écrite à la main serait périmée dès la prochaine table
-    -- ajoutée, et la suppression de la boutique échouerait sur une contrainte.
-    --
-    -- L'ordre des contraintes est arbitraire et certaines sont en RESTRICT
-    -- (une demande référence sa prestation, SQLSTATE 23001 — pas 23503) : on
-    -- repasse donc jusqu'à ce qu'un passage ne supprime plus rien. Un passage
-    -- bloqué est ignoré, le suivant aura supprimé l'enfant qui le gênait.
+    -- Chaque table qui pointe vers `stores`, quel que soit son nom : une liste
+    -- écrite à la main serait périmée dès la prochaine table ajoutée. L'ordre
+    -- des contraintes est arbitraire, on repasse donc jusqu'à ce qu'un passage
+    -- ne supprime plus rien. Les contraintes RESTRICT lèvent 23001 (et non
+    -- 23503) : un passage bloqué est ignoré, le suivant aura supprimé l'enfant
+    -- qui le gênait.
     FOR pass IN 1..10 LOOP
       total := 0;
       FOR fk IN
@@ -46,25 +73,3 @@ BEGIN
     DELETE FROM stores WHERE id = target;
   END LOOP;
 END $$;
-
--- 2. Le déclencheur d'agenda et sa fonction.
-DO $$
-BEGIN
-  IF to_regclass('service_requests') IS NOT NULL THEN
-    DROP TRIGGER IF EXISTS service_reservation_sync ON service_requests;
-  END IF;
-END $$;
-DROP FUNCTION IF EXISTS sync_service_reserved_minutes() CASCADE;
-
--- 3. Les tables de la fonctionnalité, des enfants vers les parents.
-DROP TABLE IF EXISTS service_reminders CASCADE;
-DROP TABLE IF EXISTS service_reviews CASCADE;
-DROP TABLE IF EXISTS service_time_off CASCADE;
-DROP TABLE IF EXISTS service_availability CASCADE;
-DROP TABLE IF EXISTS service_staff CASCADE;
-DROP TABLE IF EXISTS service_reserved_minutes CASCADE;
-DROP TABLE IF EXISTS service_dispute_resolutions CASCADE;
-DROP TABLE IF EXISTS service_request_events CASCADE;
-DROP TABLE IF EXISTS service_payments CASCADE;
-DROP TABLE IF EXISTS service_requests CASCADE;
-DROP TABLE IF EXISTS service_offerings CASCADE;
