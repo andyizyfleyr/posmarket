@@ -1,7 +1,29 @@
 'use client';
 
 import { useMemo } from 'react';
-import { ArrowRight, BadgeCheck, Banknote, ShieldCheck, Truck, Zap } from 'lucide-react';
+import {
+  ArrowRight,
+  BadgeCheck,
+  Banknote,
+  BookOpen,
+  Car,
+  Droplets,
+  Dumbbell,
+  FlaskConical,
+  Laptop,
+  Package,
+  Puzzle,
+  ShieldCheck,
+  Shirt,
+  ShoppingBasket,
+  Sofa,
+  Store,
+  Tag,
+  Truck,
+  Wrench,
+  Zap,
+  type LucideIcon,
+} from 'lucide-react';
 import type { HomepageLayout } from '@/lib/homepage-layout';
 import type { StoreData } from '@/types';
 import { HomeFloor, HomeFloorSkeleton } from './HomeFloor';
@@ -30,7 +52,6 @@ const CURATED_FLOORS: Array<{
   id: string;
   title: string;
   subtitle: string;
-  accent: string;
   keyword: string;
   test: RegExp;
 }> = [
@@ -38,7 +59,6 @@ const CURATED_FLOORS: Array<{
     id: 'huiles',
     title: 'Huiles essentielles',
     subtitle: 'Distillation, cosmétique et soins capillaires — au litre ou au détail',
-    accent: '🌿',
     keyword: 'huile',
     test: /huile/i,
   },
@@ -46,7 +66,6 @@ const CURATED_FLOORS: Array<{
     id: 'poudres',
     title: 'Poudres cosmétiques',
     subtitle: 'Argiles, poudres de plante et actifs — matière première prête à formuler',
-    accent: '🥣',
     keyword: 'poudre',
     test: /poudre/i,
   },
@@ -54,7 +73,6 @@ const CURATED_FLOORS: Array<{
     id: 'emballage',
     title: 'Emballage & flacons',
     subtitle: 'Pots, boîtes et couvercles par douzaine, livrés au dépôt',
-    accent: '🧴',
     keyword: 'boîte',
     test: /bo[îi]te|flacon|pot\b|couvercle|emballage|bouteille/i,
   },
@@ -62,26 +80,30 @@ const CURATED_FLOORS: Array<{
     id: 'soins',
     title: 'Soins & beauté',
     subtitle: 'Sérums, crèmes et actifs finis, prêts à la revente',
-    accent: '✨',
     keyword: 'soin',
     test: /soin|sérum|serum|cr[èe]me|beauté|lotion|gel/i,
   },
 ];
 
-/** Icône de repli par grande famille de catégorie (aucune image requise). */
-function categoryGlyph(category: string): string {
+/**
+ * Icône de repli par grande famille de catégorie : un pictogramme sobre du jeu
+ * Lucide, jamais un emoji — le rendu reste identique d'un système à l'autre.
+ */
+function categoryIcon(category: string): LucideIcon {
   const value = category.toLowerCase();
-  if (value.includes('cosmétique') || value.includes('beauté')) return '🧪';
-  if (value.includes('électronique') || value.includes('high-tech')) return '💻';
-  if (value.includes('mode')) return '👕';
-  if (value.includes('épicerie') || value.includes('restauration')) return '🛒';
-  if (value.includes('mobilier')) return '🛋️';
-  if (value.includes('auto')) return '🛞';
-  if (value.includes('sport')) return '⚽';
-  if (value.includes('bricolage')) return '🔧';
-  if (value.includes('livres')) return '📚';
-  if (value.includes('jouets')) return '🧩';
-  return '🏷️';
+  if (value.includes('huile')) return Droplets;
+  if (value.includes('poudre') || value.includes('cosmétique') || value.includes('beauté')) return FlaskConical;
+  if (value.includes('emballage') || value.includes('conditionnement') || value.includes('flacon')) return Package;
+  if (value.includes('électronique') || value.includes('high-tech') || value.includes('informatique')) return Laptop;
+  if (value.includes('mode') || value.includes('vêtement') || value.includes('habillement')) return Shirt;
+  if (value.includes('épicerie') || value.includes('restauration') || value.includes('alimentaire')) return ShoppingBasket;
+  if (value.includes('mobilier') || value.includes('maison') || value.includes('décoration')) return Sofa;
+  if (value.includes('auto') || value.includes('moto')) return Car;
+  if (value.includes('sport') || value.includes('loisir')) return Dumbbell;
+  if (value.includes('bricolage') || value.includes('outillage') || value.includes('quincaillerie')) return Wrench;
+  if (value.includes('livre') || value.includes('papeterie')) return BookOpen;
+  if (value.includes('jouet') || value.includes('enfant')) return Puzzle;
+  return Tag;
 }
 
 function sortBySales(products: HomeProduct[]): HomeProduct[] {
@@ -233,26 +255,33 @@ export function MarketplaceHome({
       {/* Accès rapides : la densité d'Alibaba, sans image à charger. */}
       {quickCategories.length > 0 && (
         <nav aria-label="Accès rapides par catégorie" className="border-b border-[#ececec] bg-white">
-          <div className={`${HOME_CONTAINER} flex gap-1 overflow-x-auto py-2 no-scrollbar lg:justify-between lg:gap-2`}>
-            {quickCategories.map((category) => (
-              <button
-                key={category.label}
-                type="button"
-                onClick={() => onSelectCategory(category.label)}
-                className="group flex min-w-[74px] shrink-0 flex-col items-center gap-1 rounded-md px-1.5 py-1.5 text-center transition-colors hover:bg-[#fff4ef] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000] lg:min-w-0 lg:flex-1"
-              >
-                <span
-                  aria-hidden="true"
-                  className="flex h-8 w-8 items-center justify-center rounded-full bg-[#f5f5f5] text-[15px] transition-colors group-hover:bg-white"
+          {/* Grille, jamais de rail horizontal : sur téléphone les cinq dernières
+              catégories étaient hors écran et donc invisibles. */}
+          <div
+            className={`${HOME_CONTAINER} grid grid-cols-4 gap-x-1 gap-y-2 py-2.5 sm:grid-cols-5 lg:flex lg:justify-between lg:gap-2`}
+          >
+            {quickCategories.map((category) => {
+              const Icon = categoryIcon(category.label);
+              return (
+                <button
+                  key={category.label}
+                  type="button"
+                  onClick={() => onSelectCategory(category.label)}
+                  className="group flex min-w-0 flex-col items-center gap-1 rounded-md px-1 py-1 text-center transition-colors hover:bg-[#fff4ef] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000] lg:flex-1"
                 >
-                  {categoryGlyph(category.label)}
-                </span>
-                <span className="line-clamp-2 text-[11px] leading-tight text-[#333333] group-hover:text-[#d64000]">
-                  {category.label}
-                </span>
-                <span className="text-[10px] tabular-nums text-[#767676]">{category.count}</span>
-              </button>
-            ))}
+                  <span
+                    aria-hidden="true"
+                    className="flex h-9 w-9 items-center justify-center rounded-full bg-[#fff4ef] text-[#d64000] transition-colors group-hover:bg-[#ffe2d3]"
+                  >
+                    <Icon size={17} strokeWidth={1.9} />
+                  </span>
+                  <span className="line-clamp-2 text-[11px] leading-tight text-[#333333] group-hover:text-[#d64000]">
+                    {category.label}
+                  </span>
+                  <span className="text-[10px] tabular-nums text-[#767676]">{category.count}</span>
+                </button>
+              );
+            })}
           </div>
         </nav>
       )}
@@ -271,8 +300,8 @@ export function MarketplaceHome({
             <div key={title} className="flex items-center gap-2">
               <Icon size={18} className="shrink-0 text-[#d64000]" aria-hidden="true" />
               <p className="min-w-0 leading-tight">
-                <span className="block truncate text-[12px] font-semibold text-[#222222]">{title}</span>
-                <span className="block truncate text-[11px] text-[#767676]">{text}</span>
+                <span className="block text-[12px] font-semibold text-[#222222]">{title}</span>
+                <span className="block text-[11px] text-[#767676]">{text}</span>
               </p>
             </div>
           ))}
@@ -297,7 +326,6 @@ export function MarketplaceHome({
                     ? `À partir de ${formatXof(cheapestPrice)} — stock disponible, expédition immédiate`
                     : 'Stock disponible, expédition immédiate'
                 }
-                accent="⚡"
                 items={expressDeals}
                 limit={6}
                 onSeeAll={onShowFullCatalog}
@@ -314,7 +342,6 @@ export function MarketplaceHome({
                 id={`floor-${floor.id}`}
                 title={floor.title}
                 subtitle={floor.subtitle}
-                accent={floor.accent}
                 items={floor.items}
                 limit={6}
                 onSeeAll={() => onSearchKeyword(floor.keyword)}
@@ -330,7 +357,6 @@ export function MarketplaceHome({
                 id="best-sellers"
                 title="Meilleures ventes"
                 subtitle="Les références les plus commandées par les revendeurs"
-                accent="🔥"
                 items={bestSellers}
                 limit={6}
                 onSeeAll={onShowFullCatalog}
@@ -342,7 +368,7 @@ export function MarketplaceHome({
 
           {/* Bandeau vendeur : respiration entre deux étages de produits. */}
           <div className={`${HOME_CONTAINER} py-4 lg:py-6`}>
-            <div className="flex flex-col items-start justify-between gap-3 overflow-hidden rounded-xl bg-gradient-to-r from-[#d64000] to-[#cc3d00] px-5 py-4 sm:flex-row sm:items-center">
+            <div className="flex flex-col items-start justify-between gap-3 overflow-hidden rounded-xl bg-gradient-to-r from-[#d64000] to-[#cc3d00] px-4 py-4 sm:flex-row sm:items-center sm:px-5">
               <div className="min-w-0">
                 <p className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide text-white/80">
                   <Zap size={13} aria-hidden="true" /> Vendez en gros, livrez en express
@@ -357,7 +383,7 @@ export function MarketplaceHome({
               <button
                 type="button"
                 onClick={onSell}
-                className="flex shrink-0 items-center gap-1.5 rounded-full bg-white px-5 py-2.5 text-[13px] font-bold text-[#d64000] transition-colors hover:bg-[#fff4ef] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                className="flex w-full shrink-0 items-center justify-center gap-1.5 rounded-full bg-white px-5 py-2.5 text-[13px] font-bold text-[#d64000] transition-colors hover:bg-[#fff4ef] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:w-auto"
               >
                 Devenir fournisseur
                 <ArrowRight size={15} aria-hidden="true" />
@@ -371,7 +397,6 @@ export function MarketplaceHome({
                 id="promotions"
                 title="Promotions"
                 subtitle="Prix barrés : la remise est appliquée au panier"
-                accent="🏷️"
                 items={promotions}
                 limit={6}
                 onSeeAll={onShowFullCatalog}
@@ -387,7 +412,6 @@ export function MarketplaceHome({
                 id="new-arrivals"
                 title="Nouveautés"
                 subtitle="Les derniers arrivages publiés par les fournisseurs"
-                accent="🆕"
                 items={newArrivals}
                 limit={6}
                 onSeeAll={onShowFullCatalog}
@@ -418,17 +442,17 @@ export function MarketplaceHome({
                 <div className="mb-3 flex items-end justify-between gap-4">
                   <h2
                     id="partners-title"
-                    className="text-[20px] font-bold leading-tight text-[#222222] lg:text-[28px]"
+                    className="text-[18px] font-bold leading-tight text-[#222222] lg:text-[28px]"
                   >
                     Boutiques partenaires
                   </h2>
-                  <span className="text-[12px] text-[#767676] lg:text-[14px]">
+                  <span className="shrink-0 text-[11px] text-[#767676] lg:text-[14px]">
                     {partners.length} fournisseurs actifs
                   </span>
                 </div>
-                <ul className="-mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 pb-1 no-scrollbar sm:mx-0 sm:grid sm:grid-cols-4 sm:gap-3 sm:overflow-visible sm:px-0 lg:grid-cols-5">
+                <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
                   {partners.map((store) => (
-                    <li key={store.id} className="w-[42%] min-w-[42%] snap-start sm:w-auto sm:min-w-0">
+                    <li key={store.id} className="min-w-0">
                       <button
                         type="button"
                         onClick={() => onSelectStore(store.slug)}
@@ -445,14 +469,12 @@ export function MarketplaceHome({
                               className="h-full w-full object-cover"
                             />
                           ) : (
-                            <span className="text-[15px]" aria-hidden="true">
-                              🏪
-                            </span>
+                            <Store size={17} className="text-[#d64000]" aria-hidden="true" />
                           )}
                         </span>
                         <span className="min-w-0">
                           <span className="flex items-center gap-1">
-                            <span className="truncate text-[13px] font-semibold text-[#222222]">{store.name}</span>
+                            <span className="min-w-0 line-clamp-2 text-[13px] font-semibold leading-tight text-[#222222]">{store.name}</span>
                             {store.verified && (
                               <BadgeCheck size={13} className="shrink-0 text-[#d64000]" aria-label="Boutique vérifiée" />
                             )}

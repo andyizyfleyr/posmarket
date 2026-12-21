@@ -333,7 +333,7 @@ export function buildAutoBadges(product: Product): AutoBadge[] {
   if (rating > 0 && reviews > 0) {
     badges.push({
       id: 'rating',
-      text: `★ ${rating.toFixed(1)} · ${formatNumber(reviews)} avis`,
+      text: `Note ${rating.toFixed(1).replace('.', ',')}/5 · ${formatNumber(reviews)} avis`,
       tone: 'amber',
     });
     if (rating >= 4.5 && reviews >= 3) {

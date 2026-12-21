@@ -71,9 +71,9 @@ export const MarketplaceFooter: React.FC<{ reserveCartBar?: boolean }> = ({
             : 'pb-[calc(24px+env(safe-area-inset-bottom,0px))]'
         }`}
       >
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))]">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-7 sm:gap-x-8 lg:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))]">
           {/* Bloc marque */}
-          <div className="max-w-sm">
+          <div className="col-span-2 max-w-sm lg:col-span-1">
             <Link
               href="/"
               className="inline-flex items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000]"

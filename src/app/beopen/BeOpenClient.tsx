@@ -170,8 +170,8 @@ export default function BeOpenClient() {
 
                 {/* Floating Top Badge */}
                 <div className="absolute top-2.5 right-2.5 sm:top-4 sm:right-4 bg-white/95 backdrop-blur-md rounded-xl sm:rounded-2xl p-2 sm:p-3 shadow-lg border border-slate-100 flex items-center gap-2 sm:gap-2.5">
-                  <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center font-semibold text-xs shrink-0">
-                    ✓
+                  <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+                    <Check size={14} strokeWidth={3} aria-hidden="true" />
                   </div>
                   <div className="text-left">
                     <p className="text-[10px] font-semibold text-emerald-600 leading-tight">Vente validée</p>

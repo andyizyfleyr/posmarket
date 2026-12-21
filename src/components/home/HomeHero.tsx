@@ -131,16 +131,20 @@ export function HomeHero({ slides, onNavigate }: HomeHeroProps) {
                 >
                   <picture>
                     <source media="(min-width: 1024px)" srcSet={slide.desktop.srcSet || slide.desktop.src} />
+                    {/* Le cadre épouse le ratio réel de l'affiche servie : 720 × 560
+                        sur mobile et tablette, 1504 × 340 au-delà. Un 16/9 forcé
+                        rognait 28 % de la hauteur de l'affiche mobile — le texte
+                        du haut et du bas disparaissait. */}
                     <img
                       src={slide.mobile.src}
                       srcSet={slide.mobile.srcSet}
                       alt=""
-                      width={1400}
-                      height={310}
+                      width={720}
+                      height={560}
                       loading={slideIndex === 0 ? 'eager' : 'lazy'}
                       fetchPriority={slideIndex === 0 ? 'high' : 'auto'}
                       decoding="async"
-                      className="block h-auto max-h-[320px] w-full object-cover aspect-[16/9] sm:aspect-[2.4/1] lg:aspect-[1400/310] lg:max-h-[320px]"
+                      className="block aspect-[720/560] h-auto w-full object-cover lg:aspect-[1504/340] lg:max-h-[320px]"
                     />
                   </picture>
                 </button>
@@ -167,7 +171,9 @@ export function HomeHero({ slides, onNavigate }: HomeHeroProps) {
                 <ChevronRight size={20} aria-hidden="true" />
               </button>
 
-              <div className="absolute bottom-2.5 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/25 px-2.5 py-1 backdrop-blur-sm">
+              {/* Sur mobile, les puces sont sous l'affiche : posées dessus, elles
+                  masquaient la dernière ligne de l'affiche. */}
+              <div className="mt-2 flex items-center justify-center gap-2 lg:absolute lg:bottom-2.5 lg:left-1/2 lg:mt-0 lg:-translate-x-1/2 lg:rounded-full lg:bg-black/25 lg:px-2.5 lg:py-1 lg:backdrop-blur-sm">
                 {slides.map((slide, slideIndex) => (
                   <button
                     key={slide.id}
@@ -175,8 +181,10 @@ export function HomeHero({ slides, onNavigate }: HomeHeroProps) {
                     onClick={() => go(slideIndex)}
                     aria-label={`Aller à la campagne ${slideIndex + 1}`}
                     aria-current={slideIndex === index}
-                    className={`h-1.5 rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
-                      slideIndex === index ? 'w-5 bg-white' : 'w-1.5 bg-white/55 hover:bg-white/80'
+                    className={`h-1.5 rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000] lg:focus-visible:ring-white ${
+                      slideIndex === index
+                        ? 'w-5 bg-[#d64000] lg:bg-white'
+                        : 'w-1.5 bg-[#c9c9c9] hover:bg-[#b0b0b0] lg:bg-white/55 lg:hover:bg-white/80'
                     }`}
                   />
                 ))}
@@ -184,7 +192,7 @@ export function HomeHero({ slides, onNavigate }: HomeHeroProps) {
                   type="button"
                   onClick={() => setPaused((value) => !value)}
                   aria-label={paused ? 'Reprendre le défilement' : 'Mettre le carrousel en pause'}
-                  className="ml-1 flex h-4 w-4 items-center justify-center text-white/80 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  className="ml-1 flex h-5 w-5 items-center justify-center text-[#767676] transition-colors hover:text-[#d64000] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000] lg:text-white/80 lg:hover:text-white lg:focus-visible:ring-white"
                 >
                   {paused ? <Play size={10} aria-hidden="true" /> : <Pause size={10} aria-hidden="true" />}
                 </button>

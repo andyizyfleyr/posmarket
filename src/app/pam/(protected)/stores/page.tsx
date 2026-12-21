@@ -513,7 +513,7 @@ export default function AdminStoresPage() {
                                 {processing.has(`verified-${s.id}`)
                                   ? <RefreshCcw size={14} className="animate-spin spinner-always" />
                                   : <BadgeCheck size={14} />}
-                                {s.is_verified ? 'Vérifiée ✓' : 'Vérifiée'}
+                                {s.is_verified ? 'Vérifiée' : 'Vérifiée'}
                               </button>
                               <div className="flex gap-2 lg:w-full">
                                 <Link

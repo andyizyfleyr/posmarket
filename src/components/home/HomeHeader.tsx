@@ -471,6 +471,32 @@ export function HomeHeader({
           id={`${panelId}-mobile`}
           className="max-h-[70vh] overflow-y-auto border-t border-[#ececec] bg-white px-4 pb-5 pt-3 lg:hidden"
         >
+          {/* Tendances : sur ordinateur elles vivent sous le champ de recherche,
+              sur mobile elles étaient absentes — elles sont ici, en clair. */}
+          {quickSuggestions.length > 0 && (
+            <div className="mb-3">
+              <p className="mb-1.5 text-[12px] font-bold uppercase tracking-wide text-[#767676]">
+                Recherches tendance
+              </p>
+              <ul className="flex flex-wrap gap-1.5">
+                {quickSuggestions.slice(0, 5).map((suggestion) => (
+                  <li key={suggestion}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSearchSubmit(suggestion, scope);
+                        setMobileMenuOpen(false);
+                      }}
+                      className="rounded-full border border-[#ececec] bg-[#f7f7f7] px-3 py-1.5 text-[12px] text-[#333333] transition-colors hover:border-[#d64000] hover:text-[#d64000] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000]"
+                    >
+                      {suggestion}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           <p className="mb-2 text-[12px] font-bold uppercase tracking-wide text-[#767676]">
             Catégories
           </p>

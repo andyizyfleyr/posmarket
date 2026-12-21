@@ -1,35 +1,37 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { ShieldCheck, Tag, Truck, type LucideIcon } from 'lucide-react';
 import { HOME_CONTAINER } from './home-ui';
 
 /**
- * Bandeau d'annonces (40 px) au-dessus de l'en-tête.
+ * Bandeau d'annonces (40 px au minimum) au-dessus de l'en-tête.
  *
  * Trois messages qui tournent toutes les 6 s, plus un compte à rebours sur la
  * fin de journée — « commandez avant 18 h, livraison express le jour même ».
- * Purement décoratif : il ne capture aucun clic en dehors de ses liens.
+ * Purement décoratif : il ne capture aucun clic.
+ *
+ * Les messages n'ont pas de version « courte » distincte : sur un écran
+ * étroit, le texte passe simplement à la ligne (deux lignes au maximum) au
+ * lieu d'être tronqué, pour ne jamais cacher une information.
  */
 
-const ANNOUNCEMENTS = [
+const ANNOUNCEMENTS: Array<{ icon: LucideIcon; text: string }> = [
   {
-    emoji: '⚡',
-    text: 'Livraison express à Cotonou — commandez avant 18 h, livré le jour même',
-    href: null,
+    icon: Truck,
+    text: 'Livraison express à Cotonou avant 18 h, livré le jour même',
   },
   {
-    emoji: '🏷️',
-    text: 'Prix de gros dès 12 pièces sur les produits marqués « Vente en gros »',
-    href: null,
+    icon: Tag,
+    text: 'Prix de gros dès 12 pièces sur les produits marqués',
   },
   {
-    emoji: '🔒',
-    text: 'Paiement Mobile Money sécurisé — Mobile Money, carte ou espèces à la livraison',
-    href: null,
+    icon: ShieldCheck,
+    text: 'Paiement Mobile Money sécurisé, espèces à la livraison',
   },
-] as const;
+];
 
-/** Secondes restantes avant 18 h (heure locale), plancher à 0. */
+/** Millisecondes restantes avant 18 h (heure locale), plancher à 0. */
 function msUntilCutoff(): number {
   const now = new Date();
   const cutoff = new Date(now);
@@ -70,6 +72,7 @@ export function HomeTopBar() {
   }, []);
 
   const current = ANNOUNCEMENTS[index];
+  const CurrentIcon = current.icon;
   const countdown = useMemo(
     () => (remaining === null ? null : formatCountdown(remaining)),
     [remaining],
@@ -78,44 +81,27 @@ export function HomeTopBar() {
   return (
     <div
       className="relative z-[1100] bg-[#222222] text-white"
-      // 40 px de haut, jamais plus : c'est un bandeau, pas un bloc de contenu.
+      // 40 px au minimum : c'est un bandeau, pas un bloc de contenu. S'il doit
+      // passer à deux lignes sur un écran étroit, il grandit au lieu de couper.
       style={{ minHeight: 40 }}
     >
-      <div className={`${HOME_CONTAINER} flex h-10 items-center justify-between gap-4`}>
+      <div className={`${HOME_CONTAINER} flex min-h-10 items-center justify-between gap-3 py-1.5`}>
         <p
-          className="flex min-w-0 items-center gap-2 text-[12px] font-normal leading-none text-white/90"
+          className="flex min-w-0 items-start gap-2 text-[12px] leading-snug text-white/90"
           // Les annonces changent toutes les 6 s : on les annonce poliment pour
           // les lecteurs d'écran, sans interrompre la saisie en cours.
           aria-live="polite"
         >
-          <span aria-hidden="true">{current.emoji}</span>
-          <span className="truncate">{current.text}</span>
+          <CurrentIcon size={14} className="mt-[1px] shrink-0 text-white/70" aria-hidden="true" />
+          <span className="line-clamp-2 sm:line-clamp-1">{current.text}</span>
         </p>
 
-        <div className="flex shrink-0 items-center gap-3 text-[12px] text-white/70">
-          <span className="hidden items-center gap-1 sm:flex">
-            <span className="text-white/50">Offres express&nbsp;:</span>
-            {/* Largeur réservée : le compte à rebours apparaît après l'hydratation. */}
-            <span className="min-w-[52px] font-semibold tabular-nums text-white">
-              {countdown ?? '—'}
-            </span>
+        <div className="flex shrink-0 items-center gap-1.5 text-[12px] text-white/70">
+          <span className="hidden whitespace-nowrap sm:inline">Offres express&nbsp;:</span>
+          {/* Largeur réservée : le compte à rebours apparaît après l'hydratation. */}
+          <span className="whitespace-nowrap font-semibold tabular-nums text-white">
+            {countdown ?? '—'}
           </span>
-          <span className="hidden h-3 w-px bg-white/20 sm:block" aria-hidden="true" />
-          <button
-            type="button"
-            className="rounded px-1 py-1 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
-            aria-label="Changer de langue — Français"
-          >
-            FR
-          </button>
-          <span className="h-3 w-px bg-white/20" aria-hidden="true" />
-          <button
-            type="button"
-            className="rounded px-1 py-1 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
-            aria-label="Changer de devise — Franc CFA"
-          >
-            FCFA
-          </button>
         </div>
       </div>
     </div>

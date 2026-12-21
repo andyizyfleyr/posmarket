@@ -503,11 +503,6 @@ function paymentBadge(d: EmailData): { text: string; bg: string; fg: string } {
       : { text: String(d.paymentLabel || 'Paiement'), bg: '#eef1f5', fg: '#475467' };
 }
 
-function stars(n: Val): string {
-  const v = Math.max(0, Math.min(5, Math.round(Number(n) || 0)));
-  return '★'.repeat(v) + '☆'.repeat(5 - v);
-}
-
 interface EmailRenderer {
   subject?: string;
   render: (d: EmailData, input: RenderInput) => string;
@@ -650,7 +645,7 @@ ${productList(d.products)}
   NOUVEL_AVIS: {
     render: (d) => {
       return bodyBlock(d, `${hero('Nouvel avis reçu', null, d.buyer ? `${d.buyer} a noté ${d.product || 'un de vos produits'}.` : `Un client a noté ${d.product || 'un de vos produits'}.`)}
-      ${rows([['Produit', d.product], ['Client', d.buyer], ['Note', `${stars(d.rating)} (${d.rating}/5)`], ['Total des avis', d.count ? `${d.count} avis` : null]])}
+      ${rows([['Produit', d.product], ['Client', d.buyer], ['Note', `${d.rating}/5`], ['Total des avis', d.count ? `${d.count} avis` : null]])}
       ${CTA(`${siteUrl()}/dashboard`, 'Voir les avis')}
       ${note('Répondez à vos clients : leurs avis améliorent la visibilité de votre boutique.')}`);
     },

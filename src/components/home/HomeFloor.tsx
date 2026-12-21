@@ -9,7 +9,6 @@ interface HomeFloorProps {
   id: string;
   title: string;
   subtitle?: string;
-  accent?: string;
   items: HomeProduct[];
   /** Nombre de cartes affichées (le reste est accessible via « Voir tout »). */
   limit?: number;
@@ -22,14 +21,17 @@ interface HomeFloorProps {
 
 /**
  * Une « allée » de produits : titre, sous-titre, lien « Voir tout > » à droite,
- * puis une grille responsive — qui devient une rangée à défilement horizontal
- * sur mobile, avec accroche (`snap`) pour que le geste reste net.
+ * puis une grille responsive.
+ *
+ * La grille est utilisée à toutes les largeurs — 2 colonnes sur téléphone,
+ * 3 sur tablette, 6 sur ordinateur. Aucune rangée à défilement horizontal :
+ * sur mobile, les cartes qui débordaient étaient invisibles tant que
+ * l'acheteur ne devinait pas le balayage.
  */
 export function HomeFloor({
   id,
   title,
   subtitle,
-  accent,
   items,
   limit = 6,
   onSeeAll,
@@ -43,21 +45,18 @@ export function HomeFloor({
   return (
     <section aria-labelledby={`${id}-title`} className="py-4 lg:py-6">
       <div className={HOME_CONTAINER}>
-        <div className="mb-3 flex items-end justify-between gap-4">
+        <div className="mb-2.5 flex items-end justify-between gap-3 lg:mb-3">
           <div className="min-w-0">
             <h2
               id={`${id}-title`}
-              className="flex items-center gap-2 text-[20px] font-bold leading-tight text-[#222222] lg:text-[28px]"
+              className="line-clamp-2 text-[18px] font-bold leading-tight text-[#222222] lg:line-clamp-1 lg:text-[28px]"
             >
-              {accent && (
-                <span aria-hidden="true" className="text-[18px] lg:text-[22px]">
-                  {accent}
-                </span>
-              )}
-              <span className="truncate">{title}</span>
+              {title}
             </h2>
             {subtitle && (
-              <p className="mt-1 line-clamp-1 text-[12px] text-[#767676] lg:text-[14px]">{subtitle}</p>
+              <p className="mt-1 line-clamp-2 text-[12px] leading-snug text-[#767676] sm:line-clamp-1 lg:text-[14px]">
+                {subtitle}
+              </p>
             )}
           </div>
 
@@ -73,9 +72,9 @@ export function HomeFloor({
           )}
         </div>
 
-        <ul className="-mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 pb-1 no-scrollbar sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-3 sm:overflow-visible sm:px-0 lg:grid-cols-6">
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-6">
           {visible.map((product, index) => (
-            <li key={`${product.storeId}-${product.id}`} className="w-[46%] min-w-[46%] snap-start sm:w-auto sm:min-w-0">
+            <li key={`${product.storeId}-${product.id}`} className="min-w-0">
               <HomeProductCard
                 product={product}
                 onOpen={onOpen}

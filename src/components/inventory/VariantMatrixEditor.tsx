@@ -664,8 +664,8 @@ export default function VariantMatrixEditor({
               <p className="text-xs text-gray-400">
                 Ajoutez au moins une valeur à chaque option pour générer les variantes automatiquement.
                 <br />
-                <span className="text-[10px] text-emerald-600 font-semibold">
-                  ✓ Vos prix, stocks et références sont toujours préservés.
+                <span className="inline-flex items-center gap-1 text-[10px] text-emerald-600 font-semibold">
+                  <Check size={11} aria-hidden="true" /> Vos prix, stocks et références sont toujours préservés.
                 </span>
               </p>
             </div>

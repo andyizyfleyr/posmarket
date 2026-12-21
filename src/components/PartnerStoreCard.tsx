@@ -1,7 +1,7 @@
 'use client';
 
 import Image from "next/image";
-import { BadgeCheck, Check, ChevronRight, MapPin } from "lucide-react";
+import { BadgeCheck, Check, ChevronRight, MapPin, Star } from "lucide-react";
 import { needsNoOptimization } from "@/lib/imageOptimizer";
 import { COUNTRIES } from "@/constants/countries";
 import { formatNumber, formatRating } from "@/utils";
@@ -70,7 +70,7 @@ export function PartnerStoreCard({ store, stats, onOpen }: PartnerStoreCardProps
   statNodes.push(
     rating > 0 ? (
       <span key="rating">
-        <span className="font-bold text-brand">★ </span>
+        <Star size={12} className="inline align-[-1px] text-brand" fill="currentColor" aria-hidden />{}
         <span className="font-bold text-gray-900">{formatRating(rating)}</span>
         {reviewCount > 0 ? (
           <span className="font-semibold text-gray-500">
