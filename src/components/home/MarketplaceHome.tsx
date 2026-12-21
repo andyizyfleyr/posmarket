@@ -149,6 +149,30 @@ export function MarketplaceHome({
     () => sortBySales(catalog.filter((p) => (p.salesCount || 0) > 0)),
     [catalog],
   );
+
+  /**
+   * Les mieux notés : note moyenne décroissante, à nombre d'avis suffisant pour
+   * que la note veuille dire quelque chose (trois avis minimum, un seul si le
+   * catalogue n'en a pas encore assez).
+   */
+  const topRated = useMemo(() => {
+    const rated = catalog.filter((product) => (product.rating || 0) > 0);
+    const solid = rated.filter((product) => (product.reviewCount || 0) >= 3);
+    const pool = solid.length >= 3 ? solid : rated.filter((product) => (product.reviewCount || 0) > 0);
+    return [...pool].sort((a, b) => {
+      const rating = (b.rating || 0) - (a.rating || 0);
+      if (rating !== 0) return rating;
+      const reviews = (b.reviewCount || 0) - (a.reviewCount || 0);
+      if (reviews !== 0) return reviews;
+      return (b.salesCount || 0) - (a.salesCount || 0);
+    });
+  }, [catalog]);
+
+  /** Les plus consultés : nombre de vues du produit, décroissant. */
+  const mostViewed = useMemo(
+    () => [...catalog.filter((product) => (product.views || 0) > 0)].sort((a, b) => (b.views || 0) - (a.views || 0)),
+    [catalog],
+  );
   const newArrivals = useMemo(() => sortByNewness(catalog), [catalog]);
   const promotions = useMemo(
     () => catalog.filter((product) => (product.originalPrice || 0) > product.price),
@@ -178,12 +202,16 @@ export function MarketplaceHome({
   }, [catalog, layout.categoriesEnabled, layout.categoryHidden, layout.categoryOrder]);
 
   /**
-   * Étages de l'accueil : **une allée par catégorie réelle du catalogue**,
-   * dans l'ordre choisi dans l'administration. Aucun thème inventé côté code :
-   * ce qui s'affiche ici est ce que les vendeurs ont réellement publié.
+   * Étages de l'accueil, dans l'ordre d'affichage :
+   * 1. les classements réels (les plus vendus, les mieux notés, les plus
+   *    consultés) — ils passent en premier pour rester les vrais sommets ;
+   * 2. **une allée par catégorie réelle du catalogue**, dans l'ordre choisi
+   *    dans l'administration ;
+   * 3. le bandeau vendeur, puis promotions et nouveautés.
    *
-   * Un produit déjà posé dans un étage précédent n'est jamais reposé plus bas,
-   * et deux fiches homonymes ne sont montrées qu'une fois.
+   * Aucun thème inventé côté code : tout sort des données publiées par les
+   * vendeurs. Un produit déjà posé n'est jamais reposé plus bas, et deux
+   * fiches homonymes ne sont montrées qu'une fois.
    */
   const rows = useMemo<HomeRow[]>(() => {
     const seen = new Set<string>();
@@ -201,6 +229,17 @@ export function MarketplaceHome({
       return picked;
     };
 
+    const add = (id: string, title: string, items: HomeProduct[], onSeeAll: () => void) => {
+      const fresh = take(items);
+      if (fresh.length < MIN_ITEMS) return;
+      rows.push({ type: 'floor', id, title, items: fresh, onSeeAll });
+    };
+
+    /** Classements : ils passent en premier pour rester les vrais sommets. */
+    if (layout.bestSellers) add('best-sellers', 'Les plus vendus', bestSellers, onShowFullCatalog);
+    add('top-rated', 'Les mieux notés', topRated, onShowFullCatalog);
+    add('most-viewed', 'Les plus consultés', mostViewed, onShowFullCatalog);
+
     /** Une allée par catégorie réelle, dès le premier produit publié. */
     categoryFloors.forEach((floor) => {
       const fresh = take(floor.items);
@@ -214,16 +253,8 @@ export function MarketplaceHome({
       });
     });
 
-    /** Sections transversales, uniquement si l'administration les laisse actives. */
-    const add = (id: string, title: string, items: HomeProduct[], onSeeAll: () => void) => {
-      const fresh = take(items);
-      if (fresh.length < MIN_ITEMS) return;
-      rows.push({ type: 'floor', id, title, items: fresh, onSeeAll });
-    };
-
     rows.push({ type: 'banner' });
 
-    if (layout.bestSellers) add('best-sellers', 'Meilleures ventes', bestSellers, onShowFullCatalog);
     if (layout.promotions) add('promotions', 'Promotions', promotions, onShowFullCatalog);
     if (layout.newArrivals) add('new-arrivals', 'Nouveautés', newArrivals, onShowFullCatalog);
 
@@ -234,10 +265,12 @@ export function MarketplaceHome({
     layout.bestSellers,
     layout.newArrivals,
     layout.promotions,
+    mostViewed,
     newArrivals,
     onSelectCategory,
     onShowFullCatalog,
     promotions,
+    topRated,
   ]);
 
   /** Boutiques partenaires : celles qui publient le plus de produits. */

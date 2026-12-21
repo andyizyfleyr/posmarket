@@ -61,6 +61,8 @@ export interface HomeProduct {
   salesCount?: number;
   rating?: number;
   reviewCount?: number;
+  /** Nombre de consultations — sert au classement « Les plus consultés ». */
+  views?: number;
   category?: string;
   mainCategory?: string;
   createdAt?: string;
