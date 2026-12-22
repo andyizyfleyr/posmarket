@@ -252,6 +252,17 @@ const MIGRATIONS = [
     feature: 'service',
     probe: `SELECT 1 WHERE to_regclass('service_offerings') IS NULL`,
   },
+  {
+    file: '0056_product_heading_cosmetique.sql',
+    describe: 'titre « CE QUE CE PRODUIT FAIT » raccourci sur les fiches produits',
+    // Sonde inversée : la migration est considérée comme faite quand plus
+    // aucune fiche ne porte le titre long. Elle se rejoue donc d'elle-même
+    // tant que le texte existe, puis se tait définitivement.
+    probe: `SELECT 1 WHERE NOT EXISTS (
+      SELECT 1 FROM products
+      WHERE description ~* 'CE QUE CE PRODUIT FAIT( VRAIMENT)? EN COSM[EÉ]TIQUE'
+    )`,
+  },
 ];
 
 /**

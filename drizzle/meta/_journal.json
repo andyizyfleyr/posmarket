@@ -349,6 +349,13 @@
       "when": 1799000000000,
       "tag": "0055_drop_service_vertical",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1799100000000,
+      "tag": "0056_product_heading_cosmetique",
+      "breakpoints": true
     }
   ]
 }
