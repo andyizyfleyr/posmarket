@@ -3361,10 +3361,13 @@ const WHOLESALE_FILTER = "wholesale";
 
   /** Recherche lancée depuis l'en-tête : elle pilote la liste du marché. */
   const submitHomeSearch = useCallback(
-    (term: string, scope: SearchScope) => {
+    (term: string) => {
       const clean = term.trim().replace(/\s+/g, ' ');
       if (clean.length < 2) return;
       setShowFullCatalog(false);
+      // La barre n'expose plus de portée : une saisie manuelle cherche des
+      // produits. `?scope=` reste lu au chargement pour les liens existants.
+      const scope: SearchScope = 'produit';
       setSearchScope(scope);
       setSearchLimit(30);
       setSearchTerm(clean);
@@ -3615,8 +3618,6 @@ const WHOLESALE_FILTER = "wholesale";
         searchTerm={searchTerm}
         onSearchTermChange={setSearchTerm}
         onSearchSubmit={submitHomeSearch}
-        searchScope={searchScope}
-        onSearchScopeChange={setSearchScope}
         onClearSearch={clearHomeSearch}
         searching={isSearching || isSearchPending}
         suggestions={suggestions}

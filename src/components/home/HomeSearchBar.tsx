@@ -3,7 +3,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Clock, Loader2, Search, X } from 'lucide-react';
 import { highlightSegments } from '@/utils/search';
-import { SEARCH_SCOPES, type SearchScope } from './home-ui';
 
 export interface SearchSuggestion {
   id: string;
@@ -17,8 +16,6 @@ interface HomeSearchBarProps {
   variant: 'desktop' | 'mobile';
   term: string;
   onTermChange: (value: string) => void;
-  scope: SearchScope;
-  onScopeChange: (scope: SearchScope) => void;
   /**
    * Validation (Entrée, clic sur la loupe, choix d'une suggestion).
    * Reçoit le terme retenu : l'appelant n'a pas à le relire dans son état, qui
@@ -37,26 +34,14 @@ interface HomeSearchBarProps {
 /** Longueur minimale réellement exploitée par le moteur de recherche. */
 const MIN_TERM_LENGTH = 2;
 
-const PLACEHOLDERS: Record<SearchScope, string> = {
-  produit: 'Huile essentielle, poudre de nila, boîte 50 g…',
-  fournisseur: 'Nom du fournisseur, boutique, @slug…',
-  unite: 'Unité de vente : kg, douzaine, pièce…',
-};
-
-// Sur téléphone, le sélecteur de portée mange la moitié de la largeur :
-// ces rappels doivent tenir dans les ~150 px restants, sinon ils sont coupés.
-const MOBILE_PLACEHOLDERS: Record<SearchScope, string> = {
-  produit: 'Produit, marque…',
-  fournisseur: 'Boutique, vendeur…',
-  unite: 'kg, douzaine…',
-};
+const PLACEHOLDER = 'Huile essentielle, poudre de nila, boîte 50 g…';
+const MOBILE_PLACEHOLDER = 'Produit, boutique ou marque…';
 
 /**
  * Barre de recherche de la place de marché.
  *
  * Trois choses qu'elle doit toujours faire, sur téléphone comme sur ordinateur :
- * 1. dire ce qu'elle cherche — le sélecteur de portée est réellement transmis
- *    au moteur, et pas seulement au texte indicatif ;
+ * 1. rester un seul champ — pas de sélecteur qui découpe la capsule en boîtes ;
  * 2. répondre pendant la frappe — suggestions de produits et recherches
  *    récentes listées sous le champ, navigables au clavier ;
  * 3. se vider d'un geste — croix de tout effacer, jamais la croix native du
@@ -66,8 +51,6 @@ export function HomeSearchBar({
   variant,
   term,
   onTermChange,
-  scope,
-  onScopeChange,
   onSubmit,
   onClear,
   suggestions,
@@ -191,36 +174,11 @@ export function HomeSearchBar({
               : 'flex h-11 items-stretch overflow-hidden rounded-full border border-[#e2e5e9] bg-[#f7f7f7] transition-colors focus-within:border-[#d64000] focus-within:bg-white'
           }
         >
-          <label htmlFor={`${listId}-scope`} className="sr-only">
-            Chercher dans
-          </label>
           {/* `no-global-border` neutralise la règle de base de `globals.css` :
               sans elle, le navigateur dessine une bordure rose, un fond blanc et
-              24 px de padding vertical DANS la capsule — la barre paraît alors
-              faite de trois boîtes collées au lieu d'un seul champ. */}
-          <select
-            id={`${listId}-scope`}
-            value={scope}
-            onChange={(event) => onScopeChange(event.target.value as SearchScope)}
-            className={`no-global-border cursor-pointer rounded-l-full rounded-r-none border-0 bg-transparent py-0 font-medium text-[#333333] shadow-none outline-none focus-visible:bg-[#fff4ef] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#d64000] ${
-              isDesktop ? 'pl-4 pr-6 text-[13px]' : 'pl-3 pr-4 text-[11.5px]'
-            }`}
-            aria-label="Portée de la recherche"
-          >
-            {SEARCH_SCOPES.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-
-          <span
-            className={isDesktop ? 'my-2.5 w-px bg-[#ececec]' : 'my-3 w-px bg-[#e2e5e9]'}
-            aria-hidden="true"
-          />
-
+              24 px de padding vertical DANS la capsule. */}
           <label htmlFor={`${listId}-input`} className="sr-only">
-            Rechercher un produit, un fournisseur ou une unité
+            Rechercher un produit ou une boutique
           </label>
           <input
             id={`${listId}-input`}
@@ -233,9 +191,7 @@ export function HomeSearchBar({
             }}
             onFocus={() => setOpen(true)}
             onKeyDown={handleKeyDown}
-            placeholder={
-              isDesktop ? PLACEHOLDERS[scope] : MOBILE_PLACEHOLDERS[scope]
-            }
+            placeholder={isDesktop ? PLACEHOLDER : MOBILE_PLACEHOLDER}
             autoComplete="off"
             autoCorrect="off"
             spellCheck={false}
@@ -245,7 +201,7 @@ export function HomeSearchBar({
             aria-controls={`${listId}-panel`}
             aria-autocomplete="list"
             className={`no-global-border min-w-0 flex-1 appearance-none rounded-none border-0 bg-transparent py-0 text-[#222222] shadow-none outline-none placeholder:text-[#767676] [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden ${
-              isDesktop ? 'px-3 text-[14px]' : 'px-2.5 text-[13px]'
+              isDesktop ? 'pl-4 pr-3 text-[14px]' : 'pl-3.5 pr-3 text-[13px]'
             }`}
           />
 

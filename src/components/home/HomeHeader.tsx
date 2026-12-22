@@ -4,11 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ChevronDown, Grid2X2, Heart, Menu, Package, ShoppingCart, Store, User, X } from 'lucide-react';
-import {
-  HOME_CONTAINER,
-  type HomeMenuSection,
-  type SearchScope,
-} from './home-ui';
+import { HOME_CONTAINER, type HomeMenuSection } from './home-ui';
 import { HomeSearchBar, type SearchSuggestion } from './HomeSearchBar';
 
 interface HomeHeaderProps {
@@ -20,10 +16,7 @@ interface HomeHeaderProps {
   quickSuggestions: string[];
   searchTerm: string;
   onSearchTermChange: (value: string) => void;
-  onSearchSubmit: (term: string, scope: SearchScope) => void;
-  /** Portée de la recherche, pilotée par la page (elle décide du moteur). */
-  searchScope: SearchScope;
-  onSearchScopeChange: (scope: SearchScope) => void;
+  onSearchSubmit: (term: string) => void;
   /** Vide le champ et la recherche en cours. */
   onClearSearch: () => void;
   /** Recherche serveur en cours : la barre affiche un indicateur. */
@@ -49,8 +42,8 @@ interface HomeHeaderProps {
  * En-tête du marché : 40 px de barre de navigation + 80 px de rangée
  * principale = 120 px, collé en haut (z-index 900).
  *
- * La recherche est au centre : sélecteur de portée (produit / fournisseur /
- * unité), champ large, bouton orange, et suggestions rapides dessous. Le fond
+ * La recherche est au centre : un seul champ large, bouton orange, et
+ * suggestions rapides dessous. Le fond
  * décoratif est en `pointer-events: none` : il ne vole jamais un clic.
  */
 export function HomeHeader({
@@ -60,8 +53,6 @@ export function HomeHeader({
   searchTerm,
   onSearchTermChange,
   onSearchSubmit,
-  searchScope,
-  onSearchScopeChange,
   onClearSearch,
   searching = false,
   suggestions = [],
@@ -110,7 +101,7 @@ export function HomeHeader({
       inputRef.current?.focus();
       return;
     }
-    onSearchSubmit(term, searchScope);
+    onSearchSubmit(term);
     inputRef.current?.blur();
   };
 
@@ -164,8 +155,6 @@ export function HomeHeader({
               variant="desktop"
               term={searchTerm}
               onTermChange={onSearchTermChange}
-              scope={searchScope}
-              onScopeChange={onSearchScopeChange}
               onSubmit={submit}
               onClear={onClearSearch}
               suggestions={suggestions}
@@ -266,8 +255,6 @@ export function HomeHeader({
             variant="mobile"
             term={searchTerm}
             onTermChange={onSearchTermChange}
-            scope={searchScope}
-            onScopeChange={onSearchScopeChange}
             onSubmit={submit}
             onClear={onClearSearch}
             suggestions={suggestions}
