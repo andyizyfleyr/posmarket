@@ -94,7 +94,8 @@ export function HomeFloor({
             <button
               type="button"
               onClick={onSeeAll}
-              className="flex shrink-0 items-center gap-0.5 rounded px-1 py-1 text-[12px] font-medium text-[#666666] transition-colors hover:text-[#d64000] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000] lg:text-[14px]"
+              aria-label={`Voir tout : ${title}`}
+              className="-my-2 flex h-10 shrink-0 items-center gap-0.5 rounded px-2 text-[12px] font-medium text-[#666666] transition-colors hover:text-[#d64000] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000] lg:text-[14px]"
             >
               Voir tout
               <ChevronRight size={15} aria-hidden="true" />

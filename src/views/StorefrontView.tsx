@@ -37,6 +37,7 @@ import { HomeTopBar } from "@/components/home/HomeTopBar";
 import { MarketplaceHome, buildMenuSections } from "@/components/home/MarketplaceHome";
 import { HomeHero, type HeroSlide } from "@/components/home/HomeHero";
 import { AllStoresPage } from "@/components/home/AllStoresPage";
+import { ProductListPage } from "@/components/home/ProductListPage";
 import type { HomeProduct, SearchScope } from "@/components/home/home-ui";
 import { formatCurrency, formatNumber, formatPhoneNumber, isValidPhoneNumber, formatPhoneSN, isValidPhoneSN, playSuccessSound, maskName } from "@/utils";
 import { detectCountryAction } from "@/app/actions/geo";
@@ -3152,14 +3153,6 @@ const WHOLESALE_FILTER = "wholesale";
     />
   );
 
-  /**
-   * Accueil éditorial : la nouvelle place de marché remplace la liste
-   * historique tant qu'aucune recherche ni catégorie n'est active. Les
-   * boutons « Voir tout » de l'accueil basculent vers cette liste
-   * (`showFullCatalog`), qui reste donc accessible en un clic.
-   */
-  const [showFullCatalog, setShowFullCatalog] = useState(false);
-
   const homeMenu = useMemo(() => buildMenuSections(allProducts as HomeProduct[]), [allProducts]);
 
   const homeQuickSuggestions = useMemo(() => {
@@ -3253,7 +3246,6 @@ const WHOLESALE_FILTER = "wholesale";
   /** Toute sélection de catégorie quitte l'accueil éditorial. */
   const selectHomeCategory = useCallback(
     (category: string) => {
-      setShowFullCatalog(false);
       setSelectedCategory(category);
       if (location.pathname.includes('/product/') || location.pathname.includes('/cart')) {
         safeNavigate('/');
@@ -3297,7 +3289,6 @@ const WHOLESALE_FILTER = "wholesale";
     (term: string) => {
       const clean = term.trim().replace(/\s+/g, ' ');
       if (clean.length < 2) return;
-      setShowFullCatalog(false);
       // La barre n'expose plus de portée : une saisie manuelle cherche des
       // produits. `?scope=` reste lu au chargement pour les liens existants.
       const scope: SearchScope = 'produit';
@@ -3371,7 +3362,6 @@ const WHOLESALE_FILTER = "wholesale";
   const openHomeHelp = useCallback(() => safeNavigate('/docs'), [safeNavigate]);
 
   const showEditorialHome =
-    !showFullCatalog &&
     !searchTerm.trim() &&
     selectedCategory === 'all' &&
     !activeHomeCategory;
@@ -3408,6 +3398,19 @@ const WHOLESALE_FILTER = "wholesale";
    * étroit de `main`, sinon les marges intérieures seraient doublées.
    */
   const isStoresDirectory = location.pathname === "/boutiques";
+
+  /**
+   * Classements de l'accueil (`/liste/plus-vendus`, `/liste/promotions`…).
+   * Le slug est lu dans l'URL : le lien est partageable, le bouton Retour du
+   * navigateur fait ce qu'il annonce, et F5 retombe sur la même liste.
+   */
+  const listKind = (() => {
+    const match = /^\/liste\/([^/]+)\/?$/.exec(location.pathname || "");
+    return match ? decodeURIComponent(match[1]) : null;
+  })();
+
+  /** Pages à part entière : pleine largeur, sans le `container` de `main`. */
+  const isStandalonePage = isStoresDirectory || Boolean(listKind);
 
   /**
    * Fiche produit : rendue par la route `/product/…` (toujours une vraie page,
@@ -3574,6 +3577,7 @@ const WHOLESALE_FILTER = "wholesale";
         onOpenCart={openHomeCart}
         onOpenSeller={openHomeSeller}
         onOpenHelp={openHomeHelp}
+        onOpenWholesale={() => safeNavigate("/products/wholesale")}
         cartCount={cartItemsCount}
         user={user}
         loading={isInitialLoading}
@@ -3662,7 +3666,7 @@ const WHOLESALE_FILTER = "wholesale";
 
       <main
         className={
-          (showEditorialHome && isMarketplaceHomePath) || isStoresDirectory
+          (showEditorialHome && isMarketplaceHomePath) || isStandalonePage
             ? "w-full"
             : `container mx-auto ${selectedProductId ? "px-0" : isCartView ? "px-2 md:px-4" : "px-4"} ${selectedStoreParam || selectedProductId ? "pt-0 pb-4" : "py-4"} md:py-8 ${showStickyCartBar && !isMarketplaceHomePath ? "pb-28 md:pb-8" : ""}`
         }
@@ -3683,12 +3687,6 @@ const WHOLESALE_FILTER = "wholesale";
                     slides={homeHeroSlides}
                     onOpenProduct={openHomeProduct}
                     onQuickAdd={quickAddHomeProduct}
-                    onShowFullCatalog={() => {
-                      setShowFullCatalog(true);
-                      if (typeof window !== "undefined") {
-                        window.scrollTo({ top: 0, behavior: "smooth" });
-                      }
-                    }}
                     onSelectStore={(slug) => safeNavigate(`/store/${slug}`)}
                     onNavigate={(href) => safeNavigate(href)}
                   />
@@ -4605,6 +4603,21 @@ const WHOLESALE_FILTER = "wholesale";
             }
           />
           <Route
+            path="liste/:kind"
+            element={
+              <ProductListPage
+                kind={listKind ?? ""}
+                products={allProducts as HomeProduct[]}
+                stores={activeStores}
+                loading={isInitialLoading}
+                onOpenProduct={openHomeProduct}
+                onQuickAdd={quickAddHomeProduct}
+                onBack={() => safeNavigate("/")}
+                onOpenList={(slug) => safeNavigate(`/liste/${slug}`)}
+              />
+            }
+          />
+          <Route
             path="boutiques"
             element={
               <AllStoresPage
@@ -4624,8 +4637,8 @@ const WHOLESALE_FILTER = "wholesale";
       {(location.pathname === "/" ||
         !location.pathname ||
         location.pathname === "" ||
-        isStoresDirectory) && (
-        <MarketplaceFooter reserveCartBar={showStickyCartBar && !isStoresDirectory} />
+        isStandalonePage) && (
+        <MarketplaceFooter reserveCartBar={showStickyCartBar && !isStandalonePage} />
       )}
 
       {/* Barre panier fixe : visible sur les pages de decouverte uniquement.

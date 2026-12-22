@@ -32,6 +32,8 @@ interface HomeHeaderProps {
   onOpenCart: () => void;
   onOpenSeller: () => void;
   onOpenHelp: () => void;
+  /** « Commander en gros » : la page des tarifs dégressifs. */
+  onOpenWholesale: () => void;
   cartCount: number;
   user: { name: string; avatarUrl?: string | null } | null;
   /** Vrai pendant le premier chargement : l'en-tête reste utilisable. */
@@ -64,6 +66,7 @@ export function HomeHeader({
   onOpenCart,
   onOpenSeller,
   onOpenHelp,
+  onOpenWholesale,
   cartCount,
   user,
   loading = false,
@@ -371,7 +374,7 @@ export function HomeHeader({
                 </button>
                 <button
                   type="button"
-                  onClick={onOpenHelp}
+                  onClick={onOpenWholesale}
                   className="text-left text-[14px] text-[#333333] transition-colors hover:text-[#d64000] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000]"
                 >
                   Commander en gros

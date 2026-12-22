@@ -17,7 +17,6 @@ interface MarketplaceHomeProps {
   slides?: HeroSlide[];
   onOpenProduct: (product: HomeProduct) => void;
   onQuickAdd: (product: HomeProduct) => void;
-  onShowFullCatalog: () => void;
   onSelectStore: (slug: string) => void;
   onNavigate: (href: string) => void;
 }
@@ -87,7 +86,6 @@ export function MarketplaceHome({
   slides = [],
   onOpenProduct,
   onQuickAdd,
-  onShowFullCatalog,
   onSelectStore,
   onNavigate,
 }: MarketplaceHomeProps) {
@@ -205,25 +203,36 @@ export function MarketplaceHome({
       id: string,
       title: string | undefined,
       items: HomeProduct[],
-      onSeeAll: (() => void) | undefined,
+      /** Page du classement, ouverte par « Voir tout ». */
+      listHref?: string,
     ) => {
       const fresh = take(items);
       if (fresh.length < MIN_ITEMS) return;
-      rows.push({ type: 'floor', id, title, items: fresh, onSeeAll });
+      // Une rangée qui montre déjà tout son contenu ne promet pas de suite :
+      // sans cette garde, « Voir tout » s'affichait sur des listes complètes
+      // de trois ou quatre produits.
+      const hasMore = items.length > fresh.length;
+      rows.push({
+        type: 'floor',
+        id,
+        title,
+        items: fresh,
+        onSeeAll: hasMore && listHref ? () => onNavigate(listHref) : undefined,
+      });
     };
 
     /** Classements : ils passent en premier pour rester les vrais sommets. */
-    if (layout.bestSellers) add('best-sellers', 'Les plus vendus', bestSellers, onShowFullCatalog);
-    add('top-rated', 'Les mieux notés', topRated, onShowFullCatalog);
-    add('most-viewed', 'Les plus consultés', mostViewed, onShowFullCatalog);
+    if (layout.bestSellers) add('best-sellers', 'Les plus vendus', bestSellers, '/liste/plus-vendus');
+    add('top-rated', 'Les mieux notés', topRated, '/liste/mieux-notes');
+    add('most-viewed', 'Les plus consultés', mostViewed, '/liste/plus-consultes');
 
     /**
      * Promotions et nouveautés juste derrière les classements : ce sont les
      * deux seules rangées qui parlent du moment présent, elles ne peuvent pas
      * finir en pied de page, après toutes les catégories.
      */
-    if (layout.promotions) add('promotions', 'Promotions', promotions, onShowFullCatalog);
-    if (layout.newArrivals) add('new-arrivals', 'Nouveautés', newArrivals, onShowFullCatalog);
+    if (layout.promotions) add('promotions', 'Promotions', promotions, '/liste/promotions');
+    if (layout.newArrivals) add('new-arrivals', 'Nouveautés', newArrivals, '/liste/nouveautes');
 
     /**
      * Une allée par catégorie réelle, dès le premier produit publié — mais
@@ -249,7 +258,7 @@ export function MarketplaceHome({
     layout.promotions,
     mostViewed,
     newArrivals,
-    onShowFullCatalog,
+    onNavigate,
     promotions,
     topRated,
   ]);
@@ -321,13 +330,14 @@ export function MarketplaceHome({
                     Boutiques partenaires
                   </h2>
                   <div className="flex shrink-0 items-center gap-2.5">
-                    <span className="text-[11px] text-[#767676] lg:text-[14px]">
-                      {partners.length} fournisseurs actifs
+                    <span className="hidden text-[14px] text-[#767676] sm:inline">
+                      {partners.length} boutique{partners.length > 1 ? 's' : ''}
                     </span>
                     <button
                       type="button"
                       onClick={() => onNavigate('/boutiques')}
-                      className="flex items-center gap-0.5 rounded px-1 py-1 text-[12px] font-medium text-[#666666] transition-colors hover:text-[#d64000] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000] lg:text-[14px]"
+                      aria-label="Voir toutes les boutiques"
+                      className="-my-2 flex h-10 items-center gap-0.5 rounded px-2 text-[12px] font-medium text-[#666666] transition-colors hover:text-[#d64000] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000] lg:text-[14px]"
                     >
                       Voir tout
                       <ChevronRight size={15} aria-hidden="true" />
