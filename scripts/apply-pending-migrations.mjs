@@ -263,6 +263,16 @@ const MIGRATIONS = [
       WHERE description ~* 'CE QUE CE PRODUIT FAIT( VRAIMENT)? EN COSM[EÉ]TIQUE'
     )`,
   },
+  {
+    file: '0059_product_description_filets.sql',
+    describe: 'filets décoratifs « ━━━ » retirés des descriptions produits',
+    // Sonde inversée, comme 0056 : la migration est considérée comme faite
+    // quand plus aucune description ne contient de ligne de séparation.
+    probe: `SELECT 1 WHERE NOT EXISTS (
+      SELECT 1 FROM products
+      WHERE description ~ '^[ \t]*[-–—=~*#|+_.━─═▬▁▂▃▄▅▆▇█■□▪▫●•·]{3,}[ \t]*$'
+    )`,
+  },
 ];
 
 /**

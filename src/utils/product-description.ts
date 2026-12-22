@@ -1,5 +1,6 @@
 import { Product } from '@/types';
 import { formatCurrency, formatNumber } from '@/utils';
+import { stripDecorativeRules } from '@/lib/product-description-blocks';
 import { getNormalizedWholesaleTiers } from '@/utils/wholesale';
 
 /**
@@ -89,9 +90,10 @@ function splitIntoParagraphs(text: string): string[] {
 }
 
 export function parseDescription(raw?: string | null): DescriptionBlock[] {
-  const text = (raw || '')
-    .replace(/\r\n?/g, '\n')
-    .replace(/\u00a0/g, ' ')
+  // Les filets décoratifs (« ━━━ », « ---- ») ne doivent jamais devenir un bloc.
+  const text = stripDecorativeRules(
+    (raw || '').replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' '),
+  )
     .trim();
   if (!text) return [];
 

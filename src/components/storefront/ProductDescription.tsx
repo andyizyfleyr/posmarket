@@ -1,7 +1,7 @@
 import React from 'react';
 import Image from 'next/image';
 import { parseDescription } from '@/utils/product-description';
-import { decodeDescription, validateDescriptionBlocks } from '@/lib/product-description-blocks';
+import { cleanDescriptionBlocks, decodeDescription, stripDecorativeRules, validateDescriptionBlocks } from '@/lib/product-description-blocks';
 import { needsNoOptimization } from '@/lib/imageOptimizer';
 
 /** Présentation éditoriale basée uniquement sur les données fournies pour le produit. */
@@ -19,8 +19,11 @@ export function ProductDescription({
   const decoded = decodeDescription(text);
   const checked = decoded.blocks ? validateDescriptionBlocks(decoded.blocks, preview) : null;
   // L’aperçu utilise aussi des fichiers locaux avant leur enregistrement.
-  const editorial = decoded.blocks && !checked?.error ? checked?.blocks : null;
-  const blocks = parseDescription(decoded.plain);
+  // Filets décoratifs tapés par les vendeurs : retirés des blocs comme du texte.
+  const editorial = decoded.blocks && !checked?.error && checked?.blocks
+    ? cleanDescriptionBlocks(checked.blocks)
+    : null;
+  const blocks = parseDescription(stripDecorativeRules(decoded.plain));
   // La photo principale figure déjà dans la galerie au-dessus. Les photos
   // supplémentaires illustrent la description sans inventer de contenu.
   const extraImages = Array.from(new Set(images.filter(Boolean))).slice(1, 4);

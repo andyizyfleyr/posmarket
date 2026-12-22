@@ -34,6 +34,51 @@ export function validateDescriptionBlocks(value: unknown, allowDraft = false): {
   return { blocks };
 }
 
+/**
+ * Filets décoratifs tapés par les vendeurs : une ligne faite uniquement de
+ * « ━ », de tirets, d'égales, d'étoiles, de blocs… Exemples réels :
+ * « ━━━━━━━━━━━━━━━━━━━━ », « ---------- », « ========== ».
+ *
+ * Ces lignes ne portent aucune information : elles s'affichaient comme un gros
+ * trait noir en travers de la description. On les retire à l'affichage (et une
+ * migration les efface aussi des données), pour tous les produits, anciens
+ * comme futurs.
+ */
+const DECORATIVE_RULE_RE =
+  /^[ \t\u00a0]*[-\u2013\u2014=\u007e*#|+_.\u2500\u2501\u2550\u25ac\u2581\u2582\u2583\u2584\u2585\u2586\u2587\u2588\u25a0\u25a1\u25aa\u25ab\u25cf\u2022\u00b7]{3,}[ \t\u00a0]*$/;
+
+export function stripDecorativeRules(text: string): string {
+  if (!text) return text;
+  let changed = false;
+  const kept = text.split('\n').filter((line) => {
+    if (DECORATIVE_RULE_RE.test(line)) {
+      changed = true;
+      return false;
+    }
+    return true;
+  });
+  return changed ? kept.join('\n') : text;
+}
+
+/** Applique `stripDecorativeRules` à chaque bloc éditorial et jette les blocs vidés. */
+export function cleanDescriptionBlocks(blocks: ProductDescriptionBlock[]): ProductDescriptionBlock[] {
+  const out: ProductDescriptionBlock[] = [];
+  for (const block of blocks) {
+    if (block.type === 'list') {
+      const items = block.items.map((item) => stripDecorativeRules(item).trim()).filter(Boolean);
+      if (items.length) out.push({ type: 'list', items });
+      continue;
+    }
+    if (block.type === 'image') {
+      out.push(block);
+      continue;
+    }
+    const text = stripDecorativeRules(block.text);
+    if (text.trim()) out.push({ type: block.type, text });
+  }
+  return out;
+}
+
 const MARKER = '\n\n<!-- posmarket-description-v1:';
 const END = '-->';
 /** Texte lisible par les anciens clients, suivi des blocs structurés. */
