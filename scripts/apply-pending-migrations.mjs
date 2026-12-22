@@ -262,37 +262,6 @@ const MIGRATIONS = [
       SELECT 1 FROM products
       WHERE description ~* 'CE QUE CE PRODUIT FAIT( VRAIMENT)? EN COSM[EÉ]TIQUE'
     )`,
-    // Journalisé à chaque build : état réel des fiches, pour vérifier à
-    // distance ce que la migration a changé.
-    report: `SELECT
-      count(*) FILTER (WHERE description ILIKE '%CE QUE CE PRODUIT FAIT%') AS titre_court,
-      count(*) FILTER (WHERE description ILIKE '%EN COSM%TIQUE%') AS titre_long,
-      count(*) FILTER (WHERE description ILIKE '%CE QUE%') AS fiches_ce_que
-    FROM products`,
-  },
-  {
-    file: '0058_product_heading_cosmetique_souple.sql',
-    describe: 'titre « CE QUE CE PRODUIT FAIT » : séparateurs quelconques',
-    probe: `SELECT 1 WHERE NOT EXISTS (
-      SELECT 1 FROM products
-      WHERE description ~* 'CE.QUE.CE.PRODUIT.FAIT(.VRAIMENT)?.EN.COSM.TIQUE'
-    )`,
-    // Journalisé à chaque build : ce que la base contient réellement autour du
-    // titre, pour constater l'effet sans accès direct à la base.
-    report: `SELECT
-      count(*) FILTER (WHERE description ~* 'CE.QUE.CE.PRODUIT.FAIT(.VRAIMENT)?.EN.COSM.TIQUE') AS restantes,
-      (SELECT substring(description from greatest(position('CE QUE' in description) - 2, 1) for 70)
-         FROM products WHERE name ILIKE 'Poudre d%abricot' LIMIT 1) AS extrait
-    FROM products
-    WHERE description ILIKE '%CE QUE%'`,
-  },
-  {
-    file: '0057_product_heading_cosmetique_variantes.sql',
-    describe: 'même titre, variantes d’espacement et d’accent',
-    probe: `SELECT 1 WHERE NOT EXISTS (
-      SELECT 1 FROM products
-      WHERE description ~* 'CE QUE CE PRODUIT FAIT[[:space:]]+(VRAIMENT[[:space:]]+)?EN[[:space:]]+COSM(E|É|É)TIQUE'
-    )`,
   },
 ];
 
@@ -398,21 +367,6 @@ for (const migration of MIGRATIONS) {
   }
   applied += 1;
   console.log(`✔ ${migration.file} appliquée (${statements.length} instruction(s))`);
-}
-
-/**
- * Rapport facultatif : une requête de lecture dont le résultat est journalisé.
- * Sert à constater depuis les logs de build l'effet réel d'une migration de
- * données, quand on n'a pas d'accès direct à la base.
- */
-for (const migration of MIGRATIONS) {
-  if (!migration.report) continue;
-  try {
-    const rows = await runner(migration.report);
-    console.log(`• rapport ${migration.file} : ${JSON.stringify(rows)}`);
-  } catch (error) {
-    console.log(`• rapport ${migration.file} indisponible : ${error?.message?.slice(0, 120) || 'échec'}`);
-  }
 }
 
 if (typeof runner.close === 'function') await runner.close();
