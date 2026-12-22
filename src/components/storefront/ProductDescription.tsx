@@ -37,9 +37,9 @@ export function ProductDescription({
           {editorial.map((block, index) => {
             if (block.type === 'heading') {
               headingNumber++;
-              return <div key={index} className="flex flex-wrap items-center gap-3 pt-5 first:pt-0">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-orange-200 font-serif text-sm font-bold text-orange-600">{String(headingNumber).padStart(2, '0')}</span>
-                <h3 className="min-w-0 flex-1 break-words text-sm font-bold leading-snug tracking-tight text-[#201c18] lg:text-base">{block.text}</h3>
+              return <div key={index} className="flex flex-wrap items-center gap-2.5 pt-4 first:pt-0">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-orange-200/80 font-serif text-[10px] font-semibold text-orange-600/90">{String(headingNumber).padStart(2, '0')}</span>
+                <h3 className="min-w-0 flex-1 break-words text-[13px] font-semibold leading-snug tracking-[-0.01em] text-[#201c18] lg:text-[14px]">{block.text}</h3>
                 <span aria-hidden="true" className="h-px w-full bg-gradient-to-r from-orange-200 to-transparent" />
               </div>;
             }
@@ -66,9 +66,9 @@ export function ProductDescription({
             {blocks.map((block, index) => {
               if (block.type === 'heading') {
                 headingNumber++;
-                return <div key={index} className="flex flex-wrap items-center gap-3 pt-5 first:pt-0">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-orange-200 font-serif text-sm font-bold text-orange-600">{String(headingNumber).padStart(2, '0')}</span>
-                  <h3 className="min-w-0 flex-1 break-words text-sm font-bold leading-snug tracking-tight text-[#201c18] lg:text-base">{block.text}</h3>
+                return <div key={index} className="flex flex-wrap items-center gap-2.5 pt-4 first:pt-0">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-orange-200/80 font-serif text-[10px] font-semibold text-orange-600/90">{String(headingNumber).padStart(2, '0')}</span>
+                  <h3 className="min-w-0 flex-1 break-words text-[13px] font-semibold leading-snug tracking-[-0.01em] text-[#201c18] lg:text-[14px]">{block.text}</h3>
                   <span aria-hidden="true" className="h-px w-full bg-gradient-to-r from-orange-200 to-transparent" />
                 </div>;
               }
