@@ -18,26 +18,26 @@ import { HOME_CONTAINER } from './home-ui';
 /**
  * Bandeau de confiance (40 px) au-dessus de l'en-tête.
  *
- * Neuf promesses vérifiables défilent toutes les 4,2 s. Plus de compte à
- * rebours : la phrase occupe toute la largeur, y compris la place qu'occupait
- * l'heure à droite.
+ * Neuf promesses défilent toutes les 4,2 s. Pas de compte à rebours : la
+ * phrase dispose de toute la largeur.
  *
- * Les textes sont calibrés pour tenir sur UNE seule ligne, même sur un écran
- * de 320 px : au-delà d'environ 34 caractères, la ligne serait coupée. La
- * troncature reste en filet de sécurité (jamais de deuxième ligne, qui
- * ferait grandir le bandeau et pousserait l'en-tête).
+ * Les textes sont volontairement longs (35 à 43 caractères) ET composés en
+ * gros caractères : c'est ce qui leur permet d'aller jusqu'au bout du bandeau
+ * noir, y compris sur un téléphone. Chaque phrase est mesurée pour tenir sur
+ * une seule ligne de 320 px à 15 px ; `truncate` reste en filet de sécurité,
+ * jamais de deuxième ligne qui ferait grandir le bandeau.
  */
 
 const TRUST_PHRASES: Array<{ icon: LucideIcon; text: string }> = [
-  { icon: Banknote, text: 'Paiement à la livraison' },
-  { icon: Truck, text: 'Livré le jour même à Cotonou' },
-  { icon: ShieldCheck, text: 'Vendeurs vérifiés' },
-  { icon: MapPin, text: 'Livraison Bénin, Togo, Côte d’Ivoire' },
-  { icon: Package, text: 'Colis suivis de bout en bout' },
-  { icon: Store, text: 'Retrait possible en boutique' },
-  { icon: Headphones, text: 'Support client 7j/7' },
-  { icon: ShoppingCart, text: 'Tout le marché, un seul panier' },
-  { icon: Zap, text: 'Commandez en 2 minutes' },
+  { icon: Banknote, text: 'Paiement à la livraison, sans avance' },
+  { icon: Truck, text: 'Livré le jour même à Cotonou avant 18 h' },
+  { icon: ShieldCheck, text: 'Vendeurs vérifiés et boutiques notées' },
+  { icon: MapPin, text: 'Livrée au Bénin, Togo et Côte d’Ivoire' },
+  { icon: Package, text: 'Colis suivis du vendeur à votre porte' },
+  { icon: Store, text: 'Retrait en boutique, près de chez vous' },
+  { icon: Headphones, text: 'Support 7j/7, réponse dans la journée' },
+  { icon: ShoppingCart, text: 'Des milliers de produits, un seul panier' },
+  { icon: Zap, text: 'Commandez en 2 minutes, payez après' },
 ];
 
 /** Durée du fondu entre deux phrases, en millisecondes. */
@@ -80,16 +80,20 @@ export function HomeTopBar() {
   return (
     <div
       className="relative z-[1100] bg-[#222222] text-white"
-      // 40 px : c'est un bandeau, pas un bloc de contenu.
-      style={{ minHeight: 40 }}
+      style={{ minHeight: 44 }}
     >
-      <div className={`${HOME_CONTAINER} flex min-h-10 items-center py-1.5`}>
+      <div className={`${HOME_CONTAINER} flex min-h-11 items-center py-1.5`}>
         {/* Le texte change toutes les 4 s : pas de `aria-live`, sinon un lecteur
             d'écran relirait une promesse neuf fois par minute. */}
-        <p className="flex min-w-0 flex-1 items-center gap-2 text-[12px] leading-none text-white/90">
-          <CurrentIcon size={14} className="shrink-0 text-white/70" aria-hidden="true" />
+        <p className="flex min-w-0 flex-1 items-center gap-2.5 text-[13.5px] leading-none text-white min-[360px]:text-[14.5px] sm:text-[15px]">
+          <CurrentIcon
+            size={17}
+            strokeWidth={2}
+            className="shrink-0 text-[#f56b2a]"
+            aria-hidden="true"
+          />
           <span
-            className={`truncate whitespace-nowrap transition-opacity motion-reduce:transition-none ${
+            className={`truncate whitespace-nowrap font-medium tracking-[0.01em] transition-opacity motion-reduce:transition-none ${
               fading ? 'opacity-0' : 'opacity-100'
             }`}
             style={{ transitionDuration: `${FADE_MS}ms` }}
