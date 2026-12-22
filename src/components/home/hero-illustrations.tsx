@@ -96,3 +96,123 @@ export function WholesaleArt({ className }: { className?: string }) {
     </svg>
   );
 }
+
+/** Paiement à la livraison : billet, pièce validée. */
+export function PaymentArt({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 200 160"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+      preserveAspectRatio="xMidYMid meet"
+    >
+      <circle cx="100" cy="86" r="60" fill="#ffe2d3" />
+      <circle cx="100" cy="86" r="43" fill="#fff4ef" />
+
+      {/* Billet */}
+      <g transform="rotate(-8 102 96)">
+        <rect x="62" y="74" width="82" height="48" rx="9" fill="#d64000" />
+        <rect x="62" y="74" width="82" height="13" rx="6.5" fill="#f56b2a" />
+        <circle cx="103" cy="102" r="11" fill="#fff4ef" />
+        <path d="M99 102h8" stroke="#d64000" strokeWidth="2.6" strokeLinecap="round" />
+        <path d="M72 96h10M72 103h6" stroke="#fff4ef" strokeWidth="2.4" strokeLinecap="round" opacity=".7" />
+      </g>
+
+      {/* Pièce validée */}
+      <circle cx="150" cy="52" r="18" fill="#002f34" />
+      <path
+        d="M142 52l5.5 5.5 9-10"
+        stroke="#ffffff"
+        strokeWidth="3.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/** Suivi de commande : carton, trajet pointillé, repère d'arrivée. */
+export function TrackingArt({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 200 160"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+      preserveAspectRatio="xMidYMid meet"
+    >
+      <circle cx="100" cy="86" r="60" fill="#ffe2d3" />
+      <circle cx="100" cy="86" r="43" fill="#fff4ef" />
+
+      {/* Carton au départ */}
+      <rect x="54" y="88" width="48" height="40" rx="7" fill="#d64000" />
+      <rect x="54" y="88" width="48" height="12" rx="6" fill="#f56b2a" />
+      <path d="M78 100v28" stroke="#fff4ef" strokeWidth="2.6" opacity=".55" />
+
+      {/* Trajet */}
+      <path
+        d="M108 100c14 0 20-10 28-16"
+        stroke="#f56b2a"
+        strokeWidth="3"
+        strokeLinecap="round"
+        strokeDasharray="6 6"
+      />
+
+      {/* Arrivée */}
+      <path
+        d="M152 34c0 12-14 24-14 24s-14-12-14-24a14 14 0 1 1 28 0Z"
+        fill="#002f34"
+      />
+      <path
+        d="M131 33.5l4.5 4.5 7.5-8.5"
+        stroke="#ffffff"
+        strokeWidth="3.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/** Aide : casque d'assistance et bulle de conversation. */
+export function SupportArt({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 200 160"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+      preserveAspectRatio="xMidYMid meet"
+    >
+      <circle cx="100" cy="86" r="60" fill="#ffe2d3" />
+      <circle cx="100" cy="86" r="43" fill="#fff4ef" />
+
+      {/* Arceau et oreillettes */}
+      <path
+        d="M76 96V88a24 24 0 0 1 48 0v8"
+        stroke="#d64000"
+        strokeWidth="8"
+        strokeLinecap="round"
+      />
+      <rect x="66" y="90" width="16" height="26" rx="8" fill="#f56b2a" />
+      <rect x="118" y="90" width="16" height="26" rx="8" fill="#f56b2a" />
+      <path
+        d="M126 116c-4 8-12 10-20 10"
+        stroke="#f56b2a"
+        strokeWidth="6"
+        strokeLinecap="round"
+      />
+      <circle cx="104" cy="126" r="5.5" fill="#d64000" />
+
+      {/* Bulle */}
+      <path
+        d="M120 28h34a8 8 0 0 1 8 8v14a8 8 0 0 1-8 8h-18l-9 9v-9h-7a8 8 0 0 1-8-8V36a8 8 0 0 1 8-8Z"
+        fill="#002f34"
+      />
+      <circle cx="130" cy="46" r="2.6" fill="#ffffff" />
+      <circle cx="140" cy="46" r="2.6" fill="#ffffff" />
+      <circle cx="150" cy="46" r="2.6" fill="#ffffff" />
+    </svg>
+  );
+}

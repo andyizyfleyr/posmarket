@@ -3,15 +3,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
+  Banknote,
   ChevronLeft,
   ChevronRight,
+  Headphones,
   Package,
   Pause,
   Play,
   Truck,
+  Waypoints,
 } from 'lucide-react';
 import { HOME_CONTAINER } from './home-ui';
-import { DeliveryArt, WholesaleArt } from './hero-illustrations';
+import {
+  DeliveryArt,
+  PaymentArt,
+  SupportArt,
+  TrackingArt,
+  WholesaleArt,
+} from './hero-illustrations';
 
 export interface HeroSlide {
   id: string;
@@ -25,8 +34,20 @@ export interface HeroSlide {
   subtitle: string;
   cta: { label: string; href: string };
   /** Illustration vectorielle associée (aucune image bitmap). */
-  art: 'livraison' | 'gros';
+  art: 'livraison' | 'gros' | 'paiement' | 'suivi' | 'aide';
 }
+
+/** Illustration et pictogramme associés à chaque diapositive. */
+const ART: Record<
+  HeroSlide['art'],
+  { Illustration: (props: { className?: string }) => React.JSX.Element; Icon: typeof Truck }
+> = {
+  livraison: { Illustration: DeliveryArt, Icon: Truck },
+  gros: { Illustration: WholesaleArt, Icon: Package },
+  paiement: { Illustration: PaymentArt, Icon: Banknote },
+  suivi: { Illustration: TrackingArt, Icon: Waypoints },
+  aide: { Illustration: SupportArt, Icon: Headphones },
+};
 
 interface HomeHeroProps {
   slides: HeroSlide[];
@@ -106,9 +127,12 @@ export function HomeHero({ slides, onNavigate }: HomeHeroProps) {
         }
       }}
     >
-      <div className={`${HOME_CONTAINER} pt-3 pb-1 lg:pt-4`}>
+      <div className={`${HOME_CONTAINER} pt-2 pb-0.5 lg:pt-3`}>
+        {/* Mobile : le bandeau couvre toute la largeur de l'écran, sans marge
+            latérale ni coin arrondi ; à partir de sm il rentre dans la grille. */}
+        <div className="-mx-4 sm:mx-0">
         <div
-          className="relative overflow-hidden rounded-2xl border border-[#f6e3d8]"
+          className="relative overflow-hidden rounded-none border-b border-[#f6e3d8] sm:rounded-2xl sm:border"
           style={{ touchAction: 'pan-y' }}
           onTouchStart={(event) => {
             const touch = event.touches[0];
@@ -138,7 +162,7 @@ export function HomeHero({ slides, onNavigate }: HomeHeroProps) {
           >
             {slides.map((slide, slideIndex) => {
               const active = slideIndex === index;
-              const EyebrowIcon = slide.art === 'livraison' ? Truck : Package;
+              const { Illustration, Icon: EyebrowIcon } = ART[slide.art];
 
               return (
                 <div
@@ -152,16 +176,12 @@ export function HomeHero({ slides, onNavigate }: HomeHeroProps) {
                   <div className="relative overflow-hidden bg-[radial-gradient(125%_120%_at_100%_0%,#ffe9dc_0%,#fff8f3_52%,#ffffff_100%)]">
                     {/* Illustration vectorielle : posée à droite, elle ne
                         participe pas au flux du texte. */}
-                    <div className="pointer-events-none absolute inset-y-0 right-0 flex w-[44%] items-center justify-end pr-1 sm:w-[36%] sm:pr-5">
-                      {slide.art === 'livraison' ? (
-                        <DeliveryArt className="h-full max-h-[150px] w-full" />
-                      ) : (
-                        <WholesaleArt className="h-full max-h-[150px] w-full" />
-                      )}
+                    <div className="pointer-events-none absolute inset-y-0 right-0 flex w-[38%] items-center justify-end pr-1.5 sm:w-[34%] sm:pr-5">
+                      <Illustration className="h-full max-h-[160px] w-full" />
                     </div>
 
-                    <div className="relative z-10 flex min-h-[172px] flex-col justify-center px-4 py-4 sm:min-h-[200px] sm:px-8 sm:py-6">
-                      <div className="max-w-[56%] sm:max-w-[54%]">
+                    <div className="relative z-10 flex min-h-[190px] flex-col justify-center px-4 py-4 sm:min-h-[212px] sm:px-8 sm:py-6">
+                      <div className="max-w-[60%] sm:max-w-[56%]">
                         <span className="inline-flex items-center gap-1.5 rounded-full bg-white/85 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.07em] text-[#d64000]">
                           <EyebrowIcon size={11} strokeWidth={2.6} aria-hidden="true" />
                           {slide.eyebrow}
@@ -173,7 +193,7 @@ export function HomeHero({ slides, onNavigate }: HomeHeroProps) {
                           <span className="text-[#d64000]">{slide.accent}</span>
                         </p>
 
-                        <p className="mt-1.5 hidden text-[12.5px] font-medium leading-snug text-[#5b6b6e] sm:block">
+                        <p className="mt-1.5 line-clamp-2 text-[10.5px] font-medium leading-snug text-[#5b6b6e] sm:text-[12.5px]">
                           {slide.subtitle}
                         </p>
 
@@ -221,9 +241,10 @@ export function HomeHero({ slides, onNavigate }: HomeHeroProps) {
             </>
           )}
         </div>
+        </div>
 
         {slides.length > 1 && (
-          <div className="flex items-center justify-center gap-0.5">
+          <div className="mt-0.5 flex items-center justify-center gap-0.5">
             {slides.map((slide, slideIndex) => (
               <button
                 key={slide.id}
