@@ -1215,9 +1215,13 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                 {/* Price block: compact & refined */}
                 <div className="bg-gray-50/90 rounded-xl p-3.5 border border-gray-200/70 flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <span className="block text-[10px] uppercase font-semibold tracking-wider text-gray-400 mb-1">
-                      {hasOptions && !allSelected ? "À partir de" : (isFood ? "Prix unitaire" : "Prix")}
-                    </span>
+                    {/* Le montant se suffit à lui-même : on ne garde « À partir de »
+                        que lorsque des options restent à choisir. */}
+                    {hasOptions && !allSelected && (
+                      <span className="block text-[10px] uppercase font-semibold tracking-wider text-gray-400 mb-1">
+                        À partir de
+                      </span>
+                    )}
                     <div className="flex items-baseline gap-2 flex-wrap">
                       <span className="text-[28px] leading-none font-bold text-gray-950 tracking-tight">
                         {formatCurrency(basePrice)}
@@ -1458,9 +1462,11 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                 {/* Price block: Fine, sleek & compact */}
                 <div className="p-3 rounded-xl bg-gray-50/80 border border-gray-100 mb-2.5 flex items-center justify-between gap-3">
                   <div className="flex items-baseline gap-1.5 flex-wrap min-w-0">
-                    <span className="text-[10px] font-semibold text-gray-400 uppercase">
-                      {hasOptions && !allSelected ? "Dès" : "Prix"}
-                    </span>
+                    {hasOptions && !allSelected && (
+                      <span className="text-[10px] font-semibold text-gray-400 uppercase">
+                        Dès
+                      </span>
+                    )}
                     <span className="text-[22px] font-bold tracking-tight text-gray-950 leading-none">
                       {formatCurrency(basePrice)}
                     </span>

@@ -40,11 +40,10 @@ export function ProductDescription({
               return <div key={index} className="flex flex-wrap items-center gap-2.5 pt-4 first:pt-0">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-orange-200/80 font-serif text-[10px] font-semibold text-orange-600/90">{String(headingNumber).padStart(2, '0')}</span>
                 <h3 className="min-w-0 flex-1 break-words text-[13px] font-semibold leading-snug tracking-[-0.01em] text-[#201c18] lg:text-[14px]">{block.text}</h3>
-                <span aria-hidden="true" className="h-px w-full bg-gradient-to-r from-orange-200 to-transparent" />
               </div>;
             }
             if (block.type === 'paragraph') return <p key={index} className="whitespace-pre-line break-words">{block.text}</p>;
-            if (block.type === 'list') return <ul key={index}>{block.items.filter(Boolean).map((item, i) => <li key={i} className="flex items-start gap-3 border-b border-[#f1ece4] py-2.5 last:border-0"><span aria-hidden="true" className="mt-[11px] h-[3px] w-2.5 shrink-0 rounded-full bg-gradient-to-r from-[#ff8000] to-[#ff4d00]" /><span className="break-words">{item}</span></li>)}</ul>;
+            if (block.type === 'list') return <ul key={index}>{block.items.filter(Boolean).map((item, i) => <li key={i} className="flex items-start gap-3 py-2"><span aria-hidden="true" className="mt-[11px] h-[3px] w-2.5 shrink-0 rounded-full bg-gradient-to-r from-[#ff8000] to-[#ff4d00]" /><span className="break-words">{item}</span></li>)}</ul>;
             if (!block.src) return null;
             return <div key={index} className="-mx-4 overflow-hidden bg-gray-50 lg:mx-0 lg:rounded-2xl">
               {/* Les images distantes et GIF restent animés et ne passent pas par le serveur d'optimisation. */}
@@ -69,12 +68,11 @@ export function ProductDescription({
                 return <div key={index} className="flex flex-wrap items-center gap-2.5 pt-4 first:pt-0">
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-orange-200/80 font-serif text-[10px] font-semibold text-orange-600/90">{String(headingNumber).padStart(2, '0')}</span>
                   <h3 className="min-w-0 flex-1 break-words text-[13px] font-semibold leading-snug tracking-[-0.01em] text-[#201c18] lg:text-[14px]">{block.text}</h3>
-                  <span aria-hidden="true" className="h-px w-full bg-gradient-to-r from-orange-200 to-transparent" />
                 </div>;
               }
               if (block.type === 'paragraph') return <p key={index} className="whitespace-pre-line break-words">{block.text}</p>;
               if (block.type === 'label') return <p key={index} className="break-words"><strong className="font-bold text-[#201c18]">{block.label} :</strong> {block.value}</p>;
-              const list = block.items.map((item, itemIndex) => <li key={itemIndex} className="flex items-start gap-3 border-b border-[#f1ece4] py-2.5 last:border-0">
+              const list = block.items.map((item, itemIndex) => <li key={itemIndex} className="flex items-start gap-3 py-2">
                 {block.ordered ? <span className="shrink-0 font-bold text-orange-600">{itemIndex + 1}.</span> : <span aria-hidden="true" className="mt-[11px] h-[3px] w-2.5 shrink-0 rounded-full bg-gradient-to-r from-[#ff8000] to-[#ff4d00]" />}
                 <span className="min-w-0 break-words">{item}</span>
               </li>);
