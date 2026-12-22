@@ -25,8 +25,6 @@ interface ListDefinition {
   lead: string;
   /** Message quand le classement est vide. */
   empty: string;
-  /** Faut-il masquer la liste tant que le catalogue charge ? */
-  requiresData?: boolean;
 }
 
 export const PRODUCT_LISTS: ListDefinition[] = [
@@ -128,13 +126,18 @@ export function ProductListPage({
 
   const ranked = useMemo(() => {
     switch (definition?.slug) {
-      case 'mieux-notes':
-        return [...catalog.filter((p) => (p.rating || 0) > 0 && (p.reviewCount || 0) > 0)].sort(
-          (a, b) =>
-            (b.rating || 0) - (a.rating || 0) ||
-            (b.reviewCount || 0) - (a.reviewCount || 0) ||
-            (b.salesCount || 0) - (a.salesCount || 0),
-        );
+      case 'mieux-notes': {
+        const compare = (a: HomeProduct, b: HomeProduct) =>
+          (b.rating || 0) - (a.rating || 0) ||
+          (b.reviewCount || 0) - (a.reviewCount || 0) ||
+          (b.salesCount || 0) - (a.salesCount || 0);
+        const rated = catalog.filter((p) => (p.rating || 0) > 0 && (p.reviewCount || 0) > 0);
+        // Un socle d'avis d'abord : une note de 5 sur un seul avis ne passe pas
+        // devant un 4,9 sur dix avis.
+        const solid = rated.filter((p) => (p.reviewCount || 0) >= 3).sort(compare);
+        const thin = rated.filter((p) => (p.reviewCount || 0) < 3).sort(compare);
+        return [...solid, ...thin];
+      }
       case 'plus-consultes':
         return [...catalog.filter((p) => (p.views || 0) > 0)].sort(
           (a, b) => (b.views || 0) - (a.views || 0),
@@ -299,13 +302,13 @@ export function ProductListPage({
                 {ranked.length} produit{ranked.length > 1 ? 's' : ''} · fin de la liste
               </p>
             )}
+
+            <p className="mt-4 flex items-center justify-center gap-1 text-[11px] text-[#8a8a8a]">
+              <BadgeCheck size={12} className="text-[#d64000]" aria-hidden="true" />
+              Le badge orange signale une boutique vérifiée par PosMarket.
+            </p>
           </>
         )}
-
-        <p className="mt-4 flex items-center justify-center gap-1 text-[11px] text-[#8a8a8a]">
-          <BadgeCheck size={12} className="text-[#d64000]" aria-hidden="true" />
-          Le badge orange signale une boutique vérifiée par PosMarket.
-        </p>
       </div>
     </div>
   );
