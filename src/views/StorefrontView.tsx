@@ -3546,10 +3546,11 @@ const WHOLESALE_FILTER = "wholesale";
         </div>
       )}
 
-      {/* En-tête du marché : bandeau d'annonces + en-tête collant.
-          Il est présent sur TOUTES les pages du magasin : la recherche, le
-          panier et le compte ne doivent pas disparaître dès qu'on ouvre une
-          catégorie, une boutique ou une fiche produit. */}
+      {/* En-tête du marché : uniquement sur l'accueil. Les fiches produit, le
+          panier, les boutiques, le répertoire et les classements ont leur
+          propre en-tête ; y superposer celui de l'accueil doublait la barre de
+          recherche et repoussait le contenu de 116 px. */}
+      {isMarketplaceHomePath && (
       <HomeHeader
         categories={categories.filter(
           (category) => category !== "all" && category !== WHOLESALE_FILTER,
@@ -3580,6 +3581,7 @@ const WHOLESALE_FILTER = "wholesale";
         user={user}
         loading={isInitialLoading}
       />
+      )}
 
       {stockNotice && (
         <div className="fixed top-4 right-4 left-4 md:left-auto md:w-[340px] z-[1200] px-2 md:px-0">
@@ -4140,7 +4142,7 @@ const WHOLESALE_FILTER = "wholesale";
                 {renderStoreProfile()}
 
                 {/* Navigation de la boutique : onglets sobres comme un profil. */}
-                <div className={`sticky top-[116px] z-30 -mx-4 mb-5 grid grid-cols-2 border-b border-gray-200 bg-white lg:top-[120px] md:static md:mx-0 ${tabsHidden ? "-translate-y-full opacity-0 pointer-events-none" : "translate-y-0 opacity-100"} transition-all duration-300`}>
+                <div className={`sticky top-0 z-30 -mx-4 mb-5 grid grid-cols-2 border-b border-gray-200 bg-white md:static md:mx-0 ${tabsHidden ? "-translate-y-full opacity-0 pointer-events-none" : "translate-y-0 opacity-100"} transition-all duration-300`}>
                   <button
                     type="button"
                     onClick={() => setStoreTab("products")}

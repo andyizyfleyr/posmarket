@@ -992,7 +992,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
             Desktop (lg+) garde son fil d'Ariane. */}
         <div
           aria-hidden="true"
-          className="lg:hidden sticky top-[116px] z-[100] h-[3px] border-b border-gray-100/80 bg-white/95 backdrop-blur-md"
+          className="lg:hidden sticky top-0 z-[100] h-[3px] border-b border-gray-100/80 bg-white/95 backdrop-blur-md"
           style={{ marginTop: "env(safe-area-inset-top, 0px)" }}
         />
 
