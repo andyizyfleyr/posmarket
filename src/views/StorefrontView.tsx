@@ -3029,16 +3029,23 @@ const WHOLESALE_FILTER = "wholesale";
         );
       }
       return (
-        <div className="-mx-4 mb-5 bg-white px-4 py-5 md:mx-0 md:px-8 md:py-8" role="status" aria-label="Chargement du profil de la boutique">
-          <div className="mx-auto grid max-w-[935px] grid-cols-[80px_minmax(0,1fr)] gap-x-5 gap-y-4 sm:grid-cols-[100px_minmax(0,1fr)] md:grid-cols-[minmax(150px,1fr)_minmax(0,2fr)] md:gap-x-12">
-            <div className="row-span-2 flex justify-center md:row-span-3">
-              <div className="skeleton h-20 w-20 rounded-full sm:h-[100px] sm:w-[100px] md:h-[150px] md:w-[150px]" />
+        <div
+          className="-mx-4 mb-5 overflow-hidden bg-white md:mx-0 md:mb-6 md:rounded-2xl md:border md:border-[#eff3f4]"
+          role="status"
+          aria-label="Chargement du profil de la boutique"
+        >
+          <div className="skeleton h-[160px] w-full sm:h-[200px] md:h-[240px]" />
+          <div className="px-4 md:px-6">
+            <div className="-mt-[38px] flex items-end justify-between md:-mt-[50px]">
+              <div className="skeleton h-[76px] w-[76px] rounded-full ring-4 ring-white md:h-[100px] md:w-[100px]" />
+              <div className="skeleton mb-1 h-9 w-9 rounded-full md:h-10 md:w-10" />
             </div>
-            <div className="skeleton h-6 w-2/3 rounded" />
-            <div className="skeleton h-9 w-full rounded" />
-            <div className="col-span-2 space-y-2 md:col-span-1 md:col-start-2">
-              <div className="skeleton h-4 w-1/3 rounded" />
-              <div className="skeleton h-4 w-2/3 rounded" />
+            <div className="mt-3 space-y-2 pb-4">
+              <div className="skeleton h-7 w-44 rounded-md" />
+              <div className="skeleton h-4 w-28 rounded" />
+              <div className="skeleton mt-4 h-4 w-full max-w-[420px] rounded" />
+              <div className="skeleton h-4 w-3/5 max-w-[300px] rounded" />
+              <div className="skeleton mt-4 h-4 w-2/3 max-w-[340px] rounded" />
             </div>
           </div>
         </div>
@@ -3062,23 +3069,42 @@ const WHOLESALE_FILTER = "wholesale";
       (selectedStore.views || 0) +
       (selectedStore.products?.filter((p) => p.isOnline !== false).reduce((sum, p) => sum + (p.views || 0), 0) || 0);
     const storeName = selectedStore.settings.name || selectedStore.name || "Boutique";
+    const logo = selectedStore.settings?.logo ?? null;
+    // Photo de couverture : réglage dédié, sinon la photo de la boutique (sa
+    // première fiche en ligne), sinon le logo — jamais une image inventée.
+    const settingsCover = typeof selectedStore.settings?.coverImage === 'string'
+      ? selectedStore.settings.coverImage.trim()
+      : '';
+    const productWithPhoto = selectedStore.products?.find(
+      (product) => product.isOnline !== false && Boolean(product.image || product.images?.[0]),
+    );
+    const coverImage =
+      settingsCover ||
+      productWithPhoto?.image ||
+      productWithPhoto?.images?.[0] ||
+      logo ||
+      null;
+    const locationValue = countryValue || selectedStore.address || '';
 
     return (
       <StoreProfileHeader
         className="-mx-4 mb-5 md:mx-0 md:mb-6"
         name={storeName}
-        logo={selectedStore.settings?.logo ?? null}
+        handle={selectedStore.slug ?? null}
+        cover={coverImage}
+        logo={logo}
         verified={selectedStore.isVerified}
         description={descriptionText}
-        country={countryValue}
+        location={locationValue}
+        joinedAt={selectedStore.createdAt ?? null}
         socials={SOCIAL_NETWORKS.flatMap((network) => {
           const url = normalizeSocialUrl(network.key, selectedStore.settings.socialLinks?.[network.key] ?? '');
           return url ? [{ key: network.key, label: network.label, url }] : [];
         })}
         stats={[
-          { label: `Produit${onlineProductsCount > 1 ? 's' : ''}`, value: onlineProductsCount, icon: 'basket' },
-          { label: 'Vues', value: totalViews, icon: 'eye' },
-          { label: 'Avis', value: reviewCountTotal, icon: 'chat' },
+          { label: `Produit${onlineProductsCount > 1 ? 's' : ''}`, value: onlineProductsCount },
+          { label: 'Vues', value: totalViews },
+          { label: 'Avis', value: reviewCountTotal },
         ]}
       />
     );

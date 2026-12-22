@@ -81,6 +81,7 @@ async function fetchMarketplaceDataUncached(): Promise<StoreData[]> {
           description: stores.description,
           views: stores.views,
           businessType: stores.businessType,
+          createdAt: stores.createdAt,
           settings: sql<
             Record<string, unknown> | null
           >`${stores.settings} - 'logo'`,
@@ -224,6 +225,8 @@ async function fetchMarketplaceDataUncached(): Promise<StoreData[]> {
         rating: storeReviewsMap[s.id]?.rating || 0,
         reviewCount: storeReviewsMap[s.id]?.reviewCount || 0,
         isVerified: verifiedIds.has(s.id),
+        createdAt:
+          s.createdAt instanceof Date ? s.createdAt.toISOString() : String(s.createdAt || ''),
         // Type de vitrine (commerce ou restauration).
         business_type:
           (s.businessType as BusinessVertical) ||
@@ -317,6 +320,7 @@ async function fetchHomeMarketplaceDataUncached(): Promise<StoreData[]> {
           slug: stores.slug,
           views: stores.views,
           businessType: stores.businessType,
+          createdAt: stores.createdAt,
           settings: sql<Record<string, unknown> | null>`${stores.settings} - 'logo'`,
           hasLogo: sql<boolean>`TRIM(COALESCE(${stores.settings}->>'logo','')) <> ''`,
           subTier: profiles.subscriptionTier,
@@ -422,6 +426,8 @@ async function fetchHomeMarketplaceDataUncached(): Promise<StoreData[]> {
           rating: storeReviewsMap[s.id]?.rating || 0,
           reviewCount: storeReviewsMap[s.id]?.reviewCount || 0,
           isVerified: verifiedIds.has(s.id),
+          createdAt:
+            s.createdAt instanceof Date ? s.createdAt.toISOString() : String(s.createdAt || ''),
           // Le type vient de la colonne, pas des réglages.
           business_type:
             (s.businessType as BusinessVertical) ||

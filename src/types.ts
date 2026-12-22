@@ -159,6 +159,8 @@ export interface StoreSettings {
   country?: string;
   ninea: string;
   logo?: string;
+  /** Photo de couverture de la boutique (optionnelle). */
+  coverImage?: string;
   socialLinks?: SocialLinks;
   currency?: string;
   language?: string;
@@ -195,6 +197,8 @@ export interface StoreData {
   user_id?: string;
   status?: 'PENDING' | 'APPROVED' | 'REJECTED' | 'DISABLED';
   business_type?: BusinessVertical;
+  /** Date d'ouverture de la boutique (ISO), affichée sur le profil public. */
+  createdAt?: string;
 }
 
 export type SubscriptionDuration = 'monthly' | 'quarterly' | 'annual';
