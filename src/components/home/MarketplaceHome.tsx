@@ -21,8 +21,14 @@ interface MarketplaceHomeProps {
   onNavigate: (href: string) => void;
 }
 
-/** Nombre de cartes par allée sur l'accueil (le reste est derrière « Voir tout »). */
-const FLOOR_SIZE = 6;
+/**
+ * Longueur d'une allée sur téléphone : le carrousel ne doit pas s'arrêter au
+ * bout de trois gestes, on veut pouvoir faire défiler au moins vingt produits.
+ * Le reste du classement est derrière « Voir tout ».
+ */
+const MOBILE_FLOOR_SIZE = 20;
+/** Cartes de la grille à partir de la tablette (3 puis 6 colonnes). */
+const DESKTOP_FLOOR_SIZE = 6;
 /**
  * Seuil des sections transversales (meilleures ventes, promotions, nouveautés) :
  * une catégorie réelle, elle, s'affiche dès son premier produit publié.
@@ -187,13 +193,31 @@ export function MarketplaceHome({
     const seen = new Set<string>();
     const rows: HomeRow[] = [];
 
+    /**
+     * Remplit une allée jusqu'à `MOBILE_FLOOR_SIZE`, en deux temps :
+     * 1. les fiches encore jamais posées sur l'accueil, comme avant ;
+     * 2. seulement si le catalogue n'en fournit pas assez, des fiches déjà
+     *    posées plus haut — un produit ne se répète jamais **dans la même
+     *    rangée**, mais peut reparaître dans une autre pour que le carrousel
+     *    tienne sa longueur. Sans ce complément, les allées du bas tombaient à
+     *    trois cartes une fois le catalogue réparti entre les rangées du haut.
+     */
     const take = (items: HomeProduct[]) => {
       const picked: HomeProduct[] = [];
+      const inRow = new Set<string>();
       for (const product of items) {
-        if (picked.length >= FLOOR_SIZE) break;
+        if (picked.length >= MOBILE_FLOOR_SIZE) break;
         const key = productKey(product.name);
-        if (!key || seen.has(key)) continue;
+        if (!key || inRow.has(key) || seen.has(key)) continue;
+        inRow.add(key);
         seen.add(key);
+        picked.push(product);
+      }
+      for (const product of items) {
+        if (picked.length >= MOBILE_FLOOR_SIZE) break;
+        const key = productKey(product.name);
+        if (!key || inRow.has(key)) continue;
+        inRow.add(key);
         picked.push(product);
       }
       return picked;
@@ -310,7 +334,7 @@ export function MarketplaceHome({
                 id={row.id}
                 title={row.title}
                 items={row.items}
-                limit={row.items.length}
+                desktopLimit={DESKTOP_FLOOR_SIZE}
                 onSeeAll={row.onSeeAll}
                 onOpen={onOpenProduct}
                 onQuickAdd={onQuickAdd}

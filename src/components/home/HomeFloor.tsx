@@ -13,8 +13,11 @@ interface HomeFloorProps {
    */
   title?: string;
   items: HomeProduct[];
-  /** Nombre de cartes affichées (le reste est accessible via « Voir tout »). */
-  limit?: number;
+  /**
+   * Nombre de cartes de la grille à partir de la tablette. Sur téléphone, le
+   * carrousel montre tout ce que `items` contient (voir MarketplaceHome).
+   */
+  desktopLimit?: number;
   onSeeAll?: () => void;
   onOpen: (product: HomeProduct) => void;
   onQuickAdd: (product: HomeProduct) => void;
@@ -26,23 +29,23 @@ interface HomeFloorProps {
  * Une « allée » de produits : titre, lien « Voir tout > » à droite, puis les
  * cartes.
  *
- * Sur téléphone, les cartes défilent dans un carrousel à accroche (`snap`),
- * sans puces : la rangée se termine net, rien ne s'intercale entre deux
- * sections. À partir de la tablette, c'est une grille — 3 colonnes, puis 6
- * sur ordinateur.
+ * Sur téléphone, **toutes** les cartes reçues défilent dans un carrousel à
+ * accroche (`snap`), sans puces : la rangée se termine net, rien ne s'intercale
+ * entre deux sections. À partir de la tablette, c'est une grille — 3 colonnes,
+ * puis 6 sur ordinateur — qui ne garde que les `desktopLimit` premières cartes :
+ * une grille de vingt tuiles ferait quatre écrans de haut.
  */
 export function HomeFloor({
   id,
   title,
   items,
-  limit = 6,
+  desktopLimit = 6,
   onSeeAll,
   onOpen,
   onQuickAdd,
   eager = false,
 }: HomeFloorProps) {
   if (items.length === 0) return null;
-  const visible = items.slice(0, limit);
 
   return (
     <section
@@ -75,10 +78,12 @@ export function HomeFloor({
         )}
 
         <ul className="-mx-4 flex snap-x snap-mandatory scroll-pl-4 gap-2 overflow-x-auto px-4 no-scrollbar sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-3 sm:scroll-pl-0 sm:overflow-visible sm:px-0 lg:grid-cols-6">
-          {visible.map((product, index) => (
+          {items.map((product, index) => (
             <li
               key={`${product.storeId}-${product.id}`}
-              className="w-[47%] min-w-[47%] shrink-0 snap-start sm:w-auto sm:min-w-0"
+              className={`w-[47%] min-w-[47%] shrink-0 snap-start sm:w-auto sm:min-w-0${
+                index >= desktopLimit ? ' sm:hidden' : ''
+              }`}
             >
               <HomeProductCard
                 product={product}
