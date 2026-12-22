@@ -249,8 +249,10 @@ export function HomeHeader({
           </div>
         </div>
 
-        {/* Recherche mobile : pleine largeur, sous la rangée principale. */}
-        <div className="pb-2 lg:hidden">
+        {/* Recherche mobile : pleine largeur, sous la rangée principale. Les
+            marges négatives annulent le padding du conteneur pour que la barre
+            touche les deux bords de l'écran. */}
+        <div className="-mx-4 pb-2 sm:-mx-6 md:-mx-8 lg:hidden">
           <HomeSearchBar
             variant="mobile"
             term={searchTerm}

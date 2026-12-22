@@ -21,10 +21,11 @@ import { HOME_CONTAINER } from './home-ui';
  * Neuf promesses défilent toutes les 4,2 s. Pas de compte à rebours : la
  * phrase dispose de toute la largeur.
  *
- * Les textes sont volontairement longs (35 à 43 caractères) ET composés en
- * gros caractères : c'est ce qui leur permet d'aller jusqu'au bout du bandeau
- * noir, y compris sur un téléphone. Chaque phrase est mesurée pour tenir sur
- * une seule ligne de 320 px à 15 px ; `truncate` reste en filet de sécurité,
+ * Les textes sont volontairement longs (35 à 43 caractères) et composés en
+ * capitales : les capitales occupent plus de largeur à taille égale, ce qui
+ * permet aux phrases d'aller jusqu'au bout du bandeau noir, y compris sur un
+ * téléphone, sans grossir la police. Chaque phrase est mesurée pour tenir sur
+ * une seule ligne de 360 px à 12,5 px ; `truncate` reste en filet de sécurité,
  * jamais de deuxième ligne qui ferait grandir le bandeau.
  */
 
@@ -85,7 +86,7 @@ export function HomeTopBar() {
       <div className={`${HOME_CONTAINER} flex min-h-11 items-center py-1.5`}>
         {/* Le texte change toutes les 4 s : pas de `aria-live`, sinon un lecteur
             d'écran relirait une promesse neuf fois par minute. */}
-        <p className="flex min-w-0 flex-1 items-center gap-2.5 text-[13.5px] leading-none text-white min-[360px]:text-[14.5px] sm:text-[15px]">
+        <p className="flex min-w-0 flex-1 items-center gap-2.5 text-[12.5px] uppercase leading-none tracking-[0.01em] text-white min-[360px]:text-[13.5px] sm:text-[15px]">
           <CurrentIcon
             size={17}
             strokeWidth={2}

@@ -1,18 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  ArrowRight,
-  Banknote,
-  ChevronLeft,
-  ChevronRight,
-  Headphones,
-  Package,
-  Pause,
-  Play,
-  Truck,
-  Waypoints,
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import { HOME_CONTAINER } from './home-ui';
 import {
   DeliveryArt,
@@ -24,29 +13,28 @@ import {
 
 export interface HeroSlide {
   id: string;
-  /** Petit intitulé au-dessus du titre. */
-  eyebrow: string;
   /** Première ligne du titre. */
   title: string;
   /** Fin de phrase mise en avant, en orange. */
   accent: string;
-  /** Complément d'information, réservé aux écrans larges. */
+  /** L'argument, en une ou deux lignes. */
   subtitle: string;
-  cta: { label: string; href: string };
+  /** Destination : toute la carte est cliquable, sans bouton. */
+  href: string;
   /** Illustration vectorielle associée (aucune image bitmap). */
   art: 'livraison' | 'gros' | 'paiement' | 'suivi' | 'aide';
 }
 
-/** Illustration et pictogramme associés à chaque diapositive. */
+/** Illustration associée à chaque diapositive. */
 const ART: Record<
   HeroSlide['art'],
-  { Illustration: (props: { className?: string }) => React.JSX.Element; Icon: typeof Truck }
+  (props: { className?: string }) => React.JSX.Element
 > = {
-  livraison: { Illustration: DeliveryArt, Icon: Truck },
-  gros: { Illustration: WholesaleArt, Icon: Package },
-  paiement: { Illustration: PaymentArt, Icon: Banknote },
-  suivi: { Illustration: TrackingArt, Icon: Waypoints },
-  aide: { Illustration: SupportArt, Icon: Headphones },
+  livraison: DeliveryArt,
+  gros: WholesaleArt,
+  paiement: PaymentArt,
+  suivi: TrackingArt,
+  aide: SupportArt,
 };
 
 interface HomeHeroProps {
@@ -162,7 +150,7 @@ export function HomeHero({ slides, onNavigate }: HomeHeroProps) {
           >
             {slides.map((slide, slideIndex) => {
               const active = slideIndex === index;
-              const { Illustration, Icon: EyebrowIcon } = ART[slide.art];
+              const Illustration = ART[slide.art];
 
               return (
                 <div
@@ -174,46 +162,42 @@ export function HomeHero({ slides, onNavigate }: HomeHeroProps) {
                   aria-hidden={!active}
                 >
                   <div className="relative overflow-hidden bg-[radial-gradient(125%_120%_at_100%_0%,#ffe9dc_0%,#fff8f3_52%,#ffffff_100%)]">
-                    {/* Illustration vectorielle : posée à droite, elle ne
-                        participe pas au flux du texte. */}
-                    <div className="pointer-events-none absolute inset-y-0 right-0 flex w-[38%] items-center justify-end pr-1.5 sm:w-[34%] sm:pr-5">
-                      <Illustration className="h-full max-h-[160px] w-full" />
-                    </div>
+                    {/* Toute la carte est le lien : plus de bouton d'action.
+                        Le garde-fou `swiped` évite qu'un balayage tactile se
+                        transforme en clic au relâchement. */}
+                    <a
+                      href={slide.href}
+                      tabIndex={active ? undefined : -1}
+                      onClick={(event) => {
+                        if (swiped.current) {
+                          swiped.current = false;
+                          event.preventDefault();
+                          return;
+                        }
+                        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                        event.preventDefault();
+                        onNavigate(slide.href);
+                      }}
+                      className="group relative flex min-h-[152px] flex-col justify-center px-4 py-5 no-underline transition-colors active:bg-white/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#d64000] sm:min-h-[184px] sm:px-8 sm:py-6"
+                    >
+                      {/* Illustration vectorielle : posée à droite, elle ne
+                          participe pas au flux du texte. */}
+                      <div className="pointer-events-none absolute inset-y-0 right-0 flex w-[38%] items-center justify-end pr-1.5 sm:w-[34%] sm:pr-5">
+                        <Illustration className="h-full max-h-[148px] w-full transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none sm:max-h-[160px]" />
+                      </div>
 
-                    <div className="relative z-10 flex min-h-[190px] flex-col justify-center px-4 py-4 sm:min-h-[212px] sm:px-8 sm:py-6">
-                      <div className="max-w-[60%] sm:max-w-[56%]">
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/85 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.07em] text-[#d64000]">
-                          <EyebrowIcon size={11} strokeWidth={2.6} aria-hidden="true" />
-                          {slide.eyebrow}
-                        </span>
-
-                        <p className="mt-2 text-[17px] font-extrabold leading-[1.15] tracking-[-0.01em] text-[#002f34] sm:text-[25px]">
+                      <div className="relative max-w-[60%] sm:max-w-[56%]">
+                        <p className="text-[18px] font-extrabold leading-[1.15] tracking-[-0.01em] text-[#002f34] sm:text-[26px]">
                           {slide.title}
                           <br />
                           <span className="text-[#d64000]">{slide.accent}</span>
                         </p>
 
-                        <p className="mt-1.5 line-clamp-2 text-[10.5px] font-medium leading-snug text-[#5b6b6e] sm:text-[12.5px]">
+                        <p className="mt-1.5 line-clamp-2 text-[11px] font-medium leading-snug text-[#5b6b6e] sm:text-[13px]">
                           {slide.subtitle}
                         </p>
-
-                        <button
-                          type="button"
-                          tabIndex={active ? 0 : -1}
-                          onClick={() => {
-                            if (swiped.current) {
-                              swiped.current = false;
-                              return;
-                            }
-                            onNavigate(slide.cta.href);
-                          }}
-                          className="mt-3 inline-flex h-10 items-center gap-1.5 rounded-full bg-[#d64000] px-4 text-[12.5px] font-bold text-white shadow-[0_8px_18px_-10px_rgba(214,64,0,0.95)] transition-colors hover:bg-[#cc3d00] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000] focus-visible:ring-offset-2 sm:h-11 sm:text-[13px]"
-                        >
-                          {slide.cta.label}
-                          <ArrowRight size={14} strokeWidth={2.6} aria-hidden="true" />
-                        </button>
                       </div>
-                    </div>
+                    </a>
                   </div>
                 </div>
               );

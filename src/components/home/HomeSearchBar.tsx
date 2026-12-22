@@ -171,7 +171,7 @@ export function HomeSearchBar({
           className={
             isDesktop
               ? 'flex h-11 items-stretch overflow-hidden rounded-full border-[1.5px] border-[#d64000] bg-white transition-shadow focus-within:shadow-[0_0_0_3px_rgba(214,64,0,0.14)]'
-              : 'flex h-11 items-stretch overflow-hidden rounded-full border border-[#e2e5e9] bg-[#f7f7f7] transition-colors focus-within:border-[#d64000] focus-within:bg-white'
+              : 'flex h-11 items-stretch overflow-hidden border-y border-[#e2e5e9] bg-[#f7f7f7] transition-colors focus-within:border-[#d64000] focus-within:bg-white'
           }
         >
           {/* `no-global-border` neutralise la règle de base de `globals.css` :
@@ -201,7 +201,7 @@ export function HomeSearchBar({
             aria-controls={`${listId}-panel`}
             aria-autocomplete="list"
             className={`no-global-border min-w-0 flex-1 appearance-none rounded-none border-0 bg-transparent py-0 text-[#222222] shadow-none outline-none placeholder:text-[#767676] [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden ${
-              isDesktop ? 'pl-4 pr-3 text-[14px]' : 'pl-3.5 pr-3 text-[13px]'
+              isDesktop ? 'pl-4 pr-3 text-[14px]' : 'pl-4 pr-3 text-[13px]'
             }`}
           />
 
@@ -222,10 +222,10 @@ export function HomeSearchBar({
 
           <button
             type="submit"
-            className={`flex shrink-0 items-center justify-center gap-2 rounded-r-full font-semibold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/80 ${
+            className={`flex shrink-0 items-center justify-center gap-2 font-semibold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/80 ${
               isDesktop
-                ? 'bg-[#d64000] px-6 text-[14px] hover:bg-[#cc3d00]'
-                : 'bg-[#d64000] px-4 text-[12px]'
+                ? 'rounded-r-full bg-[#d64000] px-6 text-[14px] hover:bg-[#cc3d00]'
+                : 'bg-[#d64000] px-5 text-[12px]'
             }`}
             aria-label="Rechercher"
           >
@@ -241,7 +241,7 @@ export function HomeSearchBar({
 
       {/* Aide : un seul caractère ne déclenche aucune recherche côté serveur. */}
       {tooShort && !showPanel && (
-        <p className="mt-1.5 px-1 text-[11.5px] text-[#767676]">
+        <p className={`mt-1.5 text-[11.5px] text-[#767676] ${isDesktop ? 'px-1' : 'px-4'}`}>
           Saisissez au moins {MIN_TERM_LENGTH} caractères pour lancer la recherche.
         </p>
       )}
