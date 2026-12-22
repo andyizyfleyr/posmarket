@@ -271,6 +271,22 @@ const MIGRATIONS = [
     FROM products`,
   },
   {
+    file: '0058_product_heading_cosmetique_souple.sql',
+    describe: 'titre « CE QUE CE PRODUIT FAIT » : séparateurs quelconques',
+    probe: `SELECT 1 WHERE NOT EXISTS (
+      SELECT 1 FROM products
+      WHERE description ~* 'CE.QUE.CE.PRODUIT.FAIT(.VRAIMENT)?.EN.COSM.TIQUE'
+    )`,
+    // Journalisé à chaque build : ce que la base contient réellement autour du
+    // titre, pour constater l'effet sans accès direct à la base.
+    report: `SELECT
+      count(*) FILTER (WHERE description ~* 'CE.QUE.CE.PRODUIT.FAIT(.VRAIMENT)?.EN.COSM.TIQUE') AS restantes,
+      (SELECT substring(description from greatest(position('CE QUE' in description) - 2, 1) for 70)
+         FROM products WHERE name ILIKE 'Poudre d%abricot' LIMIT 1) AS extrait
+    FROM products
+    WHERE description ILIKE '%CE QUE%'`,
+  },
+  {
     file: '0057_product_heading_cosmetique_variantes.sql',
     describe: 'même titre, variantes d’espacement et d’accent',
     probe: `SELECT 1 WHERE NOT EXISTS (
