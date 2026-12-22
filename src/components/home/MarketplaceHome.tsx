@@ -79,10 +79,11 @@ type HomeRow =
  * (huiles, poudres, emballage, soins), meilleures ventes, bandeau vendeur,
  * promotions, nouveautés, allées par catégorie, boutiques partenaires.
  *
- * **Aucun produit n'apparaît deux fois.** Les étages sont calculés dans l'ordre
- * d'affichage et chaque carte déjà posée est retirée des étages suivants ; un
- * étage qui tombe sous trois produits neufs n'est pas rendu. Deux fiches qui
- * portent le même nom (doublons de catalogue) ne sont montrées qu'une fois.
+ * **Chaque étage tient son propre classement.** Une même fiche peut donc
+ * figurer dans « Les plus vendus » et dans « Les mieux notés » : c'est ce que
+ * ces titres promettent. En revanche, un étage ne montre jamais deux fois le
+ * même nom (doublons de catalogue), et un étage qui tombe sous trois produits
+ * n'est pas rendu.
  */
 export function MarketplaceHome({
   products,
@@ -186,33 +187,26 @@ export function MarketplaceHome({
    * 4. rien d'autre : pas de bandeau publicitaire intercalé.
    *
    * Aucun thème inventé côté code : tout sort des données publiées par les
-   * vendeurs. Un produit déjà posé n'est jamais reposé plus bas, et deux
-   * fiches homonymes ne sont montrées qu'une fois.
+   * vendeurs. Deux fiches homonymes ne sont montrées qu'une fois par étage.
    */
   const rows = useMemo<HomeRow[]>(() => {
-    const seen = new Set<string>();
     const rows: HomeRow[] = [];
 
     /**
-     * Remplit une allée jusqu'à `MOBILE_FLOOR_SIZE`, en deux temps :
-     * 1. les fiches encore jamais posées sur l'accueil, comme avant ;
-     * 2. seulement si le catalogue n'en fournit pas assez, des fiches déjà
-     *    posées plus haut — un produit ne se répète jamais **dans la même
-     *    rangée**, mais peut reparaître dans une autre pour que le carrousel
-     *    tienne sa longueur. Sans ce complément, les allées du bas tombaient à
-     *    trois cartes une fois le catalogue réparti entre les rangées du haut.
+     * Les `MOBILE_FLOOR_SIZE` premiers produits du classement de l'allée, sans
+     * doublon de nom à l'intérieur de la rangée.
+     *
+     * On ne retire plus les fiches déjà posées plus haut : c'était le prix à
+     * payer pour tenir vingt cartes par carrousel. Avec un catalogue de quelques
+     * centaines de produits et une dizaine de rangées, réserver chaque fiche à
+     * une seule rangée vidait les allées du bas **et** faisait commencer « Les
+     * mieux notés » par des fiches à un seul avis, une fois les mieux notées
+     * consommées par la rangée précédente. Chaque rangée porte donc son propre
+     * classement, comme son titre l'annonce.
      */
     const take = (items: HomeProduct[]) => {
       const picked: HomeProduct[] = [];
       const inRow = new Set<string>();
-      for (const product of items) {
-        if (picked.length >= MOBILE_FLOOR_SIZE) break;
-        const key = productKey(product.name);
-        if (!key || inRow.has(key) || seen.has(key)) continue;
-        inRow.add(key);
-        seen.add(key);
-        picked.push(product);
-      }
       for (const product of items) {
         if (picked.length >= MOBILE_FLOOR_SIZE) break;
         const key = productKey(product.name);
