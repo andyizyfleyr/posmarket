@@ -1,17 +1,17 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
-import { CalendarDays, Check, MapPin, Share, Store } from 'lucide-react';
+import { CalendarDays, Check, MapPin, Store } from 'lucide-react';
 import { needsNoOptimization } from '@/lib/imageOptimizer';
 import { SocialIcon } from './SocialIcon';
 import type { SocialNetwork } from '@/lib/social-links';
 
 /**
- * En-tête de boutique public, calqué sur le profil X (Twitter) :
+ * En-tête de boutique public, calqué sur le profil X (Twitter) mais compact :
  * photo de couverture plein cadre, avatar rond à cheval sur la couverture,
- * bouton Partager, nom en gras avec badge bleu, @identifiant, bio, lieu et
- * date d'arrivée, puis les compteurs de la boutique.
+ * nom en gras avec badge bleu, @identifiant, bio limitée à deux lignes
+ * (« Voir plus »), lieu et date d'arrivée, puis les compteurs de la boutique.
  *
  * Source unique : la boutique (produits) et les pages publiques de la boutique
  * affichent exactement le même en-tête.
@@ -42,7 +42,7 @@ function formatJoined(value?: string | null): string | null {
   if (!value) return null;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
-  return `A rejoint PosMarket en ${JOINED_FORMAT.format(date)}`;
+  return `A rejoint ${JOINED_FORMAT.format(date)}`;
 }
 
 export default function StoreProfileHeader({
@@ -62,7 +62,7 @@ export default function StoreProfileHeader({
   /** Identifiant public de la boutique, affiché « @slug ». */
   handle?: string | null;
   logo?: string | null;
-  /** Photo de couverture (photo de la boutique, sinon produit, sinon logo). */
+  /** Photo de couverture (couverture choisie, sinon produit, sinon logo). */
   cover?: string | null;
   verified?: boolean;
   description?: string | null;
@@ -73,24 +73,17 @@ export default function StoreProfileHeader({
   stats?: StoreProfileStat[];
   className?: string;
 }) {
-  const [shareNote, setShareNote] = useState<string | null>(null);
   const joinedLabel = formatJoined(joinedAt);
+  const [expanded, setExpanded] = useState(false);
+  const [clipped, setClipped] = useState(false);
+  const descriptionRef = useRef<HTMLParagraphElement | null>(null);
 
-  async function handleShare() {
-    const url = typeof window === 'undefined' ? '' : window.location.href;
-    if (!url) return;
-    try {
-      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-        await navigator.share({ title: name, url });
-        return;
-      }
-      await navigator.clipboard.writeText(url);
-      setShareNote('Lien copié');
-      setTimeout(() => setShareNote(null), 2000);
-    } catch {
-      /* Partage annulé par la personne : rien à signaler. */
-    }
-  }
+  // « Voir plus » n'apparaît que si la bio dépasse réellement deux lignes.
+  useEffect(() => {
+    const element = descriptionRef.current;
+    if (!element || expanded) return;
+    setClipped(element.scrollHeight - element.clientHeight > 1);
+  }, [description, expanded]);
 
   return (
     <section
@@ -98,7 +91,7 @@ export default function StoreProfileHeader({
       className={`relative overflow-hidden bg-white md:rounded-2xl md:border md:border-[#eff3f4] ${className}`}
     >
       {/* Photo de couverture plein cadre, comme sur un profil X. */}
-      <div className="relative h-[160px] w-full overflow-hidden bg-[#cfd9de] sm:h-[200px] md:h-[240px]">
+      <div className="relative h-20 w-full overflow-hidden bg-[#cfd9de] sm:h-24 md:h-32">
         {cover ? (
           <Image
             src={cover}
@@ -115,80 +108,77 @@ export default function StoreProfileHeader({
         )}
       </div>
 
-      <div className="px-4 md:px-6">
-        {/* Avatar à cheval sur la couverture + bouton Partager à droite. */}
-        <div className="-mt-[38px] flex items-end justify-between gap-3 md:-mt-[50px]">
-          <div className="relative h-[76px] w-[76px] shrink-0 overflow-hidden rounded-full bg-[#eff3f4] ring-4 ring-white md:h-[100px] md:w-[100px]">
+      <div className="px-3 pb-3 md:px-5">
+        {/* Avatar à cheval sur la couverture. */}
+        <div className="-mt-6 md:-mt-8">
+          <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full bg-[#eff3f4] ring-[3px] ring-white md:h-16 md:w-16 md:ring-4">
             {logo ? (
               <Image
                 src={logo}
                 alt={`Logo de ${name}`}
                 fill
-                sizes="(min-width: 768px) 100px, 76px"
+                sizes="(min-width: 768px) 64px, 48px"
                 className="object-cover"
                 unoptimized={needsNoOptimization(logo)}
               />
             ) : (
               <span className="flex h-full w-full items-center justify-center text-[#536471]">
-                <Store size={30} strokeWidth={1.5} aria-hidden="true" />
-              </span>
-            )}
-          </div>
-
-          <div className="relative mb-1 shrink-0">
-            <button
-              type="button"
-              onClick={handleShare}
-              aria-label={`Partager la boutique ${name}`}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-[#cfd9de] bg-white text-[#0f1419] transition-colors hover:bg-[#f7f9f9] active:bg-[#eff3f4] md:h-10 md:w-10"
-            >
-              <Share size={18} strokeWidth={2} aria-hidden="true" />
-            </button>
-            {shareNote && (
-              <span
-                role="status"
-                className="absolute right-0 top-11 whitespace-nowrap rounded-md bg-[#0f1419] px-2 py-1 text-[12px] font-medium text-white"
-              >
-                {shareNote}
+                <Store size={20} strokeWidth={1.5} aria-hidden="true" />
               </span>
             )}
           </div>
         </div>
 
-        <h1 className="mt-2.5 flex min-w-0 items-center gap-1.5 text-[26px] font-extrabold leading-[1.15] tracking-[-0.01em] text-[#0f1419] md:text-[28px]">
+        <h1 className="mt-1.5 flex min-w-0 items-center gap-1 text-[17px] font-extrabold leading-[1.2] tracking-[-0.01em] text-[#0f1419] md:text-[19px]">
           <span className="min-w-0 break-words">{name}</span>
           {verified && (
             <span
               role="img"
               aria-label="Boutique vérifiée"
-              className="inline-flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-full bg-[#1d9bf0] md:h-5 md:w-5"
+              className="inline-flex h-[15px] w-[15px] shrink-0 items-center justify-center rounded-full bg-[#1d9bf0] md:h-[17px] md:w-[17px]"
             >
-              <Check size={12} strokeWidth={4} className="text-white" aria-hidden="true" />
+              <Check size={9} strokeWidth={4} className="text-white" aria-hidden="true" />
             </span>
           )}
         </h1>
 
         {handle && (
-          <p className="mt-0.5 truncate text-[15px] leading-5 text-[#536471]">@{handle}</p>
+          <p className="mt-0.5 truncate text-[13px] leading-[17px] text-[#536471]">@{handle}</p>
         )}
 
         {description && (
-          <p className="mt-3 max-w-[640px] whitespace-pre-line break-words text-[15px] leading-5 text-[#0f1419]">
-            {description}
-          </p>
+          <div className="mt-1.5">
+            <p
+              ref={descriptionRef}
+              className={`whitespace-pre-line break-words text-[13px] leading-[17px] text-[#0f1419] ${
+                expanded ? '' : 'line-clamp-2'
+              }`}
+            >
+              {description}
+            </p>
+            {(clipped || expanded) && (
+              <button
+                type="button"
+                onClick={() => setExpanded((value) => !value)}
+                className="mt-0.5 text-[13px] leading-[17px] font-normal text-[#536471] transition-colors hover:text-[#0f1419] hover:underline"
+              >
+                {expanded ? 'Voir moins' : 'Voir plus'}
+              </button>
+            )}
+          </div>
         )}
 
         {(location || joinedLabel) && (
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[15px] leading-5 text-[#536471]">
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[13px] leading-[17px] text-[#536471]">
             {location && (
               <span className="flex min-w-0 items-center gap-1">
-                <MapPin size={18} aria-hidden="true" className="shrink-0" />
+                <MapPin size={14} aria-hidden="true" className="shrink-0" />
                 <span className="min-w-0 break-words">{location}</span>
               </span>
             )}
             {joinedLabel && (
               <span className="flex items-center gap-1">
-                <CalendarDays size={18} aria-hidden="true" className="shrink-0" />
+                <CalendarDays size={14} aria-hidden="true" className="shrink-0" />
                 {joinedLabel}
               </span>
             )}
@@ -197,7 +187,7 @@ export default function StoreProfileHeader({
 
         {socials.length > 0 && (
           <div
-            className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[15px] leading-5"
+            className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[13px] leading-[17px]"
             aria-label={`Réseaux sociaux de ${name}`}
           >
             {socials.map((network) => (
@@ -209,7 +199,7 @@ export default function StoreProfileHeader({
                 aria-label={`${network.label} de ${name} (nouvel onglet)`}
                 className="flex items-center gap-1 text-[#1d9bf0] hover:underline"
               >
-                <SocialIcon network={network.key} className="h-[18px] w-[18px] shrink-0" />
+                <SocialIcon network={network.key} className="h-3.5 w-3.5 shrink-0" />
                 {network.label}
               </a>
             ))}
@@ -217,7 +207,7 @@ export default function StoreProfileHeader({
         )}
 
         {stats.length > 0 && (
-          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 pb-4 text-[15px] leading-5 text-[#536471]">
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-[13px] leading-[17px] text-[#536471]">
             {stats.map((stat) => (
               <span key={stat.label} className="flex items-center gap-1">
                 <span className="font-bold text-[#0f1419]">{compactFormat.format(stat.value)}</span>
@@ -226,8 +216,6 @@ export default function StoreProfileHeader({
             ))}
           </div>
         )}
-
-        {stats.length === 0 && <div className="pb-4" />}
       </div>
     </section>
   );

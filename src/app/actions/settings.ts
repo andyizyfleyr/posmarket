@@ -49,9 +49,30 @@ export async function updateStoreSettingsAction(storeId: string, settings: Store
             if (validated.error) return { success: false, error: validated.error };
             settings = { ...settings, socialLinks: validated.links };
         }
-        // Les anciennes données de couverture ne sont plus acceptées.
+        // Photo de couverture : conservée si le client ne l'envoie pas (les
+        // anciens formulaires l'ignorent), téléversée sur R2 si elle arrive en
+        // base64, effacée si la chaîne est vide.
         settings = { ...settings };
-        delete (settings as StoreSettings & { coverImage?: unknown }).coverImage;
+        if (settings.coverImage === undefined) {
+            const [existing] = await db.select({ settings: stores.settings }).from(stores).where(eq(stores.id, storeId)).limit(1);
+            const previousCover = (existing?.settings as Record<string, unknown> | null)?.coverImage;
+            if (typeof previousCover === 'string' && previousCover.trim()) {
+                settings = { ...settings, coverImage: previousCover.trim() };
+            }
+        } else {
+            const coverInput = typeof settings.coverImage === 'string' ? settings.coverImage.trim() : '';
+            if (!coverInput) {
+                delete (settings as StoreSettings & { coverImage?: unknown }).coverImage;
+            } else if (coverInput.startsWith('data:')) {
+                const r2Cover = await uploadDataUriToR2(coverInput, 'covers').catch(() => null);
+                if (!r2Cover) return { success: false, error: "Impossible d'enregistrer la photo de couverture." };
+                settings = { ...settings, coverImage: r2Cover };
+            } else if (coverInput.startsWith('/api/image/') || /^https:\/\//.test(coverInput)) {
+                settings = { ...settings, coverImage: coverInput };
+            } else {
+                delete (settings as StoreSettings & { coverImage?: unknown }).coverImage;
+            }
+        }
         if (typeof settings.logo === 'string' && settings.logo.startsWith('data:')) {
             const r2Logo = await uploadDataUriToR2(settings.logo, 'logos').catch(() => null);
             if (r2Logo) settings = { ...settings, logo: r2Logo };
@@ -90,9 +111,15 @@ export async function createStoreAction(settings: StoreSettings, userId: string)
         const validated = validateSocialLinks(settings.socialLinks);
         if (validated.error) return { success: false, error: validated.error };
         settings = { ...settings, socialLinks: validated.links };
-        // Les anciennes données de couverture ne sont plus acceptées.
+        // Couverture éventuelle fournie à la création : téléversée, jamais en base64.
         settings = { ...settings };
-        delete (settings as StoreSettings & { coverImage?: unknown }).coverImage;
+        if (typeof settings.coverImage === 'string' && settings.coverImage.startsWith('data:')) {
+            const r2Cover = await uploadDataUriToR2(settings.coverImage, 'covers').catch(() => null);
+            if (r2Cover) settings = { ...settings, coverImage: r2Cover };
+            else delete (settings as StoreSettings & { coverImage?: unknown }).coverImage;
+        } else if (!settings.coverImage) {
+            delete (settings as StoreSettings & { coverImage?: unknown }).coverImage;
+        }
         const slug = settings.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
         
         const [newStore] = await db.insert(stores).values({

@@ -3034,18 +3034,17 @@ const WHOLESALE_FILTER = "wholesale";
           role="status"
           aria-label="Chargement du profil de la boutique"
         >
-          <div className="skeleton h-[160px] w-full sm:h-[200px] md:h-[240px]" />
-          <div className="px-4 md:px-6">
-            <div className="-mt-[38px] flex items-end justify-between md:-mt-[50px]">
-              <div className="skeleton h-[76px] w-[76px] rounded-full ring-4 ring-white md:h-[100px] md:w-[100px]" />
-              <div className="skeleton mb-1 h-9 w-9 rounded-full md:h-10 md:w-10" />
+          <div className="skeleton h-20 w-full sm:h-24 md:h-32" />
+          <div className="px-3 pb-3 md:px-5">
+            <div className="-mt-6 md:-mt-8">
+              <div className="skeleton h-12 w-12 rounded-full ring-[3px] ring-white md:h-16 md:w-16 md:ring-4" />
             </div>
-            <div className="mt-3 space-y-2 pb-4">
-              <div className="skeleton h-7 w-44 rounded-md" />
-              <div className="skeleton h-4 w-28 rounded" />
-              <div className="skeleton mt-4 h-4 w-full max-w-[420px] rounded" />
-              <div className="skeleton h-4 w-3/5 max-w-[300px] rounded" />
-              <div className="skeleton mt-4 h-4 w-2/3 max-w-[340px] rounded" />
+            <div className="mt-1.5 space-y-1.5">
+              <div className="skeleton h-5 w-32 rounded-md" />
+              <div className="skeleton h-3.5 w-24 rounded" />
+              <div className="skeleton mt-2 h-3.5 w-full max-w-[320px] rounded" />
+              <div className="skeleton h-3.5 w-3/5 max-w-[220px] rounded" />
+              <div className="skeleton mt-2 h-3.5 w-2/3 max-w-[260px] rounded" />
             </div>
           </div>
         </div>

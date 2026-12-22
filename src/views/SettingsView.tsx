@@ -304,6 +304,19 @@ const SettingsView: React.FC<SettingsViewProps> = ({
         }
     };
 
+    const handleCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (file) {
+            try {
+                const optimizedFile = await optimizeImage(file);
+                const base64 = await fileToBase64(optimizedFile);
+                setLocalSettings(prev => ({ ...prev, coverImage: base64 }));
+            } catch {
+                if (notify) notify("Erreur lors de l'optimisation de l'image", "error");
+            }
+        }
+    };
+
     const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (file) {
@@ -389,6 +402,33 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                         />
                                     </label>
                                     <p className="text-xs font-semibold text-stone-500 sm:text-sm">Logo de la boutique</p>
+                                </div>
+                                <div className="mb-3 sm:mb-6">
+                                    <p className="mb-1.5 text-xs font-semibold text-stone-600 sm:mb-2">Photo de couverture</p>
+                                    <label className="group relative block cursor-pointer overflow-hidden rounded-xl border-2 border-dashed border-gray-200 bg-gray-50 transition-colors hover:border-brand hover:bg-stone-50 sm:rounded-2xl">
+                                        <div className="relative aspect-[3/1] w-full">
+                                            {localSettings.coverImage ? (
+                                                <Image
+                                                    src={localSettings.coverImage}
+                                                    alt="Photo de couverture de la boutique"
+                                                    fill
+                                                    sizes="(min-width: 640px) 720px, 100vw"
+                                                    className="object-cover"
+                                                    unoptimized
+                                                />
+                                            ) : (
+                                                <span className="flex h-full w-full flex-col items-center justify-center gap-1 text-[11px] font-semibold text-gray-400 sm:text-xs">
+                                                    <Camera size={18} className="text-gray-300 group-hover:text-brand transition-colors" />
+                                                    Ajouter une photo de couverture
+                                                </span>
+                                            )}
+                                        </div>
+                                        <span className="absolute bottom-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-brand shadow-lg">
+                                            <Camera size={14} className="text-white" />
+                                        </span>
+                                        <input type="file" accept="image/*" className="hidden" onChange={handleCoverUpload} />
+                                    </label>
+                                    <p className="mt-1 text-[11px] font-medium text-stone-400 sm:text-xs">Affichée en haut de votre vitrine publique. Format paysage conseillé (3:1).</p>
                                 </div>
                                 {settingsError && <p role="alert" className="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{settingsError}</p>}
                                 <div className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 md:gap-6">
