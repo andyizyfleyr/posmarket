@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import { BadgeCheck, Store } from 'lucide-react';
+import { BadgeCheck, ChevronRight, Store } from 'lucide-react';
 import type { HomepageLayout } from '@/lib/homepage-layout';
 import type { StoreData } from '@/types';
 import { HomeFloor, HomeFloorSkeleton } from './HomeFloor';
@@ -320,9 +320,19 @@ export function MarketplaceHome({
                   >
                     Boutiques partenaires
                   </h2>
-                  <span className="shrink-0 text-[11px] text-[#767676] lg:text-[14px]">
-                    {partners.length} fournisseurs actifs
-                  </span>
+                  <div className="flex shrink-0 items-center gap-2.5">
+                    <span className="text-[11px] text-[#767676] lg:text-[14px]">
+                      {partners.length} fournisseurs actifs
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('/boutiques')}
+                      className="flex items-center gap-0.5 rounded px-1 py-1 text-[12px] font-medium text-[#666666] transition-colors hover:text-[#d64000] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000] lg:text-[14px]"
+                    >
+                      Voir tout
+                      <ChevronRight size={15} aria-hidden="true" />
+                    </button>
+                  </div>
                 </div>
                 <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
                   {partners.map((store) => (

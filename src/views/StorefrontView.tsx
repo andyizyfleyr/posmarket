@@ -36,6 +36,7 @@ import { HomeHeader } from "@/components/home/HomeHeader";
 import { HomeTopBar } from "@/components/home/HomeTopBar";
 import { MarketplaceHome, buildMenuSections } from "@/components/home/MarketplaceHome";
 import { HomeHero, type HeroSlide } from "@/components/home/HomeHero";
+import { AllStoresPage } from "@/components/home/AllStoresPage";
 import type { HomeProduct, SearchScope } from "@/components/home/home-ui";
 import { formatCurrency, formatNumber, formatPhoneNumber, isValidPhoneNumber, formatPhoneSN, isValidPhoneSN, playSuccessSound, maskName } from "@/utils";
 import { detectCountryAction } from "@/app/actions/geo";
@@ -3402,6 +3403,13 @@ const WHOLESALE_FILTER = "wholesale";
     location.pathname === "/" || location.pathname === "";
 
   /**
+   * Répertoire des boutiques : page à part entière, avec sa propre mise en
+   * page (chapeau blanc + grille). Elle ne doit pas hériter du `container`
+   * étroit de `main`, sinon les marges intérieures seraient doublées.
+   */
+  const isStoresDirectory = location.pathname === "/boutiques";
+
+  /**
    * Fiche produit : rendue par la route `/product/…` (toujours une vraie page,
    * sur mobile comme sur desktop).
    */
@@ -3654,7 +3662,7 @@ const WHOLESALE_FILTER = "wholesale";
 
       <main
         className={
-          showEditorialHome && isMarketplaceHomePath
+          (showEditorialHome && isMarketplaceHomePath) || isStoresDirectory
             ? "w-full"
             : `container mx-auto ${selectedProductId ? "px-0" : isCartView ? "px-2 md:px-4" : "px-4"} ${selectedStoreParam || selectedProductId ? "pt-0 pb-4" : "py-4"} md:py-8 ${showStickyCartBar && !isMarketplaceHomePath ? "pb-28 md:pb-8" : ""}`
         }
@@ -3711,6 +3719,14 @@ const WHOLESALE_FILTER = "wholesale";
                             Des commerçants vérifiés à découvrir
                           </p>
                         </div>
+                        <button
+                          type="button"
+                          onClick={() => safeNavigate("/boutiques")}
+                          className="flex shrink-0 items-center gap-0.5 rounded px-1 py-1 text-[12px] font-medium text-[#666666] transition-colors hover:text-[#d64000] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000]"
+                        >
+                          Voir tout
+                          <ChevronRight size={15} aria-hidden="true" />
+                        </button>
                       </div>
                       <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2 md:pb-3 -mx-4 px-4 snap-x snap-mandatory scroll-pl-4 md:scroll-pl-0">
                         {partnerStores.slice(0, 6).map(({ store, salesCount, viewsCount }) => (
@@ -4588,6 +4604,17 @@ const WHOLESALE_FILTER = "wholesale";
               </>
             }
           />
+          <Route
+            path="boutiques"
+            element={
+              <AllStoresPage
+                stores={activeStores}
+                loading={isInitialLoading}
+                onOpenStore={(slug) => safeNavigate(`/store/${slug}`)}
+                onBack={() => safeNavigate("/")}
+              />
+            }
+          />
           <Route path="product/:productId" element={renderProductDetailsView(selectedProductDetails)} />
           <Route path="cart" element={renderCart()} />
         </Routes>
@@ -4596,8 +4623,9 @@ const WHOLESALE_FILTER = "wholesale";
       {/* Footer - Home only */}
       {(location.pathname === "/" ||
         !location.pathname ||
-        location.pathname === "") && (
-        <MarketplaceFooter reserveCartBar={showStickyCartBar} />
+        location.pathname === "" ||
+        isStoresDirectory) && (
+        <MarketplaceFooter reserveCartBar={showStickyCartBar && !isStoresDirectory} />
       )}
 
       {/* Barre panier fixe : visible sur les pages de decouverte uniquement.
