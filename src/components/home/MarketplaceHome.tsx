@@ -320,12 +320,12 @@ export function MarketplaceHome({
           ))}
 
           {layout.partners && partners.length > 0 && (
-            <section aria-labelledby="partners-title" className="py-4 lg:py-6">
+            <section aria-labelledby="partners-title" className="py-3.5 lg:py-6">
               <div className={HOME_CONTAINER}>
                 <div className="mb-3 flex items-end justify-between gap-4">
                   <h2
                     id="partners-title"
-                    className="text-[18px] font-bold leading-tight text-[#222222] lg:text-[28px]"
+                    className="text-[15px] font-semibold leading-tight tracking-[-0.01em] text-[#222222] sm:text-[16px] lg:text-[19px]"
                   >
                     Boutiques partenaires
                   </h2>

@@ -48,14 +48,14 @@ export function HomeFloor({
     <section
       aria-labelledby={title ? `${id}-title` : undefined}
       aria-label={title ? undefined : 'Produits'}
-      className={title ? 'py-4 lg:py-6' : 'py-2.5 lg:py-3.5'}
+      className={title ? 'py-3.5 lg:py-6' : 'py-2.5 lg:py-3.5'}
     >
       <div className={HOME_CONTAINER}>
         {title && (
         <div className="mb-2.5 flex items-end justify-between gap-3 lg:mb-3">
           <h2
             id={`${id}-title`}
-            className="line-clamp-2 text-[18px] font-bold leading-tight text-[#222222] lg:line-clamp-1 lg:text-[28px]"
+            className="line-clamp-2 text-[15px] font-semibold leading-tight tracking-[-0.01em] text-[#222222] sm:text-[16px] lg:line-clamp-1 lg:text-[19px]"
           >
             {title}
           </h2>
@@ -99,7 +99,7 @@ export function HomeFloorSkeleton({ cards = 6 }: { cards?: number }) {
   return (
     <section aria-hidden="true" className="py-4 lg:py-6">
       <div className={HOME_CONTAINER}>
-        <div className="mb-3 h-6 w-48 animate-pulse rounded bg-[#e9e9e9] lg:h-7 lg:w-64" />
+        <div className="mb-2.5 h-4 w-32 animate-pulse rounded bg-[#e9e9e9] lg:h-5 lg:w-48" />
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-6">
           {Array.from({ length: cards }).map((_, index) => (
             <li key={index} className="overflow-hidden rounded-lg border border-[#efefef] bg-white">
