@@ -33,7 +33,6 @@ import { MAIN_CATEGORIES, verticalOfProduct } from "@/constants";
 import { buildHomeSections } from "@/lib/home-sections";
 import { DEFAULT_HOMEPAGE_LAYOUT, type HomepageLayout } from "@/lib/homepage-layout";
 import { HomeHeader } from "@/components/home/HomeHeader";
-import { HomeTopBar } from "@/components/home/HomeTopBar";
 import { MarketplaceHome, buildMenuSections } from "@/components/home/MarketplaceHome";
 import { HomeHero, type HeroSlide } from "@/components/home/HomeHero";
 import { AllStoresPage } from "@/components/home/AllStoresPage";
@@ -3551,7 +3550,6 @@ const WHOLESALE_FILTER = "wholesale";
           Il est présent sur TOUTES les pages du magasin : la recherche, le
           panier et le compte ne doivent pas disparaître dès qu'on ouvre une
           catégorie, une boutique ou une fiche produit. */}
-      <HomeTopBar />
       <HomeHeader
         categories={categories.filter(
           (category) => category !== "all" && category !== WHOLESALE_FILTER,
