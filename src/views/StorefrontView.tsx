@@ -35,7 +35,7 @@ import { DEFAULT_HOMEPAGE_LAYOUT, type HomepageLayout } from "@/lib/homepage-lay
 import { HomeHeader } from "@/components/home/HomeHeader";
 import { HomeTopBar } from "@/components/home/HomeTopBar";
 import { MarketplaceHome, buildMenuSections } from "@/components/home/MarketplaceHome";
-import type { HeroSlide } from "@/components/home/HomeHero";
+import { HomeHero, type HeroSlide } from "@/components/home/HomeHero";
 import type { HomeProduct, SearchScope } from "@/components/home/home-ui";
 import { formatCurrency, formatNumber, formatPhoneNumber, isValidPhoneNumber, formatPhoneSN, isValidPhoneSN, playSuccessSound, maskName } from "@/utils";
 import { detectCountryAction } from "@/app/actions/geo";
@@ -978,81 +978,6 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     };
   }, []);
   const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({});
-
-  // Carousel auto-play du bandeau d'affiches (accueil) : défile toutes les
-  // 5 s, en pause au survol et quand l'onglet est masqué.
-  const [currentSlide, setCurrentSlide] = useState(0);
-  const [heroPaused, setHeroPaused] = useState(false);
-  React.useEffect(() => {
-    if (location.pathname !== "/" || heroPaused || document.hidden) return;
-    const timer = setInterval(() => {
-      setCurrentSlide((prev) => (prev + 1) % 3);
-    }, 5000);
-    return () => clearInterval(timer);
-  }, [location.pathname, heroPaused]);
-
-  // Swipe tactile du bandeau d'affiches : on suit le premier contact pour
-  // distinguer un glissement horizontal d'un simple tap (qui doit continuer
-  // à ouvrir le lien de l'affiche). Aucun indicateur n'est affiché.
-  const HERO_SLIDES = 3;
-  const heroTouchRef = React.useRef({
-    x: 0,
-    y: 0,
-    active: false,
-    horizontal: false,
-  });
-  const heroSwipedRef = React.useRef(false);
-
-  const onHeroTouchStart = (e: React.TouchEvent) => {
-    const t = e.touches[0];
-    heroTouchRef.current = {
-      x: t.clientX,
-      y: t.clientY,
-      active: true,
-      horizontal: false,
-    };
-    heroSwipedRef.current = false;
-  };
-
-  const onHeroTouchMove = (e: React.TouchEvent) => {
-    const s = heroTouchRef.current;
-    if (!s.active) return;
-    const t = e.touches[0];
-    const dx = t.clientX - s.x;
-    const dy = t.clientY - s.y;
-    // Le glissement est horizontale : on met l'auto-play en pause le temps
-    // du geste (et on n'agit pas sur un scroll vertical de la page).
-    if (!s.horizontal && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
-      s.horizontal = true;
-      setHeroPaused(true);
-    }
-  };
-
-  const onHeroTouchEnd = (e: React.TouchEvent) => {
-    const s = heroTouchRef.current;
-    s.active = false;
-    if (!s.horizontal) return;
-    const dx = e.changedTouches[0].clientX - s.x;
-    const SWIPE_THRESHOLD = 40;
-    if (dx <= -SWIPE_THRESHOLD) {
-      setCurrentSlide((prev) => (prev + 1) % HERO_SLIDES);
-      heroSwipedRef.current = true;
-    } else if (dx >= SWIPE_THRESHOLD) {
-      setCurrentSlide((prev) => (prev - 1 + HERO_SLIDES) % HERO_SLIDES);
-      heroSwipedRef.current = true;
-    }
-    setHeroPaused(false);
-  };
-
-  // Après un swipe, le navigateur émet quand même un clic sur l'affiche :
-  // on l'annule pour ne pas déclencher la navigation.
-  const onHeroClickCapture = (e: React.MouseEvent) => {
-    if (heroSwipedRef.current) {
-      heroSwipedRef.current = false;
-      e.preventDefault();
-      e.stopPropagation();
-    }
-  };
 
   // ⌨️ Décalage clavier : la barre checkout remonte au-dessus du clavier
   const keyboardOffset = useKeyboardOffset();
@@ -3250,47 +3175,32 @@ const WHOLESALE_FILTER = "wholesale";
     return (fromCategories.length > 0 ? fromCategories : fallback).slice(0, 5);
   }, [allProducts]);
 
-  /** Affiches du carrousel : les trois campagnes déjà livrées dans /public. */
+  /**
+   * Diapositives du bandeau d'accueil — données, pas d'affiche.
+   *
+   * Le texte et le bouton sont rendus en HTML, l'illustration est un SVG :
+   * rien n'est peint dans une image. Deux diapositives acheteurs suffisent ;
+   * l'offre vendeur vit sur sa page dédiée, pas en tête d'un accueil d'achat.
+   */
   const homeHeroSlides = useMemo<HeroSlide[]>(
     () => [
       {
-        id: 'vendeurs',
-        alt: 'Offre commerçant — boostez votre visibilité et attirez plus de clients',
-        mobile: {
-          src: '/affiches/affiche_mobile_1x.webp',
-          srcSet: '/affiches/affiche_mobile_1x.webp 1x, /affiches/affiche_mobile_2x.webp 2x',
-        },
-        desktop: {
-          src: '/affiches/affiche_desktop_1x.webp',
-          srcSet: '/affiches/affiche_desktop_1x.webp 1x, /affiches/affiche_desktop_2x.webp 2x',
-        },
-        href: '/login',
-      },
-      {
-        id: 'acheteurs',
-        alt: 'Pour les acheteurs — commandez au détail ou en gros, livraison express',
-        mobile: {
-          src: '/affiches/affiche_acheteurs_mobile_1x.webp',
-          srcSet: '/affiches/affiche_acheteurs_mobile_1x.webp 1x, /affiches/affiche_acheteurs_mobile_2x.webp 2x',
-        },
-        desktop: {
-          src: '/affiches/affiche_acheteurs_desktop_1x.webp',
-          srcSet: '/affiches/affiche_acheteurs_desktop_1x.webp 1x, /affiches/affiche_acheteurs_desktop_2x.webp 2x',
-        },
-        href: '/login',
+        id: 'livraison',
+        eyebrow: 'Livraison express',
+        title: 'Livré le jour même',
+        accent: 'à Cotonou',
+        subtitle: 'Paiement à la livraison, colis suivis jusqu’à votre porte.',
+        cta: { label: 'Voir les produits', href: '/' },
+        art: 'livraison',
       },
       {
         id: 'gros',
-        alt: 'Vente en gros — prix dégressifs dès 12 pièces',
-        mobile: {
-          src: '/affiches/affiche_vente_gros_mobile_1x.webp',
-          srcSet: '/affiches/affiche_vente_gros_mobile_1x.webp 1x, /affiches/affiche_vente_gros_mobile_2x.webp 2x',
-        },
-        desktop: {
-          src: '/affiches/affiche_vente_gros_desktop_1x.webp',
-          srcSet: '/affiches/affiche_vente_gros_desktop_1x.webp 1x, /affiches/affiche_vente_gros_desktop_2x.webp 2x',
-        },
-        href: '/login',
+        eyebrow: 'Achat en gros',
+        title: 'Prix dégressifs',
+        accent: 'dès 12 pièces',
+        subtitle: 'Pour les revendeurs, boutiques et hôtels du Bénin.',
+        cta: { label: 'Voir les produits en gros', href: '/products/wholesale' },
+        art: 'gros',
       },
     ],
     [],
@@ -3755,88 +3665,7 @@ const WHOLESALE_FILTER = "wholesale";
                 ) : (
                   <>
                 {!searchTerm && selectedCategory === "all" && homepageLayout.hero && (
-                  <div
-                    className="mb-6 mt-1 md:mb-10 md:mt-6 relative group overflow-hidden border border-brand-tint rounded-[24px] md:rounded-[32px]"
-                    style={{ touchAction: "pan-y" }}
-                    onMouseEnter={() => setHeroPaused(true)}
-                    onMouseLeave={() => setHeroPaused(false)}
-                    onTouchStart={onHeroTouchStart}
-                    onTouchMove={onHeroTouchMove}
-                    onTouchEnd={onHeroTouchEnd}
-                    onClickCapture={onHeroClickCapture}
-                  >
-                    <div
-                      className="relative w-full flex transition-transform duration-700 ease-in-out"
-                      style={{ transform: `translateX(-${currentSlide * 100}%)` }}
-                    >
-                      {/* Slide 1 : Offre commerçant */}
-                      <button
-                        type="button"
-                        onClick={() => safeNavigate("/login")}
-                        aria-label="Commencer maintenant — offre commerçant"
-                        className="min-w-full cursor-pointer"
-                      >
-                        <picture>
-                          <source
-                            media="(min-width: 768px)"
-                            srcSet="/affiches/affiche_desktop_1x.webp 1x, /affiches/affiche_desktop_2x.webp 2x"
-                          />
-                          <img
-                            src="/affiches/affiche_mobile_1x.webp"
-                            srcSet="/affiches/affiche_mobile_1x.webp 1x, /affiches/affiche_mobile_2x.webp 2x"
-                            alt="Offre commerçant — C'est le moment de vendre : boostez votre visibilité et attirez plus de clients dès aujourd'hui."
-                            width={720}
-                            height={560}
-                            fetchPriority="high"
-                            className="block w-full h-auto aspect-[720/560] md:aspect-[1504/340] object-cover" loading="lazy" decoding="async" />
-                        </picture>
-                      </button>
-
-                      {/* Slide 2 : Acheteurs / offre achats */}
-                      <button
-                        type="button"
-                        onClick={() => safeNavigate("/login")}
-                        aria-label="Commencer maintenant — pour les acheteurs"
-                        className="min-w-full cursor-pointer"
-                      >
-                        <picture>
-                          <source
-                            media="(min-width: 768px)"
-                            srcSet="/affiches/affiche_acheteurs_desktop_1x.webp 1x, /affiches/affiche_acheteurs_desktop_2x.webp 2x"
-                          />
-                          <img
-                            src="/affiches/affiche_acheteurs_mobile_1x.webp"
-                            srcSet="/affiches/affiche_acheteurs_mobile_1x.webp 1x, /affiches/affiche_acheteurs_mobile_2x.webp 2x"
-                            alt="Offre acheteurs — C'est le moment d'acheter : trouvez vos produits au meilleur prix."
-                            width={720}
-                            height={560}
-                            className="block w-full h-auto aspect-[720/560] md:aspect-[1504/340] object-cover" loading="lazy" decoding="async" />
-                        </picture>
-                      </button>
-
-                      {/* Slide 3 : Vente en gros */}
-                      <button
-                        type="button"
-                        onClick={() => safeNavigate("/products/wholesale")}
-                        aria-label="Voir les produits disponibles à la vente en gros"
-                        className="min-w-full cursor-pointer"
-                      >
-                        <picture>
-                          <source
-                            media="(min-width: 768px)"
-                            srcSet="/affiches/affiche_vente_gros_desktop_1x.webp 1x, /affiches/affiche_vente_gros_desktop_2x.webp 2x"
-                          />
-                          <img
-                            src="/affiches/affiche_vente_gros_mobile_1x.webp"
-                            srcSet="/affiches/affiche_vente_gros_mobile_1x.webp 1x, /affiches/affiche_vente_gros_mobile_2x.webp 2x"
-                            alt="Vente en gros — produits à acheter directement aux commerçants"
-                            width={720}
-                            height={560}
-                            className="block w-full h-auto aspect-[720/560] md:aspect-[1504/340] object-cover" loading="lazy" decoding="async" />
-                        </picture>
-                      </button>
-                    </div>
-                  </div>
+                  <HomeHero slides={homeHeroSlides} onNavigate={safeNavigate} />
                 )}
 
                 {/* Partners */}
