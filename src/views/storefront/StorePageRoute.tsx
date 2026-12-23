@@ -131,8 +131,12 @@ export async function StorePageRoute({ slug, cat }: StorePageRouteProps) {
         stores={stores}
         homepageLayout={homepageLayout}
         initialStoreId={storeId}
-        initialStoreSlug={store?.slug || slug}
-        initialCategory={initialCategory}
+        /* Le slug n'est transmis que si la boutique existe vraiment : sinon la
+           vue cliente croyait être sur une boutique (`/store/cart`,
+           `/store/login`) et affichait un catalogue vide au lieu de la place
+           de marché. */
+        initialStoreSlug={store ? store.slug || slug : undefined}
+        initialCategory={store ? initialCategory : undefined}
         onBackToApp={async () => {
           'use server';
         }}
