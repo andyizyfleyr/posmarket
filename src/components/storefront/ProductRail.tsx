@@ -18,6 +18,18 @@ interface ProductRailProps<T> {
   /** Coupe les marges négatives quand le parent gère déjà son rembourrage. */
   bleed?: boolean;
   className?: string;
+  /**
+   * Puces de pagination sous la rangée (défaut : true). La page boutique les
+   * masque : la rangée y sert de liste continue, pas de carrousel paginé.
+   */
+  showDots?: boolean;
+  /**
+   * Nombre de cartes conservées à partir de `sm` (tablette et ordinateur).
+   * Les suivantes restent dans la rangée mais sont masquées dès `sm` : c'est
+   * ce qui permet d'afficher 20 produits dans le carrousel du téléphone tout
+   * en gardant une seule rangée de 6 sur grand écran.
+   */
+  limitFromSm?: number;
 }
 
 const DESKTOP_GRID: Record<4 | 5 | 6, string> = {
@@ -45,6 +57,8 @@ export function ProductRail<T>({
   ariaLabel = 'Produits',
   bleed = true,
   className,
+  showDots = true,
+  limitFromSm,
 }: ProductRailProps<T>) {
   const trackRef = useRef<HTMLUListElement>(null);
   const [pageIndex, setPageIndex] = useState(0);
@@ -83,18 +97,26 @@ export function ProductRail<T>({
           bleed ? '-mx-4 px-4' : ''
         } ${DESKTOP_GRID[desktopColumns]}`}
       >
-        {items.map((item, index) => (
-          <li
-            key={keyOf(item, index)}
-            className="w-[47%] min-w-[47%] shrink-0 snap-start sm:w-auto sm:min-w-0"
-          >
-            {renderItem(item, index)}
-          </li>
-        ))}
+        {items.map((item, index) => {
+          // Au-delà de `limitFromSm`, la carte n'existe que pour le carrousel
+          // du téléphone : `sm:hidden` la retire une fois la grille affichée.
+          const hiddenFromSm =
+            limitFromSm !== undefined && index >= limitFromSm;
+          return (
+            <li
+              key={keyOf(item, index)}
+              className={`w-[47%] min-w-[47%] shrink-0 snap-start sm:w-auto sm:min-w-0 ${
+                hiddenFromSm ? 'sm:hidden' : ''
+              }`}
+            >
+              {renderItem(item, index)}
+            </li>
+          );
+        })}
       </ul>
 
       {/* Puces : uniquement là où il y a réellement un carrousel. */}
-      {pageCount > 1 && (
+      {showDots && pageCount > 1 && (
         <div className="mt-2.5 flex items-center justify-center gap-1.5 sm:hidden">
           {Array.from({ length: pageCount }).map((_, page) => (
             <button

@@ -1818,6 +1818,12 @@ const [selectedDetailImage, setSelectedDetailImage] = useState<string | null>(
 
   /** Nombre de produits affiches par defaut dans une section. */
 const SECTION_PREVIEW_COUNT = 6;
+/**
+ * Page boutique, téléphone : une seule rangée horizontale par catégorie, assez
+ * longue pour parcourir le catalogue du doigt. À partir de `sm`, la rangée
+ * redevient une grille limitée à `SECTION_PREVIEW_COUNT` (cf. `limitFromSm`).
+ */
+const STORE_MOBILE_SECTION_COUNT = 20;
 
 const WHOLESALE_FILTER = "wholesale";
   const categories = useMemo(() => {
@@ -4238,30 +4244,64 @@ const WHOLESALE_FILTER = "wholesale";
 
                 {storeTab === "products" ? (
                   <>
-                    {/* Store search */}
-                    <div className="relative group mb-4">
-                      <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-brand transition-colors">
-                        <Search size={16} strokeWidth={2.5} />
-                      </div>
-                      <input
-                        type="search"
-                        placeholder="Chercher dans cette boutique..."
-                        value={storeSearchTerm}
-                        onChange={(e) => setStoreSearchTerm(e.target.value)}
-                        aria-label="Chercher dans cette boutique"
-                        className="w-full pl-11 pr-10 py-3 bg-gray-50 border border-transparent rounded-full font-semibold text-xs md:text-sm text-gray-700 focus:bg-white focus:border-brand focus:shadow-lg focus:shadow-orange-100/40 transition-all no-global-border placeholder:text-gray-400 [&::-webkit-search-cancel-button]:hidden"
-                      />
-                      {storeSearchTerm.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => setStoreSearchTerm("")}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-gray-400 transition-colors hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-                          aria-label="Effacer la recherche dans la boutique"
+                    {/* Recherche dans la boutique : même habillage que la
+                        barre de l'accueil — une capsule bordée orange, la croix
+                        pour vider et le bouton orange à droite. Le filtrage
+                        reste instantané ; valider referme seulement le clavier
+                        du téléphone. */}
+                    <form
+                      role="search"
+                      className="mb-4"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        const input =
+                          event.currentTarget.querySelector("input");
+                        input?.blur();
+                      }}
+                    >
+                      <div className="flex h-11 items-stretch overflow-hidden rounded-full border-[1.5px] border-[#d64000] bg-white transition-shadow focus-within:shadow-[0_0_0_3px_rgba(214,64,0,0.14)]">
+                        <label
+                          htmlFor="store-search-input"
+                          className="sr-only"
                         >
-                          <X size={14} aria-hidden="true" />
+                          Chercher dans cette boutique
+                        </label>
+                        <input
+                          id="store-search-input"
+                          type="search"
+                          placeholder="Chercher dans cette boutique…"
+                          value={storeSearchTerm}
+                          onChange={(e) => setStoreSearchTerm(e.target.value)}
+                          autoComplete="off"
+                          autoCorrect="off"
+                          spellCheck={false}
+                          enterKeyHint="search"
+                          className="no-global-border min-w-0 flex-1 appearance-none rounded-none border-0 bg-transparent py-0 pl-4 pr-3 text-[14px] text-[#222222] shadow-none outline-none placeholder:text-[#767676] [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
+                        />
+                        {storeSearchTerm.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setStoreSearchTerm("")}
+                            className="flex shrink-0 items-center justify-center px-1.5 text-[#767676] transition-colors hover:text-[#d64000] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000]"
+                            aria-label="Effacer la recherche dans la boutique"
+                          >
+                            <X size={16} aria-hidden="true" />
+                          </button>
+                        )}
+                        <button
+                          type="submit"
+                          className="flex shrink-0 items-center justify-center gap-2 rounded-r-full bg-[#d64000] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#cc3d00] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/80 sm:px-6 sm:text-[14px]"
+                          aria-label="Rechercher dans cette boutique"
+                        >
+                          <Search
+                            size={16}
+                            strokeWidth={2.5}
+                            aria-hidden="true"
+                          />
+                          <span className="hidden sm:inline">Rechercher</span>
                         </button>
-                      )}
-                    </div>
+                      </div>
+                    </form>
 
                     {/* Category page header */}
                     {activeStoreCategory && (
@@ -4320,7 +4360,8 @@ const WHOLESALE_FILTER = "wholesale";
                             ))}
                           </div>
                         ) : (
-                          /* Grouped sections - 4 products per category on mobile */
+                          /* Sections groupées : 20 produits par catégorie dans la
+                             rangée du téléphone, 6 dans la grille au-delà. */
                           (() => {
                             // La verticale entre dans la clef : une section ne doit jamais
                           // regrouper un plat et un produit de commerce sous la
@@ -4370,7 +4411,10 @@ const WHOLESALE_FILTER = "wholesale";
                             );
 
                                                       return sortedCats.map((groupKey) => {
-                            const sectionItems = groups[groupKey].slice(0, SECTION_PREVIEW_COUNT);
+                            const sectionItems = groups[groupKey].slice(
+                              0,
+                              STORE_MOBILE_SECTION_COUNT,
+                            );
                             // La clef porte la verticale ; seul le nom de la categorie est
                             // affiche et utilise pour le filtre, sinon le titre afficherait
                             // un libelle technique.
@@ -4433,6 +4477,11 @@ const WHOLESALE_FILTER = "wholesale";
                                   desktopColumns={5}
                                   keyOf={(product) => `${product.storeId}-${product.id}`}
                                   renderItem={(product, index) => renderCard(product, index)}
+                                  /* Pas de puces de pagination sur la boutique :
+                                     la rangée se parcourt au doigt, sans
+                                     pagination à dix points. */
+                                  showDots={false}
+                                  limitFromSm={SECTION_PREVIEW_COUNT}
                                 />
                               </div>
                               );
