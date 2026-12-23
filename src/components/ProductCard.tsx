@@ -383,7 +383,12 @@ const ProductCard: React.FC<ProductCardProps> = memo(
 
             {secondaryLine ? (
               <div className="mt-0.5 flex min-h-[14px] items-center gap-1 overflow-hidden">{secondaryLine}</div>
-            ) : (
+            ) : salesCount > 0 || rating > 0 ? (
+            /* La ligne « X vendus · note » n'existe que s'il y a quelque chose
+               à dire. Sans ce garde-fou, une fiche sans vente ni avis réservait
+               14 px de vide sous le nom : une bande blanche en bas de chaque
+               carte, très visible sur les boutiques qui n'ont encore ni l'un
+               ni l'autre. */
             <div className="mt-0.5 flex min-h-[14px] items-center gap-1 overflow-hidden">
               {salesCount > 0 ? (
                 <span className="truncate text-[9.5px] text-gray-500">
@@ -408,7 +413,7 @@ const ProductCard: React.FC<ProductCardProps> = memo(
               ) : null}
 
             </div>
-            )}
+            ) : null}
           </a>
 
           <div className="mt-auto flex items-baseline pt-1">

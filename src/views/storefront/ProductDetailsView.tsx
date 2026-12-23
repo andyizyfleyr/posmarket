@@ -591,7 +591,9 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
         (a, b) =>
           Number(b.category === product.category) - Number(a.category === product.category),
       )
-      .slice(0, 10);
+      // 20 fiches au maximum : la rangée du téléphone se parcourt au doigt,
+      // la grille d'ordinateur n'en garde que six (cf. `limitFromSm`).
+      .slice(0, 20);
 
     const mainCat = product.mainCategory || product.category || "Boutique";
     const isFood =
@@ -1806,10 +1808,14 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
               </h3>
             </div>
             <ProductRail
-              items={relatedProducts.slice(0, 6)}
+              items={relatedProducts}
               ariaLabel="Dans la même boutique"
               desktopColumns={6}
               keyOf={(relProduct) => `${relProduct.storeId}-${relProduct.id}`}
+              /* Même traitement que la page boutique : pas de puces, une
+                 rangée continue de 20 fiches au téléphone, 6 au-delà. */
+              showDots={false}
+              limitFromSm={6}
               renderItem={(relProduct, index) => (
                 <ProductTile
                   product={relProduct}
