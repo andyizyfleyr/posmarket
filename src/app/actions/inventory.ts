@@ -1098,6 +1098,10 @@ export async function importProductsBatchAction(
       productMap.set(p.name.trim().toLowerCase(), p.id);
     }
 
+    // Un même visuel peut être partagé par plusieurs fiches importées : on
+    // téléverse une seule fois par lot.
+    const importUploadCache = new Map<string, string>();
+
     let createdCount = 0;
     let updatedCount = 0;
     let skippedCount = 0;
@@ -1252,7 +1256,31 @@ export async function importProductsBatchAction(
         const imagesList = Array.from(
           new Set(sourceImages.map((value) => resolveImportedImage(value)).filter(Boolean)),
         );
-        const mainImage = resolveImportedImage(item.image) || imagesList[0] || null;
+        const mainImageSource = resolveImportedImage(item.image) || imagesList[0] || null;
+
+        // Import = même traitement que l'enregistrement d'une fiche : les
+        // octets partent sur Cloudflare R2 et la base ne garde qu'une URL
+        // publique. Sans cela, un import réinjecte du base64 (fiches lourdes)
+        // ou, pire, des références `/api/products/{id}/image` qui meurent avec
+        // les produits d'origine.
+        const uploadImportedImage = async (value: string): Promise<string> => {
+          if (!value.startsWith('data:')) return value;
+          const cached = importUploadCache.get(value);
+          if (cached) return cached;
+          const r2Url = await uploadDataUriToR2(value, 'products').catch(() => null);
+          const resolved = r2Url || value;
+          importUploadCache.set(value, resolved);
+          return resolved;
+        };
+
+        const uploadedImages: string[] = [];
+        for (const value of imagesList) {
+          const uploaded = await uploadImportedImage(value);
+          if (uploaded && !uploadedImages.includes(uploaded)) uploadedImages.push(uploaded);
+        }
+        const mainImage = mainImageSource
+          ? await uploadImportedImage(mainImageSource)
+          : uploadedImages[0] || null;
 
         const dataToSave = {
           storeId: targetStoreId,
@@ -1265,7 +1293,7 @@ export async function importProductsBatchAction(
           originalPrice: item.originalPrice ? String(item.originalPrice) : null,
           stock: stockValue,
           image: mainImage,
-          images: imagesList,
+          images: uploadedImages,
           unit: item.unit || 'pièce',
           deliveryTime: item.deliveryTime || null,
           preparationTime: item.preparationTime || null,

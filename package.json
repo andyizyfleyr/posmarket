@@ -28,7 +28,9 @@
     "db:apply:dry": "node scripts/apply-pending-migrations.mjs --dry-run",
     "sync:status": "node scripts/sync-status.mjs",
     "sync:check": "node scripts/sync-status.mjs --files",
-    "images:replace": "node scripts/replace-product-images.mjs"
+    "images:replace": "node scripts/replace-product-images.mjs",
+    "images:migrate": "node --env-file=.env.local scripts/migrate-product-images-r2.mjs",
+    "images:migrate:apply": "node --env-file=.env.local scripts/migrate-product-images-r2.mjs --apply"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1116.0",

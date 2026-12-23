@@ -4,19 +4,52 @@ import { db } from '@/db';
 import { products } from '@/db/schema';
 
 export const runtime = 'nodejs';
-export const revalidate = 86400;
+export const revalidate = 0;
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** `/api/products/{id}/image?i=n` — écrit par d'anciens imports/exports. */
+/** `/api/products/{id}/image?i=n` — référence interne écrite par d'anciens imports. */
 const NESTED_IMAGE_RE = /^\/api\/products\/([^/?#]+)\/image(?:\?([^#]*))?$/;
 
-/** Profondeur maximale de résolution d'une URL qui en référence une autre. */
-const MAX_HOPS = 4;
+/** Profondeur maximale de résolution d'une référence qui en désigne une autre. */
+const MAX_HOPS = 3;
 
-/** Largeurs de vignette autorisées (celles que `next/image` demande). */
-const WIDTH_STEPS = [96, 128, 160, 192, 256, 320, 384, 480, 640, 750, 828, 1080, 1200, 1600, 1920];
+/** Budget maximal d'une requête base (au-delà : 503, le client réessaie). */
+const DB_TIMEOUT_MS = 4000;
+
+/**
+ * Cache mémoire du résultat de résolution (URL distante ou absence).
+ *
+ * Une grille complète demande jusqu'à 63 visuels d'un coup : sans ce cache,
+ * chaque vignette relançait une requête sur la base. On ne mémorise que des
+ * chaînes courtes (URL R2/CDN) et les absences — jamais les data URLs, qui
+ * peuvent peser plusieurs mégaoctets.
+ */
+const RESOLUTION_TTL_MS = 30_000;
+const resolutionCache = new Map<string, { value: string | null; expiresAt: number }>();
+const RESOLUTION_CACHE_MAX = 1000;
+
+function cacheGet(key: string): { value: string | null } | null {
+  const hit = resolutionCache.get(key);
+  if (!hit) return null;
+  if (hit.expiresAt < Date.now()) {
+    resolutionCache.delete(key);
+    return null;
+  }
+  return { value: hit.value };
+}
+
+function cacheSet(key: string, value: string | null) {
+  if (resolutionCache.size >= RESOLUTION_CACHE_MAX) {
+    const oldest = resolutionCache.keys().next().value;
+    if (oldest !== undefined) resolutionCache.delete(oldest);
+  }
+  resolutionCache.set(key, { value, expiresAt: Date.now() + RESOLUTION_TTL_MS });
+}
+
+/** Cache navigateur/CDN : court côté navigateur, long côté CDN. */
+const CACHE_REVALIDATE = 'public, max-age=300, s-maxage=86400, stale-while-revalidate=604800';
 
 function imageList(value: unknown): string[] {
   if (Array.isArray(value)) {
@@ -57,116 +90,96 @@ function parseDataImage(value: string) {
   }
 }
 
-/** Largeur de vignette demandée par le loader, arrondie au palier supérieur. */
-function parseWidth(value: string | null): number | null {
-  if (!value) return null;
-  const requested = Number(value);
-  if (!Number.isFinite(requested) || requested <= 0) return null;
-  return WIDTH_STEPS.find((width) => width >= requested) ?? WIDTH_STEPS[WIDTH_STEPS.length - 1];
-}
-
 function parseIndex(value: string | null | undefined): number | null {
   if (value === null || value === undefined || value === '') return null;
   const index = Number(value);
   return Number.isInteger(index) && index >= 0 ? index : null;
 }
 
-/**
- * Réduit l'image à la largeur demandée et l'encode en WebP.
- *
- * Les photos produits servies ici peuvent peser plusieurs mégaoctets : sur un
- * téléphone, une grille de vingt vignettes ne les affichait pas toutes
- * (délai dépassé → `onError` → « Visuel indisponible »). Une vignette de la
- * largeur réellement affichée supprime le problème.
- *
- * Si `sharp` n'est pas disponible (ou si l'image est exotique), on renvoie
- * les octets d'origine : jamais d'échec à cause de l'optimisation.
- */
-async function thumbnail(
-  buffer: Buffer,
-  mime: string,
-  width: number,
-): Promise<{ buffer: Buffer; mime: string } | null> {
-  if (/svg/i.test(mime)) return null;
-  try {
-    const { default: sharp } = await import('sharp');
-    const image = sharp(buffer, { failOn: 'none' });
-    const meta = await image.metadata();
-    if (!meta.width || meta.width <= width) return null;
-    const resized = await image
-      .resize({ width, withoutEnlargement: true })
-      .webp({ quality: 78, effort: 4 })
-      .toBuffer();
-    if (resized.length === 0) return null;
-    return { buffer: resized, mime: 'image/webp' };
-  } catch (error) {
-    console.warn('[api/products/image] vignette ignorée:', error);
-    return null;
-  }
-}
-
-/**
- * Réponse binaire d'un visuel.
- *
- * Cache volontairement court côté navigateur (5 min) : une photo remplacée par
- * le vendeur doit apparaître tout de suite, pas 24 h après. Le CDN garde la
- * réponse une journée et la rafraîchit en arrière-plan, ce qui évite de relire
- * plusieurs mégaoctets de base64 à chaque affichage.
- */
-function imageResponse(buffer: Buffer, mime: string): NextResponse {
-  // `Response` accepte un Buffer au runtime ; les types de Node le décrivent
-  // comme un `Uint8Array<ArrayBufferLike>` que `BodyInit` refuse.
-  return new NextResponse(buffer as unknown as BodyInit, {
-    status: 200,
-    headers: {
-      'Content-Type': mime,
-      'Cache-Control': 'public, max-age=300, s-maxage=86400, stale-while-revalidate=604800',
-    },
-  });
-}
-
-/** Récupère une image distante puis la réduit ; `null` si ce n'est pas possible. */
-async function fetchAndThumbnail(
-  url: string,
-  width: number,
-): Promise<{ buffer: Buffer; mime: string } | null> {
-  try {
-    const upstream = await fetch(url);
-    const type = upstream.headers.get('content-type') ?? '';
-    if (!upstream.ok || !/^image\//i.test(type)) return null;
-    const bytes = Buffer.from(await upstream.arrayBuffer());
-    return (await thumbnail(bytes, type, width)) ?? { buffer: bytes, mime: type };
-  } catch (error) {
-    console.warn('[api/products/image] image distante illisible:', error);
-    return null;
-  }
-}
-
 type ImageRow = { image: string | null; images: unknown } | null;
 
 async function loadRow(id: string): Promise<ImageRow> {
-  const [row] = await db
+  const query = db
     .select({ image: products.image, images: products.images })
     .from(products)
     .where(eq(products.id, id))
-    .limit(1);
-  return row ?? null;
+    .limit(1)
+    .then((rows) => rows[0] ?? null);
+
+  // Filet de sécurité : une requête coincée ne doit pas retenir la vignette
+  // jusqu'au timeout de la fonction Vercel (le client afficherait alors un
+  // visuel cassé définitif). On préfère un 503 rapide, réessayé plus tard.
+  const timeout = new Promise<'timeout'>((resolve) => {
+    setTimeout(() => resolve('timeout'), DB_TIMEOUT_MS).unref?.();
+  });
+
+  const result = await Promise.race([query, timeout]);
+  if (result === 'timeout') {
+    throw new Error(`Timeout base de données (${id})`);
+  }
+  return result;
+}
+
+/** Valeur brute à servir pour un produit (résolution des références internes). */
+async function resolveImageValue(
+  id: string,
+  requestedIndex: number | null,
+): Promise<string | null> {
+  let currentId = id;
+  let index = requestedIndex;
+  const seen = new Set<string>();
+
+  for (let hop = 0; hop <= MAX_HOPS; hop += 1) {
+    if (!UUID_RE.test(currentId) || seen.has(currentId)) return null;
+    seen.add(currentId);
+
+    let row: ImageRow;
+    try {
+      row = await loadRow(currentId);
+    } catch (error) {
+      console.error('[api/products/image] lecture impossible:', currentId, error);
+      throw error;
+    }
+    if (!row) return null;
+
+    const list = imageList(row.images);
+    let value: string | undefined;
+    if (index === null) {
+      value = row.image || list[0];
+    } else {
+      value = list[index] ?? (index === 0 ? row.image || undefined : undefined);
+    }
+    if (!value) value = row.image || list[0];
+    if (!value) return null;
+
+    const trimmed = value.trim();
+    const nested = NESTED_IMAGE_RE.exec(trimmed);
+    if (nested) {
+      currentId = nested[1];
+      index = parseIndex(new URLSearchParams(nested[2] ?? '').get('i'));
+      continue;
+    }
+    return trimmed;
+  }
+  return null;
 }
 
 /**
- * GET /api/products/[id]/image?i=0&w=384
+ * GET /api/products/[id]/image?i=0
  *
- * Sert l'image d'un produit sans l'inclure en base64 dans le HTML/RSC.
- * Public : les images produits sont déjà visibles sur la vitrine.
+ * Sert le visuel d'un produit, uniquement en dernier recours : dès qu'une URL
+ * publique (Cloudflare R2) est stockée en base, le handler répond `302` et le
+ * navigateur va la chercher directement sur le CDN — les octets ne traversent
+ * ni la fonction Vercel ni la base.
  *
- * Robustesse (le « Visuel indisponible » d'un produit illustré venait de là) :
- * — `?i=` hors bornes et `image` vide retombent sur la galerie ;
- * — une valeur qui pointe vers l'image d'un autre produit est suivie
- *   (anciens imports ayant enregistré une URL d'export au lieu des octets) ;
- * — plus de `unstable_cache` sur la ligne : rien ne prouvait l'invalidation
- *   du tag après un changement de photo, et une entrée périmée servait un 404
- *   pendant 24 h alors que le vendeur venait d'ajouter le visuel. Le cache
- *   HTTP (CDN) prend le relais, avec une durée courte côté navigateur.
+ * Réponses :
+ * — 302 vers l'URL publique (cas normal) ;
+ * — 200 avec les octets d'une data URL historique (jamais mise en cache
+ *   mémoire : plusieurs mégaoctets) ;
+ * — 404 court (`max-age=30`) quand aucun visuel n'existe : la carte passe au
+ *   candidat suivant, et un correctif en base est visible en moins d'une minute ;
+ * — 503 sans cache si la base est en difficulté, pour que le client réessaie
+ *   au lieu de graver un visuel cassé.
  */
 export async function GET(
   request: NextRequest,
@@ -175,81 +188,63 @@ export async function GET(
   const { id } = await params;
 
   if (!UUID_RE.test(id)) {
-    return new NextResponse('Not found', { status: 404 });
+    return new NextResponse('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
   }
 
-  const requestedWidth = parseWidth(request.nextUrl.searchParams.get('w'));
-  let requestedIndex = parseIndex(request.nextUrl.searchParams.get('i'));
+  const index = parseIndex(request.nextUrl.searchParams.get('i'));
+  const cacheKey = `${id}:${index ?? 'main'}`;
 
-  let currentId = id;
-  let raw: string | null = null;
-  const seen = new Set<string>();
-
-  for (let hop = 0; hop <= MAX_HOPS; hop += 1) {
-    if (!UUID_RE.test(currentId) || seen.has(currentId)) break;
-    seen.add(currentId);
-
-    const row = await loadRow(currentId);
-    if (!row) break;
-
-    const list = imageList(row.images);
-    let value: string | undefined;
-    if (requestedIndex === null) {
-      value = row.image || list[0];
-    } else {
-      value = list[requestedIndex] ?? (requestedIndex === 0 ? row.image || undefined : undefined);
-    }
-    // Source vide à cet index : la photo principale ou la première de la
-    // galerie fait aussi bien l'affaire.
-    if (!value) value = row.image || list[0];
-    if (!value) break;
-
-    const nested = NESTED_IMAGE_RE.exec(value.trim());
-    if (nested) {
-      currentId = nested[1];
-      requestedIndex = parseIndex(new URLSearchParams(nested[2] ?? '').get('i'));
-      continue;
+  try {
+    const cached = cacheGet(cacheKey);
+    const raw = cached ? cached.value : await resolveImageValue(id, index);
+    if (!cached && (raw === null || /^https?:\/\//i.test(raw))) {
+      cacheSet(cacheKey, raw);
     }
 
-    raw = value.trim();
-    break;
-  }
-
-  if (!raw) {
-    return new NextResponse('Not found', { status: 404 });
-  }
-
-  // URL distante (R2, CDN, Supabase…) : on redirige plutôt que de recopier
-  // les octets, sauf si une vignette est demandée.
-  if (/^https?:\/\//i.test(raw)) {
-    if (requestedWidth) {
-      const resized = await fetchAndThumbnail(raw, requestedWidth);
-      if (resized) {
-        return imageResponse(resized.buffer, resized.mime);
-      }
+    if (!raw) {
+      return new NextResponse('Not found', {
+        status: 404,
+        headers: { 'Cache-Control': 'public, max-age=30, s-maxage=60' },
+      });
     }
-    return NextResponse.redirect(new URL(raw, request.url), {
-      headers: { 'Cache-Control': 'no-store' },
+
+    // Cas normal après migration R2 : on redirige vers le CDN public.
+    if (/^https?:\/\//i.test(raw)) {
+      return NextResponse.redirect(new URL(raw), {
+        status: 302,
+        headers: { 'Cache-Control': CACHE_REVALIDATE },
+      });
+    }
+
+    // Ancienne référence interne (autre route) : on la laisse servir.
+    if (raw.startsWith('/') && !raw.startsWith('//')) {
+      return NextResponse.redirect(new URL(raw, request.url), {
+        status: 302,
+        headers: { 'Cache-Control': CACHE_REVALIDATE },
+      });
+    }
+
+    const parsed = parseDataImage(raw);
+    if (!parsed) {
+      console.error('[api/products/image] valeur non servable:', id);
+      return new NextResponse('Unsupported image', {
+        status: 415,
+        headers: { 'Cache-Control': 'public, max-age=30, s-maxage=60' },
+      });
+    }
+
+    return new NextResponse(parsed.buffer as unknown as BodyInit, {
+      status: 200,
+      headers: {
+        'Content-Type': parsed.mime,
+        'Cache-Control': CACHE_REVALIDATE,
+      },
+    });
+  } catch (error) {
+    console.error('[api/products/image] erreur:', id, error);
+    return new NextResponse('Image temporairement indisponible', {
+      status: 503,
+      headers: { 'Cache-Control': 'no-store', 'Retry-After': '2' },
     });
   }
-
-  // Autre route de l'application (`/api/image/...`, URL relative) : on laisse
-  // Next la servir.
-  if (raw.startsWith('/') && !raw.startsWith('//')) {
-    return NextResponse.redirect(new URL(raw, request.url), {
-      headers: { 'Cache-Control': 'no-store' },
-    });
-  }
-
-  const parsed = parseDataImage(raw);
-  if (!parsed) {
-    return new NextResponse('Unsupported image', { status: 415 });
-  }
-
-  if (requestedWidth) {
-    const resized = await thumbnail(parsed.buffer, parsed.mime, requestedWidth);
-    if (resized) return imageResponse(resized.buffer, resized.mime);
-  }
-
-  return imageResponse(parsed.buffer, parsed.mime);
 }

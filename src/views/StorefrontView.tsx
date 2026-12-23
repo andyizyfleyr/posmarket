@@ -3074,11 +3074,28 @@ const WHOLESALE_FILTER = "wholesale";
     const settingsCover = typeof selectedStore.settings?.coverImage === 'string'
       ? selectedStore.settings.coverImage.trim()
       : '';
-    const productWithPhoto = selectedStore.products?.find(
-      (product) => product.isOnline !== false && Boolean(product.image || product.images?.[0]),
+    const onlineProducts = (selectedStore.products ?? []).filter(
+      (product) => product.isOnline !== false,
     );
+    // Une photo de fiche historique peut être servie par la route interne
+    // `/api/products/{id}/image` : on préfère une URL publique (R2) pour la
+    // couverture, qui est une grande image — la route applicative n'est
+    // qu'un dernier recours.
+    const isPublicPhoto = (value?: string | null) =>
+      typeof value === 'string' && /^https?:\/\//i.test(value.trim());
+    const productWithPublicPhoto = onlineProducts.find(
+      (product) => isPublicPhoto(product.image) || isPublicPhoto(product.images?.[0]),
+    );
+    const productWithPhoto =
+      productWithPublicPhoto ??
+      onlineProducts.find(
+        (product) => product.isOnline !== false && Boolean(product.image || product.images?.[0]),
+      );
     const coverImage =
       settingsCover ||
+      (productWithPublicPhoto && isPublicPhoto(productWithPublicPhoto.image)
+        ? productWithPublicPhoto.image
+        : productWithPublicPhoto?.images?.[0]) ||
       productWithPhoto?.image ||
       productWithPhoto?.images?.[0] ||
       logo ||
