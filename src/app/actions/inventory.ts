@@ -1129,6 +1129,62 @@ export async function importProductsBatchAction(
       return null;
     };
 
+    /**
+     * Les fichiers exportés contiennent des URLs internes
+     * `/api/products/{id}/image` (l'export évite de transporter des
+     * mégaoctets de base64). Réimporter ce fichier dans une autre boutique —
+     * ou après avoir supprimé les produits d'origine — créait des fiches dont
+     * l'unique photo pointait vers un produit inexistant : la carte affichait
+     * « Visuel indisponible » alors que le vendeur avait bien fourni des
+     * photos. On résout donc ces références vers les octets d'origine avant
+     * l'enregistrement ; une référence morte est écartée au lieu d'être
+     * recopiée indéfiniment.
+     */
+    const INTERNAL_IMAGE_REF_RE = /^\/api\/products\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/image(?:\?([^#]*))?$/i;
+    const referencedIds = new Set<string>();
+    const collectRefs = (value: unknown) => {
+      if (typeof value !== 'string') return;
+      const match = INTERNAL_IMAGE_REF_RE.exec(value.trim());
+      if (match) referencedIds.add(match[1]);
+    };
+    for (const item of items) {
+      collectRefs(item.image);
+      if (Array.isArray(item.images)) item.images.forEach(collectRefs);
+    }
+
+    const referencedImages = new Map<string, { image: string | null; images: string[] }>();
+    if (referencedIds.size > 0) {
+      const referencedRows = await db
+        .select({ id: products.id, image: products.image, images: products.images })
+        .from(products)
+        .where(inArray(products.id, Array.from(referencedIds)));
+      for (const row of referencedRows) {
+        referencedImages.set(row.id, {
+          image: row.image ?? null,
+          images: Array.isArray(row.images)
+            ? row.images.filter((value): value is string => typeof value === 'string' && value.length > 0)
+            : [],
+        });
+      }
+    }
+
+    const resolveImportedImage = (value: unknown, depth = 0): string => {
+      if (typeof value !== 'string') return '';
+      const ref = value.trim();
+      if (!ref) return '';
+      const match = INTERNAL_IMAGE_REF_RE.exec(ref);
+      if (!match) return ref;
+      if (depth >= 3) return '';
+      const source = referencedImages.get(match[1]);
+      if (!source) return '';
+      const indexParam = new URLSearchParams(match[2] ?? '').get('i');
+      const index = indexParam === null ? null : Number(indexParam);
+      const next = index !== null && Number.isInteger(index) && index >= 0
+        ? source.images[index] ?? (index === 0 ? source.image : null)
+        : source.image ?? source.images[0] ?? null;
+      return next ? resolveImportedImage(next, depth + 1) : '';
+    };
+
     for (const item of items) {
       try {
         const name = String(item.name || '').trim();
@@ -1186,13 +1242,17 @@ export async function importProductsBatchAction(
         const categoryName = item.category || 'Général';
         const categoryId = await resolveCategoryId(categoryName);
 
-        // Images
-        const imagesList = Array.isArray(item.images) && item.images.length > 0
+        // Images : les URLs internes sont résolues en octets réels (voir la
+        // pré-analyse ci-dessus) et une référence morte est ignorée.
+        const sourceImages = Array.isArray(item.images) && item.images.length > 0
           ? item.images
           : item.image
             ? [item.image]
             : [];
-        const mainImage = item.image || imagesList[0] || null;
+        const imagesList = Array.from(
+          new Set(sourceImages.map((value) => resolveImportedImage(value)).filter(Boolean)),
+        );
+        const mainImage = resolveImportedImage(item.image) || imagesList[0] || null;
 
         const dataToSave = {
           storeId: targetStoreId,
