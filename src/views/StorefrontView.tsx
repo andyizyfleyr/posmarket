@@ -4271,13 +4271,16 @@ const WHOLESALE_FILTER = "wholesale";
              * `/feed` aurait affiché une boutique fantôme nommée « feed ».
              */
             match={(pathname: string) => {
+              /*
+               * Une adresse n'est une boutique que si le serveur y a reconnu
+               * une boutique (`initialStoreSlug`). Sans cette condition,
+               * `/xyz-inconnu` comme `/store/login` tombaient dans la vue
+               * boutique et affichaient « Boutique introuvable » au-dessus du
+               * catalogue ; la place de marché prend maintenant le relais.
+               */
+              if (!initialStoreSlug) return false;
               const segments = pathname.split("/").filter(Boolean);
               if (segments.length !== 1) return true;
-              // À la racine, seule une boutique reconnue par le serveur est une
-              // boutique : sans cette condition, une adresse inconnue
-              // (`/xyz-inconnu`) affichait « Boutique introuvable » au-dessus du
-              // catalogue, au lieu de la place de marché.
-              if (!initialStoreSlug) return false;
               const [segment] = segments;
               return (
                 segment === initialStoreSlug ||
