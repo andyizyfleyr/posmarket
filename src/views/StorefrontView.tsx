@@ -4273,10 +4273,16 @@ const WHOLESALE_FILTER = "wholesale";
             match={(pathname: string) => {
               const segments = pathname.split("/").filter(Boolean);
               if (segments.length !== 1) return true;
+              // À la racine, seule une boutique reconnue par le serveur est une
+              // boutique : sans cette condition, une adresse inconnue
+              // (`/xyz-inconnu`) affichait « Boutique introuvable » au-dessus du
+              // catalogue, au lieu de la place de marché.
+              if (!initialStoreSlug) return false;
               const [segment] = segments;
               return (
-                !isReservedRootSegment(segment) &&
-                !isClientRootSegment(segment)
+                segment === initialStoreSlug ||
+                (!isReservedRootSegment(segment) &&
+                  !isClientRootSegment(segment))
               );
             }}
             element={
