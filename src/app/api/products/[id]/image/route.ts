@@ -180,17 +180,26 @@ export async function GET(
 
   const requestedWidth = parseWidth(request.nextUrl.searchParams.get('w'));
   let requestedIndex = parseIndex(request.nextUrl.searchParams.get('i'));
+  // TEMPORAIRE — diagnostic de la résolution d'image.
+  const debug = request.nextUrl.searchParams.get('debug') === '1';
+  const trace: Array<Record<string, unknown>> = [];
 
   let currentId = id;
   let raw: string | null = null;
   const seen = new Set<string>();
 
   for (let hop = 0; hop <= MAX_HOPS; hop += 1) {
-    if (!UUID_RE.test(currentId) || seen.has(currentId)) break;
+    if (!UUID_RE.test(currentId) || seen.has(currentId)) {
+      trace.push({ hop, id: currentId, stop: 'invalid-or-seen' });
+      break;
+    }
     seen.add(currentId);
 
     const row = await loadRow(currentId);
-    if (!row) break;
+    if (!row) {
+      trace.push({ hop, id: currentId, stop: 'row-missing' });
+      break;
+    }
 
     const list = imageList(row.images);
     let value: string | undefined;
@@ -204,6 +213,18 @@ export async function GET(
     if (!value) value = row.image || list[0];
     if (!value) break;
 
+    trace.push({
+      hop,
+      id: currentId,
+      valueKind: value.startsWith('data:')
+        ? `data:${value.slice(0, 24)}`
+        : value.startsWith('/')
+          ? `relative:${value.slice(0, 60)}`
+          : `other:${value.slice(0, 60)}`,
+      images: list.length,
+      requestedIndex,
+    });
+
     const nested = NESTED_IMAGE_RE.exec(value.trim());
     if (nested) {
       currentId = nested[1];
@@ -213,6 +234,23 @@ export async function GET(
 
     raw = value.trim();
     break;
+  }
+
+  if (debug) {
+    return NextResponse.json({
+      id,
+      requestedWidth,
+      trace,
+      rawKind: raw
+        ? raw.startsWith('data:')
+          ? 'data'
+          : raw.startsWith('/')
+            ? 'relative'
+            : 'other'
+        : 'none',
+      rawLength: raw?.length ?? 0,
+      parsed: raw ? Boolean(parseDataImage(raw)) : false,
+    });
   }
 
   if (!raw) {
