@@ -42,7 +42,9 @@ function formatJoined(value?: string | null): string | null {
   if (!value) return null;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
-  return `A rejoint ${JOINED_FORMAT.format(date)}`;
+  // « A rejoint » seul n'a pas d'objet : on garde la même information
+  // (mois + année) sous une formulation française correcte.
+  return `Membre depuis ${JOINED_FORMAT.format(date)}`;
 }
 
 export default function StoreProfileHeader({
