@@ -9,6 +9,7 @@ import { getNormalizedWholesaleTiers } from "@/utils/wholesale";
 import { ProductDescription } from "@/components/storefront/ProductDescription";
 import { generateProductSlug } from "@/utils/slug";
 import { needsNoOptimization } from "@/lib/imageOptimizer";
+import { storeUrl } from "@/lib/store-url";
 import {
   findVariantByOptions,
   optionValueAvailability,
@@ -164,7 +165,7 @@ function ProductSeller({
   return (
     <div className="flex items-center gap-2.5 min-w-0">
       <Link
-        to={`/store/${product.storeSlug || product.storeId}`}
+        to={storeUrl(product.storeSlug || product.storeId)}
         tabIndex={-1}
         aria-hidden="true"
         className="relative w-9 h-9 lg:w-10 lg:h-10 flex-shrink-0 rounded-full overflow-hidden bg-gray-50 border border-gray-200/80 ring-1 ring-gray-900/[0.04] group/vendor active:opacity-80 transition-opacity"
@@ -187,7 +188,7 @@ function ProductSeller({
 
       <div className="min-w-0 max-w-full">
         <Link
-          to={`/store/${product.storeSlug || product.storeId}`}
+          to={storeUrl(product.storeSlug || product.storeId)}
           className="flex items-center gap-1 min-w-0 group/vendor"
         >
           <span className="text-[10px] text-gray-400 whitespace-nowrap flex-shrink-0">

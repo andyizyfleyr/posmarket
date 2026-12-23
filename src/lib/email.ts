@@ -4,6 +4,7 @@ import { inArray, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { orderItems, products, systemSettings } from '@/db/schema';
 import { generateProductSlug } from '@/utils/slug';
+import { storeUrl } from '@/lib/store-url';
 
 // ---------------------------------------------------------------------------
 // Configuration (paramètres admin /pam/settings -> system_settings, repli env)
@@ -366,7 +367,7 @@ const account = (): string => path('/mon-compte');
 
 const storePage = (d: EmailData): string => {
   const slug = String(d.storeSlug || '').trim();
-  return slug ? path(`/store/${encodeURIComponent(slug)}`) : '';
+  return slug ? path(storeUrl(slug)) : '';
 };
 
 const imgUrl = (v?: string | null): string => {

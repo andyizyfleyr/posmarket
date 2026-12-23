@@ -6,6 +6,7 @@ import { submitCheckoutAction } from '@/app/actions/checkout';
 import { fetchMarketplaceData, notifyCartInterestAction, notifyPostCheckoutAction } from "@/app/actions/marketplace";
 import { getProductSeo, absoluteImage } from "@/utils/catalog-seo";
 import { getHomepageLayout } from "@/lib/homepage-layout";
+import { storeUrl } from "@/lib/store-url";
 
 export const revalidate = 3600;
 export const dynamicParams = true;
@@ -64,7 +65,7 @@ export default async function ProductPage({ params }: Props) {
                 "@type": "BreadcrumbList",
                 itemListElement: [
                     { "@type": "ListItem", position: 1, name: "Accueil", item: `${site}/` },
-                    { "@type": "ListItem", position: 2, name: storeName, item: `${site}/store/${storeSlug}` },
+                    { "@type": "ListItem", position: 2, name: storeName, item: `${site}${storeUrl(storeSlug)}` },
                     { "@type": "ListItem", position: 3, name: product.name },
                 ],
             },

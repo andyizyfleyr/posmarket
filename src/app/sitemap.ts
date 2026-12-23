@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { fetchMarketplaceData } from "@/app/actions/marketplace";
 import { generateProductSlug } from "@/utils/slug";
+import { storeUrl } from "@/lib/store-url";
 import { MAIN_CATEGORIES } from "@/constants";
 
 const SITE =
@@ -27,7 +28,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         for (const store of stores) {
             const storeSlug = store.slug || store.id;
             entries.push({
-                url: `${SITE}/store/${storeSlug}`,
+                url: `${SITE}${storeUrl(storeSlug)}`,
                 changeFrequency: "daily",
                 priority: 0.8,
             });

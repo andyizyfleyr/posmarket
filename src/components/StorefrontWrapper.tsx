@@ -21,6 +21,12 @@ interface StorefrontWrapperProps {
   initialCategory?: string;
   initialStoreId?: string;
   /**
+   * Slug de la boutique lu dans l'URL racine (`/mbc-dekoungbe`). La vue
+   * cliente ne peut pas le déduire du chemin (un seul segment, sans préfixe) :
+   * la page serveur le fournit explicitement.
+   */
+  initialStoreSlug?: string;
+  /**
    * Conservé pour la compatibilité des 5 pages qui le fournissent. La prop
    * n'était pas consommée par `StorefrontView` : elle est délibérément absente
    * de la destructuration ci-dessous (paramètre déclaré sans usage = lint).
@@ -46,7 +52,7 @@ interface StorefrontWrapperProps {
   ) => Promise<{ success: boolean; error?: string | undefined }>;
 }
 
-export function StorefrontWrapper({ stores, homepageLayout, initialCategory, initialStoreId, onMarketplaceCheckout, onNotifyCartInterest, onNotifyPostCheckout }: StorefrontWrapperProps) {
+export function StorefrontWrapper({ stores, homepageLayout, initialCategory, initialStoreId, initialStoreSlug, onMarketplaceCheckout, onNotifyCartInterest, onNotifyPostCheckout }: StorefrontWrapperProps) {
   const pathname = usePathname();
 
   return (
@@ -56,6 +62,7 @@ export function StorefrontWrapper({ stores, homepageLayout, initialCategory, ini
       homepageLayout={homepageLayout}
       initialCategory={initialCategory}
       initialStoreId={initialStoreId}
+      initialStoreSlug={initialStoreSlug}
       onMarketplaceCheckout={async (ordersData, customerData, idempotencyKey, prepaidProofs) => {
         const result = await onMarketplaceCheckout(
           ordersData,

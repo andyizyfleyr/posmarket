@@ -33,7 +33,8 @@ export function extractStores(html) {
   const re = /\\"slug\\":\\"([^\\"]+)\\"/g;
   let m;
   while ((m = re.exec(html)) !== null) {
-    const path = `/store/${m[1]}`;
+    // Les boutiques sont servies à la racine du domaine (`/{slug}`).
+    const path = `/${m[1]}`;
     if (!seen.has(path)) {
       seen.add(path);
       links.push(path);

@@ -1,5 +1,6 @@
 "use client";
 import { storeProfileFields } from '@/lib/store-profile';
+import { storeUrl } from '@/lib/store-url';
 import { SOCIAL_NETWORKS, normalizeSocialUrl } from '@/lib/social-links';
 import React, {
   useState,
@@ -223,6 +224,12 @@ interface StorefrontViewProps {
   homepageLayout?: HomepageLayout;
   initialCategory?: string;
   initialStoreId?: string;
+  /**
+   * Slug de la boutique lu dans l'URL racine (`/mbc-dekoungbe`). La page
+   * serveur le fournit : le chemin ne contient plus de préfixe `/store/`
+   * permettant de le déduire côté client.
+   */
+  initialStoreSlug?: string;
   onMarketplaceCheckout: (
     ordersData: Record<string, CheckoutStoreOrderDraft>,
     customerData: CheckoutCustomerDraft,
@@ -293,6 +300,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   homepageLayout = DEFAULT_HOMEPAGE_LAYOUT,
   initialCategory,
   initialStoreId,
+  initialStoreSlug,
   onMarketplaceCheckout,
   onNotifyCartInterest,
   onNotifyPostCheckout,
@@ -488,7 +496,13 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const isCartView = location.pathname.includes("/cart");
   const isFeedView = location.pathname.includes("/feed");
   const isAccountViewUrl = location.pathname.startsWith("/mon-compte");
-  const selectedStoreParam = storeMatch?.params.storeParam || null;
+  // Adresse racine (`/mbc-dekoungbe`) : le slug vient de la page serveur.
+  // Ancienne adresse (`/store/mbc-dekoungbe`) : il vient du chemin.
+  const selectedStoreParam =
+    storeMatch?.params.storeParam || initialStoreSlug || null;
+  /** Page boutique, quelle que soit son adresse (racine ou ancienne `/store/`). */
+  const isStoreRoutePath =
+    Boolean(selectedStoreParam) || location.pathname.startsWith("/store/");
   const { "*": splatParam } = useParams();
   const splat = Array.isArray(splatParam) ? splatParam[0] : splatParam;
   const isProductDetailPath = splat?.startsWith("product/");
@@ -1350,7 +1364,7 @@ const [selectedDetailImage, setSelectedDetailImage] = useState<string | null>(
     window.location.reload();
   }, []);
   usePullToRefresh(
-    (location.pathname === "/" || location.pathname.startsWith("/store/")) &&
+    (location.pathname === "/" || isStoreRoutePath) &&
       !showAuthModal &&
       !isImageModalOpen &&
       !isBulkOrderOpen,
@@ -3422,7 +3436,7 @@ const WHOLESALE_FILTER = "wholesale";
     checkoutStage !== "success" &&
     (location.pathname === "/" ||
       location.pathname === "" ||
-      location.pathname.startsWith("/store/"));
+      isStoreRoutePath);
 
   /**
    * Accueil : la seule page qui porte le footer. Sa réserve d'espace bas
@@ -3729,7 +3743,7 @@ const WHOLESALE_FILTER = "wholesale";
                     slides={homeHeroSlides}
                     onOpenProduct={openHomeProduct}
                     onQuickAdd={quickAddHomeProduct}
-                    onSelectStore={(slug) => safeNavigate(`/store/${slug}`)}
+                    onSelectStore={(slug) => safeNavigate(storeUrl(slug))}
                     onNavigate={(href) => safeNavigate(href)}
                   />
                 ) : (
@@ -3775,7 +3789,7 @@ const WHOLESALE_FILTER = "wholesale";
                             store={store}
                             stats={{ salesCount, viewsCount }}
                             onOpen={(target) =>
-                              safeNavigate(`/store/${target.slug || target.id}`)
+                              safeNavigate(storeUrl(target.slug || target.id))
                             }
                           />
                         ))}
@@ -3795,7 +3809,7 @@ const WHOLESALE_FILTER = "wholesale";
                         <div
                           key={store.id}
                           onClick={() =>
-                            safeNavigate(`/store/${store.slug || store.id}`)
+                            safeNavigate(storeUrl(store.slug || store.id))
                           }
                           className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col items-center text-center group active:scale-[0.98]"
                         >
@@ -4022,7 +4036,7 @@ const WHOLESALE_FILTER = "wholesale";
                                             window.history.replaceState(
                                               window.history.state,
                                               "",
-                                              `/store/${selectedStoreParam}?cat=${encodeURIComponent(cat)}`,
+                                              `${storeUrl(selectedStoreParam)}?cat=${encodeURIComponent(cat)}`,
                                             );
                                             window.scrollTo({ top: 0 });
                                           } else {
@@ -4031,7 +4045,7 @@ const WHOLESALE_FILTER = "wholesale";
                                         }}
                                         onMouseEnter={() => {
                                           const catUrl = selectedStoreParam
-                                            ? `/store/${selectedStoreParam}?cat=${encodeURIComponent(cat)}`
+                                            ? `${storeUrl(selectedStoreParam)}?cat=${encodeURIComponent(cat)}`
                                             : `/category/${categoryToSlug(cat)}`;
                                           const link = document.createElement("link");
                                           link.rel = "prefetch";
@@ -4178,7 +4192,7 @@ const WHOLESALE_FILTER = "wholesale";
             }
           />
           <Route
-            path="store/:storeParam"
+            path={["store/:storeParam", ":storeParam"]}
             element={
               <>
                 {renderStoreProfile()}
@@ -4665,7 +4679,7 @@ const WHOLESALE_FILTER = "wholesale";
               <AllStoresPage
                 stores={activeStores}
                 loading={isInitialLoading}
-                onOpenStore={(slug) => safeNavigate(`/store/${slug}`)}
+                onOpenStore={(slug) => safeNavigate(storeUrl(slug))}
                 onBack={() => safeNavigate("/")}
               />
             }

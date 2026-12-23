@@ -75,31 +75,52 @@ Link.displayName = 'Link';
 export const Routes = ({ children }: { children: React.ReactNode }) => {
     const pathname = useNextPathname() || '/';
     const childrenArray = React.Children.toArray(children);
-    
-    // Find the first matching child
-    for (const child of childrenArray) {
-        if (React.isValidElement(child)) {
-            const { path, index } = child.props as { path?: string; index?: boolean };
-            
-            // index matches "/" OR "/category/*" pages OR the wholesale page
-            if (index && (pathname === '/' || pathname.startsWith('/category/') || pathname === '/products/wholesale')) return <>{child}</>;
-            
-            if (path) {
-                // simple /store/:param matching
-                const pattern = path.startsWith('/') ? path : `/${path}`;
-                const regexPattern = pattern
-                    .replace(/:[^\/]+/g, '([^/]+)')
-                    .replace(/\//g, '\\/');
-                const regex = new RegExp(`^${regexPattern}$`);
-                
-                if (regex.test(pathname)) return <>{child}</>;
-            }
+    const pathParts = pathname.split('/').filter(Boolean);
+
+    /** Un motif (`path`) correspond-il au chemin courant ? */
+    const matchesPattern = (pattern: string) => {
+        const clean = pattern.startsWith('/') ? pattern : `/${pattern}`;
+        const parts = clean.split('/').filter(Boolean);
+        if (parts.length !== pathParts.length) return false;
+        for (let i = 0; i < parts.length; i++) {
+            if (!parts[i].startsWith(':') && parts[i] !== pathParts[i]) return false;
+        }
+        return true;
+    };
+
+    const patternsOf = (path: string | string[] | undefined) =>
+        Array.isArray(path) ? path : path ? [path] : [];
+
+    const isIndex = (pathname === '/' || pathname.startsWith('/category/') || pathname === '/products/wholesale');
+
+    const entries = childrenArray
+        .filter((child) => React.isValidElement(child))
+        .map((child) => child as React.ReactElement<{ path?: string | string[]; index?: boolean }>);
+
+    // 1. Route d'index, puis motifs statiques : une adresse exacte prime
+    // toujours sur un motif dynamique (sinon `/cart` serait capté par
+    // `/:storeParam`).
+    const indexEntry = entries.find((child) => child.props.index);
+    if (indexEntry && isIndex) return <>{indexEntry}</>;
+
+    for (const child of entries) {
+        const patterns = patternsOf(child.props.path);
+        if (patterns.some((pattern) => !pattern.includes(':') && matchesPattern(pattern))) {
+            return <>{child}</>;
         }
     }
-    
+
+    // 2. Motifs dynamiques (`/:storeParam`, `/product/:productId`…).
+    for (const child of entries) {
+        const patterns = patternsOf(child.props.path);
+        if (patterns.some((pattern) => pattern.includes(':') && matchesPattern(pattern))) {
+            return <>{child}</>;
+        }
+    }
+
     return null;
 };
 
-export const Route = (props: { element: React.ReactNode, path?: string, index?: boolean }) => {
+export const Route = (props: { element: React.ReactNode, path?: string | string[], index?: boolean }) => {
     return <>{props.element}</>;
 };

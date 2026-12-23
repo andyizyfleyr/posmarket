@@ -1,8 +1,9 @@
-import { type NextRequest } from 'next/server'
+import { type NextRequest, NextResponse } from 'next/server'
 import NextAuth from 'next-auth'
 import { authConfig } from '@/lib/auth.config'
 import { updateSession } from '@/utils/supabase/middleware'
 import { enforceApiRateLimit } from '@/lib/api-rate-limit'
+import { isReservedRootSegment } from '@/lib/store-url'
 
 const { auth } = NextAuth(authConfig)
 
@@ -48,6 +49,32 @@ export async function proxy(request: NextRequest) {
     // repose sur la signature HMAC vérifiée dans le route handler, pas sur l'UA.
     const isWebhook =
       request.method === 'POST' && WEBHOOK_PATHS.has(request.nextUrl.pathname);
+    // Boutiques : ancienne adresse `/store/{slug}` → racine `/{slug}`.
+    //
+    // La redirection est faite ici, avant tout rendu. Dans la page, elle
+    // arrivait après le début du streaming (le `loading.tsx` du segment
+    // affiche le squelette immédiatement) : Next répondait alors 200 avec une
+    // redirection côté client, et les moteurs comme les aperçus de liens
+    // voyaient une page fantôme au lieu d'un 308. Les slugs réservés
+    // (`/store/login`, `/store/product`…) ne bougent pas : leur nom est déjà
+    // pris à la racine.
+    const legacyStore = /^\/store\/([^/]+)\/?$/.exec(request.nextUrl.pathname);
+    if (legacyStore) {
+      // Décodage défensif : un pourcentage mal formé (`/store/%E0%A4`) ne doit
+      // pas lever au milieu du proxy.
+      let slug = legacyStore[1];
+      try {
+        slug = decodeURIComponent(slug);
+      } catch {
+        /* slug mal encodé : on le laisse tel quel */
+      }
+      if (!isReservedRootSegment(slug)) {
+        const destination = request.nextUrl.clone();
+        destination.pathname = `/${encodeURIComponent(slug)}`;
+        return NextResponse.redirect(destination, 308);
+      }
+    }
+
     if (!isMobileApp && !isWebhook && (!ua || BAD_BOT_RE.test(ua))) {
       return new Response('Forbidden', {
         status: 403,

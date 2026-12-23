@@ -1,4 +1,5 @@
 'use client';
+import { storeUrl } from '@/lib/store-url';
 
 import React, { useEffect, useState } from 'react';
 import { Check, ChevronDown, Clock, ExternalLink, Globe, HelpCircle, LogOut, Monitor, Plus, Store, Trash2, UserRound } from 'lucide-react';
@@ -57,7 +58,7 @@ const Navbar: React.FC<NavbarProps> = ({ currentView, onViewChange, stores = [],
   const openStore = () => {
     const target = currentStore?.slug || currentStore?.id;
     if (!target) return;
-    window.open(`/store/${encodeURIComponent(target)}`, '_blank', 'noopener,noreferrer');
+    window.open(storeUrl(target), '_blank', 'noopener,noreferrer');
   };
 
   const avatar = (size: string) => <span className={`${size} flex shrink-0 items-center justify-center overflow-hidden rounded-xl bg-orange-100 text-sm font-extrabold text-orange-700`}>{userAvatarUrl ? <img src={userAvatarUrl} alt="" className="h-full w-full object-cover" /> : (userEmail?.trim().charAt(0).toUpperCase() || <UserRound size={18} />)}</span>;

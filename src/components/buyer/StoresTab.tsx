@@ -6,6 +6,7 @@ import { useNavigate } from '@/components/RouterPolyfill';
 import { ChevronRight, Store as StoreIcon } from 'lucide-react';
 import { fetchMarketplaceData } from '@/app/actions/marketplace';
 import { needsNoOptimization } from '@/lib/imageOptimizer';
+import { storeUrl } from '@/lib/store-url';
 import { BuyerOrder } from './accountTypes';
 import { EmptyState, PanelSkeleton } from './accountUtils';
 import type { StoreData } from '@/types';
@@ -125,7 +126,7 @@ export const StoresTab: React.FC<StoresTabProps> = ({ orders, loading }) => {
           <button
             key={store.id}
             type="button"
-            onClick={() => navigate(`/store/${encodeURIComponent(slug)}`)}
+            onClick={() => navigate(storeUrl(slug))}
             className="w-full cursor-pointer rounded-2xl border border-gray-100 bg-white p-3.5 text-left shadow-sm transition-all hover:border-gray-200 hover:shadow-md active:scale-[0.99]"
             aria-label={`Voir la boutique ${store.name}`}
           >

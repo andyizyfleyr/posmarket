@@ -1,115 +1,46 @@
-import type { Metadata } from "next";
-import { serializeJsonLd } from '@/lib/json-ld';
-import { StorefrontWrapper } from "@/components/StorefrontWrapper";
-import { submitCheckoutAction } from '@/app/actions/checkout';
-import { fetchMarketplaceData, notifyCartInterestAction, notifyPostCheckoutAction } from "@/app/actions/marketplace";
-import { getStoreSeo, absoluteImage } from "@/utils/catalog-seo";
-import { getHomepageLayout } from "@/lib/homepage-layout";
+import type { Metadata } from 'next';
+import { permanentRedirect } from 'next/navigation';
+import { isReservedRootSegment, storeUrl } from '@/lib/store-url';
+import {
+  buildStoreMetadata,
+  StorePageRoute,
+} from '@/views/storefront/StorePageRoute';
 
 export const revalidate = 3600;
 export const dynamicParams = true;
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ cat?: string }> };
 
+/**
+ * Ancienne adresse des boutiques : `/store/{slug}`.
+ *
+ * Les boutiques sont désormais servies à la racine (`/{slug}`). Cette route
+ * n'existe plus que pour deux cas :
+ * 1. rediriger en 308 (permanent, donc bénéfique pour le référencement) les
+ *    anciens liens, e-mails et favoris vers la nouvelle adresse ;
+ * 2. servir les slugs **réservés** (`/store/login`, `/store/product`…), qui ne
+ *    peuvent pas vivre à la racine car une route applicative occupe déjà le
+ *    segment. `storeUrl()` renvoie justement cette adresse pour eux, donc
+ *    l'interface et le plan du site restent cohérents.
+ */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-    const { slug } = await params;
-    const store = await getStoreSeo(slug);
-    if (!store) {
-        return { title: "Boutique introuvable", robots: { index: false } };
-    }
-    const name = store.settings?.name || "Boutique";
-    const desc =
-        store.settings?.description?.slice(0, 155) ||
-        `Découvrez la boutique ${name} sur PosMarket. Livraison rapide et sécurisée.`;
-    const img = absoluteImage(store.settings?.logo);
-    return {
-        title: `${name} — Boutique officielle`,
-        description: desc,
-        alternates: { canonical: `/store/${store.slug || store.id}` },
-        openGraph: {
-            type: "website",
-            title: name,
-            description: desc,
-            images: img ? [{ url: img }] : undefined,
-        },
-    };
+  const { slug } = await params;
+  if (!isReservedRootSegment(slug)) {
+    // Page de redirection : rien à indexer.
+    return { robots: { index: false, follow: true } };
+  }
+  return buildStoreMetadata(slug);
 }
 
-export default async function StorePage({ params, searchParams }: Props) {
-    const { slug } = await params;
+export default async function LegacyStorePage({ params, searchParams }: Props) {
+  const { slug } = await params;
+
+  if (!isReservedRootSegment(slug)) {
     const { cat } = await searchParams;
-    const initialCategory = cat && cat !== "all" ? cat : undefined;
-    const [stores, store, homepageLayout] = await Promise.all([
-        fetchMarketplaceData(),
-        getStoreSeo(slug),
-        getHomepageLayout(),
-    ]);
-    const storeId = store?.id || "";
+    const query = cat && cat !== 'all' ? `?cat=${encodeURIComponent(cat)}` : '';
+    permanentRedirect(`${storeUrl(slug)}${query}`);
+  }
 
-    let jsonLd: Record<string, unknown>[] | null = null;
-    if (store) {
-        const products = (store.products || []).slice(0, 25);
-        const site = process.env.NEXT_PUBLIC_SITE_URL || "https://posmarket-eight.vercel.app";
-        jsonLd = [
-            {
-                "@context": "https://schema.org",
-                "@type": "BreadcrumbList",
-                itemListElement: [
-                    { "@type": "ListItem", position: 1, name: "Accueil", item: `${site}/` },
-                    { "@type": "ListItem", position: 2, name: store.settings?.name || "Boutique" },
-                ],
-            },
-            {
-            "@context": "https://schema.org",
-            "@type": "Store",
-            name: store.settings?.name,
-            description: store.settings?.description || undefined,
-            image: absoluteImage(store.settings?.logo),
-            telephone: store.phone || undefined,
-            ...(Number.isFinite(store.rating) && {
-                aggregateRating: {
-                    "@type": "AggregateRating",
-                    ratingValue: store.rating,
-                },
-            }),
-            hasOfferCatalog: {
-                "@type": "OfferCatalog",
-                itemListElement: products.map((p) => ({
-                    "@type": "Offer",
-                    itemOffered: {
-                        "@type": "Product",
-                        name: p.name,
-                        url: `/product/${p.id}`,
-                        image: absoluteImage(p.image),
-                    },
-                    priceCurrency: "XOF",
-                    price: Math.round(p.price || 0),
-                })),
-            },
-            },
-        ];
-    }
-
-    return (
-        <>
-            {jsonLd && (
-                <script
-                    type="application/ld+json"
-                    dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
-                />
-            )}
-            <StorefrontWrapper
-                stores={stores}
-                homepageLayout={homepageLayout}
-                initialStoreId={storeId}
-                initialCategory={initialCategory}
-                onBackToApp={async () => {
-                    "use server";
-                }}
-                onMarketplaceCheckout={submitCheckoutAction}
-                onNotifyCartInterest={notifyCartInterestAction}
-                onNotifyPostCheckout={notifyPostCheckoutAction}
-            />
-        </>
-    );
+  const { cat } = await searchParams;
+  return <StorePageRoute slug={slug} cat={cat} />;
 }
