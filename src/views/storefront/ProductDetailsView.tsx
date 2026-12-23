@@ -957,8 +957,13 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
     };
 
 
+    // Réserve d'espace pour la barre d'action fixe (téléphone uniquement).
+    // `pb-40` réservait 160 px pour une barre qui en occupe 68 : les 90 px
+    // restants formaient une bande blanche entre la dernière carte et
+    // « Ajouter au panier ». On réserve la hauteur de la barre plus 16 px de
+    // respiration.
     return (
-      <div className="max-w-6xl mx-auto px-0 lg:px-6 pb-40 lg:pb-16 bg-[#f8f9fc] lg:bg-transparent">
+      <div className="max-w-6xl mx-auto px-0 lg:px-6 pb-[calc(84px+env(safe-area-inset-bottom,0px))] lg:pb-16 bg-[#f8f9fc] lg:bg-transparent">
         {/* Breadcrumb (desktop only) */}
         <nav
           aria-label="Fil d'Ariane"
