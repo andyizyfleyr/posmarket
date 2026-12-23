@@ -95,7 +95,11 @@ export const Routes = ({ children }: { children: React.ReactNode }) => {
 
     const entries = childrenArray
         .filter((child) => React.isValidElement(child))
-        .map((child) => child as React.ReactElement<{ path?: string | string[]; index?: boolean }>);
+        .map((child) => child as React.ReactElement<{
+            path?: string | string[];
+            index?: boolean;
+            match?: (pathname: string) => boolean;
+        }>);
 
     // 1. Route d'index, puis motifs statiques : une adresse exacte prime
     // toujours sur un motif dynamique (sinon `/cart` serait capté par
@@ -111,8 +115,13 @@ export const Routes = ({ children }: { children: React.ReactNode }) => {
     }
 
     // 2. Motifs dynamiques (`/:storeParam`, `/product/:productId`…).
+    // Un motif peut porter un `match` : il tranche les cas où la forme du
+    // chemin ne suffit pas (la racine sert les boutiques, mais aussi des vues
+    // clientes comme `/cart` ou `/feed`, qui ne sont pas des boutiques).
     for (const child of entries) {
         const patterns = patternsOf(child.props.path);
+        const guard = child.props.match;
+        if (typeof guard === 'function' && !guard(pathname)) continue;
         if (patterns.some((pattern) => pattern.includes(':') && matchesPattern(pattern))) {
             return <>{child}</>;
         }
@@ -121,6 +130,15 @@ export const Routes = ({ children }: { children: React.ReactNode }) => {
     return null;
 };
 
-export const Route = (props: { element: React.ReactNode, path?: string | string[], index?: boolean }) => {
+export const Route = (props: {
+    element: React.ReactNode;
+    path?: string | string[];
+    index?: boolean;
+    /**
+     * Filtre optionnel appliqué aux motifs dynamiques : la route n'est retenue
+     * que si la fonction renvoie `true` pour le chemin courant.
+     */
+    match?: (pathname: string) => boolean;
+}) => {
     return <>{props.element}</>;
 };

@@ -1,6 +1,10 @@
 "use client";
 import { storeProfileFields } from '@/lib/store-profile';
-import { storeUrl } from '@/lib/store-url';
+import {
+  isClientRootSegment,
+  isReservedRootSegment,
+  storeUrl,
+} from '@/lib/store-url';
 import { SOCIAL_NETWORKS, normalizeSocialUrl } from '@/lib/social-links';
 import React, {
   useState,
@@ -4193,6 +4197,21 @@ const WHOLESALE_FILTER = "wholesale";
           />
           <Route
             path={["store/:storeParam", ":storeParam"]}
+            /*
+             * À la racine, un segment unique n'est une boutique que s'il ne
+             * recouvre ni une route applicative (`/product`, `/login`…) ni une
+             * vue cliente (`/cart`, `/feed`, `/boutiques`…). Sans ce filtre,
+             * `/feed` aurait affiché une boutique fantôme nommée « feed ».
+             */
+            match={(pathname: string) => {
+              const segments = pathname.split("/").filter(Boolean);
+              if (segments.length !== 1) return true;
+              const [segment] = segments;
+              return (
+                !isReservedRootSegment(segment) &&
+                !isClientRootSegment(segment)
+              );
+            }}
             element={
               <>
                 {renderStoreProfile()}
