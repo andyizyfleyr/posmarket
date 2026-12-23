@@ -22,9 +22,18 @@ import { storeUrl } from '@/lib/store-url';
 
 /** Métadonnées SEO d'une boutique (canonique sur son adresse racine). */
 export async function buildStoreMetadata(slug: string): Promise<Metadata> {
-  const store = await getStoreSeo(slug);
+  // Même règle que pour les produits : une lecture en échec ne doit pas
+  // produire un titre « Boutique introuvable » (le corps de la page, lui,
+  // remonte l'erreur à `error.tsx` qui propose Réessayer).
+  const store = await getStoreSeo(slug).catch((error) => {
+    console.error(`[SEO boutique] lecture impossible pour « ${slug} »`, error);
+    return null;
+  });
   if (!store) {
-    return { title: 'Boutique introuvable', robots: { index: false } };
+    // Adresse qui ne correspond à aucune boutique : la page affiche la place
+    // de marché (aucune erreur affichée à l'utilisateur). On la garde hors
+    // index pour ne pas créer de faux contenu pour les moteurs.
+    return { robots: { index: false, follow: true } };
   }
   const name = store.settings?.name || 'Boutique';
   const desc =

@@ -1,5 +1,6 @@
 "use client";
 import { storeProfileFields } from '@/lib/store-profile';
+import { fetchMarketplaceData } from '@/app/actions/marketplace';
 import {
   isClientRootSegment,
   isReservedRootSegment,
@@ -460,6 +461,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   // afficher des squelettes au lieu d'un écran vide ou d'un faux « aucun résultat ».
   const [isSearchPending, setIsSearchPending] = useState(false);
   const [cachedStores, setCachedStores] = useState<StoreData[]>([]);
+  /**
+   * Liste relue côté client quand la boutique demandée manque dans les données
+   * reçues du serveur (liste en retard après une activation, par exemple).
+   */
+  const [refreshedStores, setRefreshedStores] = useState<StoreData[]>([]);
+  const storeRefreshRef = useRef(false);
   const [productSwipeIdx, setProductSwipeIdx] = useState(0);
 
   // 0. Détection du pays par IP (garde UX) — le pays non desservi ne peut pas commander.
@@ -522,8 +529,9 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
 
   // ⚡ Derive active data from props or cache
   const activeStores = useMemo(() => {
+    if (refreshedStores.length > 0) return refreshedStores;
     return stores && stores.length > 0 ? stores : cachedStores;
-  }, [stores, cachedStores]);
+  }, [stores, cachedStores, refreshedStores]);
 
   // Resolve store ID from param using ALL available stores (props + cache) for instant filtering
   // Also use initialStoreId passed from server for instant SSR filtering
@@ -532,8 +540,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     if (initialStoreId) return initialStoreId;
     // Second priority: resolve from URL param using available store data
     if (!selectedStoreParam) return null;
+    const wanted = selectedStoreParam.trim().toLowerCase();
     const store = activeStores.find(
-      (s) => s.id === selectedStoreParam || s.slug === selectedStoreParam,
+      (s) =>
+        s.id === selectedStoreParam ||
+        s.slug === selectedStoreParam ||
+        (typeof s.slug === "string" && s.slug.trim().toLowerCase() === wanted),
     );
     if (store) return store.id;
     return null;
@@ -542,6 +554,26 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const selectedStore = useMemo(() => {
     return activeStores.find((s) => s.id === selectedStoreId) || null;
   }, [selectedStoreId, activeStores]);
+
+  /**
+   * Le serveur a résolu la boutique (`initialStoreId`) mais la liste reçue ne
+   * la contient pas encore : une seule relecture du catalogue, puis on s'arrête.
+   * Sans cela, une liste en retard affichait « Boutique introuvable » alors que
+   * la page venait d'être rendue par le serveur pour cette boutique.
+   */
+  useEffect(() => {
+    if (!initialStoreId || storeRefreshRef.current) return;
+    if (activeStores.length === 0) return; // premier chargement en cours
+    if (activeStores.some((s) => s.id === initialStoreId)) return;
+    storeRefreshRef.current = true;
+    fetchMarketplaceData()
+      .then((fresh) => {
+        if (Array.isArray(fresh) && fresh.length > 0) setRefreshedStores(fresh);
+      })
+      .catch((error) => {
+        console.error('[Boutique] nouvelle lecture du catalogue en échec', error);
+      });
+  }, [initialStoreId, activeStores]);
 
   // Autocomplete suggestions (fast, lightweight — fires at 150ms)
   const [suggestions, setSuggestions] = useState<Array<{ id: string; name: string; category: string; storeName: string }>>([]);
@@ -878,6 +910,34 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     } catch {}
   }, [location.pathname, location.search]);
 
+  /**
+   * Adresse de retour utilisable, ou `null` si elle ne mène nulle part de sûr.
+   *
+   * Trois cas écartés : une valeur vide ou externe, la page courante
+   * elle-même (retour sans effet), et l'ancienne adresse `/store/{slug}` —
+   * elle fonctionne encore (308) mais on préfère naviguer directement vers
+   * l'adresse canonique `/{slug}`, pour ne pas dépendre d'une redirection
+   * serveur supplémentaire au moment du retour.
+   */
+  const resolvePreviousLocation = useCallback(
+    (raw: string | null, currentKey: string): string | null => {
+      const value = (raw || "").trim();
+      if (!value.startsWith("/") || value.startsWith("//")) return null;
+      if (value === currentKey) return null;
+      const [rawPath, ...rest] = value.split("?");
+      const search = rest.length > 0 ? `?${rest.join("?")}` : "";
+      const legacy = /^\/store\/([^/]+)\/?$/.exec(rawPath);
+      if (legacy) {
+        const slug = decodeURIComponent(legacy[1]);
+        if (!isReservedRootSegment(slug)) {
+          return `${storeUrl(slug)}${search}`;
+        }
+      }
+      return value;
+    },
+    [],
+  );
+
   const handleGoBack = useCallback(
     (fallback: string, fallbackAction?: () => void) => {
       const key = `${location.pathname}${location.search}`;
@@ -885,14 +945,15 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       try {
         prevKey = sessionStorage.getItem(PREV_PAGE_KEY);
       } catch {}
-      if (prevKey && prevKey !== key) {
-        navigate(prevKey);
+      const target = resolvePreviousLocation(prevKey, key);
+      if (target) {
+        navigate(target);
       } else {
         fallbackAction?.();
         navigate(fallback);
       }
     },
-    [navigate, location.pathname, location.search],
+    [navigate, location.pathname, location.search, resolvePreviousLocation],
   );
 
   // 🔄 Dynamique: Couper le loader quand pathname change ET contenu visible
@@ -3025,7 +3086,7 @@ const WHOLESALE_FILTER = "wholesale";
     if (!selectedStore) {
       // Catalogue chargé mais boutique inconnue -> 404 explicite (au lieu
       // d'une page blanche silencieuse)
-      if (!isInitialLoading && activeStores.length > 0) {
+      if (!isInitialLoading && activeStores.length > 0 && !initialStoreId && !initialStoreSlug) {
         return (
           <div className="flex flex-col items-center justify-center py-24 px-4 text-center">
             <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mb-4 text-gray-400">

@@ -27,6 +27,7 @@ const RESERVED_ROOT_SEGMENTS = new Set([
   // Routes applicatives
   'api',
   'auth',
+  'customers',
   'beopen',
   'category',
   'cgv',

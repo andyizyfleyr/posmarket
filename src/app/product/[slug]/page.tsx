@@ -15,7 +15,14 @@ type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const { slug } = await params;
-    const found = await getProductSeo(slug);
+    // Les métadonnées ne doivent jamais faire tomber la page : si la lecture
+    // échoue, on garde les métadonnées par défaut et le corps de la page
+    // signale l'erreur (avec un bouton Réessayer) au lieu d'un faux
+    // « Produit introuvable ».
+    const found = await getProductSeo(slug).catch((error) => {
+        console.error(`[SEO produit] lecture impossible pour « ${slug} »`, error);
+        return null;
+    });
     if (!found) {
         return { title: "Produit introuvable", robots: { index: false } };
     }

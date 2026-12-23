@@ -133,12 +133,15 @@ async function getProductSeoUncached(
                 settings: { name: row.storeName },
             },
         };
-    } catch {
-        return null;
+    } catch (error) {
+        // Même règle que pour la boutique : une panne technique ne doit pas
+        // se déguiser en « Produit introuvable » (et rester en cache).
+        console.error(`[catalog-seo] produit « ${slugOrId} » : lecture impossible`, error);
+        throw error;
     }
 }
 
-export const getProductSeo = unstable_cache(getProductSeoUncached, ["product-seo"], {
+const cachedProductSeo = unstable_cache(getProductSeoUncached, ["product-seo"], {
     tags: ["marketplace"],
     revalidate: 3600,
 });
@@ -164,7 +167,14 @@ async function getStoreSeoUncached(slugOrId: string) {
             })
             .from(stores)
             .leftJoin(profiles, eq(stores.userId, profiles.id))
-            .where(or(eq(stores.slug, s), sql`${stores.id}::text = ${s}`))
+            .where(
+                or(
+                    // Comparaison insensible à la casse : une majuscule dans un
+                    // lien partagé ne doit pas produire une « boutique introuvable ».
+                    sql`lower(${stores.slug}) = lower(${s})`,
+                    sql`${stores.id}::text = ${s}`,
+                ),
+            )
             .limit(1);
         if (!row) return null;
 
@@ -217,12 +227,50 @@ async function getStoreSeoUncached(slugOrId: string) {
                 image: imgRef(p.image, p.hasImage, p.id),
             })),
         };
-    } catch {
-        return null;
+    } catch (error) {
+        // Une panne de base (timeout, connexion coupée) n'est PAS une boutique
+        // absente : la confondre avec un `null` affichait « Boutique
+        // introuvable » — et `unstable_cache` mémorisait ce faux résultat
+        // pendant une heure. L'erreur remonte donc à l'appelant, qui réessaie.
+        console.error(`[catalog-seo] boutique « ${slugOrId} » : lecture impossible`, error);
+        throw error;
     }
 }
 
-export const getStoreSeo = unstable_cache(getStoreSeoUncached, ["store-seo"], {
+const cachedStoreSeo = unstable_cache(getStoreSeoUncached, ["store-seo"], {
     tags: ["marketplace"],
     revalidate: 3600,
 });
+
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Lecture du catalogue avec **une** nouvelle tentative.
+ *
+ * Les pages boutique et produit ont besoin de distinguer deux choses :
+ * « cette boutique / ce produit n'existe pas » (→ message explicite) et
+ * « la base n'a pas répondu » (→ on réessaie, puis on laisse remonter l'erreur
+ * vers la page d'erreur qui propose un bouton Réessayer). Sans cette seconde
+ * chance, un simple timeout de connexion transformait une boutique en
+ * « Boutique introuvable » et un produit en « Produit introuvable ».
+ */
+async function lookupWithRetry<T>(label: string, run: () => Promise<T>): Promise<T> {
+    try {
+        return await run();
+    } catch (firstError) {
+        console.error(
+            `[catalog-seo] ${label} : première lecture en échec, nouvelle tentative`,
+            firstError,
+        );
+        await delay(150);
+        return run();
+    }
+}
+
+export function getProductSeo(slugOrId: string) {
+    return lookupWithRetry(`produit ${slugOrId}`, () => cachedProductSeo(slugOrId));
+}
+
+export function getStoreSeo(slugOrId: string) {
+    return lookupWithRetry(`boutique ${slugOrId}`, () => cachedStoreSeo(slugOrId));
+}

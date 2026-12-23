@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
 import { submitCheckoutAction } from '@/app/actions/checkout';
 import {
   fetchMarketplaceData,
@@ -13,7 +12,7 @@ import {
   buildStoreMetadata,
   StorePageRoute,
 } from '@/views/storefront/StorePageRoute';
-import { isClientRootSegment, storeSlugFromSegments } from '@/lib/store-url';
+import { storeSlugFromSegments } from '@/lib/store-url';
 
 // Next.js ISR: Cache the page on Vercel CDN for 60 seconds to eliminate Server TTFB delay.
 export const revalidate = 3600;
@@ -30,11 +29,14 @@ type Props = {
  * Accueil de la place de marché, et — depuis le passage des boutiques à la
  * racine du domaine — page boutique `/{slug}`.
  *
- * Une seule route attrape-tout gère les deux : un segment unique qui
- * correspond à une boutique affiche la boutique, un segment unique inconnu
- * renvoie un vrai 404 (au lieu d'un duplicata de l'accueil, mauvais pour le
- * référencement), et tout le reste (`/`, `/liste/…`, vues clientes) affiche la
- * place de marché comme avant.
+ * Une seule route attrape-tout gère les deux. Un segment unique qui correspond
+ * à une boutique affiche la boutique ; tout le reste (accueil, `/liste/…`,
+ * vues clientes, **et un segment inconnu**) affiche la place de marché.
+ *
+ * Un segment inconnu ne renvoie volontairement pas de 404 : une adresse reprise
+ * d'un ancien lien, d'un favori ou d'un partage ne doit pas terminer sur une
+ * page « introuvable » sans issue. La page est simplement marquée `noindex`
+ * pour ne pas créer de faux contenu aux yeux des moteurs.
  */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
@@ -48,15 +50,14 @@ export default async function MarketplacePage({ params }: Props) {
   const storeSlug = storeSlugFromSegments(slug);
 
   if (storeSlug) {
-    const store = await getStoreSeo(storeSlug).catch(() => null);
+    // Pas de `.catch(() => null)` : une panne de base ne doit pas se
+    // transformer en boutique inexistante (l'erreur remonte à `error.tsx`,
+    // qui propose Réessayer).
+    const store = await getStoreSeo(storeSlug);
     if (store) {
       return <StorePageRoute slug={store.slug || storeSlug} />;
     }
-    // Segment inconnu : `/cart`, `/feed`, `/boutiques`… restent des vues de la
-    // place de marché ; tout le reste est une adresse qui n'existe pas.
-    if (!isClientRootSegment(storeSlug)) {
-      notFound();
-    }
+    // Segment inconnu : on rend la place de marché, jamais une page d'erreur.
   }
 
   const [stores, homepageLayout] = await Promise.all([
