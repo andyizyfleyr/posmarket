@@ -46,6 +46,10 @@ const EXCLUDED_PATHS = [
   '/api/ping',
   '/api/marketplace/catalog',
   '/api/marketplace/home',
+  // Visuels : une grille en charge une vingtaine et le CDN les ressert. Les
+  // compter faisait tomber des pages entières en 429, donc en images cassées.
+  '/api/products/',
+  '/api/image/',
 ];
 
 /** Webhooks de paiement / messagerie : filtrés par signature, pas par IP. */

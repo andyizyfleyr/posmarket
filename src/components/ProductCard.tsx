@@ -38,8 +38,20 @@ export function resolveImageMode(
   return 'cover';
 }
 
+type VisualState = {
+  signature: string;
+  attempt: number;
+  ready: string | null;
+  failed: string | null;
+};
+
 interface ProductVisualProps {
-  src?: string | null;
+  /**
+   * Sources à essayer dans l'ordre : photo principale, galerie, puis
+   * l'endpoint `/api/products/{id}/image` qui sait servir l'une ou l'autre.
+   * Le visuel de remplacement n'apparaît que si TOUTES échouent.
+   */
+  sources: string[];
   alt: string;
   mode: Exclude<ProductImageMode, 'auto'>;
   sizes: string;
@@ -48,21 +60,90 @@ interface ProductVisualProps {
   children?: React.ReactNode;
 }
 
+/** Identifiant UUID (produit, boutique) — base de l'endpoint image. */
+const UUID_LIKE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Liste ordonnée des visuels d'un produit.
+ *
+ * Un produit peut avoir une photo principale vide ou cassée alors que sa
+ * galerie contient un visuel : on essaie donc la galerie, puis l'endpoint
+ * `/api/products/{id}/image`, qui sert `image` et retombe sur `images[0]`.
+ * Les data URLs ne sont jamais utilisées comme `src` (plusieurs Mo).
+ */
+export function productImageSources(product: {
+  id?: unknown;
+  image?: unknown;
+  images?: unknown;
+}): string[] {
+  const sources: string[] = [];
+  const push = (value: unknown) => {
+    if (typeof value !== 'string') return;
+    const ref = value.trim();
+    if (!ref || ref.startsWith('data:') || sources.includes(ref)) return;
+    sources.push(ref);
+  };
+
+  push(product.image);
+  if (Array.isArray(product.images)) product.images.forEach(push);
+  if (typeof product.id === 'string' && UUID_LIKE.test(product.id)) {
+    push(`/api/products/${product.id}/image`);
+  }
+  return sources;
+}
+
 /**
  * Carré d'image : squelette discret pendant le chargement, `contain`/`cover`
  * selon le mode, visuel PosMarket si l'image est cassée.
  */
-function ProductVisual({ src, alt, mode, sizes, eager, fallbackSrc, children }: ProductVisualProps) {
-  const hasSource = Boolean(src && src.trim());
-  const [loaded, setLoaded] = useState<{ src: string; state: 'ready' | 'error' } | null>(null);
-  const status: 'loading' | 'ready' | 'error' = !hasSource
+function ProductVisual({ sources, alt, mode, sizes, eager, fallbackSrc, children }: ProductVisualProps) {
+  const candidates = useMemo(() => {
+    const list: string[] = [];
+    for (const raw of sources) {
+      if (typeof raw !== 'string') continue;
+      const ref = raw.trim();
+      if (!ref || ref.startsWith('data:') || list.includes(ref)) continue;
+      list.push(ref);
+    }
+    return list;
+  }, [sources]);
+
+  // `?v=` et compagnie changent l'URL mais pas le produit : la signature sert
+  // à repartir du premier candidat quand la carte est réutilisée (pas d'effet,
+  // l'état périmé est simplement ignoré au rendu).
+  const signature = candidates.join('|');
+  const [visual, setVisual] = useState<VisualState>({ signature: '', attempt: 0, ready: null, failed: null });
+  const current = visual.signature === signature
+    ? visual
+    : { signature, attempt: 0, ready: null, failed: null };
+
+  const index = Math.min(current.attempt, Math.max(candidates.length - 1, 0));
+  const src = candidates[index] ?? null;
+  const status: 'loading' | 'ready' | 'error' = !src
     ? 'error'
-    : loaded && loaded.src === src
-      ? loaded.state
-      : 'loading';
+    : current.ready === src
+      ? 'ready'
+      : current.failed === src
+        ? 'error'
+        : 'loading';
 
   const imageClassName =
     mode === 'contain' ? 'object-contain p-3' : 'object-cover object-center';
+
+  const handleLoad = useCallback(() => {
+    setVisual({ signature, attempt: current.attempt, ready: src, failed: current.failed });
+  }, [signature, current.attempt, current.failed, src]);
+
+  const handleError = useCallback(() => {
+    // Une autre source reste disponible : on bascule dessus sans afficher le
+    // visuel de remplacement (l'échec d'une URL ne condamne pas le produit).
+    setVisual({
+      signature,
+      attempt: current.attempt < candidates.length - 1 ? current.attempt + 1 : current.attempt,
+      ready: current.failed === src ? current.ready : current.ready,
+      failed: src,
+    });
+  }, [signature, current.attempt, current.ready, current.failed, candidates.length, src]);
 
   return (
     <div
@@ -77,19 +158,19 @@ function ProductVisual({ src, alt, mode, sizes, eager, fallbackSrc, children }: 
         />
       )}
 
-      {hasSource && status !== 'error' && (
+      {src && status !== 'error' && (
         <Image
-          src={src as string}
+          src={src}
           alt={alt}
           fill
           sizes={sizes}
           className={`${imageClassName} transition-opacity duration-300 ${
             status === 'ready' ? 'opacity-100' : 'opacity-0'
           }`}
-          onLoad={() => setLoaded({ src: src as string, state: 'ready' })}
-          onError={() => setLoaded({ src: src as string, state: 'error' })}
+          onLoad={handleLoad}
+          onError={handleError}
           loading={eager ? 'eager' : 'lazy'}
-          unoptimized={needsNoOptimization(src as string)}
+          unoptimized={needsNoOptimization(src)}
         />
       )}
 
@@ -194,9 +275,13 @@ const ProductCard: React.FC<ProductCardProps> = memo(
     eager = false,
   }) => {
     const href = hrefProp ?? `/product/${generateProductSlug(product)}`;
+    const imageSources = useMemo(
+      () => productImageSources(product),
+      [product],
+    );
     const resolvedImageMode = useMemo(
-      () => resolveImageMode(product.image, imageMode),
-      [product.image, imageMode],
+      () => resolveImageMode(imageSources[0] ?? product.image, imageMode),
+      [imageSources, product.image, imageMode],
     );
     const hasOptions =
       (Array.isArray(product.options) && product.options.length > 0) ||
@@ -265,7 +350,7 @@ const ProductCard: React.FC<ProductCardProps> = memo(
             aria-label={linkAriaLabel ?? `${product.name}, ${formatCurrency(product.price)}`}
           >
             <ProductVisual
-              src={product.image}
+              sources={imageSources}
               alt={product.name}
               mode={resolvedImageMode}
               sizes={imageSizes}

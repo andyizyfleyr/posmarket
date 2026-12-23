@@ -131,7 +131,16 @@ async function fetchMarketplaceDataUncached(): Promise<StoreData[]> {
           options: products.options,
           variants: products.variants,
           createdAt: products.createdAt,
-          hasImage: sql<boolean>`${products.image} IS NOT NULL`,
+          // « A une image » = une source réellement servable : photo
+          // principale (data URL ou URL distante) ou galerie non vide.
+          hasImage: sql<boolean>`(
+            (${products.image} IS NOT NULL AND TRIM(${products.image}) <> '')
+            OR (
+              ${products.images} IS NOT NULL
+              AND jsonb_typeof(${products.images}) = 'array'
+              AND jsonb_array_length(${products.images}) > 0
+            )
+          )`,
         })
         .from(products)
         .where(eq(products.isOnline, true)),
@@ -160,20 +169,26 @@ async function fetchMarketplaceDataUncached(): Promise<StoreData[]> {
       uri: string | null | undefined,
       hasImage: boolean | null | undefined,
       apiId: string
-    ): string =>
-      uri || (hasImage ? `/api/image/${apiId}` : '');
+    ): string => {
+      // Une URL distante (R2, CDN, Supabase…) se sert telle quelle.
+      const direct = typeof uri === 'string' ? uri.trim() : '';
+      if (direct && !direct.startsWith('data:')) return direct;
+      // Photo en base (data URL) ou galerie : l'endpoint dédié sert les octets
+      // à la demande et retombe sur `images[0]` quand `image` est vide. C'est
+      // lui qui évite le « Visuel indisponible » d'un produit illustré.
+      return hasImage ? `/api/products/${apiId}/image` : '';
+    };
 
-    const toGalleryRefs = (
-      uris: unknown,
-      hasImage: boolean | null | undefined,
-      apiId: string
-    ): string[] => {
+    const toGalleryRefs = (uris: unknown): string[] => {
       if (!Array.isArray(uris)) return [];
       const refs: string[] = [];
       for (const raw of uris) {
-        if (typeof raw !== 'string' || !raw || raw.startsWith('data:')) continue;
-        const ref = toImageRef(raw, hasImage, apiId);
-        if (ref && !refs.includes(ref)) refs.push(ref);
+        if (typeof raw !== 'string') continue;
+        const ref = raw.trim();
+        // Les data URLs de galerie sont servies par `/api/products/{id}/image?i=`,
+        // jamais transportées dans le payload.
+        if (!ref || ref.startsWith('data:')) continue;
+        if (!refs.includes(ref)) refs.push(ref);
       }
       return refs;
     };
@@ -251,7 +266,7 @@ async function fetchMarketplaceDataUncached(): Promise<StoreData[]> {
               price: Number(p.price) || 0,
               originalPrice: p.originalPrice ? Number(p.originalPrice) : undefined,
               image: toImageRef(p.image, p.hasImage, p.id),
-              images: toGalleryRefs(p.images, p.hasImage, p.id),
+              images: toGalleryRefs(p.images),
               storeVerified: verifiedIds.has(s.id),
               unit: p.unit || undefined,
               deliveryTime: p.deliveryTime || undefined,
@@ -350,7 +365,16 @@ async function fetchHomeMarketplaceDataUncached(): Promise<StoreData[]> {
           options: products.options,
           variants: products.variants,
           createdAt: products.createdAt,
-          hasImage: sql<boolean>`${products.image} IS NOT NULL`,
+          // « A une image » = une source réellement servable : photo
+          // principale (data URL ou URL distante) ou galerie non vide.
+          hasImage: sql<boolean>`(
+            (${products.image} IS NOT NULL AND TRIM(${products.image}) <> '')
+            OR (
+              ${products.images} IS NOT NULL
+              AND jsonb_typeof(${products.images}) = 'array'
+              AND jsonb_array_length(${products.images}) > 0
+            )
+          )`,
         })
         .from(products)
         .where(eq(products.isOnline, true)),
@@ -379,7 +403,11 @@ async function fetchHomeMarketplaceDataUncached(): Promise<StoreData[]> {
       uri: string | null | undefined,
       hasImage: boolean | null | undefined,
       apiId: string,
-    ): string => uri || (hasImage ? `/api/image/${apiId}` : '');
+    ): string => {
+      const direct = typeof uri === 'string' ? uri.trim() : '';
+      if (direct && !direct.startsWith('data:')) return direct;
+      return hasImage ? `/api/products/${apiId}/image` : '';
+    };
 
     const productStatsMap = Object.fromEntries(
       (productStatsData || []).map((s) => [s.productId, s]),

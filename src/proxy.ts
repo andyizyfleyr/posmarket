@@ -1,4 +1,4 @@
-import { type NextRequest } from 'next/server'
+import { NextResponse, type NextRequest } from 'next/server'
 import NextAuth from 'next-auth'
 import { authConfig } from '@/lib/auth.config'
 import { updateSession } from '@/utils/supabase/middleware'
@@ -25,8 +25,28 @@ const WEBHOOK_PATHS = new Set([
   '/api/whatsapp/webhook',
 ]);
 
+/**
+ * Visuels publics (photos produits, logos de boutique).
+ *
+ * Une seule grille en demande une vingtaine d'un coup, parfois depuis le
+ * webview d'une application tierce dont l'en-tête `User-Agent` ressemble à
+ * celui d'un outil : le filtre anti-bots renvoyait 403 et la limitation de
+ * débit pouvait répondre 429 — le navigateur ne pouvait alors qu'afficher
+ * « Visuel indisponible » sur des produits parfaitement illustrés. Ces routes
+ * servent des octets publics, sans session ni donnée personnelle : elles
+ * passent donc avant les deux contrôles.
+ */
+function isPublicImagePath(pathname: string): boolean {
+  if (pathname.startsWith('/api/image/')) return true;
+  return pathname.startsWith('/api/products/') && pathname.endsWith('/image');
+}
+
 export async function proxy(request: NextRequest) {
   try {
+    if (isPublicImagePath(request.nextUrl.pathname)) {
+      return NextResponse.next();
+    }
+
     // Limitation de débit : appliquée en premier, avant toute session, pour
     // protéger l'API même des requêtes non authentifiées.
     if (request.nextUrl.pathname.startsWith('/api/')) {

@@ -1,4 +1,3 @@
-import { unstable_cache } from 'next/cache';
 import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { products, stores } from '@/db/schema';
@@ -50,15 +49,14 @@ async function getImageSource(id: string): Promise<string | null | undefined> {
   return row?.image;
 }
 
-const getCachedImageSource = (id: string) =>
-  unstable_cache(
-    async () => getImageSource(id),
-    ['api-image-source', id],
-    {
-      tags: id.startsWith('s') ? [`store:${id.slice(1)}`] : [`product:${id}`],
-      revalidate: 86400,
-    }
-  )();
+/**
+ * Anciennement mis en cache avec `unstable_cache`, sur un tag qu'aucune action
+ * n'invalide : une photo remplacée (ou ajoutée après coup) restait périmée
+ * pendant 24 h, et une logo/photo en data URL pesant plusieurs mégaoctets
+ * dépassait la taille maximale d'une entrée du cache de données — d'où des
+ * images cassées sur la place de marché. La lecture reste une requête par clé
+ * primaire ; le cache HTTP (CDN) absorbe le reste.
+ */
 
 export async function GET(
   _req: Request,
@@ -66,7 +64,7 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
-    const source = await getCachedImageSource(id);
+    const source = await getImageSource(id);
 
     if (!source) {
       return new Response('Not found', { status: 404 });
@@ -81,7 +79,7 @@ export async function GET(
               'Content-Type':
                 upstream.headers.get('content-type') ?? 'application/octet-stream',
               'Cache-Control':
-                'public, max-age=86400, stale-while-revalidate=2592000',
+                'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800',
             },
           });
         }
@@ -101,18 +99,30 @@ export async function GET(
       return Response.redirect(target.toString(), 302);
     }
 
-    const match = /^data:(image\/[a-z0-9.+-]+);base64,([\s\S]+)$/.exec(source);
+    // `;base64` ou URL-encodée : les deux formes existent en base.
+    const match = /^data:(image\/[a-z0-9.+-]+)(;base64)?,([\s\S]+)$/i.exec(source);
     if (!match) {
       return new Response('Unsupported media type', { status: 415 });
     }
 
-    const bytes = Buffer.from(match[2], 'base64');
-    return new Response(bytes, {
+    let bytes: Buffer;
+    try {
+      bytes = match[2]
+        ? Buffer.from(match[3], 'base64')
+        : Buffer.from(decodeURIComponent(match[3]), 'utf8');
+    } catch {
+      return new Response('Unsupported media type', { status: 415 });
+    }
+    if (bytes.length === 0) {
+      return new Response('Unsupported media type', { status: 415 });
+    }
+
+    return new Response(bytes as unknown as BodyInit, {
       headers: {
         'Content-Type': match[1],
         'Content-Length': String(bytes.length),
         'Cache-Control':
-          'public, max-age=86400, stale-while-revalidate=2592000',
+          'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400',
       },
     });
   } catch {
