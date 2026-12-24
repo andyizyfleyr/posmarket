@@ -44,7 +44,7 @@ import { HomeHero, type HeroSlide } from "@/components/home/HomeHero";
 import { AllStoresPage } from "@/components/home/AllStoresPage";
 import { ProductListPage } from "@/components/home/ProductListPage";
 import type { HomeProduct, SearchScope } from "@/components/home/home-ui";
-import { formatCurrency, formatNumber, formatPhoneNumber, isValidPhoneNumber, formatPhoneSN, isValidPhoneSN, playSuccessSound, maskName } from "@/utils";
+import { formatCurrency, formatNumber, formatPhoneNumber, isValidPhoneNumber, formatPhoneSN, isValidPhoneSN, playSuccessSound, maskName, isDigitalProduct } from "@/utils";
 import { detectCountryAction } from "@/app/actions/geo";
 import { fetchStorePaymentMethodsAction } from "@/app/actions/storePayments";
 import { type StoreCheckoutPaymentView } from "@/components/storefront/StorePaymentPanel";
@@ -2250,6 +2250,12 @@ const WHOLESALE_FILTER = "wholesale";
     product: StorefrontProduct,
     variantId?: string,
   ): number | null => {
+    /*
+     * Un fichier se vend sans stock : renvoyer « inconnu » (null) évite de
+     * bloquer l'achat avec « rupture de stock » et de plafonner la quantité
+     * dans le panier. La vente est illimitée par nature.
+     */
+    if (isDigitalProduct(product)) return null;
     if (variantId && product.variants) {
       const v = product.variants.find((x) => x.id === variantId);
       if (v && typeof v.stock === "number") return v.stock;

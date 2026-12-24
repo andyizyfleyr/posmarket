@@ -376,7 +376,8 @@ export async function saveProductAction(product: ProductInput, storeId: string) 
       unit: product.unit || null,
       deliveryTime: isDigitalStore ? null : product.deliveryTime || null,
       preparationTime: isDigitalStore ? null : product.preparationTime || null,
-      stock: stockValue,
+      // Vente sans stock : un fichier se télécharge indéfiniment.
+      stock: isDigitalStore ? 0 : stockValue,
       lowStockThreshold:
         typeof product.lowStockThreshold === 'number' &&
         Number.isFinite(product.lowStockThreshold) &&
