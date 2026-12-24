@@ -117,6 +117,13 @@ export async function saveProductAction(product: ProductInput, storeId: string) 
       .where(eq(stores.id, storeId))
       .limit(1);
     const storeVertical = asVertical(storeRow?.businessType);
+    /**
+     * Boutique numérique : un fichier est toujours publié (il n'a pas de
+     * caisse), le téléchargement est immédiat après paiement, et il n'existe
+     * pas de déclinaisons. On l'impose ici : la règle ne doit pas dépendre de
+     * l'écran qui appelle (web, application mobile, API).
+     */
+    const isDigitalStore = storeVertical === 'digital';
 
     // 1. Check Limits for NEW products
     if (!product.id) {
@@ -171,8 +178,8 @@ export async function saveProductAction(product: ProductInput, storeId: string) 
 
     // --- Variantes : cohérence serveur, sans jamais écraser la saisie ---
     const warnings: string[] = [];
-    const options = normalizeOptions(product.options);
-    const rawVariants = Array.isArray(product.variants) ? product.variants : [];
+    const options = isDigitalStore ? [] : normalizeOptions(product.options);
+    const rawVariants = isDigitalStore || !Array.isArray(product.variants) ? [] : product.variants;
 
     if (options.length > MAX_VARIANT_OPTIONS) {
       return {
@@ -367,8 +374,8 @@ export async function saveProductAction(product: ProductInput, storeId: string) 
       image: imageValue,
       images: imagesValue,
       unit: product.unit || null,
-      deliveryTime: product.deliveryTime || null,
-      preparationTime: product.preparationTime || null,
+      deliveryTime: isDigitalStore ? null : product.deliveryTime || null,
+      preparationTime: isDigitalStore ? null : product.preparationTime || null,
       stock: stockValue,
       lowStockThreshold:
         typeof product.lowStockThreshold === 'number' &&
@@ -384,7 +391,7 @@ export async function saveProductAction(product: ProductInput, storeId: string) 
       })(),
       mainCategory: product.mainCategory || product.main_category,
       description: descriptionValue,
-      isOnline: product.isOnline !== undefined ? product.isOnline : true,
+      isOnline: isDigitalStore ? true : product.isOnline !== undefined ? product.isOnline : true,
       wholesalePrice: primaryWholesaleTier ? String(primaryWholesaleTier.price) : null,
       wholesaleMinQty: primaryWholesaleTier ? primaryWholesaleTier.minQty : null,
       wholesaleTiers,

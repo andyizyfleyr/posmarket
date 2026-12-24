@@ -121,6 +121,13 @@ const InventoryView: React.FC<InventoryViewProps> = ({
   const [isModalOpen, setIsModalOpen] = useState(!!formPage);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showLimitModal, setShowLimitModal] = useState(false);
+  /**
+   * Verticale numérique : un fichier n'a ni stock, ni livraison, ni
+   * déclinaison. Le formulaire ne montre donc que ce qui a un sens, et
+   * l'enregistrement impose ces règles côté données.
+   */
+  const digitalForm = businessType === 'digital';
+  const lastStep = digitalForm ? 2 : 3;
   const [currentStep, setCurrentStep] = useState(1);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [_variantNotice, setVariantNotice] = useState<string | null>(null);
@@ -510,6 +517,17 @@ const InventoryView: React.FC<InventoryViewProps> = ({
       }
       const payload = editingProduct ? { ...editingProduct, ...formData, description } : { ...formData, description };
 
+      if (digitalForm) {
+        // Toujours publié (un fichier se vend en ligne, pas en caisse), et
+        // livraison immédiate : ni délai, ni préparation. Aucune déclinaison :
+        // un fichier n'a pas de couleur ni de taille.
+        payload.isOnline = true;
+        payload.deliveryTime = '';
+        payload.preparationTime = '';
+        payload.options = [];
+        payload.variants = [];
+      }
+
       /**
        * Une fonction serverless refuse un corps d'environ 4,5 Mo. Au-delà, la
        * requête ne renvoie aucune erreur lisible : on prévient AVANT l'envoi
@@ -620,6 +638,69 @@ const InventoryView: React.FC<InventoryViewProps> = ({
       setIsSubmitting(false);
     }
   };
+
+  /**
+   * Récapitulatif du produit, affiché sur la DERNIÈRE étape. Il vivait à
+   * l'intérieur de l'étape 3 : un produit numérique n'ayant que deux étapes,
+   * il n'en voyait jamais l'aperçu.
+   */
+  const previewCard = (
+                  <div className="p-4 bg-gray-50 rounded-2xl border border-gray-200 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-gray-700 uppercase tracking-wider flex items-center gap-1.5">
+                        <CheckCircle2 size={14} className="text-emerald-600" />
+                        Aperçu avant enregistrement
+                      </span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">
+                        À vérifier
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-3 bg-white p-3 rounded-xl border border-gray-100">
+                      <div className="w-12 h-12 rounded-lg bg-gray-100 overflow-hidden border border-gray-200 shrink-0">
+                        {formData.images && formData.images[0] ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={formData.images[0]} alt="Aperçu" className={`w-full h-full ${businessType === 'digital' ? 'object-contain' : 'object-cover'}`} loading="lazy" decoding="async" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-gray-300">
+                            <Package size={20} />
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <h5 className="text-sm font-bold text-gray-900 truncate">
+                          {formData.name || 'Sans titre'}
+                        </h5>
+                        <p className="text-xs text-gray-400 font-medium">
+                          {formData.category} • {formData.isOnline ? 'En ligne' : 'Caisse seule'}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-sm font-black text-brand">
+                          {(() => {
+                            const variantPrices = (formData.variants || []).map(v => Number(v.price) || 0).filter(p => p > 0);
+                            if (variantPrices.length > 0) {
+                              const min = Math.min(...variantPrices);
+                              const max = Math.max(...variantPrices);
+                              return min === max ? formatCurrency(min) : `${formatCurrency(min)} - ${formatCurrency(max)}`;
+                            }
+                            return formData.price !== undefined ? formatCurrency(formData.price) : '0 FCFA';
+                          })()}
+                        </div>
+                        <div className="text-[10px] font-bold text-gray-500">
+                          {(() => {
+                            const count = (formData.variants || []).length;
+                            if (count > 0) {
+                              const totalStock = (formData.variants || []).reduce((acc, v) => acc + (Number(v.stock) || 0), 0);
+                              return `${count} variante${count > 1 ? 's' : ''} (${totalStock} en stock)`;
+                            }
+                            if (businessType === 'digital') return 'Téléchargement immédiat';
+                            return `${formData.stock ?? 0} en stock`;
+                          })()}
+                        </div>
+                      </div>
+                    </div>
+                  </div>  );
 
   return (
     <div className={`flex-grow flex flex-col relative ${formPage ? "min-h-0 overflow-y-auto bg-[#f8f7f4] px-0 py-3 sm:p-6 xl:p-8" : "min-h-0 overflow-y-auto bg-[#f8f7f4] px-0 py-3 sm:p-6 xl:p-8"}`}>
@@ -774,11 +855,11 @@ const InventoryView: React.FC<InventoryViewProps> = ({
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_285px] lg:gap-6">
             <div className="min-w-0 overflow-hidden rounded-2xl border border-stone-200/80 bg-white shadow-[0_8px_28px_rgba(41,37,36,0.04)] sm:rounded-3xl">
               <nav aria-label="Étapes du formulaire produit" className="border-b border-stone-100 px-4 py-4 sm:px-7 sm:py-5">
-                <div className="grid grid-cols-3 gap-1 sm:gap-3">
+                <div className={`grid gap-1 sm:gap-3 ${digitalForm ? 'grid-cols-2' : 'grid-cols-3'}`}>
                   {[
                     { s: 1, label: 'Informations', detail: 'Identité et médias' },
-                    { s: 2, label: 'Vente', detail: 'Prix et stock' },
-                    { s: 3, label: 'Variantes', detail: 'Options du produit' },
+                    { s: 2, label: 'Vente', detail: 'Prix et fichier' },
+                    ...(digitalForm ? [] : [{ s: 3, label: 'Variantes', detail: 'Options du produit' }]),
                   ].map((step) => {
                     const isActive = currentStep === step.s;
                     const isCompleted = currentStep > step.s;
@@ -797,9 +878,9 @@ const InventoryView: React.FC<InventoryViewProps> = ({
               </nav>
               <div className="p-4 sm:p-7 md:p-8">
                 <div className="mb-4 border-b border-stone-100 pb-3 sm:mb-7 sm:pb-5">
-                  <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-orange-600">Étape {currentStep} sur 3</p>
+                  <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-orange-600">Étape {currentStep} sur {lastStep}</p>
                   <h2 className="mt-1.5 text-lg font-extrabold tracking-tight text-stone-900 sm:text-xl">{currentStep === 1 ? 'Présentez votre produit' : currentStep === 2 ? 'Définissez vos conditions de vente' : 'Personnalisez vos variantes'}</h2>
-                  <p className="mt-1.5 text-sm leading-relaxed text-stone-500">{currentStep === 1 ? 'Les informations essentielles qui permettront de le reconnaître.' : currentStep === 2 ? 'Renseignez le prix, le stock et les options de vente.' : 'Ajoutez des options si votre produit existe en plusieurs versions.'}</p>
+                  <p className="mt-1.5 text-sm leading-relaxed text-stone-500">{currentStep === 1 ? 'Les informations essentielles qui permettront de le reconnaître.' : currentStep === 2 ? (digitalForm ? 'Le prix, puis le fichier que l’acheteur téléchargera après paiement.' : 'Renseignez le prix, le stock et les options de vente.') : 'Ajoutez des options si votre produit existe en plusieurs versions.'}</p>
                 </div>
               {/* ============================================================ */}
               {/* STEP 1: IDENTITÉ & MÉDIAS                                    */}
@@ -1058,7 +1139,9 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                     </div>
                   )}
 
-                  {/* Canal & Visibilité */}
+                  {/* Canal & Visibilité — sans objet pour un fichier : il se
+                      vend uniquement en ligne, il est donc toujours publié. */}
+                  {!digitalForm && (
                   <div className="flex items-center justify-between p-4 bg-stone-50 rounded-2xl border border-stone-200">
                     <div className="flex items-center gap-3">
                       <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-white transition-colors ${formData.isOnline ? 'bg-brand shadow-md shadow-orange-200' : 'bg-gray-400'}`}>
@@ -1082,6 +1165,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                       <div className={`absolute top-1 w-4 h-4 rounded-full bg-white transition-all duration-300 shadow-sm ${formData.isOnline ? 'left-7' : 'left-1'}`} />
                     </button>
                   </div>
+                  )}
                 </div>
               )}
 
@@ -1231,7 +1315,9 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                     </div>
                   )}
 
-                  {/* Délai de livraison / préparation */}
+                  {/* Délai de livraison / préparation — masqué pour un
+                      fichier : le téléchargement est immédiat après paiement. */}
+                  {!digitalForm && (
                   <div>
                     <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2 flex items-center gap-1.5">
                       <Clock size={14} className="text-brand" /> Durée de Livraison / Préparation
@@ -1261,6 +1347,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                       </optgroup>
                     </select>
                   </div>
+                  )}
 
                   {/* Wholesale Section (Vente en gros) */}
                   {formData.businessType === 'shopping' && (
@@ -1462,7 +1549,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
               {/* ============================================================ */}
               {/* STEP 3: VARIANTES & DÉCLINAISONS                             */}
               {/* ============================================================ */}
-              {currentStep === 3 && (
+              {currentStep === 3 && !digitalForm && (
                 <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
                   {/* Bannière d'introduction */}
                   <div className="flex items-start gap-3 p-4 bg-stone-50 rounded-2xl border border-stone-200">
@@ -1496,69 +1583,13 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                       />
                     </div>
 
-                  {/* Summary Card before saving */}
-                  <div className="p-4 bg-gray-50 rounded-2xl border border-gray-200 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-gray-700 uppercase tracking-wider flex items-center gap-1.5">
-                        <CheckCircle2 size={14} className="text-emerald-600" />
-                        Aperçu avant enregistrement
-                      </span>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">
-                        À vérifier
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-3 bg-white p-3 rounded-xl border border-gray-100">
-                      <div className="w-12 h-12 rounded-lg bg-gray-100 overflow-hidden border border-gray-200 shrink-0">
-                        {formData.images && formData.images[0] ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={formData.images[0]} alt="Aperçu" className={`w-full h-full ${businessType === 'digital' ? 'object-contain' : 'object-cover'}`} loading="lazy" decoding="async" />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-gray-300">
-                            <Package size={20} />
-                          </div>
-                        )}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <h5 className="text-sm font-bold text-gray-900 truncate">
-                          {formData.name || 'Sans titre'}
-                        </h5>
-                        <p className="text-xs text-gray-400 font-medium">
-                          {formData.category} • {formData.isOnline ? 'En ligne' : 'Caisse seule'}
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <div className="text-sm font-black text-brand">
-                          {(() => {
-                            const variantPrices = (formData.variants || []).map(v => Number(v.price) || 0).filter(p => p > 0);
-                            if (variantPrices.length > 0) {
-                              const min = Math.min(...variantPrices);
-                              const max = Math.max(...variantPrices);
-                              return min === max ? formatCurrency(min) : `${formatCurrency(min)} - ${formatCurrency(max)}`;
-                            }
-                            return formData.price !== undefined ? formatCurrency(formData.price) : '0 FCFA';
-                          })()}
-                        </div>
-                        <div className="text-[10px] font-bold text-gray-500">
-                          {(() => {
-                            const count = (formData.variants || []).length;
-                            if (count > 0) {
-                              const totalStock = (formData.variants || []).reduce((acc, v) => acc + (Number(v.stock) || 0), 0);
-                              return `${count} variante${count > 1 ? 's' : ''} (${totalStock} en stock)`;
-                            }
-                            if (businessType === 'digital') return 'Téléchargement immédiat';
-                            return `${formData.stock ?? 0} en stock`;
-                          })()}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
                 </div>
               )}
             </div>
 
             {/* Sticky Navigation Footer */}
             <div className="flex flex-col gap-3 border-t border-stone-100 bg-stone-50/60 px-4 py-4 sm:px-7 sm:py-5">
+              {currentStep === lastStep && previewCard}
               {submitError && (
                 <div role="alert" className="flex w-full items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm font-semibold text-rose-700">
                   <AlertCircle size={14} className="shrink-0 mt-0.5" />
@@ -1591,7 +1622,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                 </Button>
 
                 <div className="flex gap-2 md:gap-3">
-                  {currentStep < 3 ? (
+                  {currentStep < lastStep ? (
                     <Button
                       type="button"
                       onClick={() => {
