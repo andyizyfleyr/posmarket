@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { ArrowDown, ArrowUp, ImagePlus, List, Plus, Trash2, Type, AlignLeft, Sparkles } from 'lucide-react';
-import { fileToBase64 } from '@/utils/image-optimization';
+import { prepareDescriptionImage } from '@/lib/image-upload';
 import { MAX_DESCRIPTION_BLOCKS, type ProductDescriptionBlock } from '@/lib/product-description-blocks';
 
 type Props = { value: ProductDescriptionBlock[]; onChange: (blocks: ProductDescriptionBlock[]) => void };
@@ -69,7 +69,7 @@ export function DescriptionBlocksEditor({ value, onChange }: Props) {
                   const file = input.files?.[0];
                   if (!file) return;
                   if (file.size > 2 * 1024 * 1024) { input.value = ''; setImageError('Image trop volumineuse : 2 Mo maximum.'); return; }
-                  try { const src = await fileToBase64(file); replace(i, { ...block, src }); setImageError(''); }
+                  try { const src = await prepareDescriptionImage(file); replace(i, { ...block, src }); setImageError(''); }
                   catch { setImageError('Impossible de lire cette image. Veuillez réessayer.'); }
                   input.value = '';
                 }} />

@@ -154,6 +154,51 @@ export async function createDigitalDownloadUrl(
   );
 }
 
+/* ── Visuels produits ───────────────────────────────────────────────────────
+ * Les photos partaient jusqu'ici en data-URI dans l'appel de l'action
+ * « enregistrer le produit ». Or une fonction serverless accepte ~4,5 Mo de
+ * corps : deux ou trois photos suffisaient à faire échouer l'envoi, et le
+ * navigateur ne recevait qu'une erreur React illisible. Le navigateur dépose
+ * donc désormais l'image directement dans R2 (PUT présigné) et n'envoie plus
+ * que son URL.
+ */
+
+/** Préfixe public d'un visuel de boutique : `products/…`. */
+export function productImageKey(fileName: string): string {
+  const ext = (/\.[a-z0-9]{2,5}$/i.exec(fileName || '')?.[0] ?? '.webp').toLowerCase();
+  return `products/${Date.now()}-${crypto.randomUUID()}${ext}`;
+}
+
+/**
+ * URL d'envoi direct navigateur → R2 pour un visuel, valable 10 minutes, plus
+ * l'URL publique finale. `null` si R2 n'est pas configuré (le client retombe
+ * alors sur le data-URI historique).
+ */
+export async function createImageUploadUrl(
+  key: string,
+  contentType: string,
+): Promise<{ uploadUrl: string; publicUrl: string } | null> {
+  const client = getClient();
+  const bucket = process.env.R2_BUCKET;
+  const publicUrl = process.env.R2_PUBLIC_URL;
+  if (!client || !bucket || !publicUrl) return null;
+  try {
+    const uploadUrl = await getSignedUrl(
+      client,
+      new PutObjectCommand({
+        Bucket: bucket,
+        Key: key,
+        ContentType: contentType,
+        CacheControl: 'public, max-age=31536000, immutable',
+      }),
+      { expiresIn: 600 },
+    );
+    return { uploadUrl, publicUrl: `${publicUrl.replace(/\/$/, '')}/${key}` };
+  } catch {
+    return null;
+  }
+}
+
 /** Le fichier existe-t-il vraiment dans le bucket ? */
 export async function digitalObjectExists(key: string): Promise<boolean> {
   const client = getClient();

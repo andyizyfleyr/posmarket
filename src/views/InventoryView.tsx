@@ -43,7 +43,7 @@ import { DescriptionBlocksEditor } from '@/components/storefront/DescriptionBloc
 import { ProductDescription } from '@/components/storefront/ProductDescription';
 import { decodeDescription, encodeDescription, validateDescriptionBlocks, type ProductDescriptionBlock } from '@/lib/product-description-blocks';
 import { parseDescription } from '@/utils/product-description';
-import { optimizeImage, fileToBase64 } from '@/utils/image-optimization';
+import { prepareProductImage } from '@/lib/image-upload';
 import { uploadDigitalFile, formatFileSize } from '@/lib/digital-upload';
 import { clearDigitalFileAction } from '@/app/actions/digital';
 import dynamic from 'next/dynamic';
@@ -508,6 +508,27 @@ const InventoryView: React.FC<InventoryViewProps> = ({
         }
       }
       const payload = editingProduct ? { ...editingProduct, ...formData, description } : { ...formData, description };
+
+      /**
+       * Une fonction serverless refuse un corps d'environ 4,5 Mo. Au-delà, la
+       * requête ne renvoie aucune erreur lisible : on prévient AVANT l'envoi
+       * plutôt que de laisser le vendeur devant un message opaque.
+       */
+      const payloadSize = (() => {
+        try {
+          return JSON.stringify(payload).length;
+        } catch {
+          return 0;
+        }
+      })();
+      if (payloadSize > 3_500_000) {
+        setSubmitError(
+          `Ce produit est trop lourd à envoyer (${Math.round(payloadSize / 1_000_000)} Mo). Retirez ou remplacez les photos, puis réessayez.`,
+        );
+        setIsSubmitting(false);
+        return;
+      }
+
       const result = await saveProductAction(payload, currentStoreId || '');
 
       /**
@@ -581,11 +602,11 @@ const InventoryView: React.FC<InventoryViewProps> = ({
        */
       const opaqueResponse = /minified react error|server components render|server-side exception|unexpected response from the server/i.test(raw);
       if (opaqueResponse) {
-        setSubmitError(null);
-        setShowSuccessToast('Vérification de l’enregistrement…');
-        setTimeout(() => setShowSuccessToast(null), 2500);
-        router.push('/inventory');
-        router.refresh();
+        // La saisie est conservée : on ne navigue pas, sinon le vendeur perd
+        // son formulaire sans savoir ce qui s'est passé.
+        setSubmitError(
+          'L’enregistrement n’a pas abouti (connexion interrompue ou envoi trop lourd). Vos saisies sont conservées : réessayez dans un instant.',
+        );
         return;
       }
       setSubmitError(raw || 'Une erreur est survenue');
@@ -914,10 +935,12 @@ const InventoryView: React.FC<InventoryViewProps> = ({
       const exceedsLimit = files.length > available;
       for (const file of files.slice(0, available)) {
         try {
-          const optimizedFile = await optimizeImage(file);
-          const base64 = await fileToBase64(optimizedFile);
+          // L'image part sur R2 et seule son URL rejoint le formulaire :
+          // sinon le corps de l'action dépasse la limite d'une fonction
+          // serverless et l'enregistrement échoue sans message utile.
+          const imageUrl = await prepareProductImage(file);
           setFormData(prev => {
-            const newImages = [...prev.images, base64];
+            const newImages = [...prev.images, imageUrl];
             return {
               ...prev,
               images: newImages,
