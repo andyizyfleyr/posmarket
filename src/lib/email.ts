@@ -1308,6 +1308,7 @@ const EMAIL_TEST_EVENTS: EmailTestEvent[] = [
   { key: 'ABONNEMENT_EXPIRE', label: 'Abonnement expiré', audience: 'Abonnement', sample: () => ({ emailData: { tier: 'Premium' } }) },
   { key: 'NOUVELLE_INSCRIPTION', label: 'Nouvelle inscription', audience: 'Administration', sample: () => ({ emailData: { name: 'Jean K.', email: 'jean@exemple.com' } }) },
   { key: 'PAIEMENT_INCIDENT', label: 'Paiement en erreur', audience: 'Administration', sample: () => ({ emailData: { tx: 'KK-88-2013', provider: 'Kkiapay' } }) },
+  { key: 'PAIEMENT_ECHOUE', label: 'Paiement non abouti', audience: 'Abonnement', sample: () => ({ emailData: { amount: 5000, provider: 'Kkiapay', tx: 'KK-88-2013' } }) },
   { key: 'RECAP_VENTES_JOUR', label: 'Récap des ventes du jour', audience: 'Vendeur', sample: () => ({ emailData: { store: 'Ma Belle Boutique', storeSlug: 'ma-belle-boutique', count: 14, total: '185000' } }) },
   { key: 'RAPPORT_VENDEUR_HEBDO', label: 'Rapport hebdomadaire vendeur', audience: 'Vendeur', sample: () => ({ emailData: { store: 'Ma Belle Boutique', storeSlug: 'ma-belle-boutique', count: 92, total: '1230000' } }) },
   { key: 'RAPPORT_ADMIN', label: 'Rapport hebdomadaire plateforme', audience: 'Administration', sample: () => ({ emailData: { count: 812, total: '9875000', stores: 47, users: 1520 } }) },
