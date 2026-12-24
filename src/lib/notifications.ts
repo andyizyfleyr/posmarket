@@ -408,7 +408,7 @@ async function deliverOutboxRow(id: string): Promise<{ ok: boolean }> {
       body: row.body,
       emailData,
     });
-    const result = await sendEmail({ to: row.recipientEmail || '', subject: rendered.subject, html: rendered.html });
+    const result = await sendEmail({ to: row.recipientEmail || '', subject: rendered.subject, html: rendered.html, text: rendered.text });
 
     if (result.error) {
       const attempts = (row.attempts || 0) + 1;
