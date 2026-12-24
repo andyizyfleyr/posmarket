@@ -130,11 +130,6 @@ export interface CartCheckoutViewBundle {
   setStorePaymentSelection: (storeId: string, provider: string) => void;
   storePayments: StoreCheckoutPaymentView[];
   setStorePayments: (payments: StoreCheckoutPaymentView[]) => void;
-  /**
-   * Achat direct d'un fichier (`/paiement`) : il n'y a pas de panier, donc
-   * aucun écran ne doit en parler, même quand la commande est introuvable.
-   */
-  directCheckout?: boolean;
 }
 
 export function CartCheckoutView(props: CartCheckoutViewBundle) {
@@ -143,9 +138,8 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
    * composants, mais parle de téléchargement et non de livraison.
    */
   const digitalOnly =
-    props.cart.length > 0
-      ? props.cart.every((line) => line.product?.businessType === 'digital')
-      : props.directCheckout === true;
+    props.cart.length > 0 &&
+    props.cart.every((line) => line.product?.businessType === 'digital');
   const fulfillmentWord = digitalOnly ? 'Téléchargement' : 'Livraison';
 
   const {
@@ -166,7 +160,6 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
     isCheckoutSubmitting,
     storePaymentMethods, storePaymentSelections, setStorePaymentSelection,
     storePayments, setStorePayments,
-    directCheckout = false,
   } = props;
 
   /*
@@ -270,9 +263,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
             )}
             <span className="truncate">
               {checkoutStage === "cart"
-                ? directCheckout
-                  ? "Achat du fichier"
-                  : `Mon ${cartWord}`
+                ? `Mon ${cartWord}`
                 : checkoutStage === "shipping"
                   ? digitalOnly
                     ? "Vos coordonnées"
@@ -307,8 +298,8 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
           </button>
         </div>
 
-        {/* Step Indicator — rien à jalonner tant qu'il n'y a pas de fichier. */}
-        {checkoutStage !== "success" && !(directCheckout && cart.length === 0) && (
+        {/* Step Indicator */}
+        {checkoutStage !== "success" && (
           <div className="bg-gray-50/50 px-2 md:px-6 py-1 border-b border-gray-100">
             <div className="flex items-center justify-between max-w-2xl mx-auto">
               {[
@@ -645,22 +636,14 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
               <div className="relative mb-5">
                 <div className="absolute inset-0 bg-orange-100 rounded-full blur-2xl opacity-60 scale-125" />
                 <div className="relative w-16 h-16 bg-white border border-gray-100 rounded-2xl grid place-items-center shadow-sm">
-                  {directCheckout ? (
-                    <Download size={26} className="text-brand/60" />
-                  ) : (
-                    <ShoppingCart size={26} className="text-brand/60" />
-                  )}
+                  <ShoppingCart size={26} className="text-brand/60" />
                 </div>
               </div>
               <p className="text-lg font-bold text-gray-900">
-                {directCheckout
-                  ? "Aucun fichier à payer"
-                  : `Votre ${cartWordLower} est vide`}
+                Votre {cartWordLower} est vide
               </p>
               <p className="text-xs font-semibold text-gray-500 mt-1 max-w-[240px] leading-relaxed">
-                {directCheckout
-                  ? "Choisissez un fichier dans une boutique pour l'acheter."
-                  : "Parcourez les boutiques et ajoutez vos produits favoris."}
+                Parcourez les boutiques et ajoutez vos produits favoris.
               </p>
               <Button
                 onClick={() => safeNavigate("/")}
@@ -672,9 +655,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                 icon={<ArrowRight size={14} />}
                 iconPosition="right"
               >
-                {directCheckout
-                  ? "Parcourir la boutique"
-                  : "Découvrir la boutique"}
+                Découvrir la boutique
               </Button>
             </div>
           )}
@@ -1206,10 +1187,8 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                 )}
               </div>
 
-              {/* Sur un achat direct, l'étape précédente n'existe pas avant le
-                  paiement : le retour mènerait à un panier qui n'existe pas. */}
-              {(checkoutStage === "payment" ||
-                (checkoutStage === "shipping" && !directCheckout)) && (
+              {(checkoutStage === "shipping" ||
+                checkoutStage === "payment") && (
                 <div className="mt-3 md:mt-0">
                   <Button
                     onClick={() =>

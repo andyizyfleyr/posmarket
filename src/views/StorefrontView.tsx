@@ -25,7 +25,7 @@ const FeexPayWidget = dynamic(() => import("@/components/payments/FeexPayWidget"
 });
 import Image from "next/image";
 import { ProductSkeleton } from "@/components/Skeleton";
-import { ShoppingCart, Search, Store, ChevronLeft, Star, X, CheckCircle2, User, Zap, ArrowRight, Loader2, ChevronRight, ShoppingBasketIcon, AlertCircle, RotateCcw, Mail, MailCheck, AlertTriangle } from "lucide-react";
+import { ShoppingCart, Search, Store, ChevronLeft, Star, X, CheckCircle2, User, Zap, ArrowRight, Loader2, ChevronRight, ShoppingBasketIcon, AlertCircle, RotateCcw, Mail, MailCheck, AlertTriangle, Download } from "lucide-react";
 import {
   StoreData,
   Product,
@@ -188,16 +188,16 @@ interface CartItem {
 }
 
 /**
- * Cliché d'un achat direct de fichier, gardé le temps de l'onglet.
- *
- * `payments` mémorise le moyen choisi dans la feuille : sans lui, une
- * actualisation obligerait l'acheteur à re-choisir (le premier moyen de la
- * boutique reviendrait à sa place).
+ * Clé d'idempotence : une tentative de commande = au plus une commande créée.
+ * Un rejeu (double appui, réponse perdue) renvoie la même commande.
  */
-interface DirectCheckoutSnapshot {
-  items: CartItem[];
-  payments?: Record<string, string>;
-}
+/** Adresse e-mail proposée d'un achat de fichier à l'autre. */
+const DIGITAL_BUY_EMAIL_KEY = "posmarket_digital_email";
+
+const newIdempotencyKey = () =>
+  typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `chk-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
 // Compare deux ensembles d'options sans tenir compte de l'ordre des clés
 // (JSON.stringify dépend de l'ordre d'insertion -> fausses non-correspondances)
@@ -372,14 +372,6 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   // ⚡ Helpers defined early for use in effects
 
   const [cart, setCart] = useState<CartItem[]>([]);
-  /*
-   * Achat direct d'un fichier numérique : il ne passe pas par le panier. Cette
-   * liste sert uniquement au tunnel de commande en cours, ce qui laisse le
-   * vrai panier (produits physiques) intact.
-   */
-  const [directCheckoutCart, setDirectCheckoutCart] = useState<CartItem[] | null>(null);
-  /** Clé de session : le tunnel direct survit à une actualisation de page. */
-  const DIRECT_CHECKOUT_KEY = "posmarket_direct_checkout";
   /**
    * Dernière valeur connue du panier. Un effet de sauvegarde en attente peut
    * être nettoyé (navigation, démontage) alors que sa fermeture porte encore
@@ -532,13 +524,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   // 0. URL Params Detection
   const storeMatch = useMatch("/store/:storeParam");
   const productMatch = useMatch("/product/:productId");
-  /*
-   * Achat direct d'un fichier : adresse dédiée. Passer par `/cart` affichait
-   * un panier qui n'existe pas — et le client croyait avoir changé de page.
-   */
-  const isDirectCheckoutPath = location.pathname.startsWith("/paiement");
-  const isCartView =
-    location.pathname.includes("/cart") || isDirectCheckoutPath;
+  const isCartView = location.pathname.includes("/cart");
   const isFeedView = location.pathname.includes("/feed");
   const isAccountViewUrl = location.pathname.startsWith("/mon-compte");
   // Adresse racine (`/mbc-dekoungbe`) : le slug vient de la page serveur.
@@ -1046,94 +1032,6 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   }, [isNavigating]);
 
   // 🔄 Smooth Checkout Stage Transitions
-  /*
-   * Reprise : une actualisation de `/paiement` ne doit pas vider la commande
-   * en cours (le tunnel est gardé le temps de l'onglet), ni le moyen de
-   * paiement choisi dans la feuille d'achat.
-   */
-  useEffect(() => {
-    if (!isMounted || !isDirectCheckoutPath || directCheckoutCart) return;
-    try {
-      const raw = sessionStorage.getItem(DIRECT_CHECKOUT_KEY);
-      const snapshot = raw
-        ? (JSON.parse(raw) as DirectCheckoutSnapshot | CartItem[] | null)
-        : null;
-      const items = Array.isArray(snapshot) ? snapshot : snapshot?.items;
-      if (!Array.isArray(items) || items.length === 0) return;
-      setDirectCheckoutCart(items);
-      const payments = Array.isArray(snapshot) ? null : snapshot?.payments;
-      if (payments) {
-        setStorePaymentSelections((prev) => ({ ...prev, ...payments }));
-      }
-      /* Le fichier s'achète directement : on reprend aux coordonnées. */
-      setCheckoutStage((stage) => (stage === "cart" ? "shipping" : stage));
-    } catch {}
-  }, [DIRECT_CHECKOUT_KEY, isMounted, isDirectCheckoutPath, directCheckoutCart]);
-
-  /*
-   * Filet de sécurité : si le cliché de session manque (stockage bloqué, onglet
-   * neuf ouvert directement sur l'adresse), le fichier nommé dans l'adresse est
-   * reconstruit depuis le catalogue. Le tunnel ne dépend donc pas d'un état
-   * éphémère pour savoir ce qu'il doit encaisser.
-   */
-  useEffect(() => {
-    if (!isMounted || !isDirectCheckoutPath || directCheckoutCart) return;
-    /* Commande déjà passée : on ne rouvre pas un tunnel sur le même fichier. */
-    if (checkoutStage === "success") return;
-    if (allProducts.length === 0) return;
-    const params = new URLSearchParams(location.search);
-    const fileId = params.get("file");
-    if (!fileId) return;
-    const product = allProducts.find((item) => item.id === fileId);
-    if (!product) return;
-    const variantId = params.get("v") || undefined;
-    setDirectCheckoutCart([{ product, quantity: 1, variantId }]);
-    const provider = params.get("pay");
-    if (provider) {
-      setStorePaymentSelections((prev) => ({
-        ...prev,
-        [product.storeId]: provider,
-      }));
-    }
-    setCheckoutStage((stage) => (stage === "cart" ? "shipping" : stage));
-  }, [
-    allProducts,
-    checkoutStage,
-    isMounted,
-    isDirectCheckoutPath,
-    directCheckoutCart,
-    location.search,
-  ]);
-
-  /*
-   * Hygiène : le panier physique et l'achat direct d'un fichier ne se croisent
-   * jamais. Ouvrir la page panier abandonne donc un tunnel direct resté ouvert.
-   *
-   * ⚠️ Ce nettoyage ne doit dépendre que du *panier* (`/cart`), jamais d'un
-   * changement de `pathname` : au clic sur « Acheter », l'état du tunnel est
-   * posé immédiatement alors que la navigation Next.js est différée. Un
-   * nettoyage déclenché par le chemin courant effaçait la commande *avant*
-   * l'arrivée sur `/paiement`, et l'acheteur tombait sur « aucun fichier à
-   * payer » au lieu de son tunnel.
-   */
-  useEffect(() => {
-    if (!isCartView || isDirectCheckoutPath) return;
-    setDirectCheckoutCart(null);
-    try {
-      sessionStorage.removeItem(DIRECT_CHECKOUT_KEY);
-    } catch {}
-  }, [DIRECT_CHECKOUT_KEY, isCartView, isDirectCheckoutPath]);
-
-  /*
-   * Arrivée sur `/paiement` : le fichier s'achète sans étape panier. Si le
-   * tunnel s'est ouvert sur l'étape panier (état remis à zéro par un
-   * remontage), on repart directement aux coordonnées.
-   */
-  useEffect(() => {
-    if (!isDirectCheckoutPath || !directCheckoutCart) return;
-    setCheckoutStage((stage) => (stage === "cart" ? "shipping" : stage));
-  }, [isDirectCheckoutPath, directCheckoutCart]);
-
   const handleStageChange = useCallback(
     (newStage: typeof checkoutStage) => {
       setCheckoutStage(newStage);
@@ -1424,6 +1322,23 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const [digitalBuyMethods, setDigitalBuyMethods] = useState<CheckoutPaymentMethodOption[]>([]);
   const [digitalBuySelection, setDigitalBuySelection] = useState<string>("");
   const [digitalBuyLoading, setDigitalBuyLoading] = useState(false);
+  /** E-mail de livraison du fichier : c'est là que part le lien de téléchargement. */
+  const [digitalBuyEmail, setDigitalBuyEmail] = useState("");
+  const [digitalBuyPhase, setDigitalBuyPhase] = useState<
+    "form" | "paying" | "success" | "error"
+  >("form");
+  const [digitalBuyError, setDigitalBuyError] = useState<string | null>(null);
+  const [digitalBuyDownloads, setDigitalBuyDownloads] = useState<
+    Array<{
+      token: string;
+      orderId: string;
+      storeId: string;
+      fileName: string | null;
+      productName: string;
+    }>
+  >([]);
+  /** Une clé par feuille : un rejeu ne crée jamais une seconde commande. */
+  const directBuyKeyRef = useRef(newIdempotencyKey());
 
   // Charge les moyens activés par les boutiques du panier (clés publiques seulement).
   const paymentCartStoreIdsKey = useMemo(() => {
@@ -1431,11 +1346,10 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
      * Les moyens de paiement doivent être chargés aussi pour un achat direct
      * d'un fichier : ce panier-là ne contient rien, le tunnel vit à part.
      */
-    const source = directCheckoutCart ?? cart;
-    return Array.from(new Set(source.map((i) => i.product?.storeId).filter(Boolean)))
+    return Array.from(new Set(cart.map((i) => i.product?.storeId).filter(Boolean)))
       .sort()
       .join(",");
-  }, [cart, directCheckoutCart]);
+  }, [cart]);
   useEffect(() => {
     const ids = paymentCartStoreIdsKey ? paymentCartStoreIdsKey.split(",") : [];
     if (ids.length === 0) return;
@@ -2416,7 +2330,7 @@ const WHOLESALE_FILTER = "wholesale";
      * sur l'achat direct.
      */
     if (isDigitalProduct(product)) {
-      buyNow(product, variantId);
+      openDigitalBuySheet(product);
       return;
     }
     if (digitalFilePending(product)) {
@@ -2494,9 +2408,15 @@ const WHOLESALE_FILTER = "wholesale";
     product: StorefrontProduct,
     variantId?: string,
     options?: Record<string, string>,
-    /** Moyen de paiement retenu dans la feuille (fichier payant). */
-    digitalPayment?: string,
   ) => {
+    /*
+     * Un fichier ne traverse ni panier ni page de coordonnées : la feuille
+     * d'achat direct (moyen de paiement + e-mail) règle tout d'un seul geste.
+     */
+    if (isDigitalProduct(product)) {
+      openDigitalBuySheet(product);
+      return;
+    }
     if (digitalFilePending(product)) {
       showStockNotice(`« ${product.name} » : le fichier est en préparation, bientôt disponible.`);
       return;
@@ -2512,46 +2432,10 @@ const WHOLESALE_FILTER = "wholesale";
       variantId: variantId || undefined,
       selectedOptions: options,
     };
-    /*
-     * Un fichier ne passe pas par le panier : il ouvre son propre tunnel de
-     * commande. Le panier physique de l'acheteur reste donc intact.
-     */
-    const digital = isDigitalProduct(product);
-    if (digital) {
-      /*
-       * Tout est posé *avant* la navigation : l'état du tunnel, le moyen de
-       * paiement choisi et sa trace de session. La navigation Next.js étant
-       * différée, l'écriture doit précéder l'arrivée sur `/paiement` — c'est
-       * cette trace qui rend le tunnel survivant à une actualisation.
-       */
-      const snapshot: DirectCheckoutSnapshot = {
-        items: [directItem],
-        ...(digitalPayment
-          ? { payments: { [product.storeId]: digitalPayment } }
-          : {}),
-      };
-      setDirectCheckoutCart([directItem]);
-      if (digitalPayment) {
-        setStorePaymentSelections((prev) => ({
-          ...prev,
-          [product.storeId]: digitalPayment,
-        }));
-      }
-      try {
-        sessionStorage.setItem(DIRECT_CHECKOUT_KEY, JSON.stringify(snapshot));
-      } catch {}
-    }
-    /*
-     * L'adresse nomme le fichier acheté (`?file=`) : même si l'état du tunnel
-     * était perdu (onglet privé, stockage refusé), la page sait quoi encaisser
-     * et se reconstruit depuis le catalogue.
-     */
-    const directPath = `/paiement?file=${encodeURIComponent(product.id)}${
-      variantId ? `&v=${encodeURIComponent(variantId)}` : ""
-    }${digitalPayment ? `&pay=${encodeURIComponent(digitalPayment)}` : ""}`;
-    safeNavigate(digital ? directPath : "/cart", {
+    /* Achat immédiat d'un produit physique : le panier ne garde que lui. */
+    safeNavigate("/cart", {
       action: () => {
-        if (!digital) setCart([directItem]);
+        setCart([directItem]);
         setCheckoutStage("shipping");
         setIsAccountView(false);
       },
@@ -2567,13 +2451,25 @@ const WHOLESALE_FILTER = "wholesale";
       showStockNotice(`« ${product.name} » : le fichier est en préparation, bientôt disponible.`);
       return;
     }
-    if ((Number(product.price) || 0) <= 0) {
-      buyNow(product);
-      return;
-    }
     setDigitalBuyTarget(product);
     setDigitalBuyMethods([]);
     setDigitalBuySelection("");
+    setDigitalBuyPhase("form");
+    setDigitalBuyError(null);
+    setDigitalBuyDownloads([]);
+    directBuyKeyRef.current = newIdempotencyKey();
+    /* L'e-mail déjà utilisé est proposé : il ne se ressaisit pas à chaque achat. */
+    let remembered = (user?.email || "").trim();
+    try {
+      remembered =
+        (localStorage.getItem(DIGITAL_BUY_EMAIL_KEY) || "").trim() || remembered;
+    } catch {}
+    if (remembered && !digitalBuyEmail.trim()) setDigitalBuyEmail(remembered);
+    /* Fichier offert : rien à encaisser, donc aucun moyen de paiement à charger. */
+    if ((Number(product.price) || 0) <= 0) {
+      setDigitalBuyLoading(false);
+      return;
+    }
     setDigitalBuyLoading(true);
     fetchStorePaymentMethodsAction([product.storeId])
       .then((res) => {
@@ -2590,19 +2486,72 @@ const WHOLESALE_FILTER = "wholesale";
       .finally(() => setDigitalBuyLoading(false));
   };
 
-  const confirmDigitalBuy = () => {
-    if (!digitalBuyTarget) return;
-    if (!digitalBuySelection) {
-      localNotify("Choisissez un moyen de paiement pour continuer.", "error");
+  const confirmDigitalBuy = async () => {
+    const target = digitalBuyTarget;
+    if (!target) return;
+    if (digitalBuyPhase === "paying") return;
+
+    const email = digitalBuyEmail.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setDigitalBuyError(
+        "Saisissez l’adresse e-mail qui recevra le lien de téléchargement.",
+      );
       return;
     }
-    setStorePaymentSelections((prev) => ({
-      ...prev,
-      [digitalBuyTarget.storeId]: digitalBuySelection,
-    }));
-    const target = digitalBuyTarget;
-    setDigitalBuyTarget(null);
-    buyNow(target, undefined, undefined, digitalBuySelection);
+    const price = Number(target.price) || 0;
+    const free = price <= 0;
+    const provider = free ? "" : digitalBuySelection;
+    if (!free && !provider) {
+      setDigitalBuyError("Choisissez un moyen de paiement pour continuer.");
+      return;
+    }
+    if (!countryGate.allowed) {
+      setDigitalBuyError(
+        "Le paiement n’est pas disponible depuis votre pays. Aucune somme n’a été prélevée.",
+      );
+      return;
+    }
+
+    setDigitalBuyPhase("paying");
+    setDigitalBuyError(null);
+
+    /*
+     * Le paiement est demandé ici même, dans la feuille : le guichet du
+     * fournisseur s'ouvre sur ce geste, sans page de coordonnées ni écran
+     * récapitulatif. L'e-mail fourni part avec la commande, c'est lui qui
+     * reçoit le lien de téléchargement.
+     */
+    const result = await placeOrder({
+      items: [{ product: target, quantity: 1 }],
+      customer: {
+        name: (customerInfo.name || "").trim() || email.split("@")[0],
+        email,
+        phone: (customerInfo.phone || "").replace(/\s/g, ""),
+      },
+      selections: provider ? { [target.storeId]: provider } : {},
+      promo: null,
+      baseTotal: price,
+      shipping: 0,
+      idempotencyKey: directBuyKeyRef.current,
+    });
+
+    if (!result.success) {
+      setDigitalBuyPhase("error");
+      setDigitalBuyError(result.error);
+      return;
+    }
+
+    const downloads = Array.isArray(result.response?.downloads)
+      ? result.response.downloads
+      : [];
+    setDigitalBuyDownloads(downloads);
+    setDigitalBuyPhase("success");
+    playSuccessSound();
+    /* Commande enregistrée : l'achat suivant repart sur une clé neuve. */
+    directBuyKeyRef.current = newIdempotencyKey();
+    try {
+      localStorage.setItem(DIGITAL_BUY_EMAIL_KEY, email);
+    } catch {}
   };
 
   /** Achat direct depuis une vignette : la feuille s'ouvre pour un fichier. */
@@ -2861,15 +2810,8 @@ const WHOLESALE_FILTER = "wholesale";
     return basePrice;
   }, []);
 
-  /*
-   * Articles réellement en cours de commande.
-   *
-   * Le tunnel ne voit que son panier : sur `/paiement`, uniquement le fichier
-   * acheté directement (jamais le panier physique) ; sur `/cart`, uniquement
-   * le panier physique (jamais un fichier). Un achat direct abandonné ne peut
-   * donc pas fuiter d'une page à l'autre.
-   */
-  const checkoutCart = isDirectCheckoutPath ? directCheckoutCart ?? [] : cart;
+  /** Articles réellement en cours de commande. */
+  const checkoutCart = cart;
 
   const baseCartTotal = Math.max(
     0,
@@ -2981,6 +2923,293 @@ const WHOLESALE_FILTER = "wholesale";
     }
   };
 
+  /**
+   * Cœur commun des deux tunnels : devis serveur, guichet du fournisseur, puis
+   * création de la commande avec la preuve de paiement.
+   *
+   * Aucun écran ici : le panier et l'achat direct d'un fichier posent leur
+   * propre confirmation. Rien n'est enregistré si un paiement échoue.
+   */
+  const placeOrder = async (params: {
+    items: CartItem[];
+    customer: {
+      name?: string;
+      email?: string;
+      phone?: string;
+      address?: string;
+      city?: string;
+    };
+    selections: Record<string, string>;
+    promo: Coupon | null;
+    baseTotal: number;
+    shipping: number;
+    idempotencyKey: string;
+  }): Promise<
+    | {
+        success: true;
+        response: Awaited<ReturnType<typeof onMarketplaceCheckout>>;
+        ordersData: Record<string, CheckoutStoreOrderDraft>;
+      }
+    | { success: false; error: string }
+  > => {
+    const { items, customer, selections, promo, baseTotal, shipping } = params;
+    if (!isOnline) {
+      return {
+        success: false,
+        error:
+          "Pas de connexion Internet : la commande n'a pas été envoyée. Réessayez une fois reconnecté.",
+      };
+    }
+
+    const ordersData: Record<string, CheckoutStoreOrderDraft> = {};
+    items.forEach((item) => {
+      if (!ordersData[item.product.storeId]) {
+        ordersData[item.product.storeId] = {
+          items: [],
+          subtotal: 0,
+          total: 0,
+        };
+      }
+      ordersData[item.product.storeId].items.push({
+        product: item.product,
+        quantity: item.quantity,
+        price: getEffectiveItemPrice(item),
+        variantId: item.variantId ?? null,
+        selectedOptions: item.selectedOptions ?? null,
+      });
+    });
+    Object.keys(ordersData).forEach((storeId) => {
+      const storeOrder = ordersData[storeId];
+      storeOrder.subtotal = storeOrder.items.reduce((sum, i) => {
+        const price = getEffectiveItemPrice(i as CartItem);
+        return sum + price * i.quantity;
+      }, 0);
+      // Only apply discount to the store that has the coupon
+      storeOrder.discountAmount =
+        promo && promo.store_id === storeId
+          ? storeOrder.subtotal * (promo.discount_pct / 100)
+          : 0;
+      storeOrder.promoCode =
+        promo && promo.store_id === storeId
+          ? promo.code
+          : undefined;
+      const discountedSubtotal =
+        storeOrder.subtotal - storeOrder.discountAmount;
+      const proportionalShipping =
+        baseTotal > 0
+          ? (storeOrder.subtotal / baseTotal) * shipping
+          : 0;
+      storeOrder.shippingCost = proportionalShipping;
+      storeOrder.total = discountedSubtotal + proportionalShipping;
+      // Un moyen de paiement par boutique (choix de l'étape paiement).
+      storeOrder.paymentMethod = selections[storeId] || "cod";
+    });
+
+    // ------------------------------------------------------------------
+    // Flux « paiement avant commande »
+    // Un panier 100 % paiement à la livraison part tel quel. Si au moins
+    // une boutique est réglée en ligne, le client paie AVANT la création :
+    // devis serveur (montants canoniques), widgets fournisseurs, puis envoi
+    // des preuves revérifiées côté serveur avant toute écriture. Rien
+    // n'est enregistré si un paiement échoue ou est annulé.
+    // ------------------------------------------------------------------
+    // Motif concret d'échec du guichet, remonté tel quel dans le message
+    // affiché (sans lui, l'acheteur ne voit qu'un message générique).
+    let widgetFailureReason: string | null = null;
+    const widgetProviders = new Set(["kkiapay", "fedapay", "feexpay"]);
+    const onlineStoreIds = Object.keys(ordersData).filter((storeId) =>
+      widgetProviders.has(selections[storeId] || "cod"),
+    );
+    const customerPayload = {
+      ...customer,
+      phone: (customer.phone || "").replace(/\s/g, ""),
+      address: [customer.address, customer.city]
+        .filter(Boolean)
+        .join(", "),
+    };
+    const widgetEmail =
+      (customer.email || user?.email || "").trim() || "client@posmarket.com";
+    const widgetNameParts = (customer.name || "").trim().split(/\s+/).filter(Boolean);
+    const widgetFirstName = widgetNameParts[0] || "Client";
+    const widgetLastName = widgetNameParts.slice(1).join(" ") || "PosMarket";
+
+    const openProviderWidget = (
+      storeQuote: {
+        provider: string;
+        amount: number;
+        publicKey: string;
+        shopId?: string;
+        env?: "sandbox" | "live";
+      },
+      partnerId: string,
+    ): Promise<string | null> =>
+      new Promise((resolve) => {
+        if (storeQuote.provider === "kkiapay") {
+          kkiapay.openWidget({
+            amount: storeQuote.amount,
+            key: storeQuote.publicKey,
+            sandbox: storeQuote.env === "sandbox",
+            partnerId,
+            name: (customer.name || "").trim() || "Client PosMarket",
+            email: widgetEmail,
+            phone: customerPayload.phone,
+            onSuccess: (transactionId) =>
+              resolve(String(transactionId || "").trim() || null),
+            onFailed: (err) => {
+              widgetFailureReason = widgetErrorReason(
+                err,
+                "Paiement Kkiapay non finalisé — aucune commande n'a été créée.",
+              );
+              resolve(null);
+            },
+          });
+          return;
+        }
+        if (storeQuote.provider === "fedapay") {
+          fedapay.openWidget({
+            publicKey: storeQuote.publicKey,
+            amount: storeQuote.amount,
+            description: "Commande PosMarket",
+            environment: storeQuote.env === "sandbox" ? "sandbox" : "live",
+            customer: {
+              email: widgetEmail,
+              firstname: widgetFirstName,
+              lastname: widgetLastName,
+            },
+            onSuccess: (tx) => {
+              const reference = tx?.id
+                ? String(tx.id)
+                : String(tx?.reference || "");
+              resolve(reference.trim() || null);
+            },
+            onFailed: (err) => {
+              widgetFailureReason = widgetErrorReason(
+                err,
+                "Paiement FedaPay non finalisé — aucune commande n'a été créée.",
+              );
+              resolve(null);
+            },
+          });
+          return;
+        }
+        if (storeQuote.provider === "feexpay") {
+          // Monté hors écran, le guichet s'ouvre via l'événement
+          // `feexpay:trigger` (React SDK officiel v2 : l'hôte suit le mode —
+          // sandbox-api.feexpay.me en SANDBOX, api-v2.feexpay.me en LIVE).
+          setFeexpayAttempt({
+            key: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            shopId: storeQuote.shopId || "",
+            token: storeQuote.publicKey,
+            amount: storeQuote.amount,
+            mode: storeQuote.env === "sandbox" ? "SANDBOX" : "LIVE",
+            description: "Commande PosMarket",
+            callbackInfo: partnerId,
+            firstName: widgetFirstName,
+            email: widgetEmail,
+            onSettled: (reference, reason) => {
+              // Laisser le SDK refermer ses fenêtres avant de le démonter :
+              // le désinstaller en plein setState interne casse l'écran.
+              window.setTimeout(() => setFeexpayAttempt(null), 120);
+              if (!reference) {
+                if (reason === "dismissed") {
+                  widgetFailureReason =
+                    "Paiement FeexPay annulé — aucune commande n'a été créée.";
+                } else if (reason === "open_timeout") {
+                  widgetFailureReason =
+                    "Impossible d'ouvrir le guichet FeexPay — vérifiez l'identifiant boutique et la clé API (et leur mode LIVE/SANDBOX).";
+                } else {
+                  widgetFailureReason = reason
+                    ? `Paiement FeexPay non abouti — ${reason}`
+                    : "Paiement FeexPay non finalisé — aucune commande n'a été créée.";
+                }
+              }
+              resolve(reference);
+            },
+          });
+          return;
+        }
+        resolve(null);
+      });
+
+    let response: Awaited<ReturnType<typeof onMarketplaceCheckout>>;
+          if (onlineStoreIds.length > 0) {
+            // Le module du fournisseur doit être chargé AVANT d'ouvrir le
+            // widget : sinon il ne s'ouvre pas et le paiement échoue en silence.
+            const needsKkiapay = onlineStoreIds.some(
+              (storeId) =>
+                (selections[storeId] || "cod") === "kkiapay" &&
+                !kkiapay.ready,
+            );
+            const needsFedapay = onlineStoreIds.some(
+              (storeId) =>
+                (selections[storeId] || "cod") === "fedapay" &&
+                !fedapay.ready,
+            );
+            if (needsKkiapay || needsFedapay) {
+              return {
+                success: false,
+                error:
+                  "Le module de paiement se charge encore. Réessayez dans un instant.",
+              };
+            }
+            // Devis serveur : montants canoniques et clés publiques, sans
+            // aucune écriture. C'est exactement ce devis qui est facturé.
+            const quote = await quoteCheckoutAction(
+              ordersData,
+              customerPayload,
+              params.idempotencyKey,
+            );
+            if (!quote?.success) {
+              return {
+                success: false,
+                error: quote?.error || "Impossible de préparer le paiement.",
+              };
+            }
+            const proofs: Array<{
+              storeId: string;
+              provider: string;
+              reference: string;
+            }> = [];
+            for (const storeQuote of quote.stores) {
+              const reference = await openProviderWidget(
+                storeQuote,
+                quote.partnerId || params.idempotencyKey,
+              );
+              if (!reference) {
+                // Aucun enregistrement n'a eu lieu : le panier est conservé.
+                return {
+                  success: false,
+                  error:
+                    widgetFailureReason ||
+                    "Paiement non finalisé — aucune commande n'a été créée.",
+                };
+              }
+              proofs.push({
+                storeId: storeQuote.storeId,
+                provider: storeQuote.provider,
+                reference,
+              });
+            }
+            // Les preuves sont renvoyées puis revérifiées côté serveur
+            // (fournisseur, montant, référence) AVANT la moindre écriture :
+            // en cas d'échec, aucune commande n'est créée.
+            response = await onMarketplaceCheckout(
+              ordersData,
+              customerPayload,
+              params.idempotencyKey,
+              proofs,
+            );
+          } else {
+            response = await onMarketplaceCheckout(
+              ordersData,
+              customerPayload,
+              params.idempotencyKey,
+            );
+          }
+
+    return { success: true, response, ordersData };
+  };
+
   const handleCheckoutSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     // Double appui / double envoi : on ignore tout envoi déjà en cours (le
@@ -3020,257 +3249,23 @@ const WHOLESALE_FILTER = "wholesale";
         );
         return;
       }
-      const ordersData: Record<string, CheckoutStoreOrderDraft> = {};
-      checkoutCart.forEach((item) => {
-        if (!ordersData[item.product.storeId]) {
-          ordersData[item.product.storeId] = {
-            items: [],
-            subtotal: 0,
-            total: 0,
-          };
-        }
-        ordersData[item.product.storeId].items.push({
-          product: item.product,
-          quantity: item.quantity,
-          price: getEffectiveItemPrice(item),
-          variantId: item.variantId ?? null,
-          selectedOptions: item.selectedOptions ?? null,
-        });
-      });
-      Object.keys(ordersData).forEach((storeId) => {
-        const storeOrder = ordersData[storeId];
-        storeOrder.subtotal = storeOrder.items.reduce((sum, i) => {
-          const price = getEffectiveItemPrice(i as CartItem);
-          return sum + price * i.quantity;
-        }, 0);
-        // Only apply discount to the store that has the coupon
-        storeOrder.discountAmount =
-          promoApplied && promoApplied.store_id === storeId
-            ? storeOrder.subtotal * (promoApplied.discount_pct / 100)
-            : 0;
-        storeOrder.promoCode =
-          promoApplied && promoApplied.store_id === storeId
-            ? promoApplied.code
-            : undefined;
-        const discountedSubtotal =
-          storeOrder.subtotal - storeOrder.discountAmount;
-        const proportionalShipping =
-          checkoutBaseTotal > 0
-            ? (storeOrder.subtotal / checkoutBaseTotal) * shippingCost
-            : 0;
-        storeOrder.shippingCost = proportionalShipping;
-        storeOrder.total = discountedSubtotal + proportionalShipping;
-        // Un moyen de paiement par boutique (choix de l'étape paiement).
-        storeOrder.paymentMethod = storePaymentSelections[storeId] || "cod";
-      });
-
-      // ------------------------------------------------------------------
-      // Flux « paiement avant commande »
-      // Un panier 100 % paiement à la livraison part tel quel. Si au moins
-      // une boutique est réglée en ligne, le client paie AVANT la création :
-      // devis serveur (montants canoniques), widgets fournisseurs, puis envoi
-      // des preuves revérifiées côté serveur avant toute écriture. Rien
-      // n'est enregistré si un paiement échoue ou est annulé.
-      // ------------------------------------------------------------------
-      // Motif concret d'échec du guichet, remonté tel quel dans le message
-      // affiché (sans lui, l'acheteur ne voit qu'un message générique).
-      let widgetFailureReason: string | null = null;
-      const widgetProviders = new Set(["kkiapay", "fedapay", "feexpay"]);
-      const onlineStoreIds = Object.keys(ordersData).filter((storeId) =>
-        widgetProviders.has(storePaymentSelections[storeId] || "cod"),
-      );
-      const customerPayload = {
-        ...customerInfo,
-        phone: (customerInfo.phone || "").replace(/\s/g, ""),
-        address: [customerInfo.address, customerInfo.city]
-          .filter(Boolean)
-          .join(", "),
-      };
-      const widgetEmail = (user?.email || "").trim() || "client@posmarket.com";
-      const widgetNameParts = (customerInfo.name || "").trim().split(/\s+/).filter(Boolean);
-      const widgetFirstName = widgetNameParts[0] || "Client";
-      const widgetLastName = widgetNameParts.slice(1).join(" ") || "PosMarket";
-
-      const openProviderWidget = (
-        storeQuote: {
-          provider: string;
-          amount: number;
-          publicKey: string;
-          shopId?: string;
-          env?: "sandbox" | "live";
-        },
-        partnerId: string,
-      ): Promise<string | null> =>
-        new Promise((resolve) => {
-          if (storeQuote.provider === "kkiapay") {
-            kkiapay.openWidget({
-              amount: storeQuote.amount,
-              key: storeQuote.publicKey,
-              sandbox: storeQuote.env === "sandbox",
-              partnerId,
-              name: (customerInfo.name || "").trim() || "Client PosMarket",
-              email: widgetEmail,
-              phone: customerPayload.phone,
-              onSuccess: (transactionId) =>
-                resolve(String(transactionId || "").trim() || null),
-              onFailed: (err) => {
-                widgetFailureReason = widgetErrorReason(
-                  err,
-                  "Paiement Kkiapay non finalisé — aucune commande n'a été créée.",
-                );
-                resolve(null);
-              },
-            });
-            return;
-          }
-          if (storeQuote.provider === "fedapay") {
-            fedapay.openWidget({
-              publicKey: storeQuote.publicKey,
-              amount: storeQuote.amount,
-              description: "Commande PosMarket",
-              environment: storeQuote.env === "sandbox" ? "sandbox" : "live",
-              customer: {
-                email: widgetEmail,
-                firstname: widgetFirstName,
-                lastname: widgetLastName,
-              },
-              onSuccess: (tx) => {
-                const reference = tx?.id
-                  ? String(tx.id)
-                  : String(tx?.reference || "");
-                resolve(reference.trim() || null);
-              },
-              onFailed: (err) => {
-                widgetFailureReason = widgetErrorReason(
-                  err,
-                  "Paiement FedaPay non finalisé — aucune commande n'a été créée.",
-                );
-                resolve(null);
-              },
-            });
-            return;
-          }
-          if (storeQuote.provider === "feexpay") {
-            // Monté hors écran, le guichet s'ouvre via l'événement
-            // `feexpay:trigger` (React SDK officiel v2 : l'hôte suit le mode —
-            // sandbox-api.feexpay.me en SANDBOX, api-v2.feexpay.me en LIVE).
-            setFeexpayAttempt({
-              key: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-              shopId: storeQuote.shopId || "",
-              token: storeQuote.publicKey,
-              amount: storeQuote.amount,
-              mode: storeQuote.env === "sandbox" ? "SANDBOX" : "LIVE",
-              description: "Commande PosMarket",
-              callbackInfo: partnerId,
-              firstName: widgetFirstName,
-              email: widgetEmail,
-              onSettled: (reference, reason) => {
-                // Laisser le SDK refermer ses fenêtres avant de le démonter :
-                // le désinstaller en plein setState interne casse l'écran.
-                window.setTimeout(() => setFeexpayAttempt(null), 120);
-                if (!reference) {
-                  if (reason === "dismissed") {
-                    widgetFailureReason =
-                      "Paiement FeexPay annulé — aucune commande n'a été créée.";
-                  } else if (reason === "open_timeout") {
-                    widgetFailureReason =
-                      "Impossible d'ouvrir le guichet FeexPay — vérifiez l'identifiant boutique et la clé API (et leur mode LIVE/SANDBOX).";
-                  } else {
-                    widgetFailureReason = reason
-                      ? `Paiement FeexPay non abouti — ${reason}`
-                      : "Paiement FeexPay non finalisé — aucune commande n'a été créée.";
-                  }
-                }
-                resolve(reference);
-              },
-            });
-            return;
-          }
-          resolve(null);
-        });
-
       (async () => {
-          // Tant que l'appel serveur n'a pas rendu la main, le bouton de
-          // confirmation reste en chargement : sans cela le client pouvait
-          // appuyer plusieurs fois et ne voir aucun retour.
           setIsCheckoutSubmitting(true);
           try {
-            let response: Awaited<ReturnType<typeof onMarketplaceCheckout>>;
-            if (onlineStoreIds.length > 0) {
-              // Le module du fournisseur doit être chargé AVANT d'ouvrir le
-              // widget : sinon il ne s'ouvre pas et le paiement échoue en silence.
-              const needsKkiapay = onlineStoreIds.some(
-                (storeId) =>
-                  (storePaymentSelections[storeId] || "cod") === "kkiapay" &&
-                  !kkiapay.ready,
-              );
-              const needsFedapay = onlineStoreIds.some(
-                (storeId) =>
-                  (storePaymentSelections[storeId] || "cod") === "fedapay" &&
-                  !fedapay.ready,
-              );
-              if (needsKkiapay || needsFedapay) {
-                localNotify(
-                  "Le module de paiement se charge encore. Réessayez dans un instant.",
-                  "error",
-                );
-                return;
-              }
-              // Devis serveur : montants canoniques et clés publiques, sans
-              // aucune écriture. C'est exactement ce devis qui est facturé.
-              const quote = await quoteCheckoutAction(
-                ordersData,
-                customerPayload,
-                checkoutIdempotencyKey,
-              );
-              if (!quote?.success) {
-                localNotify(
-                  quote?.error || "Impossible de préparer le paiement.",
-                  "error",
-                );
-                return;
-              }
-              const proofs: Array<{
-                storeId: string;
-                provider: string;
-                reference: string;
-              }> = [];
-              for (const storeQuote of quote.stores) {
-                const reference = await openProviderWidget(
-                  storeQuote,
-                  quote.partnerId || checkoutIdempotencyKey,
-                );
-                if (!reference) {
-                  // Aucun enregistrement n'a eu lieu : le panier est conservé.
-                  localNotify(
-                    widgetFailureReason ||
-                      "Paiement non finalisé — aucune commande n'a été créée.",
-                    "error",
-                  );
-                  return;
-                }
-                proofs.push({
-                  storeId: storeQuote.storeId,
-                  provider: storeQuote.provider,
-                  reference,
-                });
-              }
-              // Les preuves sont renvoyées puis revérifiées côté serveur
-              // (fournisseur, montant, référence) AVANT la moindre écriture :
-              // en cas d'échec, aucune commande n'est créée.
-              response = await onMarketplaceCheckout(
-                ordersData,
-                customerPayload,
-                checkoutIdempotencyKey,
-                proofs,
-              );
-            } else {
-              response = await onMarketplaceCheckout(
-                ordersData,
-                customerPayload,
-                checkoutIdempotencyKey,
-              );
+            const result = await placeOrder({
+              items: checkoutCart,
+              customer: customerInfo,
+              selections: storePaymentSelections,
+              promo: promoApplied,
+              baseTotal: checkoutBaseTotal,
+              shipping: shippingCost,
+              idempotencyKey: checkoutIdempotencyKey,
+            });
+            if (!result.success) {
+              localNotify(result.error, "error");
+              return;
             }
+            const response = result.response;
             if (response?.success) {
               const serverPayments: StoreCheckoutPaymentView[] = Array.isArray(
                 response.payments,
@@ -3288,25 +3283,6 @@ const WHOLESALE_FILTER = "wholesale";
                 Array.isArray(response.orders) && response.orders.length > 0
                   ? response.orders
                   : null;
-
-              /*
-               * L'achat direct est terminé : le tunnel se vide, le panier
-               * physique de l'acheteur reste tel quel.
-               */
-              setDirectCheckoutCart(null);
-              try {
-                sessionStorage.removeItem(DIRECT_CHECKOUT_KEY);
-              } catch {}
-              /*
-               * L'adresse ne doit plus nommer le fichier : une actualisation de
-               * l'écran de confirmation ne doit pas rouvrir un tunnel de
-               * paiement (risque d'achat en double).
-               */
-              if (isDirectCheckoutPath) {
-                try {
-                  window.history.replaceState(window.history.state, "", "/paiement");
-                } catch {}
-              }
 
               if (serverOrders) {
                 // Les montants serveur font foi : un coupon expiré ou un prix
@@ -3400,7 +3376,7 @@ const WHOLESALE_FILTER = "wholesale";
               playSuccessSound();
               setCheckoutStage("success");
               setCart([]);
-              onNotifyPostCheckout(ordersData);
+              onNotifyPostCheckout(result.ordersData);
               // Commande enregistrée : la tentative suivante est un nouvel
               // achat, il faut donc une clé neuve.
               setCheckoutIdempotencyKey(
@@ -3625,7 +3601,6 @@ const WHOLESALE_FILTER = "wholesale";
             }
             storePayments={storePayments}
             setStorePayments={setStorePayments}
-            directCheckout={isDirectCheckoutPath}
     />
   );
 
@@ -5187,8 +5162,6 @@ const WHOLESALE_FILTER = "wholesale";
           />
           <Route path="product/:productId" element={renderProductDetailsView(selectedProductDetails)} />
           <Route path="cart" element={renderCart()} />
-          {/* Achat direct d'un fichier : même tunnel, sans étape panier. */}
-          <Route path="paiement" element={renderCart()} />
         </Routes>
       </main>
 
@@ -5581,7 +5554,18 @@ const WHOLESALE_FILTER = "wholesale";
 
       {/* Choix du moyen de paiement — achat direct d'un fichier numérique.
           Feuille collée en bas sur mobile, panneau centré sur grand écran. */}
-      {digitalBuyTarget && (
+      {digitalBuyTarget && (() => {
+        /*
+         * Achat direct d'un fichier : tout se règle ici — moyen de paiement,
+         * e-mail de livraison, guichet du fournisseur, puis téléchargement.
+         * Aucune page intermédiaire (ni coordonnées, ni récapitulatif).
+         */
+        const price = Number(digitalBuyTarget.price) || 0;
+        const free = price <= 0;
+        const paying = digitalBuyPhase === "paying";
+        const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(digitalBuyEmail.trim());
+        const canPay = emailOk && (free || (digitalBuyMethods.length > 0 && !!digitalBuySelection));
+        return (
         <div
           className="fixed inset-0 z-[4000] flex items-end justify-center md:items-center md:p-6"
           role="dialog"
@@ -5595,7 +5579,7 @@ const WHOLESALE_FILTER = "wholesale";
             className="absolute inset-0 bg-black/50"
           />
           <div
-            className="relative w-full max-w-md rounded-t-3xl bg-white p-4 shadow-2xl md:rounded-3xl md:p-5"
+            className="relative max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-4 shadow-2xl md:rounded-3xl md:p-5"
             style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom, 0px))" }}
           >
             <div className="mb-3 flex items-start justify-between gap-3">
@@ -5623,68 +5607,163 @@ const WHOLESALE_FILTER = "wholesale";
               </button>
             </div>
 
-            <p className="mb-1.5 text-[10px] font-bold uppercase tracking-widest text-gray-400">
-              Moyen de paiement
-            </p>
-            {digitalBuyLoading ? (
-              <div className="rounded-xl border border-dashed border-gray-200 bg-gray-50 px-3 py-4 text-center text-xs font-semibold text-gray-500">
-                Chargement des moyens de paiement…
-              </div>
-            ) : digitalBuyMethods.length === 0 ? (
-              <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-3 text-[11px] font-semibold leading-relaxed text-amber-800">
-                Cette boutique n’a pas encore activé de paiement en ligne : ce fichier ne
-                peut pas être acheté pour le moment.
-              </p>
-            ) : (
-              <div className="grid gap-2">
-                {digitalBuyMethods.map((method) => {
-                  const selected = digitalBuySelection === method.provider;
-                  return (
-                    <button
-                      key={method.provider}
-                      type="button"
-                      onClick={() => setDigitalBuySelection(method.provider)}
-                      aria-pressed={selected}
-                      className={`flex items-center gap-3 rounded-xl border-2 p-2.5 text-left transition-colors ${
-                        selected ? "border-brand bg-orange-50" : "border-gray-100 bg-white"
-                      }`}
+            {digitalBuyPhase === "success" ? (
+              <div className="text-center">
+                <div className="mx-auto mb-2 grid h-12 w-12 place-items-center rounded-full bg-emerald-50 text-emerald-600">
+                  <CheckCircle2 size={26} />
+                </div>
+                <p className="text-[15px] font-bold text-gray-900">
+                  {free ? "Fichier obtenu" : "Paiement confirmé"}
+                </p>
+                <p className="mt-1 text-[11px] font-semibold leading-relaxed text-gray-500">
+                  Le lien de téléchargement a été envoyé à{" "}
+                  <span className="font-bold text-gray-800">
+                    {digitalBuyEmail.trim()}
+                  </span>
+                  .
+                </p>
+                <div className="mt-3 space-y-1.5 text-left">
+                  {digitalBuyDownloads.map((download) => (
+                    <a
+                      key={download.token}
+                      href={`/api/digital/${download.token}`}
+                      className="flex items-center gap-2 rounded-xl border border-gray-100 bg-gray-50/70 px-2.5 py-2 transition-colors hover:border-brand/40 hover:bg-orange-50/40"
                     >
+                      <Download size={14} className="shrink-0 text-brand" />
                       <span className="min-w-0 flex-1">
-                        <span className="block text-[12px] font-bold text-gray-900">
-                          {method.label}
+                        <span className="block truncate text-[12px] font-bold text-gray-900">
+                          {download.productName}
                         </span>
-                        <span className="block text-[10px] font-semibold text-gray-500">
-                          Paiement depuis votre mobile money ou votre carte
-                        </span>
+                        {download.fileName && (
+                          <span className="block truncate text-[10px] font-semibold text-gray-500">
+                            {download.fileName}
+                          </span>
+                        )}
                       </span>
-                      <span
-                        className={`grid h-4 w-4 shrink-0 place-items-center rounded-full border-2 ${
-                          selected ? "border-brand bg-brand text-white" : "border-gray-200"
-                        }`}
-                      >
-                        {selected && <CheckCircle2 size={11} />}
-                      </span>
-                    </button>
-                  );
-                })}
+                      <ArrowRight size={13} className="shrink-0 text-gray-400" />
+                    </a>
+                  ))}
+                </div>
+                <Button
+                  onClick={() => setDigitalBuyTarget(null)}
+                  fullWidth
+                  size="lg"
+                  className="mt-3"
+                >
+                  Terminer
+                </Button>
               </div>
-            )}
+            ) : (
+              <>
+                <label
+                  htmlFor="digital-buy-email"
+                  className="mb-1.5 block text-[10px] font-bold uppercase tracking-widest text-gray-400"
+                >
+                  E-mail pour recevoir le fichier
+                </label>
+                <div className="relative">
+                  <Mail
+                    size={15}
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                  />
+                  <input
+                    id="digital-buy-email"
+                    type="email"
+                    inputMode="email"
+                    autoComplete="email"
+                    value={digitalBuyEmail}
+                    onChange={(event) => {
+                      setDigitalBuyEmail(event.target.value);
+                      if (digitalBuyError) setDigitalBuyError(null);
+                    }}
+                    placeholder="vous@exemple.com"
+                    className="h-11 w-full rounded-xl border border-gray-200 bg-gray-50/60 pl-9 pr-3 text-[13px] font-semibold text-gray-800 outline-none transition-colors focus:border-brand focus:bg-white"
+                  />
+                </div>
+                <p className="mt-1 text-[10px] font-medium leading-relaxed text-gray-400">
+                  Le lien de téléchargement y sera envoyé dès{" "}
+                  {free ? "la commande validée" : "le paiement confirmé"}.
+                </p>
 
-            <Button
-              onClick={confirmDigitalBuy}
-              disabled={digitalBuyMethods.length === 0 || !digitalBuySelection}
-              fullWidth
-              size="lg"
-              className="mt-3"
-            >
-              Continuer
-            </Button>
-            <p className="mt-2 text-center text-[10px] font-medium text-gray-400">
-              Le fichier se télécharge dès la confirmation du paiement.
-            </p>
+                {!free && (
+                  <>
+                    <p className="mb-1.5 mt-3 text-[10px] font-bold uppercase tracking-widest text-gray-400">
+                      Moyen de paiement
+                    </p>
+                    {digitalBuyLoading ? (
+                      <div className="rounded-xl border border-dashed border-gray-200 bg-gray-50 px-3 py-4 text-center text-xs font-semibold text-gray-500">
+                        Chargement des moyens de paiement…
+                      </div>
+                    ) : digitalBuyMethods.length === 0 ? (
+                      <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-3 text-[11px] font-semibold leading-relaxed text-amber-800">
+                        Cette boutique n’a pas encore activé de paiement en ligne : ce fichier ne
+                        peut pas être acheté pour le moment.
+                      </p>
+                    ) : (
+                      <div className="grid gap-2">
+                        {digitalBuyMethods.map((method) => {
+                          const selected = digitalBuySelection === method.provider;
+                          return (
+                            <button
+                              key={method.provider}
+                              type="button"
+                              onClick={() => setDigitalBuySelection(method.provider)}
+                              aria-pressed={selected}
+                              className={`flex items-center gap-3 rounded-xl border-2 p-2.5 text-left transition-colors ${
+                                selected ? "border-brand bg-orange-50" : "border-gray-100 bg-white"
+                              }`}
+                            >
+                              <span className="min-w-0 flex-1">
+                                <span className="block text-[12px] font-bold text-gray-900">
+                                  {method.label}
+                                </span>
+                                <span className="block text-[10px] font-semibold text-gray-500">
+                                  Paiement depuis votre mobile money ou votre carte
+                                </span>
+                              </span>
+                              <span
+                                className={`grid h-4 w-4 shrink-0 place-items-center rounded-full border-2 ${
+                                  selected ? "border-brand bg-brand text-white" : "border-gray-200"
+                                }`}
+                              >
+                                {selected && <CheckCircle2 size={11} />}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {digitalBuyError && (
+                  <p className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-semibold leading-relaxed text-red-700">
+                    {digitalBuyError}
+                  </p>
+                )}
+
+                <Button
+                  onClick={confirmDigitalBuy}
+                  loading={paying}
+                  loadingText="Paiement en cours…"
+                  disabled={!canPay}
+                  fullWidth
+                  size="lg"
+                  className="mt-3"
+                >
+                  {free ? "Obtenir le fichier" : `Payer ${formatPriceLabel(price)}`}
+                </Button>
+                <p className="mt-2 text-center text-[10px] font-medium text-gray-400">
+                  {free
+                    ? "Aucun paiement ne vous sera demandé."
+                    : "Le fichier se télécharge dès la confirmation du paiement."}
+                </p>
+              </>
+            )}
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* Confirmation : panier mono-boutique */}
       {pendingStoreSwitch && (
