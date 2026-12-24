@@ -8,6 +8,7 @@ import {
   PencilLine,
   Trash2,
   Download,
+  FileText,
   Upload,
   ArrowRightLeft,
   AlertCircle,
@@ -86,6 +87,10 @@ interface InventoryViewProps {
   lowStockThreshold?: number;
   /** Nombre total de références (le rendu serveur ne charge que la première page). */
   totalProducts?: number;
+  /** Droits et téléchargements par produit (boutique de fichiers uniquement). */
+  digitalStats?: Record<string, { entitlements: number; downloads: number }>;
+  /** Valeurs proposées par défaut sur une nouvelle fiche de fichier. */
+  digitalDefaults?: { license?: string; maxDownloads?: number };
   formPage?: { product?: Product; type?: 'pos' | 'store' };
 }
 
@@ -98,6 +103,8 @@ const InventoryView: React.FC<InventoryViewProps> = ({
   businessType = 'shopping',
   storeName = 'Boutique',
   totalProducts,
+  digitalStats,
+  digitalDefaults,
   formPage,
 }) => {
   const router = useRouter();
@@ -209,6 +216,8 @@ const InventoryView: React.FC<InventoryViewProps> = ({
         wholesaleTiers: product.wholesaleTiers?.length ? product.wholesaleTiers : (product.wholesalePrice && product.wholesaleMinQty ? [{ minQty: Number(product.wholesaleMinQty), price: Number(product.wholesalePrice) }] : []),
         deliveryTime: product.deliveryTime || '', preparationTime: product.preparationTime || '', businessType,
         options, variants: normalizeVariants(product.variants, options),
+        digitalLicense: product.digitalLicense || '', digitalVersion: product.digitalVersion || '',
+        digitalMaxDownloads: product.digitalMaxDownloads ?? undefined,
       };
     }
     return {
@@ -218,6 +227,8 @@ const InventoryView: React.FC<InventoryViewProps> = ({
       image: '', images: [], unit: 'pièce', description: '', isOnline: formPage?.type !== 'pos',
       wholesalePrice: undefined, wholesaleMinQty: undefined, wholesaleTiers: [], deliveryTime: '', preparationTime: '',
       businessType, options: [], variants: [],
+      digitalLicense: digitalDefaults?.license || '', digitalVersion: '',
+      digitalMaxDownloads: digitalDefaults?.maxDownloads,
     };
   });
 
@@ -841,7 +852,13 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                   <label className={viewType === 'grid' ? 'absolute left-4 top-4 z-10 rounded-md bg-white/90 p-1 shadow-sm' : 'shrink-0'}><span className="sr-only">Sélectionner {product.name}</span><input type="checkbox" checked={isSelected} onChange={() => toggleSelect(product.id)} className="h-4 w-4 rounded border-stone-300 accent-orange-600" /></label>
                   <div className={viewType === 'grid' ? 'relative mb-3 aspect-square w-full' : 'relative h-12 w-12 shrink-0 sm:h-20 sm:w-20'}><ProductImage src={product.image} alt={product.name} sizes={IMAGE_SIZES.inventoryGrid} containerClassName="rounded-xl border border-stone-100 bg-stone-50" /></div>
                   <div className="min-w-0 flex-1"><h3 className="break-words text-xs font-bold text-stone-900 sm:truncate sm:text-sm" title={product.name}>{product.name}</h3><p className="mt-1 break-words text-xs text-stone-500 sm:truncate">{product.category || 'Sans catégorie'}</p><div className="mt-2 flex flex-wrap items-center gap-2"><span className={`site-badge rounded-md text-[11px] font-bold ${businessType === 'digital' ? 'bg-orange-50 text-orange-700' : product.isOnline !== false ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700'}`}>{businessType === 'digital' ? 'Téléchargement' : product.isOnline !== false ? 'En ligne et caisse' : 'Caisse uniquement'}</span>{businessType === 'digital' && !product.digitalFileName && <span className="site-badge rounded-md bg-rose-50 text-[11px] font-bold text-rose-700">Fichier manquant</span>}{!!product.rating && <span className="inline-flex items-center gap-1 text-xs text-stone-500"><Star size={12} className="fill-amber-400 text-amber-400" /> {product.rating.toFixed(1)} ({formatNumber(product.reviewCount || 0)})</span>}</div></div>
-                  <div className={viewType === 'grid' ? 'mt-3 flex flex-wrap items-end justify-between gap-2 sm:mt-4 sm:flex-nowrap' : 'col-start-3 flex w-full min-w-0 items-center justify-between gap-2 sm:ml-0 sm:w-auto sm:flex-none sm:justify-end sm:gap-4'}><div className="sm:min-w-28"><p className="text-sm font-extrabold text-stone-900">{formatCurrency(product.price)}{product.unit && product.unit !== 'pièce' && <span className="text-xs font-normal text-stone-500"> / {product.unit}</span>}</p>{!!product.wholesalePrice && <p className="mt-1 text-[11px] text-stone-500">Gros : {formatCurrency(product.wholesalePrice)}</p>}<p className={`mt-1 text-xs font-semibold ${lowStock ? 'text-red-600' : 'text-stone-500'}`}>{businessType === 'digital' ? <><Download size={12} className="mr-1 inline" />Sans stock</> : <>{lowStock && <AlertCircle size={12} className="mr-1 inline" />}Stock : {product.stock}</>}</p></div>
+                  <div className={viewType === 'grid' ? 'mt-3 flex flex-wrap items-end justify-between gap-2 sm:mt-4 sm:flex-nowrap' : 'col-start-3 flex w-full min-w-0 items-center justify-between gap-2 sm:ml-0 sm:w-auto sm:flex-none sm:justify-end sm:gap-4'}><div className="sm:min-w-28"><p className="text-sm font-extrabold text-stone-900">{formatCurrency(product.price)}{product.unit && product.unit !== 'pièce' && <span className="text-xs font-normal text-stone-500"> / {product.unit}</span>}</p>{!!product.wholesalePrice && <p className="mt-1 text-[11px] text-stone-500">Gros : {formatCurrency(product.wholesalePrice)}</p>}<p className={`mt-1 flex flex-wrap items-center gap-x-2 text-xs font-semibold ${lowStock ? 'text-red-600' : 'text-stone-500'}`}>{businessType === 'digital' ? (
+                          <>
+                            <span className="inline-flex items-center gap-1"><Download size={12} />{formatNumber(digitalStats?.[product.id]?.downloads || 0)} téléchargement{(digitalStats?.[product.id]?.downloads || 0) > 1 ? 's' : ''}</span>
+                            <span className="text-stone-400">·</span>
+                            <span className="max-w-[160px] truncate text-stone-500" title={product.digitalFileName || 'Aucun fichier'}>{product.digitalFileName ? `${product.digitalFileName}${product.digitalFileSize ? ` · ${formatFileSize(product.digitalFileSize)}` : ''}` : 'Aucun fichier'}</span>
+                          </>
+                        ) : <>{lowStock && <AlertCircle size={12} className="mr-1 inline" />}Stock : {product.stock}</>}</p></div>
                     {permissions.canManageInventory && <div className="flex shrink-0 gap-1"><button type="button" onClick={() => handleOpenModal(product)} aria-label={`Modifier ${product.name}`} className="rounded-lg p-2.5 text-stone-500 hover:bg-stone-100 hover:text-stone-900"><Edit size={16} /></button><button type="button" onClick={() => handleDelete(product.id, product.name)} aria-label={`Supprimer ${product.name}`} className="rounded-lg p-2.5 text-stone-400 hover:bg-red-50 hover:text-red-600"><Trash2 size={16} /></button></div>}</div>
                 </article>;
               })}
@@ -1359,6 +1376,66 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                             <p className="text-[10px] text-brand mt-1 font-bold">Tapez l&apos;unité personnalisée de votre choix</p>
                           </div>
                         )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Conditions vendues avec le fichier : licence, version, quota */}
+                  {businessType === 'digital' && (
+                    <div className="space-y-4 rounded-2xl border border-stone-200 bg-stone-50/60 p-4">
+                      <div className="flex items-center gap-2">
+                        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-stone-600 shadow-sm"><FileText size={16} /></span>
+                        <div>
+                          <p className="text-sm font-bold text-gray-800">Conditions du fichier</p>
+                          <p className="text-[11px] font-medium text-stone-500">Ce que l’acheteur reçoit exactement : usage, version, nombre de téléchargements.</p>
+                        </div>
+                      </div>
+
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div>
+                          <label htmlFor="digital-version" className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-600">Version</label>
+                          <input
+                            id="digital-version"
+                            type="text"
+                            value={formData.digitalVersion || ''}
+                            onChange={e => setFormData({ ...formData, digitalVersion: e.target.value })}
+                            placeholder="Ex : 1.0, édition 2026"
+                            maxLength={40}
+                            className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition focus:border-brand focus:ring-4 focus:ring-orange-100"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="digital-max-downloads" className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-600">Téléchargements autorisés</label>
+                          <input
+                            id="digital-max-downloads"
+                            type="number"
+                            min={0}
+                            max={1000}
+                            inputMode="numeric"
+                            value={formData.digitalMaxDownloads ?? ''}
+                            onChange={e => {
+                              const raw = e.target.value;
+                              setFormData({ ...formData, digitalMaxDownloads: raw === '' ? undefined : Number(raw) });
+                            }}
+                            placeholder="Illimité"
+                            className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition focus:border-brand focus:ring-4 focus:ring-orange-100"
+                          />
+                          <p className="mt-1 text-[11px] text-stone-500">Vide ou 0 = sans limite.</p>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label htmlFor="digital-license" className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-600">Licence d’utilisation</label>
+                        <textarea
+                          id="digital-license"
+                          value={formData.digitalLicense || ''}
+                          onChange={e => setFormData({ ...formData, digitalLicense: e.target.value })}
+                          rows={2}
+                          maxLength={400}
+                          placeholder="Ex : usage personnel et professionnel, modification autorisée, revente interdite."
+                          className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm font-medium text-gray-900 outline-none transition focus:border-brand focus:ring-4 focus:ring-orange-100"
+                        />
+                        <p className="mt-1 text-[11px] text-stone-500">Affichée sur la fiche produit et rappelée à l’acheteur.</p>
                       </div>
                     </div>
                   )}

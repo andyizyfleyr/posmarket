@@ -61,6 +61,10 @@ async function serveDownload(token: string) {
       productName: products.name,
       paymentStatus: orders.paymentStatus,
       orderStatus: orders.status,
+      revokedAt: digitalEntitlements.revokedAt,
+      expiresAt: digitalEntitlements.expiresAt,
+      downloadCount: digitalEntitlements.downloadCount,
+      maxDownloads: products.digitalMaxDownloads,
     })
     .from(digitalEntitlements)
     .innerJoin(orders, eq(orders.id, digitalEntitlements.orderId))
@@ -77,6 +81,25 @@ async function serveDownload(token: string) {
     return message(
       402,
       'Cette commande n’est pas encore réglée. Le téléchargement s’ouvrira dès la confirmation du paiement.',
+    )
+  }
+  if (row.revokedAt) {
+    return message(
+      403,
+      'Cet accès a été fermé par la boutique. Si vous pensez qu’il s’agit d’une erreur, contactez-la : elle peut vous renvoyer un nouveau lien.',
+    )
+  }
+  if (row.expiresAt && new Date(row.expiresAt).getTime() < Date.now()) {
+    return message(
+      410,
+      'Ce lien de téléchargement a expiré. Demandez un nouveau lien à la boutique : votre achat reste valable.',
+    )
+  }
+  const maxDownloads = Number(row.maxDownloads) || 0
+  if (maxDownloads > 0 && Number(row.downloadCount) >= maxDownloads) {
+    return message(
+      429,
+      `Le nombre de téléchargements autorisés pour cet achat (${maxDownloads}) est atteint. Contactez la boutique pour en obtenir davantage.`,
     )
   }
   if (!row.fileKey) {

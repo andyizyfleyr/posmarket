@@ -19,6 +19,7 @@ import type { BatchItem } from 'drizzle-orm/batch'
 import { getCurrentSession } from '@/app/actions/session'
 import { notify, getStorePhone } from '@/lib/notifications'
 import { orderEmailProducts } from '@/lib/email'
+import { digitalExpiryByStore, sendDigitalAccessEmail } from '@/lib/digital-delivery'
 import { detectClientCountry, isCountryAllowed, getSupportedCountriesLabel } from '@/lib/geo'
 import { generateProductSlug } from '@/utils/slug'
 import { getEffectiveWholesaleUnitPrice } from '@/utils/wholesale'
@@ -1111,6 +1112,18 @@ export async function submitCheckoutAction(
       )
     }
 
+    /*
+     * Expiration des liens de téléchargement, lue une fois pour toutes les
+     * boutiques concernées (réglage `stores.settings.digitalLinkExpiryDays`,
+     * absent = sans expiration).
+     */
+    const digitalStores = storeCheckouts
+      .filter((sc) => sc.items.some((line) => line.businessType === 'digital' && line.productId))
+      .map((sc) => sc.storeId)
+    const expiryByStore = digitalStores.length > 0
+      ? await digitalExpiryByStore(digitalStores).catch(() => ({} as Record<string, Date | null>))
+      : {}
+
     for (const sc of storeCheckouts) {
       /*
        * Un total nul est une commande offerte : elle est réglée d'emblée, sans
@@ -1193,6 +1206,7 @@ export async function submitCheckoutAction(
                 orderId: sc.orderId,
                 productId: line.productId,
                 storeId: sc.storeId,
+                expiresAt: expiryByStore[sc.storeId] || null,
               })),
             )
             .onConflictDoNothing(),
@@ -1249,6 +1263,21 @@ export async function submitCheckoutAction(
     for (const sc of storeCheckouts) {
       refreshTag(`products:${sc.storeId}`)
       refreshTag(`customers:${sc.storeId}`)
+    }
+
+    /*
+     * Fichiers déjà réglés (offerts, ou payés avant la commande) : le lien est
+     * ouvert immédiatement, mais aucun `markStorePaymentPaid` ne passera. Sans
+     * cet envoi, l'acheteur n'aurait que l'e-mail de confirmation — et pour un
+     * fichier offert, aucun e-mail ne serait jamais parti.
+     */
+    for (const sc of storeCheckouts) {
+      const free = roundMoney(sc.total) <= 0
+      if (!free && !prepaidAmounts.has(sc.storeId)) continue
+      if (!sc.items.some((line) => line.businessType === 'digital' && line.productId)) continue
+      await sendDigitalAccessEmail(sc.orderId).catch((error) => {
+        console.error('[checkout] envoi des fichiers impossible', error)
+      })
     }
 
     // --- Ouverture des guichets fournisseurs (après le commit) -----------
@@ -1344,6 +1373,14 @@ export async function submitCheckoutAction(
               paymentLabel,
               items: emailProducts.length || undefined,
               products: emailProducts,
+              // Commande de fichiers non réglée : le lien du mail ne s'ouvrira
+              // qu'au paiement, et un second e-mail partira à ce moment-là.
+              accessPending:
+                roundMoney(sc.total) > 0 &&
+                !prepaidAmounts.has(sc.storeId) &&
+                sc.items.some((line) => line.businessType === 'digital' && !!line.productId)
+                  ? '1'
+                  : undefined,
             },
           })
         }

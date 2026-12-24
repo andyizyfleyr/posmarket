@@ -1,11 +1,12 @@
 'use client';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { ShoppingBag, Search, ChevronRight, Clock, CheckCircle2, CreditCard, ArrowLeft, X, AlertCircle, Loader2, Trash2, Calendar, Download } from 'lucide-react';
+import { ShoppingBag, Search, ChevronRight, Clock, CheckCircle2, CreditCard, ArrowLeft, X, AlertCircle, Loader2, Trash2, Calendar, Download, FileDown, Link2, Mail, RefreshCw, Ban, RotateCcw, FileText } from 'lucide-react';
 import { Order, CartItem, StaffPermissions, StaffRole } from '@/types';
 import { formatCurrency, formatPaymentMethod } from '@/utils';
 import { getEffectiveWholesaleUnitPrice } from '@/utils/wholesale';
 import { updateOrderStatusAction, deleteOrderAction, bulkUpdateOrderStatusAction, bulkDeleteOrdersAction, getOrdersAction } from '@/app/actions/orders';
-import { exportOrdersCsvAction } from '@/app/actions/export';
+import { exportOrdersCsvAction, exportDigitalAccessCsvAction } from '@/app/actions/export';
+import { resendDigitalAccessAction, setDigitalAccessRevokedAction, rotateDigitalTokenAction, extendDigitalAccessAction } from '@/app/actions/digital';
 import { downloadCsv } from '@/utils/csv-download';
 import { useRouter } from '@/components/RouterPolyfill';
 import { Plus } from 'lucide-react';
@@ -56,6 +57,43 @@ const PaymentStatusBadge: React.FC<{ status?: string | null; provider?: string |
     );
 };
 
+/**
+ * État de livraison d'un fichier, du point de vue du vendeur.
+ *
+ * « Jamais téléchargé » est le seul état qui demande une action : l'acheteur a
+ * payé, le lien existe, mais il ne l'a pas ouvert (e-mail en spam, adresse
+ * fautive). C'est exactement ce que la relance doit cibler.
+ */
+type DigitalAccessState = 'paid' | 'pending' | 'revoked' | 'expired' | 'downloaded' | 'not-downloaded'
+
+const digitalState = (
+    access: { downloadCount?: number; revokedAt?: string | null; expiresAt?: string | null },
+    paymentStatus?: string | null,
+): DigitalAccessState => {
+    if (access.revokedAt) return 'revoked';
+    if (String(paymentStatus || '').toUpperCase() !== 'PAID') return 'pending';
+    if (access.expiresAt && new Date(access.expiresAt).getTime() < Date.now()) return 'expired';
+    return Number(access.downloadCount) > 0 ? 'downloaded' : 'not-downloaded';
+};
+
+const DIGITAL_STATE_STYLE: Record<DigitalAccessState, { label: string; cls: string }> = {
+    paid: { label: 'Payé', cls: 'bg-green-50 text-green-700 border-green-200' },
+    pending: { label: 'En attente', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
+    revoked: { label: 'Révoqué', cls: 'bg-red-50 text-red-600 border-red-200' },
+    expired: { label: 'Lien expiré', cls: 'bg-stone-100 text-stone-600 border-stone-200' },
+    downloaded: { label: 'Téléchargé', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+    'not-downloaded': { label: 'Jamais ouvert', cls: 'bg-orange-50 text-orange-700 border-orange-200' },
+};
+
+const DigitalStateBadge: React.FC<{ state: DigitalAccessState }> = ({ state }) => {
+    const style = DIGITAL_STATE_STYLE[state];
+    return (
+        <span className={`inline-flex min-h-6 w-fit max-w-full items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold leading-tight ${style.cls}`}>
+            {style.label}
+        </span>
+    );
+};
+
 const OrdersView: React.FC<OrdersViewProps> = ({ 
     orders: initialOrders, 
     currentStoreId,
@@ -74,6 +112,22 @@ const OrdersView: React.FC<OrdersViewProps> = ({
     const [filterStatus, setFilterStatus] = useState<'ALL' | 'COMPLETED' | 'PENDING' | 'READY'>('ALL');
     const [selectedOrderIds, setSelectedOrderIds] = useState<string[]>([]);
     const [isExportingCsv, setIsExportingCsv] = useState(false);
+    const [isExportingAccess, setIsExportingAccess] = useState(false);
+    // Filtre « uniquement les fichiers » : sur une boutique numérique, c'est la
+    // vue de travail par défaut du vendeur.
+    const [onlyDigital, setOnlyDigital] = useState(false);
+    /**
+     * Retouches locales après une action (renvoi, révocation, nouveau lien) :
+     * la liste vient du serveur, on n'attend pas un `router.refresh()` pour
+     * voir l'effet du bouton qu'on vient de cliquer.
+     */
+    const [accessPatches, setAccessPatches] = useState<Record<string, { revokedAt?: string | null; expiresAt?: string | null; token?: string; downloadCount?: number }>>({});
+    const [busyAccessId, setBusyAccessId] = useState<string | null>(null);
+    const accessOf = (order: Order) => (order.digitalAccess || []).map(entry => ({
+        ...entry,
+        ...(accessPatches[entry.id] || {}),
+    }));
+
     // Verticale bloquante de la boutique courante : une boutique « shop »
     // ne doit pas proposer le filtre « Resto » (et inversement).
     const storeVertical = store?.business_type === 'food'
@@ -190,8 +244,112 @@ const OrdersView: React.FC<OrdersViewProps> = ({
         }
     };
 
+    /** Export CSV des accès numériques (qui a acheté quel fichier, téléchargé ou non). */
+    const handleExportAccessCsv = async () => {
+        if (!currentStoreId || isExportingAccess) return;
+        setIsExportingAccess(true);
+        try {
+            const result = await exportDigitalAccessCsvAction(currentStoreId);
+            if (!result.success) {
+                setToast({ message: result.error || 'Export impossible pour le moment.', type: 'error' });
+                return;
+            }
+            downloadCsv(result.csv, result.filename);
+            setToast({ message: `${result.count} accès exporté${result.count > 1 ? 's' : ''} (CSV).`, type: 'success' });
+        } finally {
+            setIsExportingAccess(false);
+        }
+    };
+
+    const downloadUrlFor = (token: string) =>
+        `${typeof window !== 'undefined' ? window.location.origin : ''}/api/digital/${token}`;
+
+    /** Copie le lien de téléchargement : à envoyer à la main si besoin. */
+    const handleCopyLink = async (token: string) => {
+        const url = downloadUrlFor(token);
+        try {
+            await navigator.clipboard.writeText(url);
+            showToast('Lien copié.', 'success');
+        } catch {
+            // Navigateur sans presse-papiers (ou contexte non sécurisé) :
+            // on affiche le lien pour qu'il puisse être sélectionné.
+            setToast({ message: url, type: 'info' });
+        }
+    };
+
+    const patchAccess = (id: string, patch: { revokedAt?: string | null; expiresAt?: string | null; token?: string; downloadCount?: number }) =>
+        setAccessPatches(prev => ({ ...prev, [id]: { ...(prev[id] || {}), ...patch } }));
+
+    /** Renvoie l'e-mail « vos fichiers sont prêts » à l'acheteur. */
+    const handleResendAccess = async (accessId: string) => {
+        if (busyAccessId) return;
+        setBusyAccessId(accessId);
+        try {
+            const result = await resendDigitalAccessAction(accessId);
+            if (!result.success) {
+                showToast(result.error, 'error');
+                return;
+            }
+            showToast(result.message || 'Lien renvoyé.', 'success');
+        } finally {
+            setBusyAccessId(null);
+        }
+    };
+
+    /** Coupe ou rétablit l'accès, sans toucher à la vente. */
+    const handleToggleRevoked = async (accessId: string, revoked: boolean) => {
+        if (busyAccessId) return;
+        setBusyAccessId(accessId);
+        try {
+            const result = await setDigitalAccessRevokedAction(accessId, revoked);
+            if (!result.success) {
+                showToast(result.error, 'error');
+                return;
+            }
+            patchAccess(accessId, { revokedAt: revoked ? new Date().toISOString() : null });
+            showToast(result.message || 'Accès mis à jour.', 'success');
+        } finally {
+            setBusyAccessId(null);
+        }
+    };
+
+    /** Nouveau jeton : l'ancien lien cesse immédiatement de fonctionner. */
+    const handleRotateToken = async (accessId: string) => {
+        if (busyAccessId) return;
+        setBusyAccessId(accessId);
+        try {
+            const result = await rotateDigitalTokenAction(accessId);
+            if (!result.success) {
+                showToast(result.error, 'error');
+                return;
+            }
+            if (result.token) patchAccess(accessId, { token: result.token, revokedAt: null });
+            showToast(result.message || 'Nouveau lien généré.', 'success');
+        } finally {
+            setBusyAccessId(null);
+        }
+    };
+
+    /** Repousse l'expiration (0 = sans expiration). */
+    const handleExtendAccess = async (accessId: string, days: number) => {
+        if (busyAccessId) return;
+        setBusyAccessId(accessId);
+        try {
+            const result = await extendDigitalAccessAction(accessId, days);
+            if (!result.success) {
+                showToast(result.error, 'error');
+                return;
+            }
+            patchAccess(accessId, { expiresAt: days > 0 ? new Date(Date.now() + days * 86400000).toISOString() : null });
+            showToast(result.message || 'Accès mis à jour.', 'success');
+        } finally {
+            setBusyAccessId(null);
+        }
+    };
+
     const filteredOrders = useMemo(() => {
         return localOrders.filter(order => {
+            if (onlyDigital && (order.digitalAccess?.length || 0) === 0) return false;
             if (selectedVertical === 'all') return true;
             
             // Infer vertical from items if not present on order
@@ -204,7 +362,7 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                              
             return vertical === selectedVertical;
         });
-    }, [localOrders, selectedVertical]);
+    }, [localOrders, selectedVertical, onlyDigital]);
 
     const getStatusColor = (status?: string) => {
         switch (status) {
@@ -224,15 +382,43 @@ const OrdersView: React.FC<OrdersViewProps> = ({
         }
     };
 
-    const renderOrderBadges = (order: Order) => (
-        <div className="ml-auto grid w-[264px] max-w-full grid-cols-[minmax(0,64fr)_minmax(0,82fr)_minmax(0,106fr)] items-center gap-1.5 text-left">
-            <span className={`inline-flex min-h-6 w-fit max-w-full items-center rounded-md px-2 py-0.5 text-[11px] font-semibold leading-tight ${order.type === 'PICKUP' ? 'bg-blue-50 text-blue-700' : 'bg-stone-100 text-stone-600'}`}>{order.type === 'PICKUP' ? 'En ligne' : 'Caisse'}</span>
-            <span className={`inline-flex min-h-6 w-fit max-w-full items-center rounded-md px-2 py-0.5 text-[11px] font-semibold leading-tight ${getStatusColor(order.status || 'READY')}`}>{getStatusLabel(order.status || 'READY')}</span>
-            <div className="min-w-0"><PaymentStatusBadge status={order.paymentStatus} provider={order.paymentProvider} /></div>
-        </div>
-    );
+    const renderOrderBadges = (order: Order) => {
+        const digital = accessOf(order);
+        if (digital.length > 0) {
+            // Une commande de fichier : la livraison remplace le statut logistique.
+            const worst = digital.some(entry => digitalState(entry, order.paymentStatus) === 'not-downloaded')
+                ? 'not-downloaded'
+                : digitalState(digital[0], order.paymentStatus);
+            return (
+                <div className="ml-auto grid w-[264px] max-w-full grid-cols-[minmax(0,64fr)_minmax(0,82fr)_minmax(0,106fr)] items-center gap-1.5 text-left">
+                    <span className="inline-flex min-h-6 w-fit max-w-full items-center gap-1 rounded-md bg-orange-50 px-2 py-0.5 text-[11px] font-semibold leading-tight text-orange-700"><FileText size={11} />{digital.length > 1 ? `${digital.length} fichiers` : 'Fichier'}</span>
+                    <DigitalStateBadge state={worst} />
+                    <div className="min-w-0"><PaymentStatusBadge status={order.paymentStatus} provider={order.paymentProvider} /></div>
+                </div>
+            );
+        }
+        return (
+            <div className="ml-auto grid w-[264px] max-w-full grid-cols-[minmax(0,64fr)_minmax(0,82fr)_minmax(0,106fr)] items-center gap-1.5 text-left">
+                <span className={`inline-flex min-h-6 w-fit max-w-full items-center rounded-md px-2 py-0.5 text-[11px] font-semibold leading-tight ${order.type === 'PICKUP' ? 'bg-blue-50 text-blue-700' : 'bg-stone-100 text-stone-600'}`}>{order.type === 'PICKUP' ? 'En ligne' : 'Caisse'}</span>
+                <span className={`inline-flex min-h-6 w-fit max-w-full items-center rounded-md px-2 py-0.5 text-[11px] font-semibold leading-tight ${getStatusColor(order.status || 'READY')}`}>{getStatusLabel(order.status || 'READY')}</span>
+                <div className="min-w-0"><PaymentStatusBadge status={order.paymentStatus} provider={order.paymentProvider} /></div>
+            </div>
+        );
+    };
 
     const renderMobileOrderStatus = (order: Order) => {
+        const digital = accessOf(order);
+        if (digital.length > 0) {
+            const worst = digital.some(entry => digitalState(entry, order.paymentStatus) === 'not-downloaded')
+                ? 'not-downloaded'
+                : digitalState(digital[0], order.paymentStatus);
+            const style = DIGITAL_STATE_STYLE[worst];
+            return <div className="grid w-full max-w-[300px] grid-cols-[minmax(0,64fr)_minmax(0,94fr)_minmax(0,130fr)] items-start gap-1 text-[11px] leading-4">
+                <span className="text-orange-700">{digital.length > 1 ? `${digital.length} fichiers` : 'Fichier'}</span>
+                <span className={`font-semibold ${style.cls.split(' ').filter(c => c.startsWith('text-')).join(' ')}`}>{style.label}</span>
+                <span className={String(order.paymentStatus || '').toUpperCase() === 'PAID' ? 'text-green-700' : 'text-amber-700'}>{String(order.paymentStatus || '').toUpperCase() === 'PAID' ? 'Payée' : 'En attente'}</span>
+            </div>;
+        }
         const payment = String(order.paymentStatus || 'PENDING').toUpperCase();
         const offline = order.paymentProvider === 'cod' || order.paymentProvider === 'ussd';
         const paymentLabel = payment === 'PAID' ? 'Payée' : payment === 'FAILED' ? 'Échec paiement' : offline ? 'À encaisser' : 'En attente';
@@ -339,7 +525,10 @@ const OrdersView: React.FC<OrdersViewProps> = ({
             <div className="mx-auto w-full max-w-[1440px] space-y-3 sm:space-y-5 pb-20">
                 <header className="hidden sm:flex sm:flex-wrap sm:items-end sm:justify-between sm:gap-4">
                     <div><p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-orange-600"><span className="h-px w-5 bg-orange-400" /> Gestion des ventes</p><h1 className="text-xl font-extrabold tracking-tight text-stone-900 sm:text-3xl">Commandes</h1><p className="mt-1.5 text-sm text-stone-500">Suivez vos ventes et leur progression au même endroit.</p></div>
-                    <button onClick={handleExportOrdersCsv} disabled={isExportingCsv} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-200 bg-white px-4 text-sm font-bold text-stone-700 shadow-sm transition hover:border-orange-200 hover:text-orange-600 disabled:opacity-50">{isExportingCsv ? <Loader2 size={16} className="animate-spin spinner-always" /> : <Download size={16} />} Exporter en CSV</button>
+                    <div className="flex flex-wrap gap-2">
+                        <button onClick={handleExportAccessCsv} disabled={isExportingAccess} title="Liste des fichiers vendus, avec les téléchargements et les liens" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-200 bg-white px-4 text-sm font-bold text-stone-700 shadow-sm transition hover:border-orange-200 hover:text-orange-600 disabled:opacity-50">{isExportingAccess ? <Loader2 size={16} className="animate-spin spinner-always" /> : <FileDown size={16} />} Accès numériques</button>
+                        <button onClick={handleExportOrdersCsv} disabled={isExportingCsv} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-200 bg-white px-4 text-sm font-bold text-stone-700 shadow-sm transition hover:border-orange-200 hover:text-orange-600 disabled:opacity-50">{isExportingCsv ? <Loader2 size={16} className="animate-spin spinner-always" /> : <Download size={16} />} Exporter en CSV</button>
+                    </div>
                 </header>
                 <section aria-label="Liste des commandes" className="overflow-hidden bg-[#f8f7f4] sm:bg-white sm:rounded-3xl sm:border sm:border-stone-200/80 sm:shadow-[0_8px_28px_rgba(41,37,36,0.04)]">
                     <div className="space-y-2 border-0 bg-[#f8f7f4] px-3 pb-1 pt-3 sm:space-y-4 sm:border-b sm:border-stone-100 sm:bg-white sm:p-6">
@@ -347,6 +536,11 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
                             <div className="relative min-w-0 flex-1"><Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" /><input type="search" aria-label="Rechercher une commande" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} placeholder="Rechercher une commande" className="h-11 w-full rounded-full border-0 bg-white pl-10 pr-10 text-xs sm:rounded-xl sm:border sm:border-stone-200 sm:bg-stone-50 sm:text-sm text-stone-900 outline-none placeholder:text-stone-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-100" />{isSearching && <Loader2 size={16} className="absolute right-3 top-3.5 animate-spin spinner-always text-orange-600" />}</div>
                             {!storeVertical && <><label htmlFor="orders-vertical" className="sr-only">Type de catalogue</label><select id="orders-vertical" value={selectedVertical} onChange={e => setSelectedVertical(e.target.value as 'all' | 'shopping' | 'food' | 'digital')} className="h-11 rounded-xl border border-stone-200 bg-white px-3 text-sm font-semibold text-stone-700 outline-none focus:border-orange-400"><option value="all">Tous les flux</option><option value="shopping">Shop</option><option value="food">Resto</option><option value="digital">Numérique</option></select></>}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <button type="button" aria-pressed={onlyDigital} onClick={() => setOnlyDigital(value => !value)} className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[11px] font-bold transition sm:min-h-10 sm:rounded-xl sm:text-xs ${onlyDigital ? 'bg-orange-600 text-white' : 'bg-white text-stone-600 ring-1 ring-stone-200 hover:text-stone-800 sm:bg-stone-50'}`}>
+                                <FileText size={13} /> Fichiers
+                            </button>
                         </div>
                         <div className="grid grid-cols-4 gap-1 rounded-full bg-white p-1 sm:flex sm:gap-2 sm:overflow-x-auto sm:rounded-none sm:bg-transparent sm:p-0 sm:pb-1" aria-label="Filtrer par statut">{([{ id: 'ALL', label: 'Toutes' }, { id: 'PENDING', label: 'Commandées' }, { id: 'READY', label: 'En cours' }, { id: 'COMPLETED', label: 'Livrées' }] as const).map(filter => <button key={filter.id} type="button" aria-pressed={filterStatus === filter.id} onClick={() => setFilterStatus(filter.id)} className={`min-h-9 min-w-0 rounded-full px-1 text-[11px] font-bold leading-tight transition sm:min-h-10 sm:whitespace-nowrap sm:rounded-xl sm:px-4 sm:text-xs ${filterStatus === filter.id ? 'bg-orange-600 text-white sm:bg-stone-900' : 'text-stone-600 hover:text-stone-800 sm:bg-stone-50 sm:hover:bg-stone-100'}`}>{filter.label}</button>)}</div>
                     </div>
@@ -359,7 +553,7 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                         <button type="button" onClick={() => setSelectedOrder(order)} className="min-w-0 flex-1 text-left sm:hidden" aria-label={`Voir la commande ${order.id.slice(-6).toUpperCase()}`}>
                             <div className="flex items-start justify-between gap-2 pl-7">
                                 <div className="min-w-0 flex-1">
-                                    <p className="break-words text-[13px] font-bold leading-5 text-stone-900">{order.items?.[0]?.product?.name || order.customer?.name || 'Client de passage'}</p>
+                                    <p className="break-words text-[13px] font-bold leading-5 text-stone-900">{order.items?.[0]?.product?.name || order.customer?.name || 'Acheteur invité'}</p>
                                     <p className="mt-0.5 text-[11px] leading-4 text-stone-500">#{order.id.slice(-6).toUpperCase()} · {new Date(order.date).toLocaleDateString('fr-FR')} à {new Date(order.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</p>
                                 </div>
                                 <div className="shrink-0 text-right"><p className="text-[13px] font-extrabold leading-5 text-stone-900">{formatCurrency(order.total)}</p><p className="mt-0.5 text-[11px] leading-4 text-stone-500">{formatPaymentMethod(order.paymentMethod)}</p></div>
@@ -370,7 +564,7 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                         <button type="button" onClick={() => setSelectedOrder(order)} className="group hidden min-w-0 flex-1 items-start justify-between gap-2 text-left sm:flex sm:items-center sm:gap-4" aria-label={`Voir la commande ${order.id.slice(-6).toUpperCase()}`}>
                             <div className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-stone-600 sm:flex"><ShoppingBag size={20} /></div>
                             <div className="min-w-0 flex-1">
-                                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1"><span className="text-sm font-extrabold text-stone-900">#{order.id.slice(-6).toUpperCase()}</span><span className="break-words text-xs text-stone-600 sm:truncate sm:text-sm">{order.customer?.name || 'Client de passage'}</span></div>
+                                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1"><span className="text-sm font-extrabold text-stone-900">#{order.id.slice(-6).toUpperCase()}</span><span className="break-words text-xs text-stone-600 sm:truncate sm:text-sm">{order.customer?.name || 'Acheteur invité'}</span></div>
                                 <p className="mt-1 flex items-center gap-1 text-xs text-stone-400"><Calendar size={12} /> {new Date(order.date).toLocaleDateString('fr-FR')} · {new Date(order.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</p>
                             </div>
                             <div className="flex w-[44%] min-w-0 shrink-0 items-start justify-end gap-1 sm:w-[310px] sm:items-center sm:gap-3 lg:w-[360px]">
@@ -435,13 +629,66 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                                             {selectedOrder.customer?.name?.charAt(0) || '?'}
                                         </div>
                                         <div className="min-w-0">
-                                            <div className="font-bold text-gray-900 break-words sm:truncate">{selectedOrder.customer?.name || 'Client de passage'}</div>
+                                            <div className="font-bold text-gray-900 break-words sm:truncate">{selectedOrder.customer?.name || 'Acheteur invité'}</div>
                                             <div className="text-[10px] md:text-xs text-gray-500 break-all sm:truncate">{selectedOrder.customer?.email || 'Sans email'}</div>
                                             {selectedOrder.customer?.phone && <div className="text-[10px] md:text-xs text-gray-500 mt-0.5">{selectedOrder.customer.phone}</div>}
                                         </div>
                                     </div>
                                 </div>
  
+                                {/* Accès numérique : ce que l'acheteur peut télécharger, et ce qu'il a fait */}
+                                {accessOf(selectedOrder).length > 0 && (
+                                    <div className="space-y-3 md:space-y-4">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <h3 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Accès numérique</h3>
+                                            <span className="text-[10px] font-semibold text-stone-500">{accessOf(selectedOrder).length} fichier{accessOf(selectedOrder).length > 1 ? 's' : ''}</span>
+                                        </div>
+                                        <div className="space-y-2">
+                                            {accessOf(selectedOrder).map(entry => {
+                                                const state = digitalState(entry, selectedOrder.paymentStatus);
+                                                const busy = busyAccessId === entry.id;
+                                                return (
+                                                    <div key={entry.id} className="space-y-2.5 rounded-2xl border border-stone-200 bg-stone-50/70 p-3 md:p-4">
+                                                        <div className="flex items-start justify-between gap-2">
+                                                            <div className="min-w-0">
+                                                                <p className="break-words text-xs font-bold text-stone-900 md:text-sm">{entry.productName}</p>
+                                                                <p className="break-all text-[10px] text-stone-500 md:text-xs">
+                                                                    {entry.fileName || 'Fichier retiré du produit'}
+                                                                    {entry.fileSize ? ` · ${(Number(entry.fileSize) / 1048576).toFixed(1)} Mo` : ''}
+                                                                </p>
+                                                            </div>
+                                                            <DigitalStateBadge state={state} />
+                                                        </div>
+                                                        <div className="grid grid-cols-2 gap-1.5 text-[10px] text-stone-600 md:text-xs">
+                                                            <p>Téléchargements : <span className="font-bold text-stone-900">{entry.downloadCount}{entry.maxDownloads ? ` / ${entry.maxDownloads}` : ''}</span></p>
+                                                            <p>Dernier accès : <span className="font-bold text-stone-900">{entry.lastDownloadAt ? new Date(entry.lastDownloadAt).toLocaleDateString('fr-FR') : 'jamais'}</span></p>
+                                                            <p className="col-span-2">Expiration : <span className="font-bold text-stone-900">{entry.expiresAt ? new Date(entry.expiresAt).toLocaleDateString('fr-FR') : 'sans'}</span></p>
+                                                        </div>
+                                                        <div className="flex flex-wrap gap-1.5">
+                                                            <button type="button" onClick={() => handleCopyLink(entry.token)} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 text-[11px] font-bold text-stone-700 hover:border-orange-300 hover:text-orange-700">
+                                                                <Link2 size={13} /> Copier le lien
+                                                            </button>
+                                                            <button type="button" onClick={() => handleResendAccess(entry.id)} disabled={busy} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-orange-200 bg-orange-50 px-2.5 text-[11px] font-bold text-orange-700 hover:bg-orange-100 disabled:opacity-50">
+                                                                {busy ? <Loader2 size={13} className="animate-spin spinner-always" /> : <Mail size={13} />} Renvoyer
+                                                            </button>
+                                                            <button type="button" onClick={() => handleRotateToken(entry.id)} disabled={busy} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 text-[11px] font-bold text-stone-700 hover:border-stone-300 disabled:opacity-50">
+                                                                <RefreshCw size={13} /> Nouveau lien
+                                                            </button>
+                                                            <button type="button" onClick={() => handleExtendAccess(entry.id, entry.expiresAt ? 0 : 90)} disabled={busy} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 text-[11px] font-bold text-stone-700 hover:border-stone-300 disabled:opacity-50">
+                                                                <Clock size={13} /> {entry.expiresAt ? 'Sans expiration' : 'Prolonger 90 j'}
+                                                            </button>
+                                                            <button type="button" onClick={() => handleToggleRevoked(entry.id, !entry.revokedAt)} disabled={busy} className={`inline-flex min-h-9 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-bold disabled:opacity-50 ${entry.revokedAt ? 'border-stone-200 bg-white text-stone-700 hover:border-stone-300' : 'border-red-100 bg-red-50 text-red-600 hover:bg-red-100'}`}>
+                                                                {entry.revokedAt ? <RotateCcw size={13} /> : <Ban size={13} />} {entry.revokedAt ? 'Rétablir' : 'Révoquer'}
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                        <p className="text-[10px] leading-relaxed text-stone-400">Le lien est personnel. « Nouveau lien » invalide immédiatement l’ancien ; « Révoquer » ferme le téléchargement sans annuler la vente.</p>
+                                    </div>
+                                )}
+
                                 {/* Items */}
                                 <div className="space-y-3 md:space-y-4">
                                     <div className="flex items-center justify-between">
@@ -547,6 +794,16 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                             >
                                 <AlertCircle size={16} className="md:w-[18px] md:h-[18px]" /> Fermer
                             </button>
+                            {accessOf(selectedOrder).length > 0 ? (
+                                <button
+                                    disabled={!!busyAccessId}
+                                    onClick={() => handleResendAccess(accessOf(selectedOrder)[0].id)}
+                                    className="py-3 md:py-4 px-4 md:px-6 flex items-center justify-center gap-2 text-xs md:text-sm font-bold rounded-xl md:rounded-2xl bg-brand text-white shadow-xl shadow-orange-100 hover:bg-[#d55a20] transition-all whitespace-nowrap disabled:opacity-50"
+                                >
+                                    {busyAccessId ? <Loader2 size={16} className="animate-spin spinner-always md:w-[18px] md:h-[18px]" /> : <Mail size={16} className="md:w-[18px] md:h-[18px]" />}
+                                    Renvoyer le lien
+                                </button>
+                            ) : (
                             <button
                                 disabled={selectedOrder.status === 'COMPLETED' || updatingOrderId === selectedOrder.id}
                                 onClick={() => {
@@ -575,6 +832,7 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                                     ? 'Marquer livrée'
                                     : 'Livrée'}
                             </button>
+                            )}
                         </div>
                     </div>
                 </div>

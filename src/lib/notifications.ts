@@ -63,6 +63,7 @@ export const NOTIFICATION_EVENTS: Record<NotificationEvent, EventDefinition> = {
   ALERTE_TECHNIQUE: { label: 'Alerte technique', templateName: null, lang: 'fr', optIn: false },
   PAIEMENT_INCIDENT: { label: 'Paiement en erreur', templateName: null, lang: 'fr', optIn: false },
   PAIEMENT_ECHOUE: { label: 'Paiement non abouti', templateName: null, lang: 'fr', optIn: false },
+  ACCES_FICHIER: { label: 'Fichiers prêts à télécharger', templateName: null, lang: 'fr', optIn: false },
 };
 
 // ---------------------------------------------------------------------------

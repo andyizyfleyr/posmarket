@@ -245,6 +245,9 @@ function ProductStockRow({
   isDigital,
   digitalFileName,
   digitalFileSize,
+  digitalLicense,
+  digitalVersion,
+  digitalMaxDownloads,
   deliveryTime,
   preparationTime,
 }: {
@@ -256,6 +259,9 @@ function ProductStockRow({
   isDigital?: boolean;
   digitalFileName?: string | null;
   digitalFileSize?: number | null;
+  digitalLicense?: string | null;
+  digitalVersion?: string | null;
+  digitalMaxDownloads?: number | null;
   deliveryTime?: string;
   preparationTime?: string;
 }) {
@@ -290,7 +296,18 @@ function ProductStockRow({
                 : 'Fichier numérique'}
             </span>
           </span>
+          {digitalVersion && <span className="text-gray-400">version {digitalVersion}</span>}
+          {!!digitalMaxDownloads && digitalMaxDownloads > 0 && (
+            <span className="text-gray-400">{digitalMaxDownloads} téléchargement{digitalMaxDownloads > 1 ? 's' : ''}</span>
+          )}
         </div>
+        {/* Ce que l'acheteur a le droit de faire du fichier : la première
+            question posée avant un achat numérique. */}
+        {digitalLicense && (
+          <p className="w-full text-[11px] leading-relaxed text-gray-500">
+            <span className="font-semibold text-gray-600">Licence :</span> {digitalLicense}
+          </p>
+        )}
       </div>
     );
   }
@@ -1371,6 +1388,9 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                     isDigital={isDigital}
                     digitalFileName={product.digitalFileName}
                     digitalFileSize={product.digitalFileSize}
+                    digitalLicense={product.digitalLicense}
+                    digitalVersion={product.digitalVersion}
+                    digitalMaxDownloads={product.digitalMaxDownloads}
                     isSelectedOutOfStock={isSelectedOutOfStock}
                     isFood={isFood}
                     deliveryTime={product.deliveryTime}
@@ -1643,6 +1663,9 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                     isDigital={isDigital}
                     digitalFileName={product.digitalFileName}
                     digitalFileSize={product.digitalFileSize}
+                    digitalLicense={product.digitalLicense}
+                    digitalVersion={product.digitalVersion}
+                    digitalMaxDownloads={product.digitalMaxDownloads}
                     isSelectedOutOfStock={isSelectedOutOfStock}
                     isFood={isFood}
                     deliveryTime={product.deliveryTime}

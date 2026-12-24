@@ -10,6 +10,7 @@ import {
   orderItems,
   products,
   customers,
+  digitalEntitlements,
 } from '@/db/schema'
 import { and, desc, eq, inArray } from 'drizzle-orm'
 import { toCsv } from '@/lib/csv'
@@ -176,6 +177,93 @@ export async function exportCustomersCsvAction(storeId: string): Promise<CsvExpo
     return { success: true, csv, filename: `clients-${stamp}.csv`, count: body.length }
   } catch (error) {
     console.error('[export] Customers CSV error:', error)
+    return { success: false, error: "Export impossible pour le moment. Réessayez." }
+  }
+}
+
+/**
+ * Export CSV des accès numériques (500 derniers) — qui a acheté quel fichier,
+ * combien de fois il l'a téléchargé, quand, et jusqu'à quand le lien vit.
+ *
+ * C'est la liste que le vendeur utilise pour relancer un acheteur ou prouver
+ * une livraison en cas de litige.
+ */
+export async function exportDigitalAccessCsvAction(storeId: string): Promise<CsvExportResult> {
+  try {
+    const access = await requireStoreAccess(storeId)
+    if (!access.ok) return { success: false, error: access.error }
+
+    const rows = await db
+      .select({
+        createdAt: digitalEntitlements.createdAt,
+        token: digitalEntitlements.token,
+        downloadCount: digitalEntitlements.downloadCount,
+        lastDownloadAt: digitalEntitlements.lastDownloadAt,
+        expiresAt: digitalEntitlements.expiresAt,
+        revokedAt: digitalEntitlements.revokedAt,
+        orderId: orders.id,
+        buyerEmail: orders.buyerEmail,
+        paymentStatus: orders.paymentStatus,
+        orderStatus: orders.status,
+        productName: products.name,
+        fileName: products.digitalFileName,
+        fileSize: products.digitalFileSize,
+        license: products.digitalLicense,
+        version: products.digitalVersion,
+      })
+      .from(digitalEntitlements)
+      .innerJoin(orders, eq(orders.id, digitalEntitlements.orderId))
+      .leftJoin(products, eq(products.id, digitalEntitlements.productId))
+      .where(eq(digitalEntitlements.storeId, storeId))
+      .orderBy(desc(digitalEntitlements.createdAt))
+      .limit(EXPORT_LIMIT)
+
+    const state = (row: (typeof rows)[number]) => {
+      if (row.revokedAt) return 'Révoqué'
+      if (String(row.paymentStatus || '').toUpperCase() !== 'PAID') return 'En attente de paiement'
+      if (row.expiresAt && new Date(row.expiresAt).getTime() < Date.now()) return 'Expiré'
+      if (Number(row.downloadCount) > 0) return 'Téléchargé'
+      return 'Jamais téléchargé'
+    }
+
+    const body = rows.map((row) => [
+      dateFr(row.createdAt),
+      row.orderId.slice(0, 8).toUpperCase(),
+      (row.buyerEmail || '').trim(),
+      row.productName || 'Produit supprimé',
+      row.fileName || '',
+      row.fileSize ? `${(Number(row.fileSize) / (1024 * 1024)).toFixed(1)} Mo` : '',
+      row.license || '',
+      row.version || '',
+      Number(row.downloadCount) || 0,
+      row.lastDownloadAt ? new Date(row.lastDownloadAt).toLocaleString('fr-FR') : '',
+      row.expiresAt ? dateFr(row.expiresAt) : 'Sans expiration',
+      state(row),
+      `${(process.env.NEXT_PUBLIC_SITE_URL || 'https://posmarket-eight.vercel.app').replace(/\/$/, '')}/api/digital/${row.token}`,
+    ])
+
+    const csv = toCsv(
+      [
+        'Date d’achat',
+        'Référence',
+        'Acheteur (e-mail)',
+        'Produit',
+        'Fichier',
+        'Taille',
+        'Licence',
+        'Version',
+        'Téléchargements',
+        'Dernier accès',
+        'Expiration',
+        'Statut',
+        'Lien',
+      ],
+      body,
+    )
+    const stamp = new Date().toISOString().slice(0, 10)
+    return { success: true, csv, filename: `acces-numeriques-${stamp}.csv`, count: body.length }
+  } catch (error) {
+    console.error('[export] Digital access CSV error:', error)
     return { success: false, error: "Export impossible pour le moment. Réessayez." }
   }
 }

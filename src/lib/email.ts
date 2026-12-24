@@ -163,6 +163,8 @@ function stripHtml(html: string): string {
 }
 
 export interface ProductEmailItem {
+  /** Identifiant du produit : sert au filtrage serveur, jamais affiché. */
+  productId?: string;
   name: string;
   /** slug de la page produit publique (/product/{slug}) */
   slug?: string;
@@ -296,6 +298,7 @@ const SUBJECTS: Record<string, string> = {
   ALERTE_TECHNIQUE: 'Alerte technique PosMarket',
   PAIEMENT_INCIDENT: 'Paiement en erreur',
   PAIEMENT_ECHOUE: 'Paiement non abouti',
+  ACCES_FICHIER: 'Vos fichiers sont prêts',
 };
 
 // ---------------------------------------------------------------------------
@@ -481,6 +484,7 @@ export async function orderEmailProducts(orderId: string): Promise<ProductEmailI
       if (variantLabel) detailBits.push(`Variante : ${variantLabel}`);
       if (isWholesale) detailBits.push('Prix de gros');
       return {
+        productId: r.productId || undefined,
         name,
         slug: r.productId ? generateProductSlug({ id: r.productId, name }) : '',
         image: r.snapImage || r.image || undefined,
@@ -539,7 +543,23 @@ ${productList(d.products)}
       ${rows([['Commande', `${d.order}`], ['Boutique', d.store], ['Paiement', d.paymentLabel]])}
       ${summaryLine('Total', money(d.total))}
       ${CTA(account(), 'Suivre ma commande')}
-      ${note('Une question sur votre commande ? Contactez directement la boutique.')}`);
+      ${d.accessPending
+        ? note('Votre fichier s’ouvrira dès la confirmation du paiement : vous recevrez un second e-mail à ce moment-là. Aucune action n’est nécessaire de votre part.')
+        : note('Une question sur votre commande ? Contactez directement la boutique.')}`);
+    },
+  },
+  /**
+   * Fichiers prêts : envoyé **au passage du paiement à « payé »**, pas à la
+   * création de la commande (avec Mobile Money, l'acheteur paie souvent
+   * quelques secondes/minutes après avoir validé). Un seul envoi par droit.
+   */
+  ACCES_FICHIER: {
+    render: (d) => {
+      return bodyBlock(d, `${hero('Vos fichiers sont prêts', { text: 'Téléchargement', bg: '#ecfdf3', fg: '#027a48' }, `Paiement reçu${d.store ? ` par ${d.store}` : ''}. Votre achat est disponible immédiatement.`)}
+${productList(d.products)}
+      ${rows([['Commande', `${d.order}`], ['Boutique', d.store]])}
+      ${CTA(account(), 'Retrouver mes achats')}
+      ${note('Ce lien est personnel : il ouvre le fichier acheté. Conservez cet e-mail, il vous permettra de télécharger à nouveau le fichier depuis n’importe quel appareil.')}`);
     },
   },
   COMMANDE_PRET: {
@@ -817,6 +837,7 @@ const EMAIL_TEST_EVENTS: EmailTestEvent[] = [
   { key: 'COMMANDE_LIVREE', label: 'Commande livrée', audience: 'Acheteur', sample: () => ({ emailData: { order: '1042', store: 'Ma Belle Boutique', storeSlug: 'ma-belle-boutique', total: '12000', items: 2, products: [{ name: 'Huile d\'arachide 1L', slug: 'huile-d-arachide-1l-1a2b3c', image: 'https://placehold.co/96x96/E8EAED/5F6368?text=H', price: '2 500', qty: 2 }, { name: 'Riz parfumé 5kg', slug: 'riz-parfume-5kg-4d5e6f', image: 'https://placehold.co/96x96/E8EAED/5F6368?text=R', price: '7 000', qty: 1 }] } }) },
   { key: 'COMMANDE_ANNULEE', label: 'Commande annulée', audience: 'Acheteur', sample: () => ({ emailData: { order: '1042', store: 'Ma Belle Boutique', storeSlug: 'ma-belle-boutique', items: 2, products: [{ name: 'Huile d\'arachide 1L', slug: 'huile-d-arachide-1l-1a2b3c', price: '2 500', qty: 2 }, { name: 'Riz parfumé 5kg', slug: 'riz-parfume-5kg-4d5e6f', price: '7 000', qty: 1 }] } }) },
   { key: 'RECU_PAIEMENT', label: 'Reçu de paiement', audience: 'Acheteur', sample: () => ({ emailData: { order: '1042', total: '12000' } }) },
+  { key: 'ACCES_FICHIER', label: 'Fichiers prêts à télécharger', audience: 'Acheteur', sample: () => ({ emailData: { order: '1042', store: 'Ma Belle Boutique', storeSlug: 'ma-belle-boutique', products: [{ name: 'Pack de 12 modèles de flyers', price: '7 500', qty: 1, detail: 'Licence commerciale', downloadUrl: 'https://posmarket-eight.vercel.app/api/digital/exemple-de-jeton' }] } }) },
   { key: 'DEMANDE_AVIS', label: 'Demande d\'avis', audience: 'Acheteur', sample: () => ({ emailData: { order: '1042', store: 'Ma Belle Boutique', storeSlug: 'ma-belle-boutique', items: 2, products: [{ name: 'Huile d\'arachide 1L', slug: 'huile-d-arachide-1l-1a2b3c', price: '2 500', qty: 2 }, { name: 'Riz parfumé 5kg', slug: 'riz-parfume-5kg-4d5e6f', price: '7 000', qty: 1 }] } }) },
   { key: 'RELANCE_PANIER_ABANDONNE', label: 'Panier abandonné', audience: 'Acheteur', sample: () => ({ emailData: { name: 'Awa', items: 2, total: '7500', store: 'Ma Belle Boutique', storeSlug: 'ma-belle-boutique' } }) },
   { key: 'NOUVELLE_COMMANDE', label: 'Nouvelle commande reçue', audience: 'Vendeur', sample: () => ({ emailData: { order: '1042', buyer: 'Awa', phone: '+229 01 23 45 67', store: 'Ma Belle Boutique', storeSlug: 'ma-belle-boutique', total: '12000', items: 2, payment: 'CARTE', paymentLabel: 'Carte', products: [{ name: 'Huile d\'arachide 1L', slug: 'huile-d-arachide-1l-1a2b3c', price: '2 500', qty: 2 }, { name: 'Riz parfumé 5kg', slug: 'riz-parfume-5kg-4d5e6f', price: '7 000', qty: 1 }] } }) },

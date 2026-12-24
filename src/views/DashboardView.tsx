@@ -2,10 +2,11 @@
 
 import React, { useMemo, useState } from 'react';
 import { useRouter } from '@/components/RouterPolyfill';
-import { ArrowDownRight, ArrowUpRight, CalendarDays, Eye, Flame, Package, ShoppingBag, TriangleAlert, Wallet, Zap } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, CalendarDays, Download, Eye, FileText, Flame, Loader2, Mail, Package, Percent, ShoppingBag, TriangleAlert, Wallet, Zap } from 'lucide-react';
 import ProductImage from '@/components/ProductImage';
 import { Order, Product, StaffRole, StaffPermissions } from '@/types';
 import { formatCurrency, formatNumber } from '@/utils';
+import { resendDigitalAccessAction } from '@/app/actions/digital';
 
 interface DashboardViewProps {
   orders: Order[];
@@ -164,15 +165,176 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
     const settings = store?.settings as { lowStockThreshold?: number } | undefined;
     const defaultThreshold = typeof settings?.lowStockThreshold === 'number' && settings.lowStockThreshold >= 0 ? settings.lowStockThreshold : 10;
     const lowStock = matchingProducts.filter(product => product.businessType === 'digital' ? false : store?.business_type === 'food' ? product.stock === 0 : product.stock < (typeof product.lowStockThreshold === 'number' && product.lowStockThreshold >= 0 ? product.lowStockThreshold : defaultThreshold)).sort((a, b) => a.stock - b.stock).slice(0, 5);
-    return { revenue, count: current.length, basket, revenueTrend: trend(revenue, prevRevenue), countTrend: trend(current.length, previous.length), basketTrend: trend(basket, prevBasket), chart, topSelling, mostVisited, lowStock, traffic: (store?.views || 0) + products.reduce((total, product) => total + (product.views || 0), 0) };
+    /*
+     * ------------------------------------------------------------------
+     * Fichiers : ce qui se vend, ce qui a été récupéré, ce qui dort.
+     *
+     * Le tableau de bord historique raisonne en quantités et en stock — deux
+     * notions qui n'existent pas pour un fichier. Ces agrégats alimentent les
+     * cartes et les panneaux propres à une boutique numérique.
+     * ------------------------------------------------------------------
+     */
+    const isDigitalOrder = (order: Order) =>
+      (order.items || []).some(item => productVertical(item.product) === 'digital') ||
+      (order.digitalAccess?.length || 0) > 0;
+    const isPaid = (order: Order) => String(order.paymentStatus || '').toUpperCase() === 'PAID';
+    const lineTotal = (item: Order['items'][number]) => {
+      const raw = item as unknown as { total?: string | number | null };
+      const stored = Number(raw.total);
+      if (Number.isFinite(stored) && stored > 0) return stored;
+      return (Number(item.product?.price) || 0) * (Number(item.quantity) || 0);
+    };
+
+    const digitalCurrent = current.filter(isDigitalOrder);
+    const digitalPrevious = previous.filter(isDigitalOrder);
+    const paidDigital = digitalCurrent.filter(isPaid);
+    const paidDigitalPrevious = digitalPrevious.filter(isPaid);
+
+    const digitalRevenue = paidDigital.reduce((total, order) => total + (Number(order.total) || 0), 0);
+    const digitalRevenuePrevious = paidDigitalPrevious.reduce((total, order) => total + (Number(order.total) || 0), 0);
+
+    const countFiles = (list: Order[]) => list.reduce(
+      (total, order) => total + (order.items || [])
+        .filter(item => productVertical(item.product) === 'digital')
+        .reduce((sum, item) => sum + (Number(item.quantity) || 0), 0),
+      0,
+    );
+    const filesSold = countFiles(paidDigital);
+    const filesSoldPrevious = countFiles(paidDigitalPrevious);
+
+    const accessOf = (list: Order[]) => list.flatMap(order => order.digitalAccess || []);
+    const accessCurrent = accessOf(paidDigital);
+    const accessPrevious = accessOf(paidDigitalPrevious);
+    const sumDownloads = (list: ReturnType<typeof accessOf>) => list.reduce((total, entry) => total + (Number(entry.downloadCount) || 0), 0);
+    const rateOf = (list: ReturnType<typeof accessOf>) => list.length === 0
+      ? 0
+      : Math.round(list.filter(entry => (Number(entry.downloadCount) || 0) > 0).length / list.length * 100);
+
+    const downloads = sumDownloads(accessCurrent);
+    const downloadsPrevious = sumDownloads(accessPrevious);
+    const recoveryRate = rateOf(accessCurrent);
+    const recoveryRatePrevious = rateOf(accessPrevious);
+
+    /** Chiffre d'affaires et quantités par fichier, sur la période. */
+    const perProduct = new Map<string, { revenue: number; sold: number }>();
+    for (const order of paidDigital) {
+      for (const item of order.items || []) {
+        if (productVertical(item.product) !== 'digital' || !item.product?.id) continue;
+        const entry = perProduct.get(item.product.id) || { revenue: 0, sold: 0 };
+        entry.revenue += lineTotal(item);
+        entry.sold += Number(item.quantity) || 0;
+        perProduct.set(item.product.id, entry);
+      }
+    }
+    const digitalProducts = matchingProducts.filter(product => productVertical(product) === 'digital');
+    const topEarning = digitalProducts
+      .map(product => ({ ...product, revenue: perProduct.get(product.id)?.revenue || 0, sold: perProduct.get(product.id)?.sold || 0 }))
+      .filter(product => product.revenue > 0)
+      .sort((a, b) => b.revenue - a.revenue)
+      .slice(0, 5);
+
+    // Fichiers publiés qui n'ont rien vendu depuis 30 jours (mais qui ont été vus).
+    const monthAgo = Date.now() - 30 * 86400000;
+    const soldRecently = new Set<string>();
+    for (const order of orders) {
+      const date = new Date(order.date).getTime();
+      if (Number.isNaN(date) || date < monthAgo) continue;
+      for (const item of order.items || []) {
+        if (item.product?.id) soldRecently.add(item.product.id);
+      }
+    }
+    const dormant = digitalProducts
+      .filter(product => product.isOnline !== false && (product.views || 0) > 0 && !soldRecently.has(product.id))
+      .sort((a, b) => (b.views || 0) - (a.views || 0))
+      .slice(0, 5);
+
+    // Fichiers en ligne dont le fichier n'a jamais été déposé : la fiche est
+    // visible et achetable, mais l'acheteur tomberait sur un 404.
+    const missingFiles = digitalProducts.filter(product => !product.digitalFileName);
+
+    // Payés, jamais ouverts : la relance commerciale la plus rentable.
+    const neverOpened = paidDigital
+      .filter(order => (order.digitalAccess || []).some(entry => !entry.revokedAt && (Number(entry.downloadCount) || 0) === 0))
+      .slice(0, 5);
+
+    // Commandes de fichiers en attente de paiement depuis plus de 24 h.
+    const stalled = digitalCurrent
+      .filter(order => !isPaid(order) && Date.now() - new Date(order.date).getTime() > 86400000)
+      .slice(0, 5);
+
+    return {
+      revenue,
+      count: current.length,
+      basket,
+      revenueTrend: trend(revenue, prevRevenue),
+      countTrend: trend(current.length, previous.length),
+      basketTrend: trend(basket, prevBasket),
+      chart,
+      topSelling,
+      mostVisited,
+      lowStock,
+      traffic: (store?.views || 0) + products.reduce((total, product) => total + (product.views || 0), 0),
+      digital: {
+        orders: digitalCurrent.length,
+        ordersTrend: trend(digitalCurrent.length, digitalPrevious.length),
+        revenue: digitalRevenue,
+        revenueTrend: trend(digitalRevenue, digitalRevenuePrevious),
+        filesSold,
+        filesSoldTrend: trend(filesSold, filesSoldPrevious),
+        downloads,
+        downloadsTrend: trend(downloads, downloadsPrevious),
+        recoveryRate,
+        recoveryRateTrend: trend(recoveryRate, recoveryRatePrevious),
+        customers: new Set(digitalCurrent.map(order => (order.buyerEmail || order.customer?.email || order.id))).size,
+        topEarning,
+        dormant,
+        missingFiles,
+        neverOpened,
+        stalled,
+      },
+    };
   }, [orders, products, startDate, endDate, selectedVertical, store]);
 
-  const cards = [
-    { title: 'Ventes', value: formatCurrency(data.revenue), icon: Wallet, trend: data.revenueTrend },
-    { title: 'Commandes', value: formatNumber(data.count), icon: ShoppingBag, trend: data.countTrend },
-    { title: 'Panier moyen', value: formatCurrency(data.basket), icon: Zap, trend: data.basketTrend },
-    { title: 'Vues globales', value: formatNumber(data.traffic), icon: Eye, trend: null },
-  ];
+  const isDigitalStore = store?.business_type === 'digital';
+  const [busyAccess, setBusyAccess] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  /** Renvoie le lien d'un acheteur qui n'a jamais ouvert son fichier. */
+  const resendAccess = async (accessId: string) => {
+    if (busyAccess) return;
+    setBusyAccess(accessId);
+    setNotice(null);
+    try {
+      const result = await resendDigitalAccessAction(accessId);
+      setNotice(result.success ? (result.message || 'Lien renvoyé.') : result.error);
+    } finally {
+      setBusyAccess(null);
+    }
+  };
+
+  /*
+   * Quatre nombres, et rien d'autre : ce que la période a rapporté, combien de
+   * fichiers sont partis, combien ont été réellement récupérés, et quelle part
+   * des acheteurs a ouvert son fichier. C'est la seule mesure qui révèle un
+   * problème de livraison (adresse erronée, mail en spam) plutôt que de vente.
+   */
+  const cards = isDigitalStore
+    ? [
+        { title: 'Revenus fichiers', value: formatCurrency(data.digital.revenue), icon: Wallet, trend: data.digital.revenueTrend },
+        { title: 'Fichiers vendus', value: formatNumber(data.digital.filesSold), icon: FileText, trend: data.digital.filesSoldTrend },
+        { title: 'Téléchargements', value: formatNumber(data.digital.downloads), icon: Download, trend: data.digital.downloadsTrend },
+        { title: 'Taux de récupération', value: `${data.digital.recoveryRate} %`, icon: Percent, trend: data.digital.recoveryRateTrend },
+      ]
+    : [
+        { title: 'Ventes', value: formatCurrency(data.revenue), icon: Wallet, trend: data.revenueTrend },
+        { title: 'Commandes', value: formatNumber(data.count), icon: ShoppingBag, trend: data.countTrend },
+        { title: 'Panier moyen', value: formatCurrency(data.basket), icon: Zap, trend: data.basketTrend },
+        { title: 'Vues globales', value: formatNumber(data.traffic), icon: Eye, trend: null },
+      ];
+
+  const attentionCount = isDigitalStore
+    ? data.digital.neverOpened.length + data.digital.missingFiles.length + data.digital.stalled.length
+    : 0;
   const panelClass = 'min-w-0 rounded-xl border border-[#e4e6eb] bg-white p-3 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.06)] sm:p-6';
   const listButton = 'flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-[#f2f2f2] focus-visible:outline-2 focus-visible:outline-[#e55a1b]';
 
@@ -183,7 +345,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
           <div className="mb-3 flex items-center justify-between gap-3 px-3 sm:px-0"><h2 className="text-base font-bold text-[#050505] sm:text-lg">Vue d’ensemble</h2>
             <details ref={periodRef} className="relative z-20"><summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-lg border border-[#d8dadf] bg-white px-2 py-1 text-xs font-semibold sm:gap-2 sm:px-3 sm:py-2 sm:text-sm text-[#4b4f56] hover:bg-[#f7f8fa] [&::-webkit-details-marker]:hidden"><CalendarDays size={14} className="text-[#f56b2a]" /><span>Période</span></summary>
               <div className="absolute right-0 top-full mt-2 w-[min(340px,calc(100vw-32px))] rounded-xl border border-[#e4e6eb] bg-white p-4 shadow-xl">
-                <p className="text-sm font-bold text-[#050505]">Période d’analyse</p><p className="mt-1 text-xs text-[#65676b]">{fromLocalDate(startDate).toLocaleDateString('fr-FR')} – {fromLocalDate(endDate).toLocaleDateString('fr-FR')}{selectedVertical !== 'all' ? ` · ${selectedVertical === 'food' ? 'Resto' : 'Shop'}` : ''}</p>
+                <p className="text-sm font-bold text-[#050505]">Période d’analyse</p><p className="mt-1 text-xs text-[#65676b]">{fromLocalDate(startDate).toLocaleDateString('fr-FR')} – {fromLocalDate(endDate).toLocaleDateString('fr-FR')}{selectedVertical !== 'all' ? ` · ${selectedVertical === 'food' ? 'Resto' : selectedVertical === 'digital' ? 'Numérique' : 'Shop'}` : ''}</p>
                 <div className="mt-3 grid grid-cols-2 gap-2">{[{ days: 1, label: 'Aujourd’hui' }, { days: 7, label: '7 jours' }, { days: 30, label: '30 jours' }, { days: 90, label: '90 jours' }].map(option => <button key={option.days} type="button" aria-pressed={preset === String(option.days)} onClick={() => { applyPreset(option.days); if (periodRef.current) periodRef.current.open = false; }} className={`min-h-9 rounded-md px-3 text-sm font-semibold ${preset === String(option.days) ? 'bg-[#fff3ed] text-[#f56b2a]' : 'bg-[#f8f7f5] text-[#65676b] hover:bg-[#e4e6eb]'}`}>{option.label}</button>)}</div>
                 <div className="mt-4 grid grid-cols-2 gap-3 border-t border-[#e4e6eb] pt-3"><label className="flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-[#65676b]">Du<input type="date" value={startDate} max={endDate} onChange={event => { if (event.target.value) { setStartDate(event.target.value); setPreset('custom'); } }} className="h-10 min-w-0 rounded-md border border-[#ccd0d5] px-2 text-sm text-[#050505] focus:border-[#f56b2a]" /></label><label className="flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-[#65676b]">Au<input type="date" value={endDate} min={startDate} max={localDate(new Date())} onChange={event => { if (event.target.value) { setEndDate(event.target.value); setPreset('custom'); if (periodRef.current) periodRef.current.open = false; } }} className="h-10 min-w-0 rounded-md border border-[#ccd0d5] px-2 text-sm text-[#050505] focus:border-[#f56b2a]" /></label>{!store?.business_type && <label className="col-span-2 flex flex-col gap-1.5 text-xs font-semibold text-[#65676b]">Flux<select value={selectedVertical} onChange={event => setSelectedVertical(event.target.value as 'all' | 'shopping' | 'food' | 'digital')} className="h-10 rounded-md border border-[#ccd0d5] bg-white px-3 text-sm text-[#050505]"><option value="all">Tous</option><option value="shopping">Shop</option><option value="food">Resto</option><option value="digital">Numérique</option></select></label>}</div>
                 <button type="button" onClick={() => { if (periodRef.current) periodRef.current.open = false; }} className="mt-3 w-full rounded-md bg-[#fff3ed] px-3 py-2 text-xs font-semibold text-[#e55a1b]">Terminé</button>
@@ -191,14 +353,69 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
             </details></div>
           <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{cards.map(card => <article key={card.title} className="min-w-0 rounded-xl border border-[#e4e6eb] bg-white p-3 shadow-sm sm:p-5"><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-[#65676b] sm:text-sm">{card.title}</span><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200/90 bg-gradient-to-b from-slate-50 via-zinc-100 to-slate-100 text-slate-800"><card.icon size={14} /></span></div><p className="mt-2 break-words text-base sm:mt-4 sm:text-xl font-bold tracking-tight text-[#050505] sm:text-2xl">{card.value}</p>{card.trend !== null && <div className="mt-1 flex items-center text-xs text-[#65676b]"><span title="Comparaison avec la période précédente" className={`inline-flex items-center font-semibold ${card.trend >= 0 ? 'text-[#24823b]' : 'text-[#c83c3c]'}`}>{card.trend >= 0 ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}{Math.abs(card.trend)}%</span></div>}</article>)}</div>
         </section>
+        {isDigitalStore && attentionCount > 0 && (
+          <section aria-label="À traiter maintenant" className="rounded-xl border border-orange-200 bg-orange-50/70 p-3 sm:p-5">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 className="text-base font-bold text-[#050505] sm:text-lg">À traiter maintenant</h2>
+                <p className="text-sm text-[#8a4b12]">Ce qui empêche un acheteur de recevoir son fichier.</p>
+              </div>
+              <TriangleAlert size={20} className="shrink-0 text-orange-500" />
+            </div>
+            {notice && <p role="status" className="mt-2 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-[#4b4f56]">{notice}</p>}
+            <div className="mt-3 space-y-2">
+              {data.digital.neverOpened.map(order => {
+                const entry = (order.digitalAccess || []).find(item => !item.revokedAt && (Number(item.downloadCount) || 0) === 0);
+                if (!entry) return null;
+                return (
+                  <div key={order.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2">
+                    <div className="min-w-0">
+                      <p className="break-words text-xs font-semibold text-[#050505]">{entry.productName} · payé, jamais téléchargé</p>
+                      <p className="break-all text-[11px] text-[#65676b]">{order.buyerEmail || order.customer?.email || 'sans e-mail'} · {new Date(order.date).toLocaleDateString('fr-FR')}</p>
+                    </div>
+                    <button type="button" onClick={() => resendAccess(entry.id)} disabled={!!busyAccess} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg bg-[#e55a1b] px-3 text-xs font-bold text-white hover:bg-[#f56b2a] disabled:opacity-50">
+                      {busyAccess === entry.id ? <Loader2 size={14} className="animate-spin spinner-always" /> : <Mail size={14} />} Renvoyer
+                    </button>
+                  </div>
+                );
+              })}
+              {data.digital.missingFiles.slice(0, 3).map(product => (
+                <div key={product.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2">
+                  <p className="break-words text-xs font-semibold text-[#050505]">{product.name} · en ligne sans fichier</p>
+                  <button type="button" onClick={() => router.push(`/inventory/${product.id}/edit`)} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-orange-200 bg-white px-3 text-xs font-bold text-orange-700 hover:bg-orange-50">
+                    <FileText size={14} /> Ajouter le fichier
+                  </button>
+                </div>
+              ))}
+              {data.digital.stalled.slice(0, 3).map(order => (
+                <div key={order.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2">
+                  <p className="break-words text-xs font-semibold text-[#050505]">
+                    {order.buyerEmail || order.customer?.email || 'Acheteur'} · paiement en attente depuis {Math.max(1, Math.floor((Date.now() - new Date(order.date).getTime()) / 86400000))} j
+                  </p>
+                  <button type="button" onClick={() => router.push('/orders')} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 text-xs font-bold text-[#4b4f56] hover:bg-stone-50">
+                    Ouvrir
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
         <div>
 {permissions.canViewReports && <section className={`${panelClass} min-h-[300px]`}><div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="text-base font-bold text-[#050505] sm:text-lg">Évolution des ventes</h2><p className="mt-0.5 text-sm text-[#65676b]">Montant des commandes sur la période</p></div></div><SalesChart points={data.chart} total={data.revenue} /></section>}
 
         </div>
-        <div><div className="mb-3 px-3 sm:px-0"><h2 className="text-base font-bold text-[#050505] sm:text-lg">Vos produits</h2><p className="text-sm text-[#65676b]">Les produits qui attirent l’attention</p></div><div className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div><div className="mb-3 px-3 sm:px-0"><h2 className="text-base font-bold text-[#050505] sm:text-lg">{isDigitalStore ? 'Vos fichiers' : 'Vos produits'}</h2><p className="text-sm text-[#65676b]">{isDigitalStore ? 'Ce qui rapporte, ce qui est vu, ce qui dort' : 'Les produits qui attirent l’attention'}</p></div><div className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3">
+{!isDigitalStore && (<>
 <section className={panelClass}><div className="flex items-center justify-between gap-2 border-b border-[#e4e6eb] pb-3"><div><h2 className="text-base font-bold text-[#050505] sm:text-lg">Meilleures ventes</h2><p className="text-sm text-[#65676b]">Quantités vendues sur la période</p></div><Flame size={20} className="text-[#e55a1b]" /></div>{data.topSelling.length ? <div className="mt-2">{data.topSelling.map(product => <button key={product.id} onClick={() => router.push(`/product/${product.id}`)} className={listButton}><span className="h-12 w-12 shrink-0"><ProductImage src={product.image} alt={product.name} sizes="48px" containerClassName="rounded-md" /></span><span className="min-w-0 flex-1"><span className="block break-words text-xs font-semibold text-[#050505] sm:truncate sm:text-sm">{product.name}</span><span className="block break-words text-xs text-[#65676b] sm:truncate">{product.category}</span></span><span className="shrink-0 text-sm font-semibold text-[#e55a1b]">x{formatNumber(product.sold)}</span></button>)}</div> : <p className="py-8 text-center text-sm text-[#65676b]">Aucune vente sur cette période.</p>}</section>
 <section className={panelClass}><div className="flex items-center justify-between gap-2 border-b border-[#e4e6eb] pb-3"><div><h2 className="text-base font-bold text-[#050505] sm:text-lg">Produits les plus vus</h2><p className="text-sm text-[#65676b]">Vues cumulées</p></div><Eye size={20} className="text-blue-500" /></div>{data.mostVisited.length ? <div className="mt-2">{data.mostVisited.map(product => <button key={product.id} onClick={() => router.push(`/product/${product.id}`)} className={listButton}><span className="h-11 w-11 shrink-0"><ProductImage src={product.image} alt={product.name} sizes="44px" containerClassName="rounded-md" /></span><span className="min-w-0 flex-1"><span className="block break-words text-xs font-semibold text-[#050505] sm:truncate sm:text-sm">{product.name}</span></span><span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-blue-600" aria-label={`${formatNumber(product.views || 0)} vues`}><Eye size={15} aria-hidden="true" />{formatNumber(product.views || 0)}</span></button>)}</div> : <p className="py-8 text-center text-sm text-[#65676b]">Aucune visite enregistrée.</p>}</section>
 <section className={panelClass}><div className="flex items-start justify-between gap-2 border-b border-[#e4e6eb] pb-3"><div><h2 className="text-base font-bold text-[#050505] sm:text-lg">{store?.business_type === 'digital' ? 'Catalogue numérique' : store?.business_type === 'food' ? 'Plats en pause' : 'Alertes de stock'}</h2><p className="text-sm text-[#65676b]">{store?.business_type === 'digital' ? 'Vente sans stock' : store?.business_type === 'food' ? 'Articles indisponibles' : 'Selon vos seuils d’alerte'}</p></div><TriangleAlert size={20} className="shrink-0 text-orange-500" /></div>{data.lowStock.length ? <div className="mt-2">{data.lowStock.map(product => <div key={product.id} className="flex items-center gap-3 rounded-lg p-2"><span className="h-11 w-11 shrink-0"><ProductImage src={product.image} alt={product.name} sizes="44px" containerClassName="rounded-md" /></span><span className="min-w-0 flex-1 break-words text-xs font-semibold text-[#050505] sm:truncate sm:text-sm">{product.name}</span><span className={`shrink-0 text-xs font-semibold ${store?.business_type === 'food' || product.stock < 5 ? 'text-red-500' : 'text-orange-500'}`} aria-label={store?.business_type === 'food' ? 'En pause' : `${product.stock} en stock`}>{store?.business_type === 'food' ? 'En pause' : product.stock}</span></div>)}</div> : <div className="flex flex-col items-center py-7 text-center text-[#65676b]"><Package size={23} /><p className="mt-2 text-sm">{store?.business_type === 'digital' ? 'Vos fichiers se vendent sans limite : rien à réapprovisionner.' : store?.business_type === 'food' ? 'Aucun plat en pause.' : 'Aucune alerte de stock.'}</p></div>}</section>
+</>)}
+{isDigitalStore && (<>
+<section className={panelClass}><div className="flex items-center justify-between gap-2 border-b border-[#e4e6eb] pb-3"><div><h2 className="text-base font-bold text-[#050505] sm:text-lg">Fichiers qui rapportent</h2><p className="text-sm text-[#65676b]">Chiffre d’affaires sur la période</p></div><Wallet size={20} className="text-[#e55a1b]" /></div>{data.digital.topEarning.length ? <div className="mt-2">{data.digital.topEarning.map(product => <button key={product.id} onClick={() => router.push(`/product/${product.id}`)} className={listButton}><span className="h-12 w-12 shrink-0"><ProductImage src={product.image} alt={product.name} sizes="48px" containerClassName="rounded-md" /></span><span className="min-w-0 flex-1"><span className="block break-words text-xs font-semibold text-[#050505] sm:truncate sm:text-sm">{product.name}</span><span className="block break-words text-xs text-[#65676b] sm:truncate">{formatNumber(product.sold)} vente{product.sold > 1 ? 's' : ''}{product.views ? ` · ${Math.round((product.sold / product.views) * 100)} % des vues` : ''}</span></span><span className="shrink-0 text-sm font-semibold text-[#e55a1b]">{formatCurrency(product.revenue)}</span></button>)}</div> : <p className="py-8 text-center text-sm text-[#65676b]">Aucune vente de fichier sur cette période.</p>}</section>
+<section className={panelClass}><div className="flex items-center justify-between gap-2 border-b border-[#e4e6eb] pb-3"><div><h2 className="text-base font-bold text-[#050505] sm:text-lg">Les plus vus</h2><p className="text-sm text-[#65676b]">Vues cumulées, et ce qu’elles rapportent</p></div><Eye size={20} className="text-blue-500" /></div>{data.mostVisited.length ? <div className="mt-2">{data.mostVisited.map(product => { const sold = data.digital.topEarning.find(item => item.id === product.id)?.sold || 0; return <button key={product.id} onClick={() => router.push(`/product/${product.id}`)} className={listButton}><span className="h-11 w-11 shrink-0"><ProductImage src={product.image} alt={product.name} sizes="44px" containerClassName="rounded-md" /></span><span className="min-w-0 flex-1"><span className="block break-words text-xs font-semibold text-[#050505] sm:truncate sm:text-sm">{product.name}</span><span className="block text-xs text-[#65676b]">{formatNumber(sold)} vente{sold > 1 ? 's' : ''}</span></span><span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-blue-600" aria-label={`${formatNumber(product.views || 0)} vues`}><Eye size={15} aria-hidden="true" />{formatNumber(product.views || 0)}</span></button>; })}</div> : <p className="py-8 text-center text-sm text-[#65676b]">Aucune visite enregistrée.</p>}</section>
+<section className={panelClass}><div className="flex items-start justify-between gap-2 border-b border-[#e4e6eb] pb-3"><div><h2 className="text-base font-bold text-[#050505] sm:text-lg">Fichiers dormants</h2><p className="text-sm text-[#65676b]">Vus, mais aucune vente depuis 30 jours</p></div><Package size={20} className="shrink-0 text-orange-500" /></div>{data.digital.dormant.length ? <div className="mt-2">{data.digital.dormant.map(product => <button key={product.id} onClick={() => router.push(`/product/${product.id}`)} className={listButton}><span className="h-11 w-11 shrink-0"><ProductImage src={product.image} alt={product.name} sizes="44px" containerClassName="rounded-md" /></span><span className="min-w-0 flex-1 break-words text-xs font-semibold text-[#050505] sm:truncate sm:text-sm">{product.name}</span><span className="shrink-0 text-xs font-semibold text-blue-600"><Eye size={13} className="mr-1 inline" />{formatNumber(product.views || 0)}</span></button>)}</div> : <div className="flex flex-col items-center py-7 text-center text-[#65676b]"><Package size={23} /><p className="mt-2 text-sm">Tous vos fichiers ont trouvé preneur récemment.</p></div>}</section>
+</>)}
         </div></div>
       </main>
     </div>

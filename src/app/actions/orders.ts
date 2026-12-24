@@ -3,7 +3,7 @@
 import { revalidatePath, revalidateTag, unstable_cache } from 'next/cache'
 import { refreshTag } from '@/lib/revalidate'
 import { db } from '@/db'
-import { orders, orderItems, customers } from '@/db/schema'
+import { orders, orderItems, customers, digitalEntitlements, products } from '@/db/schema'
 import { invalidateOrdersCache, getStoreIdForOrder, incrementProductSales, decrementProductSales, adjustProductStock, isCancelledOrderStatus, getOrderItemsForStock } from '@/db/api'
 import { eq, inArray, desc, sql, and, or, ilike } from 'drizzle-orm'
 import { notify, getStorePhone, getProfilePhone, getProfileEmail } from '@/lib/notifications'
@@ -180,6 +180,29 @@ export async function createOrderAction(order: OrderInput, storeId: string) {
     try {
         const access = await requireStoreAccess(storeId);
         if (!access.ok) return { success: false, error: access.error };
+
+        /*
+         * Refus explicite d'un fichier à la caisse : ce chemin ne crée aucun
+         * droit de téléchargement, la vente serait donc encaissée sans que
+         * l'acheteur puisse jamais obtenir son fichier. Un produit numérique se
+         * vend en ligne, où l'e-mail de l'acheteur est demandé.
+         */
+        const productIds = (order.items || [])
+            .map((item) => item.product?.id)
+            .filter((id): id is string => !!id);
+        if (productIds.length > 0) {
+            const digital = await db
+                .select({ name: products.name })
+                .from(products)
+                .where(and(inArray(products.id, productIds), eq(products.businessType, 'digital')))
+                .limit(1);
+            if (digital.length > 0) {
+                return {
+                    success: false,
+                    error: `« ${digital[0].name} » est un fichier : il se vend en ligne, pour que l'acheteur reçoive son lien de téléchargement.`,
+                };
+            }
+        }
 
         const dbOrder = {
             storeId,
@@ -441,7 +464,11 @@ const fetchCachedOrders = (
                     ilike(orders.id, `%${term}%`),
                     ilike(orders.promoCode, `%${term}%`),
                     ilike(customers.name, `%${term}%`),
-                    ilike(customers.phone, `%${term}%`)
+                    ilike(customers.phone, `%${term}%`),
+                    // Un acheteur de fichier n'a pas de fiche client : son
+                    // e-mail est la seule façon de retrouver sa commande.
+                    ilike(orders.buyerEmail, `%${term}%`),
+                    ilike(orders.buyerPhone, `%${term}%`)
                 )
                 : undefined;
 
@@ -468,6 +495,42 @@ const fetchCachedOrders = (
             ]);
 
             const total = Number(totalCount) || 0;
+
+            // Droits numériques de la page courante : même contrat que le rendu
+            // serveur, sinon « voir plus » perdait les boutons de livraison.
+            const pageIds = (ordersList || []).map(({ order: o }) => o.id);
+            let accessByOrder: Record<string, Array<Record<string, unknown>>> = {};
+            if (pageIds.length > 0) {
+                const granted = await db
+                    .select({
+                        id: digitalEntitlements.id,
+                        orderId: digitalEntitlements.orderId,
+                        productId: digitalEntitlements.productId,
+                        token: digitalEntitlements.token,
+                        downloadCount: digitalEntitlements.downloadCount,
+                        lastDownloadAt: digitalEntitlements.lastDownloadAt,
+                        expiresAt: digitalEntitlements.expiresAt,
+                        revokedAt: digitalEntitlements.revokedAt,
+                        accessEmailSentAt: digitalEntitlements.accessEmailSentAt,
+                        productName: products.name,
+                        fileName: products.digitalFileName,
+                        fileSize: products.digitalFileSize,
+                        maxDownloads: products.digitalMaxDownloads,
+                    })
+                    .from(digitalEntitlements)
+                    .leftJoin(products, eq(products.id, digitalEntitlements.productId))
+                    .where(inArray(digitalEntitlements.orderId, pageIds))
+                    .catch(() => []);
+                accessByOrder = (granted || []).reduce((acc: Record<string, Array<Record<string, unknown>>>, row) => {
+                    (acc[row.orderId] || (acc[row.orderId] = [])).push({
+                        ...row,
+                        productName: row.productName || 'Fichier',
+                        downloadCount: Number(row.downloadCount) || 0,
+                    });
+                    return acc;
+                }, {});
+            }
+
             return {
                 orders: (ordersList || []).map(({ order: o, customerName, customerEmail, customerPhone, customerAddress }) => ({
                     ...o,
@@ -479,11 +542,20 @@ const fetchCachedOrders = (
                         ? {
                             id: o.customerId,
                             name: customerName,
-                            email: customerEmail || '',
-                            phone: customerPhone || '',
+                            email: customerEmail || o.buyerEmail || '',
+                            phone: customerPhone || o.buyerPhone || '',
                             address: customerAddress || '',
                         }
-                        : undefined,
+                        : {
+                            id: '',
+                            name: o.buyerEmail ? o.buyerEmail.split('@')[0] : '',
+                            email: o.buyerEmail || '',
+                            phone: o.buyerPhone || '',
+                            address: '',
+                            totalSpent: 0,
+                            ordersCount: 0,
+                        },
+                    digitalAccess: accessByOrder[o.id] || [],
                 })),
                 total,
             };

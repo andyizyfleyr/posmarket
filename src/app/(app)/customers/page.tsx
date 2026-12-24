@@ -19,7 +19,7 @@ export default async function CustomersPage() {
     invoices: false,
     customersLimit: 10,
   });
-  const { customers } = storeData;
+  const { customers, store } = storeData;
   const { permissions, role } = await resolveStorePermissions(storeId, FULL_PERMISSIONS);
 
   // Define client-side compatible wrappers for server actions
@@ -47,6 +47,7 @@ export default async function CustomersPage() {
       onSaveCustomer={onSaveCustomer}
       onDeleteCustomer={onDeleteCustomer}
       onBulkDeleteCustomers={onBulkDeleteCustomers}
+      isDigitalStore={store?.business_type === 'digital'}
     />
   );
 }

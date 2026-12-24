@@ -82,7 +82,11 @@ interface BottomNavProps {
   onNavigate?: (href: string) => void;
 }
 
-const BottomNav: React.FC<BottomNavProps> = ({ currentView, onViewChange, currentPath, onNavigate }) => {
+const BottomNav: React.FC<BottomNavProps> = ({ currentView, onViewChange, currentPath, onNavigate, businessType }) => {
+  // Boutique de fichiers : la caisse n'a aucun sens (on ne « vend » pas un
+  // fichier au comptoir, il faut l'e-mail de l'acheteur) et « Stocks » devient
+  // un catalogue. Les deux entrées suivent donc le type de boutique.
+  const isDigital = businessType === 'digital';
   const path = currentPath || `/${currentView}`;
   const [showOverflow, setShowOverflow] = useState(false);
 
@@ -93,13 +97,14 @@ const BottomNav: React.FC<BottomNavProps> = ({ currentView, onViewChange, curren
   const isActive = (item: NavEntry) => (item.href ? path === item.href : currentView === item.view);
 
   // Primary items (always visible, max 5)
-  const primaryItems: NavEntry[] = [
+  const items: NavEntry[] = [
     { id: 'tour-mobile-dashboard', icon: <LayoutDashboard />, label: 'Accueil', view: 'dashboard' },
-    { id: 'tour-mobile-pos', icon: <ShoppingBasket />, label: 'Vente', view: 'pos' },
+    ...(isDigital ? [] : [{ id: 'tour-mobile-pos', icon: <ShoppingBasket />, label: 'Vente', view: 'pos' as ViewType }]),
     { icon: <ShoppingBag />, label: 'Commandes', view: 'orders' },
-    { id: 'tour-mobile-inventory', icon: <Package />, label: 'Stocks', view: 'inventory' },
+    { id: 'tour-mobile-inventory', icon: <Package />, label: isDigital ? 'Fichiers' : 'Stocks', view: 'inventory' },
     { icon: <Users />, label: 'Clients', view: 'customers' },
   ];
+  const primaryItems: NavEntry[] = items;
 
   // Overflow items (hidden behind "More" button)
   // Plus d'éléments débordant dans « Plus » depuis la suppression de la page Rapports.

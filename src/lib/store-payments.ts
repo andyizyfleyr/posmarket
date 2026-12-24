@@ -10,6 +10,7 @@ import {
 import { decryptPaymentSecret, encryptPaymentSecret } from '@/lib/payment-secrets';
 import { publicSaspayError } from '@/lib/saspay';
 import { refreshTag } from '@/lib/revalidate';
+import { sendDigitalAccessEmail } from '@/lib/digital-delivery';
 
 /**
  * Moyens de paiement par boutique.
@@ -823,6 +824,16 @@ async function markStorePaymentPaid(row: StorePaymentRow, reference: string): Pr
     .where(eq(orders.id, row.orderId));
   // Le vendeur doit voir « Payé » sans attendre l'expiration des caches.
   refreshTag(`orders:${row.storeId}`);
+
+  /*
+   * Commande de fichiers : le lien ne s'ouvre qu'une fois la commande payée,
+   * c'est donc **maintenant** qu'il faut l'envoyer. L'envoi est dédupliqué par
+   * `access_email_sent_at`, un webhook rejoué n'en produit pas un second.
+   * Best-effort : un e-mail impossible ne doit jamais annuler un encaissement.
+   */
+  await sendDigitalAccessEmail(row.orderId).catch((error) => {
+    console.error('[paiement] envoi des liens de téléchargement impossible', error);
+  });
 }
 
 export async function markStorePaymentFailed(

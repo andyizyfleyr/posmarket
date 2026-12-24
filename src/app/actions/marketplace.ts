@@ -132,6 +132,9 @@ async function fetchMarketplaceDataUncached(): Promise<StoreData[]> {
           digitalFileName: products.digitalFileName,
           digitalFileSize: products.digitalFileSize,
           digitalFileType: products.digitalFileType,
+          digitalLicense: products.digitalLicense,
+          digitalVersion: products.digitalVersion,
+          digitalMaxDownloads: products.digitalMaxDownloads,
           options: products.options,
           variants: products.variants,
           createdAt: products.createdAt,
@@ -293,6 +296,9 @@ async function fetchMarketplaceDataUncached(): Promise<StoreData[]> {
               digitalFileName: p.digitalFileName || undefined,
               digitalFileSize: p.digitalFileSize ?? undefined,
               digitalFileType: p.digitalFileType || undefined,
+              digitalLicense: p.digitalLicense || undefined,
+              digitalVersion: p.digitalVersion || undefined,
+              digitalMaxDownloads: p.digitalMaxDownloads ?? undefined,
               createdAt:
                 p.createdAt instanceof Date
                   ? p.createdAt.toISOString()
@@ -365,6 +371,9 @@ async function fetchHomeMarketplaceDataUncached(): Promise<StoreData[]> {
           digitalFileName: products.digitalFileName,
           digitalFileSize: products.digitalFileSize,
           digitalFileType: products.digitalFileType,
+          digitalLicense: products.digitalLicense,
+          digitalVersion: products.digitalVersion,
+          digitalMaxDownloads: products.digitalMaxDownloads,
           wholesalePrice: products.wholesalePrice,
           wholesaleMinQty: products.wholesaleMinQty,
           wholesaleTiers: products.wholesaleTiers,
@@ -512,6 +521,9 @@ async function fetchHomeMarketplaceDataUncached(): Promise<StoreData[]> {
               digitalFileName: p.digitalFileName || undefined,
               digitalFileSize: p.digitalFileSize ?? undefined,
               digitalFileType: p.digitalFileType || undefined,
+              digitalLicense: p.digitalLicense || undefined,
+              digitalVersion: p.digitalVersion || undefined,
+              digitalMaxDownloads: p.digitalMaxDownloads ?? undefined,
               createdAt:
                 p.createdAt instanceof Date
                   ? p.createdAt.toISOString()

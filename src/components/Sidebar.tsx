@@ -40,8 +40,14 @@ interface SidebarProps {
   onNavigate?: (href: string) => void;
 }
 
-const Sidebar: React.FC<SidebarProps> = ({ currentView, onViewChange, onLogout, userRole, currentPath, onNavigate }) => {
+const Sidebar: React.FC<SidebarProps> = ({ currentView, onViewChange, onLogout, userRole, businessType, currentPath, onNavigate }) => {
   const isSeller = userRole === 'SELLER';
+  /*
+   * Boutique de fichiers : la caisse disparaît (un fichier se vend en ligne,
+   * avec l'e-mail de l'acheteur) et « Stocks » devient le catalogue. Le reste
+   * de la navigation est inchangé.
+   */
+  const isDigital = businessType === 'digital';
   const path = currentPath || `/${currentView}`;
   const goPath = (href: string) => {
     if (onNavigate) onNavigate(href);
@@ -58,13 +64,15 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, onViewChange, onLogout, 
           active={currentView === 'dashboard'}
           onClick={() => onViewChange('dashboard')}
         />
-        <SidebarItem
-          id="tour-sidebar-pos"
-          icon={<ShoppingBasket size={22} />}
-          label="Vente"
-          active={currentView === 'pos'}
-          onClick={() => onViewChange('pos')}
-        />
+        {!isDigital && (
+          <SidebarItem
+            id="tour-sidebar-pos"
+            icon={<ShoppingBasket size={22} />}
+            label="Vente"
+            active={currentView === 'pos'}
+            onClick={() => onViewChange('pos')}
+          />
+        )}
         <SidebarItem
           id="tour-sidebar-orders"
           icon={<ShoppingBag size={22} />}
@@ -75,7 +83,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, onViewChange, onLogout, 
         <SidebarItem
           id="tour-sidebar-inventory"
           icon={<Package size={22} />}
-          label="Stocks"
+          label={isDigital ? 'Fichiers' : 'Stocks'}
           active={currentView === 'inventory'}
           onClick={() => onViewChange('inventory')}
         />

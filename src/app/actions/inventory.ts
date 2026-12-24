@@ -53,6 +53,10 @@ type ProductInput = {
   businessType?: string;
   options?: unknown;
   variants?: unknown;
+  /** Métadonnées vendues avec le fichier : licence, version, quota. */
+  digitalLicense?: string | null;
+  digitalVersion?: string | null;
+  digitalMaxDownloads?: number | string | null;
 };
 
 /**
@@ -408,7 +412,31 @@ export async function saveProductAction(product: ProductInput, storeId: string) 
       wholesaleTiers,
       businessType: storeVertical,
       options,
-      variants
+      variants,
+      /*
+       * Métadonnées du fichier. `undefined` (champ absent de l'appelant) laisse
+       * la valeur existante intacte : un import ou une mise à jour partielle ne
+       * doit pas effacer la licence saisie la veille.
+       */
+      digitalLicense: product.digitalLicense === undefined
+        ? undefined
+        : isDigitalStore
+          ? String(product.digitalLicense || '').trim().slice(0, 400) || null
+          : null,
+      digitalVersion: product.digitalVersion === undefined
+        ? undefined
+        : isDigitalStore
+          ? String(product.digitalVersion || '').trim().slice(0, 40) || null
+          : null,
+      digitalMaxDownloads: product.digitalMaxDownloads === undefined
+        ? undefined
+        : isDigitalStore
+          ? (() => {
+              const value = Number(product.digitalMaxDownloads);
+              if (!Number.isFinite(value) || value <= 0) return null;
+              return Math.min(Math.trunc(value), 1000);
+            })()
+          : null,
     };
 
     let savedProduct;
@@ -462,6 +490,11 @@ export async function saveProductAction(product: ProductInput, storeId: string) 
       wholesaleMinQty: savedProduct.wholesaleMinQty,
       wholesaleTiers: sanitizeWholesaleTiers(savedProduct.wholesaleTiers),
       businessType: savedProduct.businessType,
+      digitalFileName: savedProduct.digitalFileName,
+      digitalFileSize: savedProduct.digitalFileSize ? Number(savedProduct.digitalFileSize) : null,
+      digitalLicense: savedProduct.digitalLicense,
+      digitalVersion: savedProduct.digitalVersion,
+      digitalMaxDownloads: savedProduct.digitalMaxDownloads,
       options: sanitizeOptions(savedProduct.options),
       variants: sanitizeVariants(savedProduct.variants),
       createdAt: savedProduct.createdAt ? (savedProduct.createdAt instanceof Date ? savedProduct.createdAt.toISOString() : String(savedProduct.createdAt)) : null,

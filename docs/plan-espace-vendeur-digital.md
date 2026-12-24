@@ -306,3 +306,38 @@ A2.3 (licence, version, aperçu) · A2.5 (acheteurs) · A3 (recherche e-mail, pa
 3. **Conversion** : ratio cumulé assumé, ou table d'événements `product_views` pour un vrai suivi par période ?
 4. **Acheteurs** : vue agrégée depuis `orders.buyer_email` (rapide) ou création de lignes `customers` avec `phone` nullable (plus lourd, réutilise relances et segmentation) ?
 5. **Caisse** : masquée pour tout `business_type = 'digital'`, ou seulement si aucun produit physique n'existe ?
+
+---
+
+## 6. État d'implémentation (appliqué)
+
+Tout le plan A et B est en production, sauf trois éléments explicitement laissés de côté (voir plus bas).
+
+| Élément | État | Où |
+| --- | --- | --- |
+| A0.1 acheteur visible sur la commande | livré | `src/db/api.ts`, `src/app/actions/orders.ts`, `OrdersView.tsx` |
+| A0.2 panneau « Accès numérique » (copier / renvoyer / révoquer / compteurs) | livré | `OrdersView.tsx`, `src/app/actions/digital.ts` |
+| A0.3 e-mail du lien au paiement (+ idempotence) | livré | `src/lib/digital-delivery.ts`, `store-payments.ts`, `checkout.ts` |
+| A0.4 caisse masquée et `/pos` fermé pour une boutique numérique | livré | `Sidebar.tsx`, `BottomNav.tsx`, `src/app/(app)/pos/page.tsx` |
+| A1 métadonnées fichier + réglages boutique | livré | `inventory.ts`, `InventoryView.tsx`, `SettingsView.tsx` |
+| A2.1 navigation numérique (Commandes / Clients / Fichiers) | livré | `Sidebar.tsx`, `BottomNav.tsx`, onglet « Fichiers » |
+| A2.2–A2.4 fiche fichier côté acheteur (licence, version, quota) | livré | `ProductDetailsView.tsx`, `marketplace.ts`, `lightweight-product.ts` |
+| A2.5 acheteurs agrégés par e-mail | livré | `loadDigitalBuyersAction`, `CustomersView.tsx` |
+| A3 recherche par e-mail, export CSV des droits, expiration paramétrable | livré | `orders.ts`, `export.ts`, `checkout.ts`, `[token]/route.ts` |
+| B1–B2 cartes et panneaux numériques | livré | `DashboardView.tsx` |
+| B3–B5 bruit retiré (stock, caisse, libellés) | livré | `DashboardView.tsx`, `Sidebar.tsx` |
+| B6 vue « fichiers » de la liste produits | livré | `InventoryView.tsx` |
+
+### Écarts assumés
+
+- **Aperçu PDF** (A2.3) : non fait. Il suppose un rendu des premières pages côté serveur ; le nom, le poids et le type du fichier suffisent déjà à rassurer.
+- **Packs de fichiers** (B6) : non fait — aucune notion de lot dans le modèle de données, cela demande une table dédiée.
+- **Prix libre / prix suggéré** : non fait, hors périmètre du plan initial.
+
+### Décisions tranchées (§5)
+
+1. **Expiration** : paramétrable par boutique (`stores.settings.digitalLinkExpiryDays`, 0 = jamais) ; la colonne `expires_at` reste nulle par défaut.
+2. **Révocation** : réversible, via `revoked_at` posé ou effacé — la ligne de droit est conservée pour l'historique.
+3. **Conversion** : ratio cumulé « ventes ÷ vues », sans table d'événements `product_views`.
+4. **Acheteurs** : vue agrégée depuis `orders.buyer_email` (aucune ligne `customers` créée).
+5. **Caisse** : masquée dès que `business_type = 'digital'`, quel que soit le catalogue.

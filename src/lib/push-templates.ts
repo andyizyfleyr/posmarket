@@ -145,6 +145,16 @@ const TEMPLATES: Partial<Record<NotificationEvent, (d: PushData) => TemplateResu
         }
       : null,
 
+  ACCES_FICHIER: (d) =>
+    d.order || d.store
+      ? {
+          title: 'Vos fichiers sont prêts',
+          body: `Votre achat${d.store ? ` chez ${text(d.store)}` : ''} est disponible. Ouvrez l'application pour télécharger votre fichier.`,
+          url: orderUrl(d),
+          channelId: 'orders',
+        }
+      : null,
+
   RELANCE_PANIER_ABANDONNE: (d) => ({
     title: 'Votre panier vous attend',
     body: `${

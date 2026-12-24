@@ -6,6 +6,7 @@ import NoStoreFound from '@/components/NoStoreFound';
 import { BusinessVertical, Product, StaffRole, StaffPermissions } from '@/types';
 import { resolveCurrentStoreId, resolveStorePermissions } from '@/lib/current-store';
 import { toClientProducts } from '@/lib/product-image-url';
+import { digitalProductStats } from '@/lib/digital-delivery';
 
 export default async function InventoryPage() {
   // La boutique courante est dédupliquée par requête : le layout a déjà
@@ -23,6 +24,12 @@ export default async function InventoryPage() {
   // Évite d'injecter les data URLs base64 des produits dans le HTML.
   const clientProducts = toClientProducts(products as unknown as Product[]);
 
+  // Compteurs de téléchargement par fichier : « combien de fois ce fichier a
+  // été récupéré » est l'information qui manque le plus souvent au vendeur.
+  const digitalStats = store?.business_type === 'digital'
+    ? await digitalProductStats(storeId).catch(() => ({}))
+    : {};
+
   return (
     <InventoryView 
       products={clientProducts} 
@@ -34,6 +41,11 @@ export default async function InventoryPage() {
       storeName={store?.name}
       lowStockThreshold={threshold}
       totalProducts={productsTotal}
+      digitalStats={digitalStats}
+      digitalDefaults={{
+        license: (store?.settings as { digitalDefaultLicense?: string } | undefined)?.digitalDefaultLicense || '',
+        maxDownloads: (store?.settings as { digitalMaxDownloads?: number } | undefined)?.digitalMaxDownloads || undefined,
+      }}
     />
   );
 }

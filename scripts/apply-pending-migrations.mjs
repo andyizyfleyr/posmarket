@@ -75,6 +75,17 @@ if (!url) {
  */
 const MIGRATIONS = [
   {
+    file: '0061_digital_delivery.sql',
+    describe: 'livraison numérique (expiration, révocation, licence/version)',
+    probe: `SELECT 1 WHERE EXISTS (
+                SELECT 1 FROM information_schema.columns
+                 WHERE table_name = 'digital_entitlements' AND column_name = 'access_email_sent_at'
+              ) AND EXISTS (
+                SELECT 1 FROM information_schema.columns
+                 WHERE table_name = 'products' AND column_name = 'digital_license'
+              )`,
+  },
+  {
     file: '0060_digital_products.sql',
     describe: 'produits digitaux (fichier privé + droits de téléchargement)',
     // Deux objets : les colonnes du produit ET la table des droits.

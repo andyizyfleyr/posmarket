@@ -9,8 +9,9 @@
  * objet réellement présent) avant de l'enregistrer.
  */
 
+import { randomBytes } from 'node:crypto'
 import { db } from '@/db'
-import { products, profiles, stores, storeStaff } from '@/db/schema'
+import { digitalEntitlements, products, profiles, stores, storeStaff } from '@/db/schema'
 import { and, eq } from 'drizzle-orm'
 import { createClient } from '@/utils/supabase/server'
 import {
@@ -21,6 +22,7 @@ import {
   sanitizeDigitalFileName,
 } from '@/lib/r2'
 import { refreshTag } from '@/lib/revalidate'
+import { sendDigitalAccessEmail } from '@/lib/digital-delivery'
 
 /**
  * 200 Mo. La constante vit dans un module ordinaire : un fichier « use server »
@@ -91,6 +93,22 @@ export async function checkProductAccess(userId: string, productId: string): Pro
   return { ok: false, error: "Vous n'avez pas accès à ce produit" }
 }
 
+/** Poids maximal autorisé pour un fichier, d'après les réglages de la boutique. */
+async function digitalMaxUploadBytes(storeId: string): Promise<number> {
+  try {
+    const [row] = await db
+      .select({ settings: stores.settings })
+      .from(stores)
+      .where(eq(stores.id, storeId))
+      .limit(1)
+    const configured = Number((row?.settings as { digitalMaxUploadMb?: unknown } | null)?.digitalMaxUploadMb)
+    if (!Number.isFinite(configured) || configured <= 0) return MAX_DIGITAL_FILE_BYTES
+    return Math.min(configured, 200) * 1024 * 1024
+  } catch {
+    return MAX_DIGITAL_FILE_BYTES
+  }
+}
+
 export type DigitalUploadTicket = {
   success: boolean
   error?: string
@@ -116,8 +134,17 @@ export async function requestDigitalUploadAction(
   if (!Number.isFinite(size) || size <= 0) {
     return { success: false, error: 'Fichier vide.' }
   }
-  if (size > MAX_DIGITAL_FILE_BYTES) {
-    return { success: false, error: 'Fichier trop volumineux (200 Mo maximum).' }
+  /*
+   * Plafond : la limite de la boutique (réglage « Fichiers »), elle-même
+   * bornée par la contrainte d'infrastructure (200 Mo, au-delà l'URL présignée
+   * comme la fonction serverless deviennent fragiles).
+   */
+  const maxBytes = await digitalMaxUploadBytes(access.storeId)
+  if (size > maxBytes) {
+    return {
+      success: false,
+      error: `Fichier trop volumineux (${Math.round(maxBytes / (1024 * 1024))} Mo maximum).`,
+    }
   }
   const contentType = String(input?.contentType || 'application/octet-stream').slice(0, 120)
   if (FORBIDDEN_TYPES.has(contentType)) {
@@ -195,5 +222,162 @@ export async function clearDigitalFileAction(productId: string) {
   } catch (error) {
     console.error('[digital] retrait du fichier impossible', error)
     return { success: false as const, error: 'Retrait impossible pour le moment. Réessayez.' }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Service après-vente : les droits de téléchargement d'une commande
+// ---------------------------------------------------------------------------
+//
+// Un fichier se livre tout seul, mais un acheteur peut perdre son e-mail, ne
+// jamais ouvrir le lien, ou demander un remboursement. Le vendeur doit donc
+// pouvoir, depuis la commande : copier le lien, le renvoyer, le prolonger,
+// le régénérer (l'ancien meurt) et couper l'accès sans effacer la vente.
+
+
+type EntitlementAccess =
+  | { ok: true; storeId: string; orderId: string }
+  | { ok: false; error: string }
+
+/** Même garde que les autres actions vendeur : propriétaire, staff, super admin. */
+async function requireEntitlementAccess(entitlementId: string): Promise<EntitlementAccess> {
+  if (!entitlementId) return { ok: false, error: 'Accès inconnu' }
+
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return { ok: false, error: 'Non authentifié' }
+
+  try {
+    const [row] = await db
+      .select({
+        storeId: digitalEntitlements.storeId,
+        orderId: digitalEntitlements.orderId,
+        ownerId: stores.userId,
+      })
+      .from(digitalEntitlements)
+      .innerJoin(stores, eq(stores.id, digitalEntitlements.storeId))
+      .where(eq(digitalEntitlements.id, entitlementId))
+      .limit(1)
+
+    if (!row) return { ok: false, error: 'Accès introuvable' }
+    if (row.ownerId === user.id) return { ok: true, storeId: row.storeId, orderId: row.orderId }
+
+    const [profile] = await db
+      .select({ isSuperAdmin: profiles.isSuperAdmin })
+      .from(profiles)
+      .where(eq(profiles.id, user.id))
+      .limit(1)
+    if (profile?.isSuperAdmin) return { ok: true, storeId: row.storeId, orderId: row.orderId }
+
+    const [staff] = await db
+      .select({ id: storeStaff.id })
+      .from(storeStaff)
+      .where(and(eq(storeStaff.storeId, row.storeId), eq(storeStaff.userId, user.id)))
+      .limit(1)
+    if (staff) return { ok: true, storeId: row.storeId, orderId: row.orderId }
+
+    return { ok: false, error: 'Accès non autorisé' }
+  } catch (error) {
+    console.error('[digital] contrôle d’accès au droit impossible', error)
+    return { ok: false, error: 'Service momentanément indisponible. Réessayez.' }
+  }
+}
+
+export type DigitalAccessActionResult =
+  | { success: true; token?: string; message?: string }
+  | { success: false; error: string }
+
+/** Renvoie l'e-mail « vos fichiers sont prêts » à l'acheteur. */
+export async function resendDigitalAccessAction(entitlementId: string): Promise<DigitalAccessActionResult> {
+  const access = await requireEntitlementAccess(entitlementId)
+  if (!access.ok) return { success: false, error: access.error }
+
+  try {
+    const result = await sendDigitalAccessEmail(access.orderId, { force: true })
+    if (!result.ok) {
+      const messages: Record<string, string> = {
+        unpaid: "La commande n'est pas encore payée : le lien s'ouvrira au paiement, un e-mail partira à ce moment-là.",
+        'no-email': "Aucune adresse e-mail n'est enregistrée sur cette commande.",
+        'no-file': "Le fichier a été retiré du produit : ajoutez-le de nouveau avant d'envoyer le lien.",
+        'no-entitlement': "Cette commande ne contient aucun accès de téléchargement actif.",
+        order: 'Commande introuvable.',
+      }
+      return { success: false, error: messages[result.reason] || "Envoi impossible pour le moment." }
+    }
+    return {
+      success: true,
+      message: result.sent ? 'Lien renvoyé par e-mail.' : 'Aucun nouvel envoi nécessaire.',
+    }
+  } catch (error) {
+    console.error('[digital] renvoi du lien impossible', error)
+    return { success: false, error: "L'envoi a échoué. Réessayez dans un instant." }
+  }
+}
+
+/** Coupe (ou rétablit) l'accès d'un acheteur, sans supprimer la vente. */
+export async function setDigitalAccessRevokedAction(
+  entitlementId: string,
+  revoked: boolean,
+): Promise<DigitalAccessActionResult> {
+  const access = await requireEntitlementAccess(entitlementId)
+  if (!access.ok) return { success: false, error: access.error }
+
+  try {
+    await db
+      .update(digitalEntitlements)
+      .set({ revokedAt: revoked ? new Date() : null })
+      .where(eq(digitalEntitlements.id, entitlementId))
+    refreshTag(`orders:${access.storeId}`)
+    return { success: true, message: revoked ? 'Accès révoqué.' : 'Accès rétabli.' }
+  } catch (error) {
+    console.error('[digital] révocation impossible', error)
+    return { success: false, error: 'Opération impossible pour le moment.' }
+  }
+}
+
+/** Remplace le jeton : l'ancien lien cesse immédiatement de fonctionner. */
+export async function rotateDigitalTokenAction(entitlementId: string): Promise<DigitalAccessActionResult> {
+  const access = await requireEntitlementAccess(entitlementId)
+  if (!access.ok) return { success: false, error: access.error }
+
+  try {
+    const token = randomBytes(32).toString('base64url')
+    await db
+      .update(digitalEntitlements)
+      .set({ token, revokedAt: null })
+      .where(eq(digitalEntitlements.id, entitlementId))
+    refreshTag(`orders:${access.storeId}`)
+    return { success: true, token, message: 'Nouveau lien généré : l’ancien ne fonctionne plus.' }
+  } catch (error) {
+    console.error('[digital] régénération du lien impossible', error)
+    return { success: false, error: 'Opération impossible pour le moment.' }
+  }
+}
+
+/** Repousse l'expiration de `days` jours (0 = sans expiration). */
+export async function extendDigitalAccessAction(
+  entitlementId: string,
+  days: number,
+): Promise<DigitalAccessActionResult> {
+  const access = await requireEntitlementAccess(entitlementId)
+  if (!access.ok) return { success: false, error: access.error }
+
+  try {
+    const safeDays = Number.isFinite(days) ? Math.max(0, Math.min(Math.trunc(days), 3650)) : 0
+    const expiresAt = safeDays > 0 ? new Date(Date.now() + safeDays * 24 * 60 * 60 * 1000) : null
+    await db
+      .update(digitalEntitlements)
+      .set({ expiresAt })
+      .where(eq(digitalEntitlements.id, entitlementId))
+    refreshTag(`orders:${access.storeId}`)
+    return {
+      success: true,
+      message: expiresAt ? `Accès prolongé de ${safeDays} jours.` : 'Expiration supprimée : le lien reste actif.',
+    }
+  } catch (error) {
+    console.error('[digital] prolongation impossible', error)
+    return { success: false, error: 'Opération impossible pour le moment.' }
   }
 }

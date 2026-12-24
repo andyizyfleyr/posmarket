@@ -64,6 +64,12 @@ export interface Product {
   digitalFileName?: string | null;
   digitalFileSize?: number | null;
   digitalFileType?: string | null;
+  /** Licence d'usage vendue avec le fichier (usage personnel, commercial…). */
+  digitalLicense?: string | null;
+  /** Version du fichier livré (ex. « 1.2 »), affichée à l'acheteur. */
+  digitalVersion?: string | null;
+  /** Téléchargements autorisés par achat (null / 0 = illimité). */
+  digitalMaxDownloads?: number | null;
   preparationTime?: string;
   /** Date de publication ISO — sert au classement « Nouveautés ». */
   createdAt?: string;
@@ -136,6 +142,34 @@ export interface Order {
   paymentProvider?: string | null;
   /** Référence fournisseur (transaction Kkiapay/FedaPay, paiement SasPay). */
   paymentReference?: string | null;
+  /** E-mail saisi par l'acheteur, même sans compte ni fiche client. */
+  buyerEmail?: string | null;
+  /** Téléphone saisi par l'acheteur (facultatif pour un fichier). */
+  buyerPhone?: string | null;
+  /** Droits de téléchargement rattachés à la commande (produits numériques). */
+  digitalAccess?: DigitalAccess[];
+}
+
+/**
+ * Droit de téléchargement d'un fichier acheté.
+ *
+ * `token` reste sur le serveur pour construire l'URL `/api/digital/<token>` :
+ * il n'est affiché qu'au vendeur, qui peut le copier ou le renvoyer.
+ */
+export interface DigitalAccess {
+  id: string;
+  orderId: string;
+  productId: string | null;
+  productName: string;
+  fileName: string | null;
+  fileSize: number | null;
+  token: string;
+  downloadCount: number;
+  lastDownloadAt?: string | null;
+  expiresAt?: string | null;
+  revokedAt?: string | null;
+  accessEmailSentAt?: string | null;
+  maxDownloads?: number | null;
 }
 
 export interface InvoiceItem {
@@ -182,6 +216,14 @@ export interface StoreSettings {
   wholesaleMinOrderAmount?: number;
   /** Seuil d'alerte stock bas par défaut de la boutique (unités). */
   lowStockThreshold?: number;
+  /** Durée de validité des liens de téléchargement (jours, 0/absent = sans expiration). */
+  digitalLinkExpiryDays?: number;
+  /** Licence proposée par défaut sur une nouvelle fiche de fichier. */
+  digitalDefaultLicense?: string;
+  /** Téléchargements autorisés par défaut (0/absent = illimité). */
+  digitalMaxDownloads?: number;
+  /** Poids maximal accepté pour un fichier (Mo, plafonné à 200 par l'infrastructure). */
+  digitalMaxUploadMb?: number;
 }
 
 // GiftCard interface removed as the feature is being deleted
@@ -310,7 +352,8 @@ export type NotificationEvent =
   | 'RECAP_VENTES_JOUR'
   | 'ALERTE_TECHNIQUE'
   | 'PAIEMENT_INCIDENT'
-  | 'PAIEMENT_ECHOUE';
+  | 'PAIEMENT_ECHOUE'
+  | 'ACCES_FICHIER';
 
 export interface NotificationPreference {
   id: string;

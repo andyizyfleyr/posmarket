@@ -1,9 +1,9 @@
 'use client';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { Users, Search, Plus, Phone, Star, X, Edit, Trash2, ArrowUpDown, ArrowUp, ArrowDown, Loader2, Download } from 'lucide-react';
+import { Users, Search, Plus, Phone, Star, X, Edit, Trash2, ArrowUpDown, ArrowUp, ArrowDown, Loader2, Download, Mail, FileText } from 'lucide-react';
 import { Customer, StaffRole, StaffPermissions } from '@/types';
 import { formatCurrency, formatPhoneNumber } from '@/utils';
-import { getCustomersAction, saveCustomerAction, deleteCustomerAction, bulkDeleteCustomersAction } from '@/app/actions/customers';
+import { getCustomersAction, saveCustomerAction, deleteCustomerAction, bulkDeleteCustomersAction, loadDigitalBuyersAction } from '@/app/actions/customers';
 import { exportCustomersCsvAction } from '@/app/actions/export';
 import { downloadCsv } from '@/utils/csv-download';
 import { PhoneInput } from '@/components/PhoneInput';
@@ -17,6 +17,8 @@ interface CustomersViewProps {
   userRole?: StaffRole;
   permissions: StaffPermissions;
   currentStoreId?: string;
+  /** Boutique de fichiers : on affiche aussi les acheteurs par e-mail. */
+  isDigitalStore?: boolean;
 }
 
 const CustomersView: React.FC<CustomersViewProps> = ({
@@ -26,7 +28,8 @@ const CustomersView: React.FC<CustomersViewProps> = ({
   onBulkDeleteCustomers,
   userRole,
   permissions,
-  currentStoreId
+  currentStoreId,
+  isDigitalStore = false
 }) => {
   const segments: Array<{ id: 'all' | 'vip' | 'inactive'; label: string }> = [
     { id: 'all', label: 'Tous' },
@@ -38,6 +41,32 @@ const CustomersView: React.FC<CustomersViewProps> = ({
     { key: 'ordersCount', label: 'Commandes' },
     { key: 'totalSpent', label: 'Dépenses' },
   ];
+  /*
+   * Acheteurs de fichiers : ils n'existent pas dans `customers` (pas de
+   * téléphone), donc ils n'apparaîtraient nulle part. On les charge à part,
+   * une seule fois, et seulement pour une boutique numérique.
+   */
+  const [digitalBuyers, setDigitalBuyers] = useState<Array<{ email: string; name: string; ordersCount: number; totalSpent: number; filesCount: number; downloads: number; lastOrderDate: string | null }>>([]);
+  const [loadingBuyers, setLoadingBuyers] = useState(false);
+  const [buyerSearch, setBuyerSearch] = useState('');
+
+  useEffect(() => {
+    if (!isDigitalStore || !currentStoreId) return;
+    let active = true;
+    setLoadingBuyers(true);
+    loadDigitalBuyersAction(currentStoreId)
+      .then(result => { if (active && result.success && result.buyers) setDigitalBuyers(result.buyers); })
+      .catch(() => undefined)
+      .finally(() => { if (active) setLoadingBuyers(false); });
+    return () => { active = false; };
+  }, [isDigitalStore, currentStoreId]);
+
+  const filteredBuyers = useMemo(() => {
+    const term = buyerSearch.trim().toLowerCase();
+    if (!term) return digitalBuyers;
+    return digitalBuyers.filter(buyer => buyer.email.includes(term) || buyer.name.toLowerCase().includes(term));
+  }, [digitalBuyers, buyerSearch]);
+
   const [searchTerm, setSearchTerm] = useState('');
   const [localCustomers, setLocalCustomers] = useState<Customer[]>(initialCustomers || []);
   const [offset, setOffset] = useState(initialCustomers?.length || 0);
@@ -370,6 +399,67 @@ const CustomersView: React.FC<CustomersViewProps> = ({
           })}</div>}
           {hasMore && <div className="flex justify-center border-t border-stone-100 p-5"><button onClick={handleLoadMore} disabled={isLoadingMore} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-200 px-5 text-sm font-bold text-stone-700 hover:border-orange-300 hover:text-orange-600 disabled:opacity-50">{isLoadingMore ? <Loader2 size={16} className="animate-spin spinner-always" /> : <Plus size={16} />}{isLoadingMore ? 'Chargement...' : 'Voir plus de clients'}</button></div>}
         </section>
+
+        {isDigitalStore && (
+          <section aria-label="Acheteurs de fichiers" className="overflow-hidden rounded-2xl border border-stone-200/80 bg-white shadow-[0_8px_28px_rgba(41,37,36,0.04)] sm:rounded-3xl">
+            <div className="space-y-3 border-b border-stone-100 p-3 sm:space-y-4 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="flex items-center gap-2 text-base font-extrabold text-stone-900"><FileText size={16} className="text-orange-600" /> Acheteurs de fichiers</h2>
+                  <p className="mt-1 text-xs text-stone-500">Reconstitués depuis les commandes : un acheteur de fichier laisse un e-mail, pas un téléphone.</p>
+                </div>
+                <span className="rounded-full bg-stone-100 px-3 py-1.5 text-xs font-semibold text-stone-600">{filteredBuyers.length}</span>
+              </div>
+              <div className="relative">
+                <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" />
+                <input
+                  type="search"
+                  aria-label="Rechercher un acheteur par e-mail"
+                  value={buyerSearch}
+                  onChange={e => setBuyerSearch(e.target.value)}
+                  placeholder="Rechercher par e-mail ou par nom…"
+                  className="h-11 w-full rounded-xl border border-stone-200 bg-stone-50/70 pl-10 pr-10 text-sm text-stone-900 outline-none placeholder:text-stone-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
+                />
+                {loadingBuyers && <Loader2 size={16} className="absolute right-3 top-3.5 animate-spin spinner-always text-orange-600" />}
+              </div>
+            </div>
+            {filteredBuyers.length === 0 ? (
+              <div className="flex flex-col items-center px-6 py-14 text-center">
+                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-stone-100 text-stone-400">{loadingBuyers ? <Loader2 size={24} className="animate-spin spinner-always" /> : <Mail size={24} />}</div>
+                <p className="mt-4 text-sm font-bold text-stone-800">{loadingBuyers ? 'Chargement des acheteurs…' : 'Aucun acheteur de fichier pour le moment'}</p>
+                <p className="mt-1 text-sm text-stone-500">Ils apparaîtront ici dès la première vente d’un fichier.</p>
+              </div>
+            ) : (
+              <div className="divide-y divide-stone-100">
+                {filteredBuyers.map(buyer => (
+                  <article key={buyer.email} className="flex flex-wrap items-center gap-3 px-3 py-3 hover:bg-stone-50/70 sm:px-6 sm:py-4">
+                    <div className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-sm font-extrabold text-stone-700 sm:flex">{buyer.name.trim().charAt(0).toUpperCase()}</div>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="break-words text-xs font-bold text-stone-900 sm:text-sm">{buyer.name}</h3>
+                      <p className="mt-1 flex items-center gap-1.5 break-all text-xs text-stone-500"><Mail size={13} className="shrink-0 text-stone-400" /> {buyer.email}</p>
+                    </div>
+                    <div className="w-24 shrink-0 text-left">
+                      <p className="text-[11px] text-stone-400">Fichiers</p>
+                      <p className="mt-1 text-sm font-bold text-stone-800">{buyer.filesCount}</p>
+                    </div>
+                    <div className="w-28 shrink-0 text-left">
+                      <p className="text-[11px] text-stone-400">Téléchargés</p>
+                      <p className="mt-1 text-sm font-bold text-stone-800">{buyer.downloads}</p>
+                    </div>
+                    <div className="w-32 shrink-0 text-right">
+                      <p className="text-[11px] text-stone-400">Total dépensé</p>
+                      <p className="mt-1 whitespace-nowrap text-sm font-bold text-stone-900">{formatCurrency(buyer.totalSpent)}</p>
+                    </div>
+                    <div className="w-28 shrink-0 text-right">
+                      <p className="text-[11px] text-stone-400">Dernier achat</p>
+                      <p className="mt-1 whitespace-nowrap text-xs font-semibold text-stone-700">{buyer.lastOrderDate ? new Date(buyer.lastOrderDate).toLocaleDateString('fr-FR') : '—'}</p>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
       </div>
 
       {/* Modal Client */}

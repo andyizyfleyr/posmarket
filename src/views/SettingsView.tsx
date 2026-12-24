@@ -109,8 +109,8 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 
     const activeTab = useMemo(() => {
         const tab = searchParams.get('tab');
-        const validTabs = ['store', 'user', 'staff', 'promos', 'payments'];
-        return (tab && validTabs.includes(tab) ? tab : 'store') as 'store' | 'user' | 'staff' | 'promos' | 'payments';
+        const validTabs = ['store', 'user', 'staff', 'promos', 'payments', 'digital'];
+        return (tab && validTabs.includes(tab) ? tab : 'store') as 'store' | 'user' | 'staff' | 'promos' | 'payments' | 'digital';
     }, [searchParams]);
 
     const setActiveTab = useCallback((tab: string) => {
@@ -359,7 +359,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
             <div className="mx-auto w-full max-w-[1440px] pb-16">
                 <header className="mb-3 flex flex-wrap items-end justify-between gap-2 px-2 sm:mb-6 sm:gap-4 sm:px-0">
                     <div><p className="mb-1 flex items-center gap-2 text-[10px] sm:mb-2 sm:text-[11px] font-bold uppercase tracking-[0.16em] text-orange-600"><span className="h-px w-5 bg-orange-400" /> Votre espace</p><h1 className="text-lg font-extrabold tracking-tight text-stone-900 sm:text-3xl">Réglages</h1><p className="mt-1 text-xs text-stone-500 sm:mt-1.5 sm:text-sm">Gérez votre boutique, votre compte et vos préférences.</p></div>
-                    {activeTab === 'store' && <button onClick={handleSave} disabled={isSaving} className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-xs sm:min-h-11 sm:gap-2 sm:rounded-xl sm:px-5 sm:text-sm font-bold text-white shadow-sm transition disabled:opacity-60 ${saveFeedback ? 'bg-emerald-600' : 'bg-orange-600 hover:bg-orange-700'}`}>{isSaving ? <Loader2 size={17} className="animate-spin spinner-always" /> : saveFeedback ? <ShieldCheck size={17} /> : <Save size={17} />}{isSaving ? 'Enregistrement...' : saveFeedback ? 'Enregistré' : 'Enregistrer'}</button>}
+                    {(activeTab === 'store' || activeTab === 'digital') && <button onClick={handleSave} disabled={isSaving} className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-xs sm:min-h-11 sm:gap-2 sm:rounded-xl sm:px-5 sm:text-sm font-bold text-white shadow-sm transition disabled:opacity-60 ${saveFeedback ? 'bg-emerald-600' : 'bg-orange-600 hover:bg-orange-700'}`}>{isSaving ? <Loader2 size={17} className="animate-spin spinner-always" /> : saveFeedback ? <ShieldCheck size={17} /> : <Save size={17} />}{isSaving ? 'Enregistrement...' : saveFeedback ? 'Enregistré' : 'Enregistrer'}</button>}
                 </header>
                 <div className="grid items-start gap-2 sm:gap-4 lg:grid-cols-[230px_minmax(0,1fr)] lg:gap-6">
                     <nav aria-label="Sections des réglages" className="flex gap-1 overflow-x-auto rounded-xl border border-stone-200/80 bg-white p-1 shadow-sm sm:gap-1.5 sm:rounded-2xl sm:p-2 lg:sticky lg:top-0 lg:flex-col">
@@ -369,6 +369,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                             { id: 'staff', label: 'Équipe', detail: 'Membres et accès', icon: <Users size={18} />, hidden: !permissions.canManageStaff },
                             { id: 'promos', label: 'Promotions', detail: 'Codes promotionnels', icon: <Tag size={18} /> },
                             { id: 'payments', label: 'Paiements', detail: 'Moyens de paiement', icon: <CreditCard size={18} /> },
+                            { id: 'digital', label: 'Fichiers', detail: 'Livraison numérique', icon: <FileText size={18} />, hidden: currentStoreData?.business_type !== 'digital' },
                         ].filter(tab => !tab.hidden).map(tab => <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} aria-current={activeTab === tab.id ? 'page' : undefined} className={`flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-left sm:min-h-11 sm:gap-3 sm:rounded-xl sm:px-3 sm:py-2.5 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 lg:w-full ${activeTab === tab.id ? 'bg-stone-100 text-stone-900' : 'text-stone-500 hover:bg-stone-50 hover:text-stone-900'}`}><span className="shrink-0">{tab.icon}</span><span><span className="block whitespace-nowrap text-xs font-bold sm:text-sm">{tab.label}</span><span className="mt-0.5 hidden text-[11px] font-medium text-stone-400 lg:block">{tab.detail}</span></span></button>)}
                     </nav>
                     <main className="min-w-0 rounded-xl border border-stone-200/80 bg-white p-2 shadow-[0_8px_28px_rgba(41,37,36,0.04)] sm:rounded-3xl sm:p-6 lg:p-8">
@@ -808,6 +809,85 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                      </p>
                                 </div>
                             </section>
+                        </div>
+                    )}
+
+                    {activeTab === 'digital' && (
+                        <div className="space-y-4 sm:space-y-8">
+                            <section>
+                                <SectionHeader title="Livraison des fichiers" icon={<FileText />} />
+                                <div className="space-y-4 rounded-2xl border border-stone-100 bg-stone-50/70 p-4 sm:p-6">
+                                    <div>
+                                        <label htmlFor="digital-expiry" className="mb-1.5 block text-[10px] font-bold uppercase tracking-widest text-gray-500">Validité d’un lien de téléchargement</label>
+                                        <select
+                                            id="digital-expiry"
+                                            value={String(localSettings.digitalLinkExpiryDays ?? 0)}
+                                            onChange={(e) => setLocalSettings({ ...localSettings, digitalLinkExpiryDays: Number(e.target.value) })}
+                                            className="w-full rounded-xl border border-stone-200 bg-white px-3 py-3 text-sm font-semibold text-gray-900 outline-none transition focus:border-brand focus:ring-4 focus:ring-orange-100"
+                                        >
+                                            <option value="0">Sans expiration (recommandé)</option>
+                                            <option value="7">7 jours</option>
+                                            <option value="30">30 jours</option>
+                                            <option value="90">90 jours</option>
+                                            <option value="365">1 an</option>
+                                        </select>
+                                        <p className="mt-1.5 text-xs leading-relaxed text-stone-500">
+                                            Passé ce délai, le lien répond « expiré ». L’achat reste valable : vous pouvez le prolonger depuis la commande, ou en envoyer un nouveau.
+                                        </p>
+                                    </div>
+
+                                    <div className="grid gap-4 sm:grid-cols-2">
+                                        <div>
+                                            <label htmlFor="digital-max-downloads" className="mb-1.5 block text-[10px] font-bold uppercase tracking-widest text-gray-500">Téléchargements par achat</label>
+                                            <input
+                                                id="digital-max-downloads"
+                                                type="number"
+                                                min={0}
+                                                max={1000}
+                                                value={localSettings.digitalMaxDownloads ?? 0}
+                                                onChange={(e) => setLocalSettings({ ...localSettings, digitalMaxDownloads: Number(e.target.value) })}
+                                                className="w-full rounded-xl border border-stone-200 bg-white px-3 py-3 text-sm font-semibold text-gray-900 outline-none transition focus:border-brand focus:ring-4 focus:ring-orange-100"
+                                            />
+                                            <p className="mt-1.5 text-xs text-stone-500">0 = illimité. S’applique aux nouveaux produits.</p>
+                                        </div>
+                                        <div>
+                                            <label htmlFor="digital-upload" className="mb-1.5 block text-[10px] font-bold uppercase tracking-widest text-gray-500">Poids maximal d’un fichier</label>
+                                            <select
+                                                id="digital-upload"
+                                                value={String(localSettings.digitalMaxUploadMb ?? 200)}
+                                                onChange={(e) => setLocalSettings({ ...localSettings, digitalMaxUploadMb: Number(e.target.value) })}
+                                                className="w-full rounded-xl border border-stone-200 bg-white px-3 py-3 text-sm font-semibold text-gray-900 outline-none transition focus:border-brand focus:ring-4 focus:ring-orange-100"
+                                            >
+                                                <option value="25">25 Mo</option>
+                                                <option value="50">50 Mo</option>
+                                                <option value="100">100 Mo</option>
+                                                <option value="200">200 Mo (maximum)</option>
+                                            </select>
+                                            <p className="mt-1.5 text-xs text-stone-500">Au-delà, le fichier est refusé à l’envoi.</p>
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label htmlFor="digital-license" className="mb-1.5 block text-[10px] font-bold uppercase tracking-widest text-gray-500">Licence proposée par défaut</label>
+                                        <textarea
+                                            id="digital-license"
+                                            rows={2}
+                                            value={localSettings.digitalDefaultLicense || ''}
+                                            onChange={(e) => setLocalSettings({ ...localSettings, digitalDefaultLicense: e.target.value })}
+                                            placeholder="Ex : usage personnel et professionnel, revente interdite."
+                                            className="w-full rounded-xl border border-stone-200 bg-white px-3 py-3 text-sm font-medium text-gray-900 outline-none transition focus:border-brand focus:ring-4 focus:ring-orange-100"
+                                        />
+                                        <p className="mt-1.5 text-xs text-stone-500">Pré-remplit les nouvelles fiches. Chaque produit peut avoir sa propre licence.</p>
+                                    </div>
+                                </div>
+                            </section>
+
+                            <div className="flex gap-3 rounded-2xl border border-stone-200 bg-white p-4">
+                                <Info size={18} className="mt-0.5 shrink-0 text-brand" />
+                                <p className="text-xs leading-relaxed text-stone-600">
+                                    Les fichiers sont stockés en privé. Un acheteur ne peut télécharger qu’après le paiement de sa commande, et vous pouvez à tout moment renvoyer, prolonger ou révoquer un accès depuis la page <strong>Commandes</strong>.
+                                </p>
+                            </div>
                         </div>
                     )}
                     </main>

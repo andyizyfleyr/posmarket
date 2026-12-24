@@ -136,6 +136,12 @@ export const products = pgTable('products', {
   digitalFileName: text('digital_file_name'),
   digitalFileSize: bigint('digital_file_size', { mode: 'number' }),
   digitalFileType: text('digital_file_type'),
+  /** Licence d'usage vendue avec le fichier (usage personnel, commercial…). */
+  digitalLicense: text('digital_license'),
+  /** Version du fichier : sert à annoncer une mise à jour aux acheteurs. */
+  digitalVersion: text('digital_version'),
+  /** Téléchargements autorisés par achat (null = illimité). */
+  digitalMaxDownloads: integer('digital_max_downloads'),
   options: jsonb('options').default([]),
   variants: jsonb('variants').default([]),
   searchVector: text('search_vector').notNull().default(''),
@@ -263,6 +269,12 @@ export const digitalEntitlements = pgTable('digital_entitlements', {
   storeId: uuid('store_id').references(() => stores.id, { onDelete: 'cascade' }).notNull(),
   downloadCount: integer('download_count').default(0).notNull(),
   lastDownloadAt: timestamp('last_download_at', { withTimezone: true }),
+  /** Date au-delà de laquelle le lien ne sert plus (null = sans expiration). */
+  expiresAt: timestamp('expires_at', { withTimezone: true }),
+  /** Accès coupé par le vendeur : la vente reste, le lien meurt. */
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  /** Preuve d'envoi de l'e-mail « vos fichiers sont prêts » (idempotence). */
+  accessEmailSentAt: timestamp('access_email_sent_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => [
   { orderProductIdx: { columns: [t.orderId, t.productId], name: 'digital_entitlements_order_product_key', unique: true } as const },

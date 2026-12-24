@@ -35,7 +35,7 @@ export default async function DashboardPage() {
     <DashboardView 
       products={clientProducts} 
       orders={clientOrders} 
-      store={store ? (store as { id: string; name?: string; business_type?: 'shopping' | 'food'; views?: number; [key: string]: unknown }) : undefined}
+      store={store ? (store as { id: string; name?: string; business_type?: 'shopping' | 'food' | 'digital'; views?: number; [key: string]: unknown }) : undefined}
       userName={store?.name || user?.email?.split('@')[0]}
       userAvatarUrl={access?.profile?.avatarUrl || user?.avatarUrl || undefined}
       userRole={role as unknown as StaffRole}
