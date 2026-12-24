@@ -1048,13 +1048,14 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
         {/* ================= PRODUIT ================= */}
         <div id="pd-produit" className="scroll-mt-14">
           <div
-            className={`grid grid-cols-1 gap-6 lg:gap-8 items-start ${
-              // Aperçu numérique : les deux colonnes du haut ont la même
-              // largeur — aperçu à gauche (rapport 590×300 d'origine), panneau
-              // d'achat à droite — au lieu d'une vignette écrasée à 420 px.
+            className={`grid grid-cols-1 gap-6 lg:gap-8 ${
+              // Aperçu numérique : les deux colonnes du haut font exactement la
+              // même taille sur ordinateur — même largeur, et même hauteur
+              // grâce à `items-stretch` : l'aperçu s'aligne sur la hauteur du
+              // panneau d'achat, comme deux panneaux jumeaux.
               isDigital
-                ? "lg:grid-cols-2"
-                : "lg:grid-cols-[380px_1fr] xl:grid-cols-[420px_1fr]"
+                ? "lg:grid-cols-2 lg:items-stretch"
+                : "items-start lg:grid-cols-[380px_1fr] xl:grid-cols-[420px_1fr]"
             }`}
           >
             {/* ---------- Colonne Gauche: Galerie + Description (Desktop) ---------- */}
@@ -1158,9 +1159,9 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
               </div>
 
               {/* Desktop: Main Image + Thumbnails (Compact Sizing) */}
-              <div className="hidden lg:block space-y-2.5">
+              <div className={isDigital ? "hidden lg:flex lg:h-full lg:flex-col space-y-2.5" : "hidden lg:block space-y-2.5"}>
                 <div
-                  className={`relative w-full rounded-2xl overflow-hidden bg-white border border-gray-200/80 shadow-[0_2px_12px_rgba(0,0,0,0.04)] group/main cursor-zoom-in ${isDigital ? "" : "aspect-square max-h-[380px] xl:max-h-[420px]"}`}
+                  className={`relative w-full rounded-2xl overflow-hidden bg-white border border-gray-200/80 shadow-[0_2px_12px_rgba(0,0,0,0.04)] group/main cursor-zoom-in ${isDigital ? "lg:flex-1 flex items-center justify-center min-h-[240px]" : "aspect-square max-h-[380px] xl:max-h-[420px]"}`}
                   onClick={() => openZoom(currentImage)}
                 >
                   {isDigital ? (
@@ -1169,7 +1170,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                     <img
                       src={currentImage}
                       alt={product.name}
-                      className="block w-full h-auto"
+                      className="block w-full h-full max-h-full object-contain"
                       decoding="async"
                     />
                   ) : (
@@ -1290,9 +1291,9 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
             </div>
 
             {/* ---------- Colonne Droite: Panneau d'achat compact & organisé ---------- */}
-            <div className="space-y-3.5 lg:space-y-0 lg:sticky lg:top-24">
+            <div className={isDigital ? "space-y-3.5 lg:space-y-0 lg:h-full" : "space-y-3.5 lg:space-y-0 lg:sticky lg:top-24"}>
               {/* DESKTOP CARD (Sleek, Compact, Clean) */}
-              <div className="hidden lg:block bg-white rounded-2xl border border-gray-200/80 shadow-[0_2px_12px_rgba(0,0,0,0.04)] p-5 xl:p-6 space-y-4">
+              <div className={isDigital ? "hidden lg:flex lg:flex-col lg:h-full bg-white rounded-2xl border border-gray-200/80 shadow-[0_2px_12px_rgba(0,0,0,0.04)] p-5 xl:p-6 space-y-4" : "hidden lg:block bg-white rounded-2xl border border-gray-200/80 shadow-[0_2px_12px_rgba(0,0,0,0.04)] p-5 xl:p-6 space-y-4"}>
                 <ProductSeller
                   product={product}
                   logo={storeLogo}
@@ -1314,7 +1315,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                       <span className="text-[28px] leading-none font-bold text-gray-950 tracking-tight">
                         {formatCurrency(basePrice)}
                       </span>
-                      {product.unit && !hasOptions && (
+                      {product.unit && !hasOptions && !isDigital && (
                         <span className="text-sm font-medium text-gray-500">
                           / {product.unit}
                         </span>
