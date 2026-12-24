@@ -230,9 +230,22 @@ Ordre recommandé, du plus actionnable au plus contemplatif :
 
 3. **Fichiers qui rapportent** (remplace « Meilleures ventes ») : classement par **chiffre d'affaires**, pas par quantité — sur des fichiers à 2 000 et 25 000 FCFA, le classement par unités est trompeur. Colonnes : CA · ventes · vues · **conversion** (ventes ÷ vues). Le nombre de vues existe déjà (`products.views`, cumulé).
 
-4. **Produits les plus vus** — conservé, mais doit afficher **la conversion à côté des vues** : « 340 vues · 2 ventes ». Une vue sans vente est le vrai signal (prix, visuel, description).
+4. **Les plus vus** — classement par vues, mais **un fichier qui a déjà vendu garde sa ligne** même si son
+   compteur est à zéro (compteur réparé récemment, boutique qui démarre) : sans cela le panneau n'affichait
+   qu'un fichier alors que la boutique en vendait trois. Chaque ligne porte ses ventes de la période et ses
+   vues cumulées. Les cartes n'ont pas de sous-titre : le titre dit déjà la métrique.
 
-5. **Fichiers dormants** (remplace « Catalogue numérique ») : publiés, vus, **0 vente sur 30 j**. Trois lignes suffisent — c'est la liste des choses à retravailler.
+5. **Fichiers dormants** (remplace « Catalogue numérique ») : publiés, **aucune vente payée depuis 30 j**, et
+   sortis du four depuis plus d'une semaine (un fichier publié hier n'est pas en sommeil, il démarre). La
+   vente doit être *payée* : une commande abandonnée ne blanchit pas un fichier.
+
+## Compteurs de vues : écriture immédiate
+
+Les incréments de vues étaient accumulés dans une `Map` de module puis écrits par un flush « fire and
+forget ». Sur Vercel, l'instance est gelée dès la réponse rendue : le tampon disparaissait avec elle et les
+compteurs restaient à zéro — d'où un panneau « Les plus vus » presque vide et « Fichiers dormants »
+toujours vide. Chaque vue unique par session déclenche désormais un `UPDATE` sur une ligne (clé primaire),
+attendu avant la réponse : une requête par vue, et la donnée survit à l'instance.
 
 ## B3. Fiche produit / inventaire : les colonnes utiles
 

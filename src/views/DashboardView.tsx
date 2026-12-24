@@ -264,18 +264,41 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
       .sort((a, b) => b.revenue - a.revenue)
       .slice(0, 5);
 
-    // Fichiers publiés qui n'ont rien vendu depuis 30 jours (mais qui ont été vus).
+    /*
+     * « Les plus vus » : le classement ne peut pas reposer sur les seules vues.
+     * Un fichier qui a déjà vendu doit garder sa ligne même si son compteur est
+     * à zéro (compteur réparé récemment, bootstrap d'une boutique), sinon le
+     * panneau n'affiche qu'un fichier alors que la boutique en vend plusieurs.
+     */
+    const mostSeen = digitalProducts
+      .map(product => ({ ...product, sold: perProduct.get(product.id)?.sold || 0 }))
+      .filter(product => (product.views || 0) > 0 || product.sold > 0)
+      .sort((a, b) => (b.views || 0) - (a.views || 0) || b.sold - a.sold)
+      .slice(0, 5);
+
+    /*
+     * « Fichiers dormants » : publiés, en ligne, aucune vente payée depuis 30
+     * jours, et sortis du four depuis plus d'une semaine (un fichier publié hier
+     * n'est pas en sommeil, il démarre). La vente compte ici **payée** : une
+     * commande abandonnée ne doit pas blanchir un fichier.
+     */
     const monthAgo = Date.now() - 30 * 86400000;
+    const weekAgo = Date.now() - 7 * 86400000;
     const soldRecently = new Set<string>();
     for (const order of orders) {
       const date = new Date(order.date).getTime();
-      if (Number.isNaN(date) || date < monthAgo) continue;
+      if (Number.isNaN(date) || date < monthAgo || !isPaid(order)) continue;
       for (const item of order.items || []) {
         if (item.product?.id) soldRecently.add(item.product.id);
       }
     }
     const dormant = digitalProducts
-      .filter(product => product.isOnline !== false && (product.views || 0) > 0 && !soldRecently.has(product.id))
+      .filter(product => product.isOnline !== false)
+      .filter(product => !soldRecently.has(product.id))
+      .filter(product => {
+        const created = product.createdAt ? new Date(product.createdAt).getTime() : 0;
+        return !created || created < weekAgo;
+      })
       .sort((a, b) => (b.views || 0) - (a.views || 0))
       .slice(0, 5);
 
@@ -304,6 +327,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
         recoveryRateTrend: trend(recoveryRate, recoveryRatePrevious),
         customers: new Set(digitalCurrent.map(order => (order.buyerEmail || order.customer?.email || order.id))).size,
         topEarning,
+        mostSeen,
         dormant,
       },
     };
@@ -513,16 +537,80 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
 {permissions.canViewReports && <section className={`${panelClass} min-h-[300px]`}><div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="text-base font-bold text-[#050505] sm:text-lg">Évolution des ventes</h2><p className="mt-0.5 text-sm text-[#65676b]">Montant des commandes sur la période</p></div></div><SalesChart points={data.chart} total={data.revenue} /></section>}
 
         </div>
-        <div><div className="mb-3 px-3 sm:px-0"><h2 className="text-base font-bold text-[#050505] sm:text-lg">{isDigitalStore ? 'Vos fichiers' : 'Vos produits'}</h2><p className="text-sm text-[#65676b]">{isDigitalStore ? 'Ce qui rapporte, ce qui est vu, ce qui dort' : 'Les produits qui attirent l’attention'}</p></div><div className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div><div className="mb-3 px-3 sm:px-0"><h2 className="text-base font-bold text-[#050505] sm:text-lg">{isDigitalStore ? 'Vos fichiers' : 'Vos produits'}</h2></div><div className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3">
 {!isDigitalStore && (<>
 <section className={panelClass}><div className="flex items-center justify-between gap-2 border-b border-[#e4e6eb] pb-3"><div><h2 className="text-base font-bold text-[#050505] sm:text-lg">Meilleures ventes</h2><p className="text-sm text-[#65676b]">Quantités vendues sur la période</p></div><Flame size={20} className="text-[#e55a1b]" /></div>{data.topSelling.length ? <div className="mt-2">{data.topSelling.map(product => <button key={product.id} onClick={() => router.push(`/product/${product.id}`)} className={listButton}><span className="h-12 w-12 shrink-0"><ProductImage src={product.image} alt={product.name} sizes="48px" containerClassName="rounded-md" /></span><span className="min-w-0 flex-1"><span className="block break-words text-xs font-semibold text-[#050505] sm:truncate sm:text-sm">{product.name}</span><span className="block break-words text-xs text-[#65676b] sm:truncate">{product.category}</span></span><span className="shrink-0 text-sm font-semibold text-[#e55a1b]">x{formatNumber(product.sold)}</span></button>)}</div> : <p className="py-8 text-center text-sm text-[#65676b]">Aucune vente sur cette période.</p>}</section>
 <section className={panelClass}><div className="flex items-center justify-between gap-2 border-b border-[#e4e6eb] pb-3"><div><h2 className="text-base font-bold text-[#050505] sm:text-lg">Produits les plus vus</h2><p className="text-sm text-[#65676b]">Vues cumulées</p></div><Eye size={20} className="text-blue-500" /></div>{data.mostVisited.length ? <div className="mt-2">{data.mostVisited.map(product => <button key={product.id} onClick={() => router.push(`/product/${product.id}`)} className={listButton}><span className="h-11 w-11 shrink-0"><ProductImage src={product.image} alt={product.name} sizes="44px" containerClassName="rounded-md" /></span><span className="min-w-0 flex-1"><span className="block break-words text-xs font-semibold text-[#050505] sm:truncate sm:text-sm">{product.name}</span></span><span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-blue-600" aria-label={`${formatNumber(product.views || 0)} vues`}><Eye size={15} aria-hidden="true" />{formatNumber(product.views || 0)}</span></button>)}</div> : <p className="py-8 text-center text-sm text-[#65676b]">Aucune visite enregistrée.</p>}</section>
 <section className={panelClass}><div className="flex items-start justify-between gap-2 border-b border-[#e4e6eb] pb-3"><div><h2 className="text-base font-bold text-[#050505] sm:text-lg">{store?.business_type === 'digital' ? 'Catalogue numérique' : store?.business_type === 'food' ? 'Plats en pause' : 'Alertes de stock'}</h2><p className="text-sm text-[#65676b]">{store?.business_type === 'digital' ? 'Vente sans stock' : store?.business_type === 'food' ? 'Articles indisponibles' : 'Selon vos seuils d’alerte'}</p></div><TriangleAlert size={20} className="shrink-0 text-orange-500" /></div>{data.lowStock.length ? <div className="mt-2">{data.lowStock.map(product => <div key={product.id} className="flex items-center gap-3 rounded-lg p-2"><span className="h-11 w-11 shrink-0"><ProductImage src={product.image} alt={product.name} sizes="44px" containerClassName="rounded-md" /></span><span className="min-w-0 flex-1 break-words text-xs font-semibold text-[#050505] sm:truncate sm:text-sm">{product.name}</span><span className={`shrink-0 text-xs font-semibold ${store?.business_type === 'food' || product.stock < 5 ? 'text-red-500' : 'text-orange-500'}`} aria-label={store?.business_type === 'food' ? 'En pause' : `${product.stock} en stock`}>{store?.business_type === 'food' ? 'En pause' : product.stock}</span></div>)}</div> : <div className="flex flex-col items-center py-7 text-center text-[#65676b]"><Package size={23} /><p className="mt-2 text-sm">{store?.business_type === 'digital' ? 'Vos fichiers se vendent sans limite : rien à réapprovisionner.' : store?.business_type === 'food' ? 'Aucun plat en pause.' : 'Aucune alerte de stock.'}</p></div>}</section>
 </>)}
 {isDigitalStore && (<>
-<section className={panelClass}><div className="flex items-center justify-between gap-2 border-b border-[#e4e6eb] pb-3"><div><h2 className="text-base font-bold text-[#050505] sm:text-lg">Fichiers qui rapportent</h2><p className="text-sm text-[#65676b]">Chiffre d’affaires sur la période</p></div><Wallet size={20} className="text-[#e55a1b]" /></div>{data.digital.topEarning.length ? <div className="mt-2">{data.digital.topEarning.map(product => <button key={product.id} onClick={() => router.push(`/product/${product.id}`)} className={listButton}><span className="h-12 w-12 shrink-0"><ProductImage src={product.image} alt={product.name} sizes="48px" containerClassName="rounded-md" /></span><span className="min-w-0 flex-1"><span className="block break-words text-xs font-semibold text-[#050505] sm:truncate sm:text-sm">{product.name}</span><span className="block break-words text-xs text-[#65676b] sm:truncate">{formatNumber(product.sold)} vente{product.sold > 1 ? 's' : ''}{product.views ? ` · ${Math.round((product.sold / product.views) * 100)} % des vues` : ''}</span></span><span className="shrink-0 text-sm font-semibold text-[#e55a1b]">{formatCurrency(product.revenue)}</span></button>)}</div> : <p className="py-8 text-center text-sm text-[#65676b]">Aucune vente de fichier sur cette période.</p>}</section>
-<section className={panelClass}><div className="flex items-center justify-between gap-2 border-b border-[#e4e6eb] pb-3"><div><h2 className="text-base font-bold text-[#050505] sm:text-lg">Les plus vus</h2><p className="text-sm text-[#65676b]">Vues cumulées, et ce qu’elles rapportent</p></div><Eye size={20} className="text-blue-500" /></div>{data.mostVisited.length ? <div className="mt-2">{data.mostVisited.map(product => { const sold = data.digital.topEarning.find(item => item.id === product.id)?.sold || 0; return <button key={product.id} onClick={() => router.push(`/product/${product.id}`)} className={listButton}><span className="h-11 w-11 shrink-0"><ProductImage src={product.image} alt={product.name} sizes="44px" containerClassName="rounded-md" /></span><span className="min-w-0 flex-1"><span className="block break-words text-xs font-semibold text-[#050505] sm:truncate sm:text-sm">{product.name}</span><span className="block text-xs text-[#65676b]">{formatNumber(sold)} vente{sold > 1 ? 's' : ''}</span></span><span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-blue-600" aria-label={`${formatNumber(product.views || 0)} vues`}><Eye size={15} aria-hidden="true" />{formatNumber(product.views || 0)}</span></button>; })}</div> : <p className="py-8 text-center text-sm text-[#65676b]">Aucune visite enregistrée.</p>}</section>
-<section className={panelClass}><div className="flex items-start justify-between gap-2 border-b border-[#e4e6eb] pb-3"><div><h2 className="text-base font-bold text-[#050505] sm:text-lg">Fichiers dormants</h2><p className="text-sm text-[#65676b]">Vus, mais aucune vente depuis 30 jours</p></div><Package size={20} className="shrink-0 text-orange-500" /></div>{data.digital.dormant.length ? <div className="mt-2">{data.digital.dormant.map(product => <button key={product.id} onClick={() => router.push(`/product/${product.id}`)} className={listButton}><span className="h-11 w-11 shrink-0"><ProductImage src={product.image} alt={product.name} sizes="44px" containerClassName="rounded-md" /></span><span className="min-w-0 flex-1 break-words text-xs font-semibold text-[#050505] sm:truncate sm:text-sm">{product.name}</span><span className="shrink-0 text-xs font-semibold text-blue-600"><Eye size={13} className="mr-1 inline" />{formatNumber(product.views || 0)}</span></button>)}</div> : <div className="flex flex-col items-center py-7 text-center text-[#65676b]"><Package size={23} /><p className="mt-2 text-sm">Tous vos fichiers ont trouvé preneur récemment.</p></div>}</section>
+<section className={panelClass}>
+  <div className="flex items-center justify-between gap-2 border-b border-[#e4e6eb] pb-3">
+    <h2 className="text-base font-bold text-[#050505] sm:text-lg">Fichiers qui rapportent</h2>
+    <Wallet size={20} className="shrink-0 text-[#e55a1b]" />
+  </div>
+  {data.digital.topEarning.length ? (
+    <div className="mt-2">
+      {data.digital.topEarning.map(product => (
+        <button key={product.id} onClick={() => router.push(`/product/${product.id}`)} className={listButton}>
+          <span className="h-12 w-12 shrink-0"><ProductImage src={product.image} alt={product.name} sizes="48px" containerClassName="rounded-md" /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block break-words text-xs font-semibold text-[#050505] sm:truncate sm:text-sm">{product.name}</span>
+            <span className="block break-words text-xs text-[#65676b] sm:truncate">{formatNumber(product.sold)} vente{product.sold > 1 ? 's' : ''}</span>
+          </span>
+          <span className="shrink-0 text-sm font-semibold text-[#e55a1b]">{formatCurrency(product.revenue)}</span>
+        </button>
+      ))}
+    </div>
+  ) : <p className="py-8 text-center text-sm text-[#65676b]">Aucune vente de fichier sur cette période.</p>}
+</section>
+<section className={panelClass}>
+  <div className="flex items-center justify-between gap-2 border-b border-[#e4e6eb] pb-3">
+    <h2 className="text-base font-bold text-[#050505] sm:text-lg">Les plus vus</h2>
+    <Eye size={20} className="shrink-0 text-blue-500" />
+  </div>
+  {data.digital.mostSeen.length ? (
+    <div className="mt-2">
+      {data.digital.mostSeen.map(product => (
+        <button key={product.id} onClick={() => router.push(`/product/${product.id}`)} className={listButton}>
+          <span className="h-11 w-11 shrink-0"><ProductImage src={product.image} alt={product.name} sizes="44px" containerClassName="rounded-md" /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block break-words text-xs font-semibold text-[#050505] sm:truncate sm:text-sm">{product.name}</span>
+            <span className="block text-xs text-[#65676b]">{formatNumber(product.sold)} vente{product.sold > 1 ? 's' : ''}</span>
+          </span>
+          <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-blue-600" aria-label={`${formatNumber(product.views || 0)} vues`}>
+            <Eye size={15} aria-hidden="true" />{formatNumber(product.views || 0)}
+          </span>
+        </button>
+      ))}
+    </div>
+  ) : <p className="py-8 text-center text-sm text-[#65676b]">Aucune vue ni vente pour l’instant.</p>}
+</section>
+<section className={panelClass}>
+  <div className="flex items-center justify-between gap-2 border-b border-[#e4e6eb] pb-3">
+    <h2 className="text-base font-bold text-[#050505] sm:text-lg">Fichiers dormants</h2>
+    <Package size={20} className="shrink-0 text-orange-500" />
+  </div>
+  {data.digital.dormant.length ? (
+    <div className="mt-2">
+      {data.digital.dormant.map(product => (
+        <button key={product.id} onClick={() => router.push(`/product/${product.id}`)} className={listButton}>
+          <span className="h-11 w-11 shrink-0"><ProductImage src={product.image} alt={product.name} sizes="44px" containerClassName="rounded-md" /></span>
+          <span className="min-w-0 flex-1 break-words text-xs font-semibold text-[#050505] sm:truncate sm:text-sm">{product.name}</span>
+          {(product.views || 0) > 0 && (
+            <span className="shrink-0 text-xs font-semibold text-blue-600"><Eye size={13} className="mr-1 inline" aria-hidden="true" />{formatNumber(product.views || 0)}</span>
+          )}
+        </button>
+      ))}
+    </div>
+  ) : (
+    <div className="flex flex-col items-center py-7 text-center text-[#65676b]">
+      <Package size={23} aria-hidden="true" />
+      <p className="mt-2 text-sm">Aucun fichier en sommeil.</p>
+    </div>
+  )}
+</section>
+
 </>)}
         </div></div>
       </main>
