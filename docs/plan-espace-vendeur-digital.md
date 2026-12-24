@@ -394,6 +394,11 @@ diverger.
 
 ### « À traiter maintenant », recalculé
 
+La carte n'existe que tant qu'il reste un blocage : dès que le dernier cas est réglé, elle disparaît
+du tableau de bord au lieu d'y rester en vert (« tout va bien »). Un bandeau de réussite permanent
+occupe la place des chiffres et finit par ne plus être lu ; seule la confirmation de l'action qui
+vient d'être faite reste affichée, le temps de la session.
+
 L'ancien bloc était faux : il filtrait sur la période affichée, comptait « payé, jamais téléchargé »
 comme un blocage (un acheteur qui a reçu son lien il y a dix minutes n'est pas bloqué), lisait des
 commandes déjà tronquées côté client, et n'offrait aucune action de réparation.

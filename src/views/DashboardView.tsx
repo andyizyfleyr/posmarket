@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { useRouter } from '@/components/RouterPolyfill';
-import { ArrowDownRight, ArrowUpRight, CalendarDays, CheckCircle2, ChevronRight, Clock, CreditCard, Download, Eye, FileText, Flame, Loader2, Mail, Package, Percent, ShieldAlert, ShoppingBag, TriangleAlert, Wallet, Zap } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, CalendarDays, ChevronRight, Clock, CreditCard, Download, Eye, FileText, Flame, Loader2, Mail, Package, Percent, ShieldAlert, ShoppingBag, TriangleAlert, Wallet, Zap } from 'lucide-react';
 import ProductImage from '@/components/ProductImage';
 import { Order, Product, StaffRole, StaffPermissions } from '@/types';
 import { formatCurrency, formatNumber } from '@/utils';
@@ -405,81 +405,77 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
             </details></div>
           <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{cards.map(card => <article key={card.title} className="min-w-0 rounded-xl border border-[#e4e6eb] bg-white p-3 shadow-sm sm:p-5"><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-[#65676b] sm:text-sm">{card.title}</span><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200/90 bg-gradient-to-b from-slate-50 via-zinc-100 to-slate-100 text-slate-800"><card.icon size={14} /></span></div><p className="mt-2 break-words text-base sm:mt-4 sm:text-xl font-bold tracking-tight text-[#050505] sm:text-2xl">{card.value}</p>{card.trend !== null && <div className="mt-1 flex items-center text-xs text-[#65676b]"><span title="Comparaison avec la période précédente" className={`inline-flex items-center font-semibold ${card.trend >= 0 ? 'text-[#24823b]' : 'text-[#c83c3c]'}`}>{card.trend >= 0 ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}{Math.abs(card.trend)}%</span></div>}</article>)}</div>
         </section>
-        {isDigitalStore && (
+        {/*
+          La carte n'apparaît que s'il reste un blocage : elle sert à voir ce qui
+          empêche un acheteur de recevoir son fichier, pas à féliciter. Une fois
+          tout traité, elle disparaît et rend la place aux chiffres.
+        */}
+        {isDigitalStore && attentionCount > 0 && (
           <section
             aria-label="À traiter maintenant"
-            className={`rounded-2xl border p-3 sm:p-5 ${attentionCount > 0 ? 'border-[#f3c9ac] bg-[#fff8f3]' : 'border-emerald-200 bg-emerald-50/60'}`}
+            className="rounded-2xl border border-[#f3c9ac] bg-[#fff8f3] p-3 sm:p-5"
           >
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
                 <h2 className="flex items-center gap-2 text-base font-bold text-[#050505] sm:text-lg">
-                  <TriangleAlert size={18} className={attentionCount > 0 ? 'text-[#e55a1b]' : 'text-emerald-600'} aria-hidden="true" />
+                  <TriangleAlert size={18} className="text-[#e55a1b]" aria-hidden="true" />
                   À traiter maintenant
-                  {attentionCount > 0 && (
-                    <span className="rounded-full bg-[#e55a1b] px-2 py-0.5 text-[11px] font-bold text-white">{attentionCount}</span>
-                  )}
+                  <span className="rounded-full bg-[#e55a1b] px-2 py-0.5 text-[11px] font-bold text-white">{attentionCount}</span>
                 </h2>
-                <p className={`text-sm ${attentionCount > 0 ? 'text-[#8a4b12]' : 'text-emerald-800'}`}>
-                  {attentionCount > 0
-                    ? 'Ce qui empêche un acheteur de recevoir son fichier.'
-                    : 'Tous les acheteurs ont un lien utilisable.'}
-                </p>
+                <p className="text-sm text-[#8a4b12]">Ce qui empêche un acheteur de recevoir son fichier.</p>
               </div>
-              {attentionCount > 0 && (
-                <button
-                  type="button"
-                  onClick={() => router.push('/orders')}
-                  className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-[#f3c9ac] bg-white px-3 text-xs font-bold text-[#8a4b12] hover:bg-[#fff3ea]"
-                >
-                  Voir les commandes <ChevronRight size={14} aria-hidden="true" />
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => router.push('/orders')}
+                className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-[#f3c9ac] bg-white px-3 text-xs font-bold text-[#8a4b12] hover:bg-[#fff3ea]"
+              >
+                Voir les commandes <ChevronRight size={14} aria-hidden="true" />
+              </button>
             </div>
 
             {notice && <p role="status" className="mt-3 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-[#4b4f56]">{notice}</p>}
 
-            {attentionCount === 0 ? (
-              <p className="mt-3 flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-emerald-800">
-                <CheckCircle2 size={15} className="shrink-0 text-emerald-600" aria-hidden="true" />
-                Rien à corriger : liens envoyés, fichiers déposés, accès valides.
+            <ul className="mt-3 space-y-2">
+              {alerts?.items.map((alert) => {
+                const Icon = ALERT_ICON[alert.kind];
+                const label = ALERT_ACTION_LABEL[alert.action];
+                const busy = busyAlert === alert.id;
+                return (
+                  <li key={alert.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2">
+                    <div className="flex min-w-0 flex-1 items-start gap-2">
+                      <Icon size={15} className="mt-0.5 shrink-0 text-[#e55a1b]" aria-hidden="true" />
+                      <div className="min-w-0">
+                        <p className="break-words text-xs font-semibold text-[#050505]">{alert.title}</p>
+                        <p className="break-words text-[11px] text-[#65676b]">{alert.detail}</p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void runAlert(alert)}
+                      disabled={!!busyAlert}
+                      className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg bg-[#e55a1b] px-3 text-xs font-bold text-white hover:bg-[#f56b2a] disabled:opacity-50"
+                    >
+                      {busy ? <Loader2 size={14} className="animate-spin spinner-always" aria-hidden="true" /> : null}
+                      {label}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            {alerts && attentionCount > (alerts.items.length || 0) && (
+              <p className="mt-2 text-[11px] font-semibold text-[#8a4b12]">
+                {attentionCount - alerts.items.length} autre{attentionCount - alerts.items.length > 1 ? 's' : ''} cas — ouvrez les commandes pour tout voir.
               </p>
-            ) : (
-              <>
-                <ul className="mt-3 space-y-2">
-                  {alerts?.items.map((alert) => {
-                    const Icon = ALERT_ICON[alert.kind];
-                    const label = ALERT_ACTION_LABEL[alert.action];
-                    const busy = busyAlert === alert.id;
-                    return (
-                      <li key={alert.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2">
-                        <div className="flex min-w-0 flex-1 items-start gap-2">
-                          <Icon size={15} className="mt-0.5 shrink-0 text-[#e55a1b]" aria-hidden="true" />
-                          <div className="min-w-0">
-                            <p className="break-words text-xs font-semibold text-[#050505]">{alert.title}</p>
-                            <p className="break-words text-[11px] text-[#65676b]">{alert.detail}</p>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => void runAlert(alert)}
-                          disabled={!!busyAlert}
-                          className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg bg-[#e55a1b] px-3 text-xs font-bold text-white hover:bg-[#f56b2a] disabled:opacity-50"
-                        >
-                          {busy ? <Loader2 size={14} className="animate-spin spinner-always" aria-hidden="true" /> : null}
-                          {label}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-                {alerts && attentionCount > (alerts.items.length || 0) && (
-                  <p className="mt-2 text-[11px] font-semibold text-[#8a4b12]">
-                    {attentionCount - alerts.items.length} autre{attentionCount - alerts.items.length > 1 ? 's' : ''} cas — ouvrez les commandes pour tout voir.
-                  </p>
-                )}
-              </>
             )}
           </section>
+        )}
+
+        {/* Le dernier cas réglé fait disparaître la carte : on garde la
+            confirmation de l'action, sinon le clic semble sans effet. */}
+        {isDigitalStore && attentionCount === 0 && notice && (
+          <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs font-semibold text-emerald-800">
+            {notice}
+          </p>
         )}
 
         {isDigitalStore && relance.length > 0 && (
