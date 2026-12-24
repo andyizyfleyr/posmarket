@@ -20,6 +20,17 @@ export const formatCurrency = (amount: number): string => {
   return Math.floor(amount).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " FCFA";
 };
 
+/**
+ * Prix affiché côté acheteur. Un produit numérique peut être offert : un
+ * montant nul ne s'écrit pas « 0 FCFA » mais « Gratuit », sinon l'acheteur
+ * croit à une erreur de prix.
+ */
+export const formatPriceLabel = (amount: number | string | null | undefined): string => {
+  const value = Number(amount);
+  if (!Number.isFinite(value) || value <= 0) return 'Gratuit';
+  return formatCurrency(value);
+};
+
 /** Libellé français d'un moyen de paiement (enum interne ou valeur libre). */
 export const formatPaymentMethod = (method?: string | null): string => {
   const m = String(method || '').trim().toUpperCase();

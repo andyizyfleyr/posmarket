@@ -112,7 +112,9 @@ export function ProductListPage({
   const catalog = useMemo(() => {
     const seen = new Set<string>();
     return products
-      .filter((product) => product.price > 0)
+      // Un fichier offert (prix 0) reste commandable : il ne doit pas
+      // disparaître du catalogue, seul un produit payant sans prix est écarté.
+      .filter((product) => product.price > 0 || product.businessType === 'digital')
       .filter((product) => {
         const key = nameKey(product.name);
         if (!key || seen.has(key)) return false;

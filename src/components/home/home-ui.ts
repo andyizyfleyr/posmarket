@@ -69,6 +69,8 @@ export interface HomeProduct {
   wholesalePrice?: number;
   wholesaleMinQty?: number;
   wholesaleTiers?: unknown[];
+  /** Verticale de la boutique : un fichier offert (0 F) reste au catalogue. */
+  businessType?: string;
   /** La boutique du produit est vérifiée par l'admin (badge de la carte). */
   storeVerified?: boolean;
   variants?: Array<{ id: string; price?: number; stock?: number }>;

@@ -110,7 +110,9 @@ export function MarketplaceHome({
   const catalog = useMemo(
     () =>
       products
-        .filter((product) => product.price > 0)
+        // Un fichier offert (prix 0) reste commandable : il ne doit pas
+        // disparaître du catalogue, seul un produit payant sans prix est écarté.
+        .filter((product) => product.price > 0 || product.businessType === 'digital')
         .map((product) =>
           verifiedStoreIds.has(product.storeId) ? { ...product, storeVerified: true } : product,
         ),

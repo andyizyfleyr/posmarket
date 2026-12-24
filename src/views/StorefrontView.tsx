@@ -44,7 +44,7 @@ import { HomeHero, type HeroSlide } from "@/components/home/HomeHero";
 import { AllStoresPage } from "@/components/home/AllStoresPage";
 import { ProductListPage } from "@/components/home/ProductListPage";
 import type { HomeProduct, SearchScope } from "@/components/home/home-ui";
-import { formatCurrency, formatNumber, formatPhoneNumber, isValidPhoneNumber, formatPhoneSN, isValidPhoneSN, playSuccessSound, maskName, isDigitalProduct } from "@/utils";
+import { formatCurrency, formatNumber, formatPhoneNumber, formatPriceLabel, isValidPhoneNumber, formatPhoneSN, isValidPhoneSN, playSuccessSound, maskName, isDigitalProduct } from "@/utils";
 import { detectCountryAction } from "@/app/actions/geo";
 import { fetchStorePaymentMethodsAction } from "@/app/actions/storePayments";
 import { type StoreCheckoutPaymentView } from "@/components/storefront/StorePaymentPanel";
@@ -3820,7 +3820,7 @@ const WHOLESALE_FILTER = "wholesale";
                     {lastAddedProduct.name}
                   </p>
                   <p className="text-[11px] font-bold text-brand mt-0.5">
-                    {formatCurrency(Number(lastAddedProduct.price) || 0)}
+                    {formatPriceLabel(Number(lastAddedProduct.price) || 0)}
                   </p>
                 </div>
                 <button
@@ -4937,7 +4937,7 @@ const WHOLESALE_FILTER = "wholesale";
                 </span>
                 <span className="truncate">
                   Voir mon panier <span className="opacity-40 mx-1">•</span>{" "}
-                  {formatCurrency(Number(cartTotal) || 0)}
+                  {Number(cartTotal) > 0 ? formatCurrency(Number(cartTotal) || 0) : "Gratuit"}
                 </span>
               </>
             )}

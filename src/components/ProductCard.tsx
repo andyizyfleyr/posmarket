@@ -4,7 +4,7 @@ import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from '
 import Image from 'next/image';
 import { Product } from '@/types';
 import { Check, ChevronRight, ImageOff, Plus, Star } from 'lucide-react';
-import { formatCurrency, formatNumber, formatRating, isDigitalProduct, variantPriceRange } from '@/utils';
+import { formatCurrency, formatNumber, formatPriceLabel, formatRating, isDigitalProduct, variantPriceRange } from '@/utils';
 import { needsNoOptimization } from '@/lib/imageOptimizer';
 import { generateProductSlug } from '@/utils/slug';
 
@@ -369,7 +369,7 @@ const ProductCard: React.FC<ProductCardProps> = memo(
             className={`relative block w-full cursor-pointer overflow-hidden rounded-lg bg-gray-50 md:rounded-xl ${
               digitalProduct ? 'aspect-[590/300]' : 'aspect-square'
             }`}
-            aria-label={linkAriaLabel ?? `${product.name}, ${formatCurrency(product.price)}`}
+            aria-label={linkAriaLabel ?? `${product.name}, ${formatPriceLabel(product.price)}`}
           >
             <ProductVisual
               sources={imageSources}
@@ -455,7 +455,7 @@ const ProductCard: React.FC<ProductCardProps> = memo(
                 <span className="text-[9px] font-semibold text-gray-400">{pricePrefix}</span>
               ) : null}
               <span className="truncate text-[12px] font-bold text-[#1a1a1a] md:text-[13px]">
-                {priceLabel ?? formatCurrency(displayPrice)}
+                {priceLabel ?? formatPriceLabel(displayPrice)}
               </span>
               {product.originalPrice && product.originalPrice > product.price && (
                 <span className="text-[9px] text-gray-400 line-through">

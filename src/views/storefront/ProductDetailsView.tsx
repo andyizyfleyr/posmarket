@@ -4,7 +4,7 @@ import { Package, ArrowRight, ChevronRight, Maximize2, Zap, Clock, Star, Shoppin
 import Button from "@/components/Button";
 import { ProductTile } from "@/components/storefront/ProductTile";
 import { ProductRail } from "@/components/storefront/ProductRail";
-import { formatCurrency, formatNumber, maskName } from "@/utils";
+import { formatCurrency, formatNumber, formatPriceLabel, maskName } from "@/utils";
 import { getNormalizedWholesaleTiers } from "@/utils/wholesale";
 import { ProductDescription } from "@/components/storefront/ProductDescription";
 import { generateProductSlug } from "@/utils/slug";
@@ -867,6 +867,8 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
         ? "Bientôt disponible"
         : isOutOfStock || isSelectedOutOfStock
         ? "Rupture"
+        : isDigital && basePrice <= 0
+        ? "Obtenir gratuitement"
         : hasOptions
           ? "Choisir les options"
           : isFood
@@ -1331,8 +1333,8 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                       </span>
                     )}
                     <div className="flex items-baseline gap-2 flex-wrap">
-                      <span className="text-[28px] leading-none font-bold text-gray-950 tracking-tight">
-                        {formatCurrency(basePrice)}
+                      <span className={`text-[28px] leading-none font-bold tracking-tight ${isDigital && basePrice <= 0 ? 'text-emerald-600' : 'text-gray-950'}`}>
+                        {formatPriceLabel(basePrice)}
                       </span>
                       {product.unit && !hasOptions && !isDigital && (
                         <span className="text-sm font-medium text-gray-500">
@@ -1512,7 +1514,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                     className="h-11 px-3 rounded-xl bg-white hover:bg-gray-50 text-gray-900 font-semibold text-xs flex items-center justify-center gap-2 border border-gray-300 hover:border-gray-400 active:brightness-95 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shadow-xs"
                   >
                     <ShoppingCart size={15} strokeWidth={2.2} className="text-brand flex-shrink-0" />
-                    <span className="truncate">{isOutOfStock || isSelectedOutOfStock ? "Rupture" : isFood ? "Commander" : isDigital ? "Ajouter à la commande" : "Ajouter au panier"}</span>
+                    <span className="truncate">{isOutOfStock || isSelectedOutOfStock ? "Rupture" : isDigital && basePrice <= 0 ? "Obtenir gratuitement" : isFood ? "Commander" : isDigital ? "Ajouter à la commande" : "Ajouter au panier"}</span>
                   </button>
                   <button
                     type="button"
@@ -1521,7 +1523,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                     className="h-11 px-3 rounded-xl bg-brand hover:bg-[#e04e0f] text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-sm shadow-orange-500/20 active:brightness-95 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                   >
                     <Zap size={14} fill="currentColor" className="flex-shrink-0" />
-                    <span className="truncate">{isOutOfStock || isSelectedOutOfStock ? "Rupture" : isFood ? "Commander direct" : isDigital ? "Acheter maintenant" : "Acheter direct"}</span>
+                    <span className="truncate">{isOutOfStock || isSelectedOutOfStock ? "Rupture" : isDigital && basePrice <= 0 ? "Obtenir gratuitement" : isFood ? "Commander direct" : isDigital ? "Acheter maintenant" : "Acheter direct"}</span>
                   </button>
                 </div>
 
@@ -1590,8 +1592,8 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                         Dès
                       </span>
                     )}
-                    <span className="text-[22px] font-bold tracking-tight text-gray-950 leading-none">
-                      {formatCurrency(basePrice)}
+                    <span className={`text-[22px] font-bold tracking-tight leading-none ${isDigital && basePrice <= 0 ? 'text-emerald-600' : 'text-gray-950'}`}>
+                      {formatPriceLabel(basePrice)}
                     </span>
                     {product.unit && !hasOptions && (
                       <span className="text-[11px] font-medium text-gray-500">
@@ -2103,7 +2105,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                     )}
                   </div>
                   <span className="text-base font-bold text-gray-950 tracking-tight">
-                    {formatCurrency(matchedVariant ? matchedVariant.price : basePrice)}
+                    {formatPriceLabel(matchedVariant ? matchedVariant.price : basePrice)}
                   </span>
                 </div>
                 <button

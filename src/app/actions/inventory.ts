@@ -146,8 +146,18 @@ export async function saveProductAction(product: ProductInput, storeId: string) 
     if (name.length > 140) return { success: false, error: 'Le nom ne doit pas dépasser 140 caractères.' };
 
     const price = Number(product.price);
-    if (!Number.isFinite(price) || price <= 0) {
-      return { success: false, error: 'Le prix doit être strictement supérieur à 0.' };
+    /*
+     * Un fichier peut être offert : 0 est un prix légitime pour la boutique
+     * numérique (lead magnet, démo, mise à jour offerte). Partout ailleurs le
+     * prix reste strictement positif — sinon une caisse vendrait à perte.
+     */
+    if (!Number.isFinite(price) || price < 0 || (!isDigitalStore && price <= 0)) {
+      return {
+        success: false,
+        error: isDigitalStore
+          ? 'Le prix ne peut pas être négatif.'
+          : 'Le prix doit être strictement supérieur à 0.',
+      };
     }
 
     if (Number(product.stock) < 0) return { success: false, error: 'Le stock ne peut pas être négatif.' };

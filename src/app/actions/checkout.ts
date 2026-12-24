@@ -341,30 +341,19 @@ const storeMap = new Map(storeRows.map((row) => [row.id, row]))
 // qu'un moyen présent dans cette liste ; une boutique non configurée garde
 // le paiement à la livraison.
 const enabledMethodsByStore = await getEnabledStorePaymentMethods(storeIds)
-const paymentSelection = new Map<string, StorePaymentProvider>()
+/*
+ * Le moyen choisi est mémorisé ici mais validé plus bas, une fois le total
+ * connu : une commande entièrement gratuite n'a aucun guichet à ouvrir, donc
+ * elle ne doit exiger ni paiement en ligne configuré, ni moyen disponible.
+ */
+const requestedSelection = new Map<string, StorePaymentProvider>()
 for (const [storeId, storeOrder] of storeEntries) {
   const items = Array.isArray(storeOrder.items) ? storeOrder.items : []
   if (items.length === 0) continue
-  const requested = normalizeStorePaymentProvider(storeOrder.paymentMethod) || 'cod'
-  /*
-   * Une boutique de fichiers ne peut pas vendre « à la livraison » : il n'y a
-   * pas de remise en main propre contre paiement, et le téléchargement
-   * resterait fermé indéfiniment. Le paiement en ligne est donc obligatoire.
-   */
-  if (storeMap.get(storeId)?.businessType === 'digital' && requested === 'cod') {
-    reject(
-      'Cette boutique vend des fichiers numériques : choisissez un paiement en ligne (mobile money ou carte).',
-    )
-  }
-  const available = enabledMethodsByStore[storeId] || []
-  if (!available.some((method) => method.provider === requested)) {
-    reject(
-      `Le moyen de paiement choisi n'est pas disponible pour « ${
-        storeMap.get(storeId)?.name || 'cette boutique'
-      } ».`,
-    )
-  }
-  paymentSelection.set(storeId, requested)
+  requestedSelection.set(
+    storeId,
+    normalizeStorePaymentProvider(storeOrder.paymentMethod) || 'cod',
+  )
 }
 
 for (const storeId of storeIds) {
@@ -549,10 +538,14 @@ for (const [storeId, storeOrder] of storeEntries) {
       expectedStock = Number(row.stock)
     }
 
-    if (!Number.isFinite(basePrice) || basePrice <= 0) {
+    /*
+     * Un fichier peut être offert (prix 0). Hors numérique, un prix nul
+     * laisserait la caisse encaisser 0 F : on refuse toujours.
+     */
+    const isDigitalLine = row.businessType === 'digital'
+    if (!Number.isFinite(basePrice) || basePrice < 0 || (!isDigitalLine && basePrice <= 0)) {
       reject(`Le prix de « ${row.name} » est invalide.`)
     }
-    const isDigitalLine = row.businessType === 'digital'
     if (isDigitalLine && !row.digitalFileKey) {
       reject(
         `« ${row.name} » n'est pas encore téléchargeable : le vendeur doit déposer le fichier.`,
@@ -674,6 +667,31 @@ for (const [storeId, storeOrder] of storeEntries) {
         .limit(1)
     : [undefined]
 
+  const requestedProvider = requestedSelection.get(storeId) || 'cod'
+  const availableMethods = enabledMethodsByStore[storeId] || []
+  let paymentProvider: StorePaymentProvider = requestedProvider
+  if (total > 0) {
+    /*
+     * Une boutique de fichiers ne peut pas vendre « à la livraison » : il n'y
+     * a pas de remise en main propre contre paiement, et le téléchargement
+     * resterait fermé indéfiniment. Le paiement en ligne est donc obligatoire.
+     */
+    if (store.businessType === 'digital' && requestedProvider === 'cod') {
+      reject(
+        'Cette boutique vend des fichiers numériques : choisissez un paiement en ligne (mobile money ou carte).',
+      )
+    }
+    if (!availableMethods.some((method) => method.provider === requestedProvider)) {
+      reject(
+        `Le moyen de paiement choisi n'est pas disponible pour « ${store.name} ».`,
+      )
+    }
+  } else if (!availableMethods.some((method) => method.provider === requestedProvider)) {
+    // Commande offerte : aucun encaissement, on garde simplement un libellé
+    // neutre si le moyen choisi n'existe pas dans cette boutique.
+    paymentProvider = availableMethods[0]?.provider || 'cod'
+  }
+
   storeCheckouts.push({
     storeId,
     storeName: store.name,
@@ -685,7 +703,7 @@ for (const [storeId, storeOrder] of storeEntries) {
     shipping,
     total,
     promoCode: promoLabel,
-    paymentProvider: paymentSelection.get(storeId) || 'cod',
+    paymentProvider,
     paymentToken: createOrderPaymentToken(),
     paymentId: randomUUID(),
     customerCreated: Boolean(phone) && !existingCustomer,
@@ -814,8 +832,13 @@ export async function submitCheckoutAction(
     // vérification échoue, AUCUNE commande n'est créée.
     // ---------------------------------------------------------------------
     const prepaidAmounts = new Map<string, { reference: string }>()
-    const onlineCheckouts = storeCheckouts.filter((sc) =>
-      isOnlineStorePayment(sc.paymentProvider),
+    /*
+     * Une commande offerte ne passe par aucun guichet : l'inclure ici ferait
+     * réclamer une preuve de paiement pour un montant nul, et la commande
+     * serait refusée.
+     */
+    const onlineCheckouts = storeCheckouts.filter(
+      (sc) => isOnlineStorePayment(sc.paymentProvider) && roundMoney(sc.total) > 0,
     )
     if (Array.isArray(prepaidProofs) && prepaidProofs.length > 0) {
       const proofs = new Map<string, { provider: StorePaymentProvider; reference: string }>()
@@ -1089,7 +1112,13 @@ export async function submitCheckoutAction(
     }
 
     for (const sc of storeCheckouts) {
-      const isPrepaid = prepaidAmounts.has(sc.storeId)
+      /*
+       * Un total nul est une commande offerte : elle est réglée d'emblée, sans
+       * fournisseur. C'est ce qui ouvre le téléchargement du fichier, la route
+       * de livraison exigeant une commande payée.
+       */
+      const isFreeOrder = roundMoney(sc.total) <= 0
+      const isPrepaid = isFreeOrder || prepaidAmounts.has(sc.storeId)
       const customerIdSql = phone
         ? sql`(SELECT id FROM customers WHERE store_id = ${sc.storeId} AND phone = ${phone} ORDER BY created_at ASC LIMIT 1)`
         : null
@@ -1229,6 +1258,7 @@ export async function submitCheckoutAction(
     for (const sc of storeCheckouts) {
       if (!isOnlineStorePayment(sc.paymentProvider)) continue
       if (prepaidAmounts.has(sc.storeId)) continue // déjà payé avant la commande
+      if (roundMoney(sc.total) <= 0) continue // rien à encaisser
       const init = await initializeStorePayment({
         paymentId: sc.paymentId,
         orderId: sc.orderId,
@@ -1247,7 +1277,11 @@ export async function submitCheckoutAction(
         const shortId = sc.orderId.slice(0, 8).toUpperCase()
         const totalStr = new Intl.NumberFormat('fr-FR').format(sc.total || 0)
         const emailProducts = await orderEmailProducts(sc.orderId)
-        const paymentLabel = STORE_PAYMENT_LABELS[sc.paymentProvider]
+        // Une commande offerte n'a pas de moyen de paiement à annoncer.
+        const paymentLabel =
+          roundMoney(sc.total) <= 0
+            ? 'Gratuit'
+            : STORE_PAYMENT_LABELS[sc.paymentProvider]
 
         if (storeInfo) {
           await notify({
@@ -1548,6 +1582,8 @@ export async function quoteCheckoutAction(
       // Uniquement les moyens facturés AVANT la commande, avec widget
       // (Kkiapay, FedaPay, FeexPay). Les autres sont réglés à la remise (COD).
       if (!isOnlineStorePayment(sc.paymentProvider)) continue
+      // Commande gratuite : aucun guichet à ouvrir, donc aucune clé requise.
+      if (Math.round(sc.total) <= 0) continue
       // initializeStorePayment ne fait AUCUNE écriture : il relit la
       // configuration publique et les identifiants, puis renvoie les
       // identifiants du guichet (ou une erreur si mal configurée / sandbox).

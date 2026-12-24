@@ -162,6 +162,12 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
     storePayments, setStorePayments,
   } = props;
 
+  /*
+   * Panier entièrement offert (produits numériques à 0 F) : aucun guichet à
+   * ouvrir, la commande est validée directement.
+   */
+  const isFreeCart = Number(cartTotal) <= 0;
+
   // Écran « Commande réussie » : copie de la référence de commande.
   const [referenceCopiee, setReferenceCopiee] = React.useState(false);
   const copierReferenceCommande = React.useCallback(
@@ -531,7 +537,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                                 </div>
                                 <div className="flex flex-col items-end gap-0.5">
                                   <span className="text-[11px] font-bold text-gray-900 whitespace-nowrap tabular-nums">
-                                    {formatCurrency(unitPrice * qty)}
+                                    {unitPrice * qty > 0 ? formatCurrency(unitPrice * qty) : "Gratuit"}
                                   </span>
                                   {hasWholesale && (
                                     <span
@@ -759,6 +765,24 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                 )}
               {checkoutStage === "payment" && (
                 <div className="space-y-4   ">
+                  {isFreeCart && (
+                    <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+                      <div className="flex items-start gap-2.5">
+                        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
+                          <Check size={14} strokeWidth={3} />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-[13px] font-bold text-emerald-900">
+                            Commande gratuite
+                          </p>
+                          <p className="mt-0.5 text-[11px] font-medium leading-relaxed text-emerald-800">
+                            Ces produits sont offerts : aucun paiement ne vous sera demandé.
+                            Validez votre commande, le téléchargement s’ouvre immédiatement.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                   {Array.from(
                     new Set(
                       cart
@@ -780,10 +804,12 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                     const storeIsDigital = cart
                       .filter((i) => i.product?.storeId === storeId)
                       .every((i) => i.product?.businessType === "digital");
-                    const methods = (
-                      storePaymentMethods[storeId] ||
-                      [{ provider: "cod", label: "Paiement à la livraison", isOnline: false, config: {} }]
-                    ).filter((method) => !(storeIsDigital && method.provider === "cod"));
+                    const methods = isFreeCart
+                      ? []
+                      : (
+                          storePaymentMethods[storeId] ||
+                          [{ provider: "cod", label: "Paiement à la livraison", isOnline: false, config: {} }]
+                        ).filter((method) => !(storeIsDigital && method.provider === "cod"));
                     const selected = storePaymentSelections[storeId] || methods[0]?.provider || "cod";
                     return (
                       <div key={storeId} className="bg-white rounded-2xl p-3.5 md:p-4 shadow-sm border border-gray-100">
@@ -794,7 +820,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                           </h3>
                         </div>
                         <div className="grid gap-3">
-                          {methods.length === 0 && (
+                          {methods.length === 0 && !isFreeCart && (
                             <p className="rounded-xl border border-dashed border-gray-200 bg-gray-50/70 px-3 py-2.5 text-[11px] font-semibold leading-relaxed text-gray-500">
                               Cette boutique n’a pas encore activé de paiement en
                               ligne. Les fichiers se téléchargent après paiement :
@@ -1046,7 +1072,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                 <div className="flex justify-between items-center pt-1 border-t border-gray-200/70 text-[13px] md:text-sm font-bold text-gray-900">
                   <span>Total</span>
                   <span className="text-brand tabular-nums">
-                    {formatCurrency(Number(cartTotal) || 0)}
+                    {isFreeCart ? "Gratuit" : formatCurrency(Number(cartTotal) || 0)}
                   </span>
                 </div>
               </div>
@@ -1132,9 +1158,11 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                     loading={isCheckoutSubmitting}
                     loadingText={
                       checkoutStage === "payment"
-                        ? hasOnlineSelection
-                          ? "Paiement en cours..."
-                          : "Traitement en cours..."
+                        ? isFreeCart
+                          ? "Ouverture de la commande..."
+                          : hasOnlineSelection
+                            ? "Paiement en cours..."
+                            : "Traitement en cours..."
                         : "Passage au paiement..."
                     }
                     fullWidth
@@ -1142,10 +1170,14 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                     variant="secondary"
                   >
                     {checkoutStage === "shipping"
-                      ? "Passer au paiement"
-                      : hasOnlineSelection
-                        ? "Payer"
-                        : "Confirmer la commande"}
+                      ? isFreeCart
+                        ? "Valider la commande"
+                        : "Passer au paiement"
+                      : isFreeCart
+                        ? "Obtenir gratuitement"
+                        : hasOnlineSelection
+                          ? "Payer"
+                          : "Confirmer la commande"}
                   </Button>
                 )}
               </div>
@@ -1207,10 +1239,14 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                     iconPosition="right"
                   >
                     {checkoutStage === "shipping"
-                      ? "Passer au paiement"
-                      : hasOnlineSelection
-                        ? "Payer"
-                        : "Confirmer la commande"}
+                      ? isFreeCart
+                        ? "Valider la commande"
+                        : "Passer au paiement"
+                      : isFreeCart
+                        ? "Obtenir gratuitement"
+                        : hasOnlineSelection
+                          ? "Payer"
+                          : "Confirmer la commande"}
                   </Button>
                 )}
               </div>

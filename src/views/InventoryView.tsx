@@ -684,7 +684,8 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                               const max = Math.max(...variantPrices);
                               return min === max ? formatCurrency(min) : `${formatCurrency(min)} - ${formatCurrency(max)}`;
                             }
-                            return formData.price !== undefined ? formatCurrency(formData.price) : '0 FCFA';
+                            if (formData.price === undefined) return '0 FCFA';
+                            return Number(formData.price) === 0 ? 'Gratuit' : formatCurrency(formData.price);
                           })()}
                         </div>
                         <div className="text-[10px] font-bold text-gray-500">
@@ -1218,12 +1219,30 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                             setFormData({ ...formData, price: e.target.value ? parseInt(e.target.value) || 0 : undefined });
                             if (submitError) setSubmitError(null);
                           }}
+                          min={0}
                           placeholder="0"
                           className="w-full pl-4 md:pl-5 pr-14 py-3 md:py-3.5 bg-stone-50/60 border border-stone-200 rounded-xl text-base md:text-lg font-black text-brand focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none"
                         />
                         <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 font-bold text-xs md:text-sm">XOF</span>
                       </div>
-                      <p className="text-[10px] text-gray-400 mt-1 font-medium">Prix de base unitaire standard</p>
+                      {businessType === 'digital' ? (
+                        <div className="mt-1 flex items-center justify-between gap-2">
+                          <p className="text-[10px] font-medium text-gray-400">
+                            {Number(formData.price) === 0
+                              ? 'Produit offert : l’acheteur obtient le fichier sans rien payer.'
+                              : 'Mettez 0 pour offrir ce fichier gratuitement.'}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => setFormData({ ...formData, price: Number(formData.price) === 0 ? undefined : 0 })}
+                            className={`shrink-0 rounded-lg border px-2 py-1 text-[10px] font-bold transition ${Number(formData.price) === 0 ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-stone-200 bg-white text-stone-600 hover:border-brand hover:text-brand'}`}
+                          >
+                            {Number(formData.price) === 0 ? 'Gratuit ✓' : 'Rendre gratuit'}
+                          </button>
+                        </div>
+                      ) : (
+                        <p className="text-[10px] text-gray-400 mt-1 font-medium">Prix de base unitaire standard</p>
+                      )}
                     </div>
 
                     {/* Un fichier ne se stocke pas : ni quantité, ni seuil d'alerte. */}
@@ -1661,8 +1680,20 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                             return;
                           }
                         } else if (currentStep === 2) {
-                          if (formData.price === undefined || formData.price === null || isNaN(Number(formData.price)) || Number(formData.price) <= 0) {
-                            setSubmitError('Veuillez renseigner un prix de vente supérieur à zéro.');
+                          const priceValue = Number(formData.price);
+                          /*
+                           * Un fichier peut être offert : 0 est accepté pour la
+                           * boutique numérique, jamais ailleurs.
+                           */
+                          const priceValid = digitalForm
+                            ? Number.isFinite(priceValue) && priceValue >= 0
+                            : Number.isFinite(priceValue) && priceValue > 0;
+                          if (formData.price === undefined || formData.price === null || !priceValid) {
+                            setSubmitError(
+                              digitalForm
+                                ? 'Renseignez un prix en FCFA (mettez 0 pour offrir le fichier).'
+                                : 'Veuillez renseigner un prix de vente supérieur à zéro.',
+                            );
                             return;
                           }
                         }
@@ -1705,7 +1736,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                 </div>
                 <p className="mt-4 break-words text-sm font-bold text-stone-900">{formData.name?.trim() || 'Nom du produit'}</p>
                 <p className="mt-1 text-xs text-stone-500">{formData.category || 'Catégorie à choisir'}</p>
-                <p className="mt-3 text-base font-extrabold text-orange-600">{formData.price !== undefined && Number(formData.price) > 0 ? formatCurrency(formData.price) : 'Prix à renseigner'}</p>
+                <p className="mt-3 text-base font-extrabold text-orange-600">{formData.price === undefined ? 'Prix à renseigner' : Number(formData.price) === 0 ? 'Gratuit' : formatCurrency(formData.price)}</p>
                 <div className="mt-4 space-y-2 border-t border-stone-100 pt-4 text-xs text-stone-500">
                   <div className="flex justify-between gap-2"><span>Visibilité</span><span className="font-semibold text-stone-700">{formData.isOnline ? 'Boutique et caisse' : 'Caisse uniquement'}</span></div>
                   <div className="flex justify-between gap-2"><span>Stock</span><span className="font-semibold text-stone-700">{(formData.variants || []).length ? 'Selon les variantes' : formData.stock ?? 'Non renseigné'}</span></div>
