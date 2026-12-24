@@ -1063,7 +1063,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                 <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
                   {/* Prix & Stock Grid */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
-                    <div>
+                    <div className={businessType === 'digital' ? 'md:col-span-2' : undefined}>
                       <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2 flex items-center gap-1.5">
                         <Tag size={14} className="text-brand" /> Prix de Vente <span className="text-brand">*</span>
                       </label>
@@ -1084,6 +1084,8 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                       <p className="text-[10px] text-gray-400 mt-1 font-medium">Prix de base unitaire standard</p>
                     </div>
 
+                    {/* Un fichier ne se stocke pas : ni quantité, ni seuil d'alerte. */}
+                    {businessType !== 'digital' && (
                     <div>
                       <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2 flex items-center gap-1.5">
                         <Package size={14} className="text-brand" /> Stock Initial Disponible
@@ -1101,9 +1103,11 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                           : 'Quantité totale disponible en réserve ou rayon.'}
                       </p>
                     </div>
+                    )}
                   </div>
 
                   {/* Code-barres & seuil de stock bas */}
+                  {businessType !== 'digital' && (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
                     <div>
                       <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2 flex items-center gap-1.5">
@@ -1135,6 +1139,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                       <p className="text-[10px] text-gray-400 mt-1 font-medium">Sous ce nombre d’unités, le produit est signalé « stock bas ». Vide = seuil de la boutique.</p>
                     </div>
                   </div>
+                  )}
 
                   {/* Unité de vente */}
                   {formData.businessType === 'shopping' && (
@@ -1512,6 +1517,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                               const totalStock = (formData.variants || []).reduce((acc, v) => acc + (Number(v.stock) || 0), 0);
                               return `${count} variante${count > 1 ? 's' : ''} (${totalStock} en stock)`;
                             }
+                            if (businessType === 'digital') return 'Téléchargement immédiat';
                             return `${formData.stock ?? 0} en stock`;
                           })()}
                         </div>

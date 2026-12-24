@@ -114,6 +114,30 @@ export const productDiscountPercent = (product: {
 };
 
 /**
+ * Produit numérique : businessType fait foi, sinon la catégorie principale.
+ *
+ * On ne dépend pas d'un import de `@/constants` ici : `utils` est importé par
+ * la couche de données, et cette fonction doit rester sans cycle.
+ */
+export const isDigitalProduct = (product: {
+  businessType?: string | null;
+  mainCategory?: string | null;
+  category?: string | null;
+} | null | undefined): boolean => {
+  if (!product) return false;
+  if (product.businessType) return product.businessType === 'digital';
+  const main = product.mainCategory || product.category || '';
+  return (
+    main === 'Formations & E-books' ||
+    main === 'Templates & Design' ||
+    main === 'Logiciels & Outils' ||
+    main === 'Photo & Vidéo' ||
+    main === 'Audio & Musique' ||
+    main === 'Services numériques'
+  );
+};
+
+/**
  * Produit affichable en vitrine : image, prix valide et au moins une unité
  * disponible. Les fiches à 0 FCFA sans variante tarifée sont écartées de
  * l'accueil (elles restent accessibles via la recherche).
@@ -123,13 +147,18 @@ export const isMarketableProduct = (
     image?: string | null;
     price?: number | null;
     stock?: number | null;
+    businessType?: string | null;
+    mainCategory?: string | null;
     variants?: Array<{ stock?: number | null; enabled?: boolean }> | null;
   } | null
   | undefined,
-): boolean =>
-  Boolean(product?.image) &&
-  displayPriceOf(product) > 0 &&
-  effectiveProductStock(product) > 0;
+): boolean => {
+  if (!product?.image) return false;
+  if (displayPriceOf(product) <= 0) return false;
+  // Un fichier n'a pas de stock : l'exiger le rendrait invisible à l'accueil.
+  if (isDigitalProduct(product)) return true;
+  return effectiveProductStock(product) > 0;
+};
 
 /**
  * Masque le nom complet pour préserver la vie privée des clients dans les avis.

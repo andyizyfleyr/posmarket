@@ -4,7 +4,7 @@ import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from '
 import Image from 'next/image';
 import { Product } from '@/types';
 import { Check, ChevronRight, ImageOff, Plus, Star } from 'lucide-react';
-import { formatCurrency, formatNumber, formatRating, variantPriceRange } from '@/utils';
+import { formatCurrency, formatNumber, formatRating, isDigitalProduct, variantPriceRange } from '@/utils';
 import { needsNoOptimization } from '@/lib/imageOptimizer';
 import { generateProductSlug } from '@/utils/slug';
 
@@ -287,7 +287,9 @@ const ProductCard: React.FC<ProductCardProps> = memo(
       (Array.isArray(product.options) && product.options.length > 0) ||
       (Array.isArray(product.variants) && product.variants.length > 0);
     const stock = Number(product.stock ?? 0);
-    const isOutOfStock = stock <= 0;
+    // Un fichier n'a pas de stock : la carte ne doit ni l'annoncer en rupture
+    // ni masquer le bouton d'ajout.
+    const isOutOfStock = !isDigitalProduct(product) && stock <= 0;
     const [adding, setAdding] = useState(false);
     const addingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
