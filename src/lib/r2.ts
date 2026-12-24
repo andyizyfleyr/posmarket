@@ -199,6 +199,36 @@ export async function createImageUploadUrl(
   }
 }
 
+/**
+ * Dépose un visuel depuis le serveur (repli quand le navigateur ne peut pas
+ * joindre R2 directement). Renvoie l'URL publique, `null` si non configuré.
+ */
+export async function uploadProductImageBytes(
+  bytes: Buffer,
+  contentType: string,
+): Promise<string | null> {
+  const client = getClient();
+  const bucket = process.env.R2_BUCKET;
+  const publicUrl = process.env.R2_PUBLIC_URL;
+  if (!client || !bucket || !publicUrl || bytes.length === 0) return null;
+  const ext = EXT_BY_MIME[contentType] || (contentType === 'image/webp' ? 'webp' : 'bin');
+  const key = `products/${Date.now()}-${crypto.randomUUID()}.${ext}`;
+  try {
+    await client.send(
+      new PutObjectCommand({
+        Bucket: bucket,
+        Key: key,
+        Body: bytes,
+        ContentType: contentType,
+        CacheControl: 'public, max-age=31536000, immutable',
+      }),
+    );
+    return `${publicUrl.replace(/\/$/, '')}/${key}`;
+  } catch {
+    return null;
+  }
+}
+
 /** Le fichier existe-t-il vraiment dans le bucket ? */
 export async function digitalObjectExists(key: string): Promise<boolean> {
   const client = getClient();
