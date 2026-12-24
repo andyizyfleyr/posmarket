@@ -57,6 +57,13 @@ interface ProductVisualProps {
   sizes: string;
   eager: boolean;
   fallbackSrc: string;
+  /**
+   * Cadre du visuel. `preview` = 590×300, le format des aperçus de produits
+   * numériques (capture d'écran de template, de logiciel, de formation) :
+   * c'est le rapport des vignettes de vente de templates, et il évite de
+   * rogner une maquette paysage dans un carré.
+   */
+  frameAspect?: 'square' | 'preview';
   children?: React.ReactNode;
 }
 
@@ -96,7 +103,7 @@ export function productImageSources(product: {
  * Carré d'image : squelette discret pendant le chargement, `contain`/`cover`
  * selon le mode, visuel PosMarket si l'image est cassée.
  */
-function ProductVisual({ sources, alt, mode, sizes, eager, fallbackSrc, children }: ProductVisualProps) {
+function ProductVisual({ sources, alt, mode, sizes, eager, fallbackSrc, frameAspect = 'square', children }: ProductVisualProps) {
   const candidates = useMemo(() => {
     const list: string[] = [];
     for (const raw of sources) {
@@ -127,8 +134,14 @@ function ProductVisual({ sources, alt, mode, sizes, eager, fallbackSrc, children
         ? 'error'
         : 'loading';
 
+  // Un aperçu de produit numérique occupe déjà tout son cadre : pas de marge
+  // intérieure, sinon la capture paraît rapetissée.
   const imageClassName =
-    mode === 'contain' ? 'object-contain p-3' : 'object-cover object-center';
+    mode === 'contain'
+      ? frameAspect === 'preview'
+        ? 'object-contain'
+        : 'object-contain p-3'
+      : 'object-cover object-center';
 
   const handleLoad = useCallback(() => {
     setVisual({ signature, attempt: current.attempt, ready: src, failed: current.failed });
@@ -147,9 +160,9 @@ function ProductVisual({ sources, alt, mode, sizes, eager, fallbackSrc, children
 
   return (
     <div
-      className={`relative aspect-square w-full overflow-hidden rounded-lg md:rounded-xl ${
-        mode === 'contain' ? 'bg-white' : 'bg-gray-50'
-      }`}
+      className={`relative w-full overflow-hidden rounded-lg md:rounded-xl ${
+        frameAspect === 'preview' ? 'aspect-[590/300]' : 'aspect-square'
+      } ${mode === 'contain' ? 'bg-white' : 'bg-gray-50'}`}
     >
       {status === 'loading' && (
         <span
@@ -279,6 +292,8 @@ const ProductCard: React.FC<ProductCardProps> = memo(
       () => productImageSources(product),
       [product],
     );
+    /** Produit numérique : fichier, aperçu paysage 590×300, jamais recadré. */
+    const digitalProduct = isDigitalProduct(product);
     const resolvedImageMode = useMemo(() => {
       // Un produit numérique s'illustre par une capture d'écran (16:9, 590×300,
       // maquette de template…). La vignette carrée recadrée en coupait les
@@ -351,7 +366,9 @@ const ProductCard: React.FC<ProductCardProps> = memo(
               e.preventDefault();
               handleClick();
             }}
-            className="relative block aspect-square w-full cursor-pointer overflow-hidden rounded-lg bg-gray-50 md:rounded-xl"
+            className={`relative block w-full cursor-pointer overflow-hidden rounded-lg bg-gray-50 md:rounded-xl ${
+              digitalProduct ? 'aspect-[590/300]' : 'aspect-square'
+            }`}
             aria-label={linkAriaLabel ?? `${product.name}, ${formatCurrency(product.price)}`}
           >
             <ProductVisual
@@ -361,6 +378,7 @@ const ProductCard: React.FC<ProductCardProps> = memo(
               sizes={imageSizes}
               eager={eager}
               fallbackSrc={imageFallbackSrc}
+              frameAspect={digitalProduct ? 'preview' : 'square'}
             >
               {mediaOverlay}
             </ProductVisual>

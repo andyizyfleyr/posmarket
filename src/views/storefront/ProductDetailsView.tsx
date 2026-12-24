@@ -1049,10 +1049,11 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
         <div id="pd-produit" className="scroll-mt-14">
           <div
             className={`grid grid-cols-1 gap-6 lg:gap-8 items-start ${
-              // Aperçu numérique : colonne plus large, l'image gardant son
-              // rapport d'origine (une capture 590×300 reste lisible).
+              // Aperçu numérique : les deux colonnes du haut ont la même
+              // largeur — aperçu à gauche (rapport 590×300 d'origine), panneau
+              // d'achat à droite — au lieu d'une vignette écrasée à 420 px.
               isDigital
-                ? "lg:grid-cols-[480px_1fr] xl:grid-cols-[560px_1fr]"
+                ? "lg:grid-cols-2"
                 : "lg:grid-cols-[380px_1fr] xl:grid-cols-[420px_1fr]"
             }`}
           >
