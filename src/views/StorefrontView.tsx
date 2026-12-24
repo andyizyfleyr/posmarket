@@ -2264,10 +2264,23 @@ const WHOLESALE_FILTER = "wholesale";
     return typeof s === "number" ? s : null;
   };
 
+  /**
+   * Fichier numérique pas encore déposé : la vente reste fermée. L'acheteur
+   * n'a pas à payer pour un lien mort (« le vendeur n'a pas encore déposé le
+   * fichier »), et le vendeur voit « Fichier manquant » dans son inventaire.
+   */
+  const digitalFilePending = (product: StorefrontProduct): boolean =>
+    isDigitalProduct(product) &&
+    !(product as unknown as { digitalFileName?: string | null }).digitalFileName;
+
   const addToCart = (
     product: StorefrontProduct,
     variantId?: string,
   ) => {
+    if (digitalFilePending(product)) {
+      showStockNotice(`« ${product.name} » : le fichier est en préparation, bientôt disponible.`);
+      return;
+    }
     const stock = getStockFor(product, variantId);
     if (stock !== null && stock > 0) {
       const vid = variantId || null;
@@ -2340,6 +2353,10 @@ const WHOLESALE_FILTER = "wholesale";
     variantId?: string,
     options?: Record<string, string>,
   ) => {
+    if (digitalFilePending(product)) {
+      showStockNotice(`« ${product.name} » : le fichier est en préparation, bientôt disponible.`);
+      return;
+    }
     const stock = getStockFor(product, variantId);
     if (stock !== null && stock < 1) {
       showStockNotice(`« ${product.name} » est en rupture de stock.`);

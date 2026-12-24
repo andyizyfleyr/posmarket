@@ -69,9 +69,25 @@ async function runUpload(
       xhr.send(file)
     })
   } catch (error) {
+    /*
+     * Un `onerror` sur PUT présigné signifie presque toujours la même chose :
+     * le navigateur n'a pas obtenu l'autorisation CORS du bucket. Le message
+     * brut (« Connexion interrompue ») laissait croire à un problème de réseau
+     * alors que la connexion est bonne — il faut le dire clairement pour que
+     * le vendeur ne réessaie pas en boucle.
+     */
+    const raw = error instanceof Error ? error.message : ''
+    console.error('[digital] PUT présigné refusé', raw || error)
+    if (/connexion interrompue|network|failed to fetch/i.test(raw)) {
+      return {
+        success: false,
+        error:
+          'Le stockage a bloqué l’envoi direct du fichier (règle CORS du bucket). Prévenez l’administrateur : le fichier n’a pas été déposé.',
+      }
+    }
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Envoi interrompu.',
+      error: raw || 'Envoi interrompu.',
     }
   }
 

@@ -400,6 +400,9 @@ const productRows = await db
     stock: products.stock,
     isOnline: products.isOnline,
     businessType: products.businessType,
+    // Sert uniquement à refuser la vente d'un fichier qui n'existe pas
+    // encore : mieux vaut bloquer la commande que livrer un lien mort.
+    digitalFileKey: products.digitalFileKey,
     options: products.options,
     variants: products.variants,
     wholesalePrice: products.wholesalePrice,
@@ -550,6 +553,11 @@ for (const [storeId, storeOrder] of storeEntries) {
       reject(`Le prix de « ${row.name} » est invalide.`)
     }
     const isDigitalLine = row.businessType === 'digital'
+    if (isDigitalLine && !row.digitalFileKey) {
+      reject(
+        `« ${row.name} » n'est pas encore téléchargeable : le vendeur doit déposer le fichier.`,
+      )
+    }
     if (!isDigitalLine && (!Number.isFinite(expectedStock) || expectedStock < quantity)) {
       const detail = variantLabel ? ` (${variantLabel})` : ''
       reject(

@@ -265,6 +265,16 @@ function ProductStockRow({
    * déposé, le fichier lui-même (nom + poids).
    */
   if (isDigital) {
+    if (!digitalFileName) {
+      return (
+        <div className="flex items-center gap-x-3 gap-y-1.5 flex-wrap">
+          <p className="flex items-center gap-1.5 text-[12px] font-medium text-amber-700">
+            <AlertCircle size={13} className="flex-shrink-0" />
+            Fichier en préparation — bientôt téléchargeable
+          </p>
+        </div>
+      );
+    }
     return (
       <div className="flex items-center gap-x-3 gap-y-1.5 flex-wrap">
         <p className="flex items-center gap-1.5 text-[12px] font-medium text-emerald-700">
@@ -834,7 +844,14 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
     // total du produit masque sinon les ruptures de variante.
     const stockValue = selectedStock;
     const isOutOfStock = !isDigital && stockValue === 0;
-    const isBuyDisabled = isOutOfStock || isSelectedOutOfStock;
+    /*
+     * Fichier pas encore déposé : le vendeur peut publier sa fiche, mais la
+     * vente reste fermée. Sans cela, l'acheteur payait puis tombait sur
+     * « le vendeur n'a pas encore déposé le fichier » — un lien mort payé.
+     */
+    const missingDigitalFile = isDigital && !product.digitalFileName;
+    const isBuyDisabled =
+      isOutOfStock || isSelectedOutOfStock || missingDigitalFile;
     const pendingWholesaleStockMissing =
       !isDigital &&
       pendingWholesale !== null &&
@@ -846,7 +863,9 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
     // Le libellé annonce l'action réellement possible : proposer « Ajouter »
     // alors qu'il manque une option ne fait qu'un clic perdu.
     const primaryActionLabel =
-      isOutOfStock || isSelectedOutOfStock
+      missingDigitalFile
+        ? "Bientôt disponible"
+        : isOutOfStock || isSelectedOutOfStock
         ? "Rupture"
         : hasOptions
           ? "Choisir les options"
