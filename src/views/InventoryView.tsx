@@ -1083,11 +1083,32 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                                 {formatFileSize(pendingDigitalFile?.size ?? digitalFileMeta?.size)}
                                 {' · '}
                                 {digitalFileBusy
-                                  ? `envoi ${digitalUploadProgress}%`
+                                  ? 'téléversement en cours'
                                   : pendingDigitalFile
                                     ? 'à envoyer à l’enregistrement'
                                     : 'en ligne'}
                               </span>
+                              {digitalFileBusy && (
+                                <span className="mt-2 block">
+                                  <span className="flex items-center justify-between gap-2 text-[11px] font-bold text-stone-700">
+                                    <span className="text-brand">{digitalUploadProgress === 0 ? 'Préparation de l’envoi…' : 'Téléversement'}</span>
+                                    <span className="tabular-nums text-stone-600">{digitalUploadProgress}%</span>
+                                  </span>
+                                  <span
+                                    role="progressbar"
+                                    aria-valuemin={0}
+                                    aria-valuemax={100}
+                                    aria-valuenow={digitalUploadProgress}
+                                    aria-label="Progression du téléversement du fichier"
+                                    className="mt-1 block h-2 w-full overflow-hidden rounded-full bg-stone-200"
+                                  >
+                                    <span
+                                      className={`block h-full rounded-full bg-gradient-to-r from-orange-500 to-brand transition-[width] duration-300 ease-out ${digitalUploadProgress === 0 ? 'animate-pulse' : ''}`}
+                                      style={{ width: `${Math.max(digitalUploadProgress, 4)}%` }}
+                                    />
+                                  </span>
+                                </span>
+                              )}
                             </span>
                             <button
                               type="button"
@@ -1692,6 +1713,42 @@ const InventoryView: React.FC<InventoryViewProps> = ({
               </div>
               <div className="rounded-2xl border border-stone-200 bg-stone-50 p-4"><div className="flex items-center gap-2 text-sm font-bold text-stone-800"><Sparkles size={16} className="text-orange-600" /> Un conseil</div><p className="mt-2 text-xs leading-relaxed text-stone-600">Une description précise et de belles photos aident vos clients à mieux découvrir votre produit.</p></div>
             </aside>
+          </div>
+        </div>
+      )}
+      {/* Barre de progression du téléversement — visible même quand la carte du
+          fichier est sortie de l'écran au moment de l'enregistrement. */}
+      {digitalFileBusy && pendingDigitalFile && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-4 z-[260] flex justify-center px-3 sm:bottom-6">
+          <div className="pointer-events-auto w-full max-w-sm rounded-2xl border border-stone-200 bg-white/95 p-4 shadow-[0_18px_45px_rgba(41,37,36,0.18)] backdrop-blur">
+            <div className="flex items-start gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-brand">
+                <Upload size={16} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-bold text-stone-900">{pendingDigitalFile.name}</p>
+                <p className="mt-0.5 text-[11px] font-semibold text-stone-500">
+                  {digitalUploadProgress === 0
+                    ? 'Préparation de l’envoi…'
+                    : `${formatFileSize(Math.round((pendingDigitalFile.size * digitalUploadProgress) / 100))} sur ${formatFileSize(pendingDigitalFile.size)}`}
+                </p>
+              </div>
+              <span className="shrink-0 text-sm font-extrabold tabular-nums text-brand">{digitalUploadProgress}%</span>
+            </div>
+            <div
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={digitalUploadProgress}
+              aria-label="Progression du téléversement du fichier"
+              className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-stone-200"
+            >
+              <div
+                className={`h-full rounded-full bg-gradient-to-r from-orange-500 to-brand transition-[width] duration-300 ease-out ${digitalUploadProgress === 0 ? 'animate-pulse' : ''}`}
+                style={{ width: `${Math.max(digitalUploadProgress, 3)}%` }}
+              />
+            </div>
+            <p className="mt-2 text-[11px] font-semibold text-stone-500">Ne fermez pas cette page pendant l’envoi.</p>
           </div>
         </div>
       )}
