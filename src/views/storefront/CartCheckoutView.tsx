@@ -130,6 +130,11 @@ export interface CartCheckoutViewBundle {
   setStorePaymentSelection: (storeId: string, provider: string) => void;
   storePayments: StoreCheckoutPaymentView[];
   setStorePayments: (payments: StoreCheckoutPaymentView[]) => void;
+  /**
+   * Achat direct d'un fichier (`/paiement`) : il n'y a pas de panier, donc
+   * aucun écran ne doit en parler, même quand la commande est introuvable.
+   */
+  directCheckout?: boolean;
 }
 
 export function CartCheckoutView(props: CartCheckoutViewBundle) {
@@ -160,6 +165,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
     isCheckoutSubmitting,
     storePaymentMethods, storePaymentSelections, setStorePaymentSelection,
     storePayments, setStorePayments,
+    directCheckout = false,
   } = props;
 
   /*
@@ -263,7 +269,9 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
             )}
             <span className="truncate">
               {checkoutStage === "cart"
-                ? `Mon ${cartWord}`
+                ? directCheckout
+                  ? "Achat du fichier"
+                  : `Mon ${cartWord}`
                 : checkoutStage === "shipping"
                   ? fulfillmentWord
                   : checkoutStage === "payment"
@@ -301,7 +309,10 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
           <div className="bg-gray-50/50 px-2 md:px-6 py-1 border-b border-gray-100">
             <div className="flex items-center justify-between max-w-2xl mx-auto">
               {[
-                { id: "cart", label: cartWord, icon: ShoppingCart },
+                /* Un fichier s'achète directement : pas d'étape panier. */
+                ...(digitalOnly
+                  ? []
+                  : [{ id: "cart", label: cartWord, icon: ShoppingCart }]),
                 {
                   id: "shipping",
                   label: fulfillmentWord,
@@ -631,14 +642,22 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
               <div className="relative mb-5">
                 <div className="absolute inset-0 bg-orange-100 rounded-full blur-2xl opacity-60 scale-125" />
                 <div className="relative w-16 h-16 bg-white border border-gray-100 rounded-2xl grid place-items-center shadow-sm">
-                  <ShoppingCart size={26} className="text-brand/60" />
+                  {directCheckout ? (
+                    <Download size={26} className="text-brand/60" />
+                  ) : (
+                    <ShoppingCart size={26} className="text-brand/60" />
+                  )}
                 </div>
               </div>
               <p className="text-lg font-bold text-gray-900">
-                Votre {cartWordLower} est vide
+                {directCheckout
+                  ? "Aucun fichier à payer"
+                  : `Votre ${cartWordLower} est vide`}
               </p>
               <p className="text-xs font-semibold text-gray-500 mt-1 max-w-[240px] leading-relaxed">
-                Parcourez les boutiques et ajoutez vos produits favoris.
+                {directCheckout
+                  ? "Choisissez un fichier dans une boutique pour l'acheter."
+                  : "Parcourez les boutiques et ajoutez vos produits favoris."}
               </p>
               <Button
                 onClick={() => safeNavigate("/")}
@@ -650,7 +669,9 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                 icon={<ArrowRight size={14} />}
                 iconPosition="right"
               >
-                Découvrir la boutique
+                {directCheckout
+                  ? "Parcourir la boutique"
+                  : "Découvrir la boutique"}
               </Button>
             </div>
           )}

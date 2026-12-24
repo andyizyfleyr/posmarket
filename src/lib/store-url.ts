@@ -57,6 +57,7 @@ const RESERVED_ROOT_SEGMENTS = new Set([
   'boutiques',
   'cart',
   'checkout',
+  'paiement',
   'feed',
   'liste',
   // Assets servis depuis public/
@@ -88,6 +89,7 @@ const CLIENT_ROOT_SEGMENTS = new Set([
   'boutiques',
   'cart',
   'checkout',
+  'paiement',
   'feed',
   'liste',
   'mes-prestations',

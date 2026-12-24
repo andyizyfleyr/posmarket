@@ -366,6 +366,8 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
    * vrai panier (produits physiques) intact.
    */
   const [directCheckoutCart, setDirectCheckoutCart] = useState<CartItem[] | null>(null);
+  /** Clé de session : le tunnel direct survit à une actualisation de page. */
+  const DIRECT_CHECKOUT_KEY = "posmarket_direct_checkout";
   /**
    * Dernière valeur connue du panier. Un effet de sauvegarde en attente peut
    * être nettoyé (navigation, démontage) alors que sa fermeture porte encore
@@ -518,7 +520,13 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   // 0. URL Params Detection
   const storeMatch = useMatch("/store/:storeParam");
   const productMatch = useMatch("/product/:productId");
-  const isCartView = location.pathname.includes("/cart");
+  /*
+   * Achat direct d'un fichier : adresse dédiée. Passer par `/cart` affichait
+   * un panier qui n'existe pas — et le client croyait avoir changé de page.
+   */
+  const isDirectCheckoutPath = location.pathname.startsWith("/paiement");
+  const isCartView =
+    location.pathname.includes("/cart") || isDirectCheckoutPath;
   const isFeedView = location.pathname.includes("/feed");
   const isAccountViewUrl = location.pathname.startsWith("/mon-compte");
   // Adresse racine (`/mbc-dekoungbe`) : le slug vient de la page serveur.
@@ -1027,14 +1035,34 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
 
   // 🔄 Smooth Checkout Stage Transitions
   /*
+   * Reprise : une actualisation de `/paiement` ne doit pas vider la commande
+   * en cours (le tunnel est gardé le temps de l'onglet).
+   */
+  useEffect(() => {
+    if (!isMounted || !isDirectCheckoutPath || directCheckoutCart) return;
+    try {
+      const raw = sessionStorage.getItem(DIRECT_CHECKOUT_KEY);
+      const items = raw ? (JSON.parse(raw) as CartItem[]) : null;
+      if (Array.isArray(items) && items.length > 0) {
+        setDirectCheckoutCart(items);
+        /* Le fichier s'achète directement : on reprend aux coordonnées. */
+        setCheckoutStage((stage) => (stage === "cart" ? "shipping" : stage));
+      }
+    } catch {}
+  }, [DIRECT_CHECKOUT_KEY, isMounted, isDirectCheckoutPath, directCheckoutCart]);
+
+  /*
    * Quitter la page de commande abandonne l'achat direct en cours : le fichier
    * n'est pas laissé « en attente » dans un tunnel fantôme.
    */
   useEffect(() => {
     if (!directCheckoutCart) return;
-    if (location.pathname.startsWith("/cart")) return;
+    if (isCartView) return;
     setDirectCheckoutCart(null);
-  }, [location.pathname, directCheckoutCart]);
+    try {
+      sessionStorage.removeItem(DIRECT_CHECKOUT_KEY);
+    } catch {}
+  }, [DIRECT_CHECKOUT_KEY, isCartView, directCheckoutCart]);
 
   const handleStageChange = useCallback(
     (newStage: typeof checkoutStage) => {
@@ -2417,10 +2445,13 @@ const WHOLESALE_FILTER = "wholesale";
      * commande. Le panier physique de l'acheteur reste donc intact.
      */
     const digital = isDigitalProduct(product);
-    safeNavigate("/cart", {
+    safeNavigate(digital ? "/paiement" : "/cart", {
       action: () => {
         if (digital) {
           setDirectCheckoutCart([directItem]);
+          try {
+            sessionStorage.setItem(DIRECT_CHECKOUT_KEY, JSON.stringify([directItem]));
+          } catch {}
         } else {
           setCart([directItem]);
         }
@@ -3159,6 +3190,9 @@ const WHOLESALE_FILTER = "wholesale";
                * physique de l'acheteur reste tel quel.
                */
               setDirectCheckoutCart(null);
+              try {
+                sessionStorage.removeItem(DIRECT_CHECKOUT_KEY);
+              } catch {}
 
               if (serverOrders) {
                 // Les montants serveur font foi : un coupon expiré ou un prix
@@ -3477,6 +3511,7 @@ const WHOLESALE_FILTER = "wholesale";
             }
             storePayments={storePayments}
             setStorePayments={setStorePayments}
+            directCheckout={isDirectCheckoutPath}
     />
   );
 
@@ -5038,6 +5073,8 @@ const WHOLESALE_FILTER = "wholesale";
           />
           <Route path="product/:productId" element={renderProductDetailsView(selectedProductDetails)} />
           <Route path="cart" element={renderCart()} />
+          {/* Achat direct d'un fichier : même tunnel, sans étape panier. */}
+          <Route path="paiement" element={renderCart()} />
         </Routes>
       </main>
 
