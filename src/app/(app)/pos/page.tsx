@@ -27,6 +27,13 @@ export default async function POSPage() {
       .from(coupons)
       .where(and(eq(coupons.storeId, storeId), eq(coupons.active, true))),
   ]);
+  /*
+   * Une boutique qui vend des fichiers n'a pas de caisse : sans comptoir, un
+   * panier mixte et un encaissement au comptoir n'ont aucun sens. La page
+   * renvoie vers les commandes plutôt que d'afficher un POS inutilisable.
+   */
+  if (store?.business_type === 'digital') redirect('/orders');
+
   const { permissions } = await resolveStorePermissions(storeId, FULL_PERMISSIONS);
 
   // Le POS recevait les 141 produits avec toutes leurs images base64 :
