@@ -2621,7 +2621,7 @@ const WHOLESALE_FILTER = "wholesale";
       // Un fichier déjà payé par ce visiteur ne se rachète pas.
       const ownedToken = ownedDigital[product.id];
       if (ownedToken) {
-        safeNavigate(digitalDownloadPath(ownedToken));
+        safeNavigate(`${digitalDownloadPath(ownedToken)}?telecharger=1`);
         return;
       }
       openDigitalBuySheet(product);

@@ -335,6 +335,13 @@ existant, et la validité (paiement, révocation, expiration, quota) reste tranc
 `resolveDigitalAccess` au moment du téléchargement. Un fichier possédé ne se rachète
 pas non plus depuis les vignettes : le clic ouvre le téléchargement.
 
+Le libellé et l'action sont décidés ensemble : « Télécharger » ouvre
+`/telechargement/<jeton>?telecharger=1`, page qui démarre le transfert d'elle-même
+(`DownloadPanel.autoStart`). Les deux boutons de la fiche — celui du corps et celui de
+la barre fixe du téléphone — passent par le même gestionnaire : un bouton qui promet
+un fichier ne doit jamais rouvrir la feuille de paiement. Le quota n'est décompté
+qu'à la fin du transfert, et rien ne démarre s'il est épuisé.
+
 ## 6. Administration /pam
 
 Extensions minimales (pas de page dédiée en v1 pour rester léger) :

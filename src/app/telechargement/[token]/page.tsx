@@ -20,7 +20,11 @@ import RememberDevice from '@/components/digital/RememberDevice';
 
 export const dynamic = 'force-dynamic';
 
-type PageProps = { params: Promise<{ token: string }> };
+type PageProps = {
+  params: Promise<{ token: string }>;
+  /** `?telecharger=1` : l'acheteur a déjà cliqué « Télécharger » sur la fiche. */
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+};
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { token } = await params;
@@ -36,8 +40,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
 }
 
-export default async function DigitalDownloadPage({ params }: PageProps) {
+export default async function DigitalDownloadPage({ params, searchParams }: PageProps) {
   const { token } = await params;
+  const query = (await searchParams) || {};
+  const autoStart = query.telecharger === '1';
 
   let info;
   try {
@@ -127,6 +133,7 @@ export default async function DigitalDownloadPage({ params }: PageProps) {
         maxDownloads={info.maxDownloads}
         downloadCount={info.downloadCount}
         expiresAt={info.expiresAt ? info.expiresAt.toISOString() : null}
+        autoStart={autoStart}
       />
 
       <div className="mt-6 space-y-1.5 text-center text-[11px] leading-4 text-market-muted-soft">

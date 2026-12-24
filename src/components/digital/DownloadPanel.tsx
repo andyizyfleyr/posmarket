@@ -48,6 +48,15 @@ interface DownloadPanelProps {
   maxDownloads: number;
   downloadCount: number;
   expiresAt: string | null;
+  /**
+   * Démarre le transfert à l'ouverture de la page.
+   *
+   * Utilisé quand l'acheteur vient de cliquer « Télécharger » sur la fiche
+   * produit : il a déjà demandé le fichier, lui faire recliquer sur un second
+   * bouton identique est un clic perdu. Le quota n'est décompté qu'à la fin du
+   * transfert, et il n'y a aucun démarrage quand le quota est épuisé.
+   */
+  autoStart?: boolean;
 }
 
 export default function DownloadPanel({
@@ -57,6 +66,7 @@ export default function DownloadPanel({
   maxDownloads,
   downloadCount,
   expiresAt,
+  autoStart = false,
 }: DownloadPanelProps) {
   const [phase, setPhase] = useState<Phase>('idle');
   const [percent, setPercent] = useState(0);
@@ -68,6 +78,8 @@ export default function DownloadPanel({
 
   const controllerRef = useRef<AbortController | null>(null);
   const barTimerRef = useRef<number | null>(null);
+  /** Un seul démarrage automatique, même si React remonte le composant. */
+  const autoStartedRef = useRef(false);
 
   const remaining = maxDownloads > 0 ? Math.max(0, maxDownloads - downloadCount - used) : null;
   const canDownloadAgain = remaining === null || remaining > 0;
@@ -194,6 +206,18 @@ export default function DownloadPanel({
       controllerRef.current = null;
     }
   }, [fileName, fileSize, token]);
+
+  /*
+   * Démarrage automatique demandé par la fiche produit (« Télécharger »).
+   * Réservé au premier montage : un re-rendu ne doit pas relancer un transfert,
+   * ni consommer un second téléchargement du quota.
+   */
+  useEffect(() => {
+    if (!autoStart || autoStartedRef.current) return;
+    if (phase !== 'idle' || !canDownloadAgain) return;
+    autoStartedRef.current = true;
+    void start();
+  }, [autoStart, phase, canDownloadAgain, start]);
 
   const cancel = useCallback(() => {
     controllerRef.current?.abort();

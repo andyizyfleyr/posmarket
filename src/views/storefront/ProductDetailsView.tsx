@@ -11,6 +11,7 @@ import { generateProductSlug } from "@/utils/slug";
 import { needsNoOptimization } from "@/lib/imageOptimizer";
 import { storeUrl } from "@/lib/store-url";
 import { formatFileSize } from "@/utils/file-size";
+import { digitalDownloadPath } from "@/lib/digital-link";
 import { DIGITAL_MAIN_CATEGORIES } from "@/constants";
 import {
   findVariantByOptions,
@@ -894,6 +895,18 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
     const ownedDownloadToken = isDigital ? props.ownedDigitalToken || null : null;
     const canDownload = Boolean(ownedDownloadToken);
 
+    /*
+     * Un fichier déjà payé ne repasse jamais par le tunnel d'achat : « Télécharger »
+     * ouvre le jeton, ici comme dans la barre fixe du téléphone. Le libellé du
+     * bouton vient de la même décision, mais l'action doit suivre — sinon le clic
+     * rouvre la feuille de paiement sous un bouton qui promet un téléchargement.
+     */
+    const openDownload = () => {
+      if (!ownedDownloadToken) return;
+      // `telecharger=1` : la page de téléchargement lance le transfert d'elle-même.
+      safeNavigate(`${digitalDownloadPath(ownedDownloadToken)}?telecharger=1`);
+    };
+
     // Le libellé annonce l'action réellement possible : proposer « Ajouter »
     // alors qu'il manque une option ne fait qu'un clic perdu.
     const primaryActionLabel =
@@ -1556,9 +1569,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                       <>
                         <button
                           type="button"
-                          onClick={() =>
-                            props.safeNavigate(`/telechargement/${ownedDownloadToken}`)
-                          }
+                          onClick={openDownload}
                           className="h-11 w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-2 shadow-sm shadow-emerald-600/20 active:brightness-95 transition-colors"
                         >
                           <Download size={15} className="flex-shrink-0" />
@@ -2081,11 +2092,15 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                 <>
                   <button
                     type="button"
-                    onClick={isDigital ? handleBuyNow : handleAddToCart}
-                    disabled={isBuyDisabled}
-                    className="h-12 min-w-0 px-4 rounded-full bg-brand active:bg-[#e04e0f] text-white font-bold text-[13px] shadow-sm shadow-orange-500/25 flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:active:bg-brand flex-1"
+                    onClick={
+                      canDownload ? openDownload : isDigital ? handleBuyNow : handleAddToCart
+                    }
+                    disabled={!canDownload && isBuyDisabled}
+                    className={`h-12 min-w-0 px-4 rounded-full ${canDownload ? 'bg-emerald-600 active:bg-emerald-700 shadow-emerald-600/25' : 'bg-brand active:bg-[#e04e0f] shadow-orange-500/25'} text-white font-bold text-[13px] shadow-sm flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex-1`}
                   >
-                    {isDigital ? (
+                    {canDownload ? (
+                      <Download size={15} className="flex-shrink-0" />
+                    ) : isDigital ? (
                       <Zap size={15} fill="currentColor" className="flex-shrink-0" />
                     ) : (
                       <ShoppingCart size={15} strokeWidth={2.5} className="flex-shrink-0" />
