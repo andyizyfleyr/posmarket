@@ -307,6 +307,31 @@ export async function getDigitalObjectBody(
   }
 }
 
+/**
+ * Taille et type d'un objet, sans le télécharger.
+ *
+ * Sert à annoncer `content-length` sur le flux de la page de téléchargement :
+ * sans cette valeur, l'acheteur ne verrait qu'une barre indéterminée et ne
+ * saurait pas si le transfert avance.
+ */
+export async function getDigitalObjectInfo(
+  key: string,
+): Promise<{ size: number; contentType: string | null } | null> {
+  const client = getClient();
+  const bucket = digitalBucket();
+  if (!client || !bucket) return null;
+  try {
+    const head = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+    return {
+      size: Number(head.ContentLength) || 0,
+      contentType: head.ContentType || null,
+    };
+  } catch (error) {
+    console.error('[r2] entête d’un objet impossible', error);
+    return null;
+  }
+}
+
 export async function digitalObjectExists(key: string): Promise<boolean> {
   const client = getClient();
   const bucket = digitalBucket();

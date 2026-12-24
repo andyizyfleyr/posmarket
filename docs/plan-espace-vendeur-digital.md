@@ -343,3 +343,51 @@ Tout le plan A et B est en production, sauf trois éléments explicitement laiss
 3. **Conversion** : ratio cumulé « ventes ÷ vues », sans table d'événements `product_views`.
 4. **Acheteurs** : vue agrégée depuis `orders.buyer_email` (aucune ligne `customers` créée).
 5. **Caisse** : masquée dès que `business_type = 'digital'`, quel que soit le catalogue.
+
+---
+
+## 7. Téléchargement côté acheteur & fiabilité des alertes
+
+### Une page, pas un flux
+
+Les liens envoyés (e-mail, WhatsApp, SMS, « copier le lien » du vendeur) pointent désormais vers
+`/telechargement/<jeton>` — une page HTTPS qui s'ouvre dans le navigateur, rappelle le produit, la
+boutique et la date d'achat, puis propose un bouton avec **barre de progression réelle**
+(octets reçus, pourcentage, débit, temps restant).
+
+- `src/lib/digital-link.ts` : construction unique des adresses (page + flux de repli).
+- `src/lib/digital-access.ts` : validité du lien décidée à un seul endroit (payé, annulé, révoqué,
+  expiré, quota, fichier absent) et partagée par la page et le flux — les deux ne peuvent plus se
+  contredire.
+- `src/app/api/digital/[token]/route.ts` : `?stream=1` relaie les octets avec `content-length`
+  (le bucket R2 n'expose pas de CORS, une redirection ne donnerait aucun octet à observer) ;
+  le compteur n'est incrémenté qu'à la fin du flux, donc un transfert interrompu ne consomme pas
+  un téléchargement.
+- `src/components/digital/DownloadPanel.tsx` : aucun octet ne part sans clic — un aperçu de lien ou
+  un antispam qui ouvre la page ne consomme pas le quota.
+- L'e-mail de confirmation ne montre plus de bouton « Télécharger » avant paiement : le lien est
+  ajouté par l'e-mail de livraison, au passage à « payé ».
+
+### « À traiter maintenant », recalculé
+
+L'ancien bloc était faux : il filtrait sur la période affichée, comptait « payé, jamais téléchargé »
+comme un blocage (un acheteur qui a reçu son lien il y a dix minutes n'est pas bloqué), lisait des
+commandes déjà tronquées côté client, et n'offrait aucune action de réparation.
+
+Il est maintenant calculé côté serveur (`digitalDeliveryAlerts`), indépendamment de la période, avec
+le total exact (`count(*) over ()`) et un échantillon borné :
+
+| Cause réelle | Requête | Action proposée |
+| --- | --- | --- |
+| Commande payée sans aucun droit | EXISTS fichier + NOT EXISTS droit | **Créer le lien** (`grantMissingDigitalAccessAction`) |
+| Droit payé, e-mail jamais parti | `access_email_sent_at IS NULL` | **Envoyer le lien** |
+| Fiche en ligne sans fichier | `digital_file_key` vide | **Ajouter le fichier** |
+| Lien expiré | `expires_at < now()` | **Prolonger 30 j** |
+| Quota épuisé | `download_count >= max` | **5 de plus** (`max_downloads` par achat) |
+| Paiement en attente > 24 h | non payé, non annulé | **Ouvrir** (lien profond `?order=`) |
+
+« Lien reçu, jamais ouvert après 48 h » sort du blocage et devient une section commerciale
+« Acheteurs à relancer », avec renvoi en un clic.
+
+Nouvelle migration `0062_digital_entitlement_quota.sql` : `digital_entitlements.max_downloads`
+(quota propre à un achat, sinon celui du produit).

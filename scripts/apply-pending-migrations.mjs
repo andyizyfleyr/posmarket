@@ -75,6 +75,12 @@ if (!url) {
  */
 const MIGRATIONS = [
   {
+    file: '0062_digital_entitlement_quota.sql',
+    describe: 'quota de téléchargements propre à un achat',
+    probe: `SELECT 1 FROM information_schema.columns
+            WHERE table_name = 'digital_entitlements' AND column_name = 'max_downloads'`,
+  },
+  {
     file: '0061_digital_delivery.sql',
     describe: 'livraison numérique (expiration, révocation, licence/version)',
     probe: `SELECT 1 WHERE EXISTS (

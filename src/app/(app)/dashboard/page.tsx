@@ -7,6 +7,7 @@ import NoStoreFound from '@/components/NoStoreFound';
 import { Product, Order, StaffRole, StaffPermissions } from '@/types';
 import { resolveCurrentStoreId, resolveStorePermissions } from '@/lib/current-store';
 import { toClientOrders, toClientProducts } from '@/lib/product-image-url';
+import { digitalDeliveryAlerts } from '@/lib/digital-delivery';
 
 export default async function DashboardPage() {
   // La boutique courante est dédupliquée par requête : le layout a déjà
@@ -25,6 +26,16 @@ export default async function DashboardPage() {
   const { products, store } = storeData;
   const { permissions, role } = await resolveStorePermissions(storeId, FULL_PERMISSIONS);
 
+  /*
+   * « À traiter maintenant » est calculé ici, pas dans la vue : c'est un état
+   * absolu (une livraison cassée ne dépend pas de la période affichée), et il
+   * demande des requêtes agrégées que le navigateur ne peut pas faire sur des
+   * données déjà tronquées.
+   */
+  const digitalAlerts = store?.business_type === 'digital'
+    ? await digitalDeliveryAlerts(storeId).catch(() => null)
+    : null;
+
   // Les images base64 ne doivent jamais entrer dans le payload RSC : 141
   // produits représentaient 16,6 Mo de HTML. Les URLs servent les images à la
   // demande, et seules les vignettes réellement rendues sont téléchargées.
@@ -40,6 +51,7 @@ export default async function DashboardPage() {
       userAvatarUrl={access?.profile?.avatarUrl || user?.avatarUrl || undefined}
       userRole={role as unknown as StaffRole}
       permissions={permissions as unknown as StaffPermissions}
+      digitalAlerts={digitalAlerts}
     />
   );
 }

@@ -593,6 +593,17 @@ input[type="date"]::-webkit-clear-button {
     animation: spin 1s linear infinite !important;
 }
 
+/* Barre de progression sans total connu (téléchargement non mesurable) :
+   un segment qui traverse la piste, pour montrer que le transfert avance. */
+@keyframes progress-slide {
+    0% { margin-left: -35%; }
+    100% { margin-left: 100%; }
+}
+
+.progress-indeterminate {
+    animation: progress-slide 1.3s ease-in-out infinite;
+}
+
 /* Thinner font weights on mobile (one step below desktop) */
 @media (max-width: 767.98px) {
     .font-bold { font-weight: 600 !important; }

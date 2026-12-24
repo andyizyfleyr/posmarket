@@ -11,7 +11,7 @@
 
 import { randomBytes } from 'node:crypto'
 import { db } from '@/db'
-import { digitalEntitlements, orders, products, profiles, stores, storeStaff } from '@/db/schema'
+import { digitalEntitlements, orderItems, orders, products, profiles, stores, storeStaff } from '@/db/schema'
 import { and, eq, isNull, or, sql } from 'drizzle-orm'
 import { createClient } from '@/utils/supabase/server'
 import {
@@ -22,7 +22,7 @@ import {
   sanitizeDigitalFileName,
 } from '@/lib/r2'
 import { refreshTag } from '@/lib/revalidate'
-import { sendDigitalAccessEmail } from '@/lib/digital-delivery'
+import { digitalExpiryByStore, sendDigitalAccessEmail } from '@/lib/digital-delivery'
 
 /**
  * 200 Mo. La constante vit dans un module ordinaire : un fichier « use server »
@@ -381,6 +381,165 @@ export async function extendDigitalAccessAction(
     return { success: false, error: 'Opération impossible pour le moment.' }
   }
 }
+
+
+/**
+ * Accorde `extra` téléchargements supplémentaires à un achat précis.
+ *
+ * Le quota vivait sur le produit : prolonger un acheteur changeait la règle de
+ * tous les autres. On pose désormais une exception sur le droit lui-même.
+ */
+export async function grantDigitalDownloadsAction(
+  entitlementId: string,
+  extra = 5,
+): Promise<DigitalAccessActionResult> {
+  const access = await requireEntitlementAccess(entitlementId)
+  if (!access.ok) return { success: false, error: access.error }
+
+  try {
+    const [row] = await db
+      .select({
+        overrideMax: digitalEntitlements.maxDownloads,
+        downloadCount: digitalEntitlements.downloadCount,
+        productMax: products.digitalMaxDownloads,
+      })
+      .from(digitalEntitlements)
+      .leftJoin(products, eq(products.id, digitalEntitlements.productId))
+      .where(eq(digitalEntitlements.id, entitlementId))
+      .limit(1)
+    if (!row) return { success: false, error: 'Accès introuvable' }
+
+    const current = Number(row.overrideMax ?? row.productMax ?? 0)
+    if (!Number.isFinite(current) || current <= 0) {
+      return { success: false, error: 'Ce fichier est déjà en téléchargements illimités.' }
+    }
+    const safeExtra = Math.min(200, Math.max(1, Math.trunc(Number(extra) || 5)))
+    const next = Math.max(current, Number(row.downloadCount) || 0) + safeExtra
+    await db
+      .update(digitalEntitlements)
+      .set({ maxDownloads: next })
+      .where(eq(digitalEntitlements.id, entitlementId))
+    refreshTag(`orders:${access.storeId}`)
+    return { success: true, message: `${safeExtra} téléchargement(s) accordé(s) à cet acheteur.` }
+  } catch (error) {
+    console.error('[digital] quota supplémentaire impossible', error)
+    return { success: false, error: 'Opération impossible pour le moment.' }
+  }
+}
+
+/**
+ * Crée les droits manquants d'une commande payée, puis envoie le lien.
+ *
+ * Cas visé : une commande de fichier réglée dont aucune ligne
+ * `digital_entitlements` n'existe (création interrompue, ancienne commande
+ * antérieure au mécanisme). L'acheteur a payé et n'a strictement rien à
+ * ouvrir : c'est le seul blocage qu'aucun autre bouton ne pouvait réparer.
+ */
+export async function grantMissingDigitalAccessAction(
+  orderId: string,
+): Promise<DigitalAccessActionResult & { created?: number }> {
+  if (!orderId) return { success: false, error: 'Commande introuvable' }
+
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return { success: false, error: 'Non authentifié' }
+
+  try {
+    const [order] = await db
+      .select({
+        storeId: orders.storeId,
+        ownerId: stores.userId,
+        paymentStatus: orders.paymentStatus,
+      })
+      .from(orders)
+      .innerJoin(stores, eq(stores.id, orders.storeId))
+      .where(eq(orders.id, orderId))
+      .limit(1)
+    if (!order) return { success: false, error: 'Commande introuvable' }
+
+    let allowed = order.ownerId === user.id
+    if (!allowed) {
+      const [profile] = await db
+        .select({ isSuperAdmin: profiles.isSuperAdmin })
+        .from(profiles)
+        .where(eq(profiles.id, user.id))
+        .limit(1)
+      allowed = !!profile?.isSuperAdmin
+    }
+    if (!allowed) {
+      const [staff] = await db
+        .select({ id: storeStaff.id })
+        .from(storeStaff)
+        .where(and(eq(storeStaff.storeId, order.storeId), eq(storeStaff.userId, user.id)))
+        .limit(1)
+      allowed = !!staff
+    }
+    if (!allowed) return { success: false, error: 'Accès non autorisé' }
+
+    if (String(order.paymentStatus || '').toUpperCase() !== 'PAID') {
+      return { success: false, error: "La commande n'est pas réglée : les droits s'ouvriront au paiement." }
+    }
+
+    const lines = await db
+      .select({ productId: orderItems.productId })
+      .from(orderItems)
+      .innerJoin(products, eq(products.id, orderItems.productId))
+      .where(and(eq(orderItems.orderId, orderId), eq(products.businessType, 'digital')))
+
+    const productIds = Array.from(
+      new Set((lines || []).map((line) => line.productId).filter((id): id is string => !!id)),
+    )
+    if (productIds.length === 0) {
+      return { success: false, error: 'Aucun fichier numérique dans cette commande.' }
+    }
+
+    const expiryByStore = await digitalExpiryByStore([order.storeId])
+    const expiry = expiryByStore[order.storeId] || null
+    const inserted = await db
+      .insert(digitalEntitlements)
+      .values(
+        productIds.map((productId) => ({
+          token: randomBytes(32).toString('base64url'),
+          orderId,
+          productId,
+          storeId: order.storeId,
+          expiresAt: expiry || null,
+        })),
+      )
+      .onConflictDoNothing()
+      .returning({ id: digitalEntitlements.id })
+
+    refreshTag(`orders:${order.storeId}`)
+
+    const sent = await sendDigitalAccessEmail(orderId, { force: true }).catch(() => ({ ok: false as const, reason: 'network' }))
+    if (!sent.ok) {
+      const messages: Record<string, string> = {
+        'no-email': "Droits créés, mais la commande n'a pas d'e-mail : envoyez le lien vous-même.",
+        'no-file': 'Droits créés, mais le produit n’a pas encore de fichier déposé.',
+        'no-entitlement': 'Droits créés : aucun envoi possible pour le moment.',
+      }
+      return {
+        success: true,
+        created: inserted.length,
+        message: messages[sent.reason] || `Droits créés (${inserted.length}). L'e-mail n'a pas pu partir.`,
+      }
+    }
+
+    return {
+      success: true,
+      created: inserted.length,
+      message: inserted.length
+        ? `Droits créés (${inserted.length}) et lien envoyé à l'acheteur.`
+        : 'Les droits existaient déjà : lien renvoyé.',
+    }
+  } catch (error) {
+    console.error('[digital] création des droits impossible', error)
+    return { success: false, error: 'Opération impossible pour le moment.' }
+  }
+}
+
 
 
 /** Un fichier acheté, tel que l'acheteur doit le voir. */

@@ -47,6 +47,7 @@ const RESERVED_ROOT_SEGMENTS = new Set([
   'settings',
   'store',
   'subscription',
+  'telechargement',
   'new-store',
   // Redirections permanentes de next.config.ts
   'prestations',

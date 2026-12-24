@@ -12,6 +12,7 @@ import { generateProductSlug } from "@/utils/slug";
 import { cartNoun, cartNounLower, verticalOfProduct } from "@/constants";
 import type { Coupon, NotificationType, StoreData } from "@/types";
 import type { StorefrontProduct } from "../StorefrontView";
+import { digitalDownloadPath } from '@/lib/digital-link';
 
 const SUPPORTED_COUNTRIES_LABEL = COUNTRIES.map((c) => c.name).join(", ");
 
@@ -945,7 +946,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                     {props.completedDownloads!.map((download) => (
                       <a
                         key={download.token}
-                        href={`/api/digital/${download.token}`}
+                        href={digitalDownloadPath(download.token)}
                         className="flex items-center gap-2 rounded-xl border border-gray-100 bg-gray-50/70 px-2.5 py-2 transition-colors hover:border-brand/40 hover:bg-orange-50/40"
                       >
                         <span className="min-w-0 flex-1">

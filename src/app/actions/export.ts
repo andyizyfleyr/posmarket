@@ -14,6 +14,7 @@ import {
 } from '@/db/schema'
 import { and, desc, eq, inArray } from 'drizzle-orm'
 import { toCsv } from '@/lib/csv'
+import { digitalDownloadUrl } from '@/lib/digital-link'
 
 type Guard =
   | { ok: true; userId: string; isSuperAdmin?: boolean }
@@ -239,7 +240,7 @@ export async function exportDigitalAccessCsvAction(storeId: string): Promise<Csv
       row.lastDownloadAt ? new Date(row.lastDownloadAt).toLocaleString('fr-FR') : '',
       row.expiresAt ? dateFr(row.expiresAt) : 'Sans expiration',
       state(row),
-      `${(process.env.NEXT_PUBLIC_SITE_URL || 'https://posmarket-eight.vercel.app').replace(/\/$/, '')}/api/digital/${row.token}`,
+      digitalDownloadUrl(row.token),
     ])
 
     const csv = toCsv(

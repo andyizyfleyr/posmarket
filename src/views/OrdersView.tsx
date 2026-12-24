@@ -11,6 +11,7 @@ import { downloadCsv } from '@/utils/csv-download';
 import { useRouter } from '@/components/RouterPolyfill';
 import { Plus } from 'lucide-react';
 import ConfirmationModal from '@/components/ConfirmationModal';
+import { digitalDownloadPath } from '@/lib/digital-link';
 
 interface OrdersViewProps {
     orders: Order[];
@@ -216,6 +217,24 @@ const OrdersView: React.FC<OrdersViewProps> = ({
         }
     };
 
+    /*
+     * Lien profond `?order=<id>` : le tableau de bord pointe vers la commande
+     * exacte (« paiement en attente », « aucun lien ») plutôt que vers une
+     * liste où il faut la retrouver à la main. Le paramètre est lu au montage
+     * (et non par `useSearchParams`) pour ne pas imposer une frontière Suspense
+     * à cette page déjà rendue côté serveur.
+     */
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        const wanted = new URLSearchParams(window.location.search).get('order');
+        if (!wanted) return;
+        const key = wanted.trim().toUpperCase();
+        const match = localOrders.find(order =>
+            order.id === wanted || order.id.slice(-6).toUpperCase() === key,
+        );
+        if (match) setSelectedOrder(match);
+    }, [localOrders]);
+
     useEffect(() => {
         if (!selectedOrder) {
             setSelectedOrderItems([]);
@@ -262,7 +281,7 @@ const OrdersView: React.FC<OrdersViewProps> = ({
     };
 
     const downloadUrlFor = (token: string) =>
-        `${typeof window !== 'undefined' ? window.location.origin : ''}/api/digital/${token}`;
+        `${typeof window !== 'undefined' ? window.location.origin : ''}${digitalDownloadPath(token)}`;
 
     /** Copie le lien de téléchargement : à envoyer à la main si besoin. */
     const handleCopyLink = async (token: string) => {

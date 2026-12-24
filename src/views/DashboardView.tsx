@@ -2,11 +2,40 @@
 
 import React, { useMemo, useState } from 'react';
 import { useRouter } from '@/components/RouterPolyfill';
-import { ArrowDownRight, ArrowUpRight, CalendarDays, Download, Eye, FileText, Flame, Loader2, Mail, Package, Percent, ShoppingBag, TriangleAlert, Wallet, Zap } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, CalendarDays, CheckCircle2, ChevronRight, Clock, CreditCard, Download, Eye, FileText, Flame, Loader2, Mail, Package, Percent, ShieldAlert, ShoppingBag, TriangleAlert, Wallet, Zap } from 'lucide-react';
 import ProductImage from '@/components/ProductImage';
 import { Order, Product, StaffRole, StaffPermissions } from '@/types';
 import { formatCurrency, formatNumber } from '@/utils';
-import { resendDigitalAccessAction } from '@/app/actions/digital';
+import {
+  extendDigitalAccessAction,
+  grantDigitalDownloadsAction,
+  grantMissingDigitalAccessAction,
+  resendDigitalAccessAction,
+} from '@/app/actions/digital';
+import type { DigitalAlert, DigitalAlertKind, DigitalAlerts } from '@/lib/digital-delivery';
+
+/*
+ * Une icône et un libellé par cause : le vendeur doit reconnaître d'un coup
+ * d'œil s'il s'agit d'un lien jamais parti, d'un fichier absent ou d'un quota
+ * épuisé — et le bouton doit dire exactement ce qu'il va faire.
+ */
+const ALERT_ICON: Record<DigitalAlertKind, React.ElementType> = {
+  'no-rights': ShieldAlert,
+  'missing-file': FileText,
+  'email-pending': Mail,
+  expired: Clock,
+  quota: Download,
+  unpaid: CreditCard,
+};
+
+const ALERT_ACTION_LABEL: Record<DigitalAlert['action'], string> = {
+  resend: 'Envoyer le lien',
+  grant: 'Créer le lien',
+  upload: 'Ajouter le fichier',
+  extend: 'Prolonger 30 j',
+  quota: '5 de plus',
+  order: 'Ouvrir',
+};
 
 interface DashboardViewProps {
   orders: Order[];
@@ -16,6 +45,8 @@ interface DashboardViewProps {
   userName?: string;
   userAvatarUrl?: string | null;
   store?: { id: string; name?: string; business_type?: 'shopping' | 'food' | 'digital'; views?: number; [key: string]: unknown };
+  /** État de livraison calculé côté serveur (boutique de fichiers). */
+  digitalAlerts?: DigitalAlerts | null;
 }
 
 const localDate = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -110,7 +141,7 @@ function SalesChart({ points, total }: SalesChartProps) {
   );
 }
 
-const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permissions, store }) => {
+const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permissions, store, digitalAlerts }) => {
   const router = useRouter();
   const [startDate, setStartDate] = useState(() => { const date = new Date(); date.setDate(date.getDate() - 89); return localDate(date); });
   const [endDate, setEndDate] = useState(() => localDate(new Date()));
@@ -248,20 +279,6 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
       .sort((a, b) => (b.views || 0) - (a.views || 0))
       .slice(0, 5);
 
-    // Fichiers en ligne dont le fichier n'a jamais été déposé : la fiche est
-    // visible et achetable, mais l'acheteur tomberait sur un 404.
-    const missingFiles = digitalProducts.filter(product => !product.digitalFileName);
-
-    // Payés, jamais ouverts : la relance commerciale la plus rentable.
-    const neverOpened = paidDigital
-      .filter(order => (order.digitalAccess || []).some(entry => !entry.revokedAt && (Number(entry.downloadCount) || 0) === 0))
-      .slice(0, 5);
-
-    // Commandes de fichiers en attente de paiement depuis plus de 24 h.
-    const stalled = digitalCurrent
-      .filter(order => !isPaid(order) && Date.now() - new Date(order.date).getTime() > 86400000)
-      .slice(0, 5);
-
     return {
       revenue,
       count: current.length,
@@ -288,18 +305,53 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
         customers: new Set(digitalCurrent.map(order => (order.buyerEmail || order.customer?.email || order.id))).size,
         topEarning,
         dormant,
-        missingFiles,
-        neverOpened,
-        stalled,
       },
     };
   }, [orders, products, startDate, endDate, selectedVertical, store]);
 
   const isDigitalStore = store?.business_type === 'digital';
   const [busyAccess, setBusyAccess] = useState<string | null>(null);
+  const [busyAlert, setBusyAlert] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   /** Renvoie le lien d'un acheteur qui n'a jamais ouvert son fichier. */
+  /**
+   * Une action par cause de blocage, exécutée depuis la liste elle-même.
+   * C'est la différence avec la version précédente : signaler un problème
+   * sans offrir le geste qui le règle ne servait à rien.
+   */
+  const runAlert = async (alert: DigitalAlert) => {
+    if (busyAlert) return;
+    setNotice(null);
+    if (alert.action === 'upload') {
+      if (alert.productId) router.push(`/inventory/${encodeURIComponent(alert.productId)}/edit`);
+      return;
+    }
+    if (alert.action === 'order') {
+      router.push(`/orders?order=${encodeURIComponent(alert.orderId || '')}`);
+      return;
+    }
+    setBusyAlert(alert.id);
+    try {
+      const result =
+        alert.action === 'resend' && alert.entitlementId
+          ? await resendDigitalAccessAction(alert.entitlementId)
+          : alert.action === 'grant' && alert.orderId
+            ? await grantMissingDigitalAccessAction(alert.orderId)
+            : alert.action === 'extend' && alert.entitlementId
+              ? await extendDigitalAccessAction(alert.entitlementId, 30)
+              : alert.action === 'quota' && alert.entitlementId
+                ? await grantDigitalDownloadsAction(alert.entitlementId, 5)
+                : { success: false as const, error: 'Action indisponible.' };
+      setNotice(result.success ? (result.message || 'Fait.') : result.error);
+      if (result.success) router.refresh();
+    } catch {
+      setNotice('Action impossible pour le moment. Réessayez.');
+    } finally {
+      setBusyAlert(null);
+    }
+  };
+
   const resendAccess = async (accessId: string) => {
     if (busyAccess) return;
     setBusyAccess(accessId);
@@ -332,9 +384,9 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
         { title: 'Vues globales', value: formatNumber(data.traffic), icon: Eye, trend: null },
       ];
 
-  const attentionCount = isDigitalStore
-    ? data.digital.neverOpened.length + data.digital.missingFiles.length + data.digital.stalled.length
-    : 0;
+  const alerts = digitalAlerts || null;
+  const attentionCount = isDigitalStore ? alerts?.total || 0 : 0;
+  const relance = alerts?.relance || [];
   const panelClass = 'min-w-0 rounded-xl border border-[#e4e6eb] bg-white p-3 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.06)] sm:p-6';
   const listButton = 'flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-[#f2f2f2] focus-visible:outline-2 focus-visible:outline-[#e55a1b]';
 
@@ -353,51 +405,111 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
             </details></div>
           <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{cards.map(card => <article key={card.title} className="min-w-0 rounded-xl border border-[#e4e6eb] bg-white p-3 shadow-sm sm:p-5"><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-[#65676b] sm:text-sm">{card.title}</span><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200/90 bg-gradient-to-b from-slate-50 via-zinc-100 to-slate-100 text-slate-800"><card.icon size={14} /></span></div><p className="mt-2 break-words text-base sm:mt-4 sm:text-xl font-bold tracking-tight text-[#050505] sm:text-2xl">{card.value}</p>{card.trend !== null && <div className="mt-1 flex items-center text-xs text-[#65676b]"><span title="Comparaison avec la période précédente" className={`inline-flex items-center font-semibold ${card.trend >= 0 ? 'text-[#24823b]' : 'text-[#c83c3c]'}`}>{card.trend >= 0 ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}{Math.abs(card.trend)}%</span></div>}</article>)}</div>
         </section>
-        {isDigitalStore && attentionCount > 0 && (
-          <section aria-label="À traiter maintenant" className="rounded-xl border border-orange-200 bg-orange-50/70 p-3 sm:p-5">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <h2 className="text-base font-bold text-[#050505] sm:text-lg">À traiter maintenant</h2>
-                <p className="text-sm text-[#8a4b12]">Ce qui empêche un acheteur de recevoir son fichier.</p>
+        {isDigitalStore && (
+          <section
+            aria-label="À traiter maintenant"
+            className={`rounded-2xl border p-3 sm:p-5 ${attentionCount > 0 ? 'border-[#f3c9ac] bg-[#fff8f3]' : 'border-emerald-200 bg-emerald-50/60'}`}
+          >
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h2 className="flex items-center gap-2 text-base font-bold text-[#050505] sm:text-lg">
+                  <TriangleAlert size={18} className={attentionCount > 0 ? 'text-[#e55a1b]' : 'text-emerald-600'} aria-hidden="true" />
+                  À traiter maintenant
+                  {attentionCount > 0 && (
+                    <span className="rounded-full bg-[#e55a1b] px-2 py-0.5 text-[11px] font-bold text-white">{attentionCount}</span>
+                  )}
+                </h2>
+                <p className={`text-sm ${attentionCount > 0 ? 'text-[#8a4b12]' : 'text-emerald-800'}`}>
+                  {attentionCount > 0
+                    ? 'Ce qui empêche un acheteur de recevoir son fichier.'
+                    : 'Tous les acheteurs ont un lien utilisable.'}
+                </p>
               </div>
-              <TriangleAlert size={20} className="shrink-0 text-orange-500" />
+              {attentionCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => router.push('/orders')}
+                  className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-[#f3c9ac] bg-white px-3 text-xs font-bold text-[#8a4b12] hover:bg-[#fff3ea]"
+                >
+                  Voir les commandes <ChevronRight size={14} aria-hidden="true" />
+                </button>
+              )}
             </div>
-            {notice && <p role="status" className="mt-2 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-[#4b4f56]">{notice}</p>}
-            <div className="mt-3 space-y-2">
-              {data.digital.neverOpened.map(order => {
-                const entry = (order.digitalAccess || []).find(item => !item.revokedAt && (Number(item.downloadCount) || 0) === 0);
-                if (!entry) return null;
-                return (
-                  <div key={order.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2">
-                    <div className="min-w-0">
-                      <p className="break-words text-xs font-semibold text-[#050505]">{entry.productName} · payé, jamais téléchargé</p>
-                      <p className="break-all text-[11px] text-[#65676b]">{order.buyerEmail || order.customer?.email || 'sans e-mail'} · {new Date(order.date).toLocaleDateString('fr-FR')}</p>
-                    </div>
-                    <button type="button" onClick={() => resendAccess(entry.id)} disabled={!!busyAccess} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg bg-[#e55a1b] px-3 text-xs font-bold text-white hover:bg-[#f56b2a] disabled:opacity-50">
-                      {busyAccess === entry.id ? <Loader2 size={14} className="animate-spin spinner-always" /> : <Mail size={14} />} Renvoyer
-                    </button>
-                  </div>
-                );
-              })}
-              {data.digital.missingFiles.slice(0, 3).map(product => (
-                <div key={product.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2">
-                  <p className="break-words text-xs font-semibold text-[#050505]">{product.name} · en ligne sans fichier</p>
-                  <button type="button" onClick={() => router.push(`/inventory/${product.id}/edit`)} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-orange-200 bg-white px-3 text-xs font-bold text-orange-700 hover:bg-orange-50">
-                    <FileText size={14} /> Ajouter le fichier
-                  </button>
-                </div>
-              ))}
-              {data.digital.stalled.slice(0, 3).map(order => (
-                <div key={order.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2">
-                  <p className="break-words text-xs font-semibold text-[#050505]">
-                    {order.buyerEmail || order.customer?.email || 'Acheteur'} · paiement en attente depuis {Math.max(1, Math.floor((Date.now() - new Date(order.date).getTime()) / 86400000))} j
+
+            {notice && <p role="status" className="mt-3 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-[#4b4f56]">{notice}</p>}
+
+            {attentionCount === 0 ? (
+              <p className="mt-3 flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-emerald-800">
+                <CheckCircle2 size={15} className="shrink-0 text-emerald-600" aria-hidden="true" />
+                Rien à corriger : liens envoyés, fichiers déposés, accès valides.
+              </p>
+            ) : (
+              <>
+                <ul className="mt-3 space-y-2">
+                  {alerts?.items.map((alert) => {
+                    const Icon = ALERT_ICON[alert.kind];
+                    const label = ALERT_ACTION_LABEL[alert.action];
+                    const busy = busyAlert === alert.id;
+                    return (
+                      <li key={alert.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2">
+                        <div className="flex min-w-0 flex-1 items-start gap-2">
+                          <Icon size={15} className="mt-0.5 shrink-0 text-[#e55a1b]" aria-hidden="true" />
+                          <div className="min-w-0">
+                            <p className="break-words text-xs font-semibold text-[#050505]">{alert.title}</p>
+                            <p className="break-words text-[11px] text-[#65676b]">{alert.detail}</p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void runAlert(alert)}
+                          disabled={!!busyAlert}
+                          className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg bg-[#e55a1b] px-3 text-xs font-bold text-white hover:bg-[#f56b2a] disabled:opacity-50"
+                        >
+                          {busy ? <Loader2 size={14} className="animate-spin spinner-always" aria-hidden="true" /> : null}
+                          {label}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {alerts && attentionCount > (alerts.items.length || 0) && (
+                  <p className="mt-2 text-[11px] font-semibold text-[#8a4b12]">
+                    {attentionCount - alerts.items.length} autre{attentionCount - alerts.items.length > 1 ? 's' : ''} cas — ouvrez les commandes pour tout voir.
                   </p>
-                  <button type="button" onClick={() => router.push('/orders')} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 text-xs font-bold text-[#4b4f56] hover:bg-stone-50">
-                    Ouvrir
-                  </button>
-                </div>
-              ))}
+                )}
+              </>
+            )}
+          </section>
+        )}
+
+        {isDigitalStore && relance.length > 0 && (
+          <section aria-label="Acheteurs à relancer" className="rounded-2xl border border-[#e4e6eb] bg-white p-3 sm:p-5">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h2 className="text-base font-bold text-[#050505] sm:text-lg">Acheteurs à relancer</h2>
+                <p className="text-sm text-[#65676b]">Lien reçu, jamais ouvert après 48 h. Un rappel suffit souvent.</p>
+              </div>
+              <span className="rounded-full bg-[#f2f2f2] px-2 py-0.5 text-[11px] font-bold text-[#4b4f56]">{alerts?.relanceTotal || relance.length}</span>
             </div>
+            <ul className="mt-3 space-y-2">
+              {relance.map((entry) => (
+                <li key={entry.entitlementId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#f8f7f5] px-3 py-2">
+                  <div className="min-w-0">
+                    <p className="break-words text-xs font-semibold text-[#050505]">{entry.productName}</p>
+                    <p className="break-all text-[11px] text-[#65676b]">{entry.email || 'acheteur sans e-mail'} · {entry.days} j</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void resendAccess(entry.entitlementId)}
+                    disabled={!!busyAccess}
+                    className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-[#e4e6eb] bg-white px-3 text-xs font-bold text-[#4b4f56] hover:bg-[#f2f2f2] disabled:opacity-50"
+                  >
+                    {busyAccess === entry.entitlementId ? <Loader2 size={14} className="animate-spin spinner-always" aria-hidden="true" /> : <Mail size={14} aria-hidden="true" />}
+                    Renvoyer
+                  </button>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
 

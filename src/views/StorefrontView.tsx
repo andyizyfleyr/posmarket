@@ -108,6 +108,7 @@ const BulkOrderModal = dynamic(
 import { fetchBuyerAddressesAction } from "@/app/actions/marketplace";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useKeyboardOffset } from "@/hooks/useKeyboardOffset";
+import { digitalDownloadPath } from '@/lib/digital-link';
 
 export interface StorefrontProduct extends Product {
   storeId: string;
@@ -5626,7 +5627,7 @@ const WHOLESALE_FILTER = "wholesale";
                   {digitalBuyDownloads.map((download) => (
                     <a
                       key={download.token}
-                      href={`/api/digital/${download.token}`}
+                      href={digitalDownloadPath(download.token)}
                       className="flex items-center gap-2 rounded-xl border border-gray-100 bg-gray-50/70 px-2.5 py-2 transition-colors hover:border-brand/40 hover:bg-orange-50/40"
                     >
                       <Download size={14} className="shrink-0 text-brand" />

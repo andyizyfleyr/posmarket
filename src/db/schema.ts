@@ -275,6 +275,12 @@ export const digitalEntitlements = pgTable('digital_entitlements', {
   revokedAt: timestamp('revoked_at', { withTimezone: true }),
   /** Preuve d'envoi de l'e-mail « vos fichiers sont prêts » (idempotence). */
   accessEmailSentAt: timestamp('access_email_sent_at', { withTimezone: true }),
+  /**
+   * Quota propre à cet achat (null = celui du produit). Permet d'accorder
+   * « 5 téléchargements de plus » au cas par cas, sans changer la règle de
+   * tous les autres acheteurs du même fichier.
+   */
+  maxDownloads: integer('max_downloads'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => [
   { orderProductIdx: { columns: [t.orderId, t.productId], name: 'digital_entitlements_order_product_key', unique: true } as const },

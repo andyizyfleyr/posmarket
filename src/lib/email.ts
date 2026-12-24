@@ -2,8 +2,9 @@ import nodemailer from 'nodemailer';
 import type { Transporter } from 'nodemailer';
 import { inArray, eq } from 'drizzle-orm';
 import { db } from '@/db';
-import { digitalEntitlements, orderItems, products, systemSettings } from '@/db/schema';
-import { generateProductSlug } from '@/utils/slug';
+import { digitalEntitlements, orderItems, orders, products, systemSettings } from '@/db/schema';
+import { generateProductSlug } from '@/utils/slug'
+import { digitalDownloadUrl } from '@/lib/digital-link';
 import { storeUrl } from '@/lib/store-url';
 
 // ---------------------------------------------------------------------------
@@ -401,7 +402,7 @@ const productRow = (it: ProductEmailItem, last: boolean): string => {
             <td valign="middle" style="overflow:hidden;padding:0 12px 0 0;color:#202124;font-size:14px;font-weight:600;line-height:1.4;">
               ${nameCell}
               ${it.detail ? `<div style="color:#5F6368;font-size:12px;font-weight:400;margin-top:3px;word-break:break-word;">${esc(it.detail)}</div>` : ''}
-              ${it.downloadUrl ? `<div style="margin-top:8px;"><a href="${it.downloadUrl}" style="display:inline-block;background:#F56B2A;color:#FFFFFF;font-size:12px;font-weight:700;text-decoration:none;padding:7px 14px;border-radius:999px;">Télécharger le fichier</a></div>` : ''}
+              ${it.downloadUrl ? `<div style="margin-top:8px;"><a href="${it.downloadUrl}" target="_blank" rel="noopener" style="display:inline-block;background:#F56B2A;color:#FFFFFF;font-size:12px;font-weight:700;text-decoration:none;padding:7px 14px;border-radius:999px;">Télécharger le fichier</a></div>` : ''}
               ${href ? `<div style="margin-top:6px;"><a href="${href}" style="color:#1A73E8;font-size:12px;font-weight:600;text-decoration:none;white-space:nowrap;">Voir →</a></div>` : ''}
             </td>
             <td valign="top" align="right" style="color:#202124;font-size:14px;font-weight:700;white-space:nowrap;line-height:1.4;padding-left:8px;padding-top:2px;">
@@ -457,12 +458,26 @@ export async function orderEmailProducts(orderId: string): Promise<ProductEmailI
     // du reçu : on retombe simplement sur une commande sans fichier.
     const downloads = new Map<string, string>();
     try {
-      const granted = await db
-        .select({ productId: digitalEntitlements.productId, token: digitalEntitlements.token })
-        .from(digitalEntitlements)
-        .where(eq(digitalEntitlements.orderId, orderId));
-      for (const g of granted) {
-        if (g.productId && g.token) downloads.set(g.productId, g.token);
+      /*
+       * Le bouton « Télécharger » n'apparaît que si la commande est réglée :
+       * l'e-mail de confirmation part à la création, avant le paiement Mobile
+       * Money. Afficher un bouton qui répond « pas encore payé » était la
+       * première cause de confusion (l'acheteur paie ensuite et ne reclique
+       * jamais). Le lien est ajouté par l'e-mail de livraison, au paiement.
+       */
+      const [order] = await db
+        .select({ paymentStatus: orders.paymentStatus })
+        .from(orders)
+        .where(eq(orders.id, orderId))
+        .limit(1);
+      if (String(order?.paymentStatus || '').toUpperCase() === 'PAID') {
+        const granted = await db
+          .select({ productId: digitalEntitlements.productId, token: digitalEntitlements.token })
+          .from(digitalEntitlements)
+          .where(eq(digitalEntitlements.orderId, orderId));
+        for (const g of granted) {
+          if (g.productId && g.token) downloads.set(g.productId, g.token);
+        }
       }
     } catch {
       // Pas de droits de téléchargement pour cette commande.
@@ -492,8 +507,10 @@ export async function orderEmailProducts(orderId: string): Promise<ProductEmailI
         qty: Number(r.quantity) || 1,
         unit: r.snapUnit || r.unit || undefined,
         detail: detailBits.join(' · ') || undefined,
+        // Adresse de la page, et non le flux : un clic ouvre le navigateur,
+        // affiche le fichier et sa progression (cf. /telechargement/<jeton>).
         downloadUrl: r.productId && downloads.has(r.productId)
-          ? `${siteUrl()}/api/digital/${downloads.get(r.productId)}`
+          ? digitalDownloadUrl(String(downloads.get(r.productId)))
           : undefined,
         // Non renvoyé au rendu : sert uniquement à distinguer les lignes fusionnables.
         mergeKey: `${r.productId || name}::${variantLabel}::${isWholesale ? 'gros' : ''}`,
@@ -837,7 +854,7 @@ const EMAIL_TEST_EVENTS: EmailTestEvent[] = [
   { key: 'COMMANDE_LIVREE', label: 'Commande livrée', audience: 'Acheteur', sample: () => ({ emailData: { order: '1042', store: 'Ma Belle Boutique', storeSlug: 'ma-belle-boutique', total: '12000', items: 2, products: [{ name: 'Huile d\'arachide 1L', slug: 'huile-d-arachide-1l-1a2b3c', image: 'https://placehold.co/96x96/E8EAED/5F6368?text=H', price: '2 500', qty: 2 }, { name: 'Riz parfumé 5kg', slug: 'riz-parfume-5kg-4d5e6f', image: 'https://placehold.co/96x96/E8EAED/5F6368?text=R', price: '7 000', qty: 1 }] } }) },
   { key: 'COMMANDE_ANNULEE', label: 'Commande annulée', audience: 'Acheteur', sample: () => ({ emailData: { order: '1042', store: 'Ma Belle Boutique', storeSlug: 'ma-belle-boutique', items: 2, products: [{ name: 'Huile d\'arachide 1L', slug: 'huile-d-arachide-1l-1a2b3c', price: '2 500', qty: 2 }, { name: 'Riz parfumé 5kg', slug: 'riz-parfume-5kg-4d5e6f', price: '7 000', qty: 1 }] } }) },
   { key: 'RECU_PAIEMENT', label: 'Reçu de paiement', audience: 'Acheteur', sample: () => ({ emailData: { order: '1042', total: '12000' } }) },
-  { key: 'ACCES_FICHIER', label: 'Fichiers prêts à télécharger', audience: 'Acheteur', sample: () => ({ emailData: { order: '1042', store: 'Ma Belle Boutique', storeSlug: 'ma-belle-boutique', products: [{ name: 'Pack de 12 modèles de flyers', price: '7 500', qty: 1, detail: 'Licence commerciale', downloadUrl: 'https://posmarket-eight.vercel.app/api/digital/exemple-de-jeton' }] } }) },
+  { key: 'ACCES_FICHIER', label: 'Fichiers prêts à télécharger', audience: 'Acheteur', sample: () => ({ emailData: { order: '1042', store: 'Ma Belle Boutique', storeSlug: 'ma-belle-boutique', products: [{ name: 'Pack de 12 modèles de flyers', price: '7 500', qty: 1, detail: 'Licence commerciale', downloadUrl: 'https://posmarket-eight.vercel.app/telechargement/exemple-de-jeton' }] } }) },
   { key: 'DEMANDE_AVIS', label: 'Demande d\'avis', audience: 'Acheteur', sample: () => ({ emailData: { order: '1042', store: 'Ma Belle Boutique', storeSlug: 'ma-belle-boutique', items: 2, products: [{ name: 'Huile d\'arachide 1L', slug: 'huile-d-arachide-1l-1a2b3c', price: '2 500', qty: 2 }, { name: 'Riz parfumé 5kg', slug: 'riz-parfume-5kg-4d5e6f', price: '7 000', qty: 1 }] } }) },
   { key: 'RELANCE_PANIER_ABANDONNE', label: 'Panier abandonné', audience: 'Acheteur', sample: () => ({ emailData: { name: 'Awa', items: 2, total: '7500', store: 'Ma Belle Boutique', storeSlug: 'ma-belle-boutique' } }) },
   { key: 'NOUVELLE_COMMANDE', label: 'Nouvelle commande reçue', audience: 'Vendeur', sample: () => ({ emailData: { order: '1042', buyer: 'Awa', phone: '+229 01 23 45 67', store: 'Ma Belle Boutique', storeSlug: 'ma-belle-boutique', total: '12000', items: 2, payment: 'CARTE', paymentLabel: 'Carte', products: [{ name: 'Huile d\'arachide 1L', slug: 'huile-d-arachide-1l-1a2b3c', price: '2 500', qty: 2 }, { name: 'Riz parfumé 5kg', slug: 'riz-parfume-5kg-4d5e6f', price: '7 000', qty: 1 }] } }) },

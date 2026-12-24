@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, Clock, Download, FileText, Loader2, ShieldOff } from 'lucide-react';
 import { loadMyFilesAction, type BuyerFile } from '@/app/actions/digital';
+import { digitalDownloadPath } from '@/lib/digital-link';
 
 /*
  * « Mes fichiers » : la bibliothèque de l'acheteur.
@@ -173,7 +174,7 @@ export function FilesTab() {
                   </span>
                 ) : (
                   <a
-                    href={`/api/digital/${file.token}`}
+                    href={digitalDownloadPath(file.token)}
                     className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-brand px-4 text-xs font-bold text-white hover:bg-orange-600"
                   >
                     <Download size={14} aria-hidden="true" /> Télécharger
