@@ -22,8 +22,12 @@ import {
 } from '@/lib/r2'
 import { refreshTag } from '@/lib/revalidate'
 
-/** 200 Mo : au-delà, un lien de téléchargement externe est plus adapté. */
-export const MAX_DIGITAL_FILE_BYTES = 200 * 1024 * 1024
+/**
+ * 200 Mo. La constante vit dans un module ordinaire : un fichier « use server »
+ * n'a pas le droit d'exporter autre chose que des fonctions asynchrones, et ce
+ * module est maintenant importé aussi par des routes HTTP.
+ */
+const MAX_DIGITAL_FILE_BYTES = 200 * 1024 * 1024
 
 /** Types refusés : rien qui puisse s'exécuter dans le navigateur. */
 const FORBIDDEN_TYPES = new Set([

@@ -230,6 +230,37 @@ export async function uploadProductImageBytes(
 }
 
 /** Le fichier existe-t-il vraiment dans le bucket ? */
+/**
+ * Dépose un fichier numérique depuis le serveur.
+ *
+ * Repli utilisé quand le navigateur ne peut pas joindre R2 directement (règle
+ * CORS absente sur le bucket). Limité à la taille d'un corps de fonction
+ * serverless : au-delà, l'envoi direct reste la seule voie.
+ */
+export async function uploadDigitalBytes(
+  key: string,
+  contentType: string,
+  bytes: Buffer,
+): Promise<boolean> {
+  const client = getClient();
+  const bucket = digitalBucket();
+  if (!client || !bucket || bytes.length === 0) return false;
+  try {
+    await client.send(
+      new PutObjectCommand({
+        Bucket: bucket,
+        Key: key,
+        Body: bytes,
+        ContentType: contentType || 'application/octet-stream',
+      }),
+    );
+    return true;
+  } catch (error) {
+    console.error('[r2] dépôt serveur du fichier numérique impossible', error);
+    return false;
+  }
+}
+
 export async function digitalObjectExists(key: string): Promise<boolean> {
   const client = getClient();
   const bucket = digitalBucket();
