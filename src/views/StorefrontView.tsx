@@ -187,6 +187,18 @@ interface CartItem {
   selectedOptions?: Record<string, string>;
 }
 
+/**
+ * Cliché d'un achat direct de fichier, gardé le temps de l'onglet.
+ *
+ * `payments` mémorise le moyen choisi dans la feuille : sans lui, une
+ * actualisation obligerait l'acheteur à re-choisir (le premier moyen de la
+ * boutique reviendrait à sa place).
+ */
+interface DirectCheckoutSnapshot {
+  items: CartItem[];
+  payments?: Record<string, string>;
+}
+
 // Compare deux ensembles d'options sans tenir compte de l'ordre des clés
 // (JSON.stringify dépend de l'ordre d'insertion -> fausses non-correspondances)
 const sameSelectedOptions = (
@@ -1036,33 +1048,91 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   // 🔄 Smooth Checkout Stage Transitions
   /*
    * Reprise : une actualisation de `/paiement` ne doit pas vider la commande
-   * en cours (le tunnel est gardé le temps de l'onglet).
+   * en cours (le tunnel est gardé le temps de l'onglet), ni le moyen de
+   * paiement choisi dans la feuille d'achat.
    */
   useEffect(() => {
     if (!isMounted || !isDirectCheckoutPath || directCheckoutCart) return;
     try {
       const raw = sessionStorage.getItem(DIRECT_CHECKOUT_KEY);
-      const items = raw ? (JSON.parse(raw) as CartItem[]) : null;
-      if (Array.isArray(items) && items.length > 0) {
-        setDirectCheckoutCart(items);
-        /* Le fichier s'achète directement : on reprend aux coordonnées. */
-        setCheckoutStage((stage) => (stage === "cart" ? "shipping" : stage));
+      const snapshot = raw
+        ? (JSON.parse(raw) as DirectCheckoutSnapshot | CartItem[] | null)
+        : null;
+      const items = Array.isArray(snapshot) ? snapshot : snapshot?.items;
+      if (!Array.isArray(items) || items.length === 0) return;
+      setDirectCheckoutCart(items);
+      const payments = Array.isArray(snapshot) ? null : snapshot?.payments;
+      if (payments) {
+        setStorePaymentSelections((prev) => ({ ...prev, ...payments }));
       }
+      /* Le fichier s'achète directement : on reprend aux coordonnées. */
+      setCheckoutStage((stage) => (stage === "cart" ? "shipping" : stage));
     } catch {}
   }, [DIRECT_CHECKOUT_KEY, isMounted, isDirectCheckoutPath, directCheckoutCart]);
 
   /*
-   * Quitter la page de commande abandonne l'achat direct en cours : le fichier
-   * n'est pas laissé « en attente » dans un tunnel fantôme.
+   * Filet de sécurité : si le cliché de session manque (stockage bloqué, onglet
+   * neuf ouvert directement sur l'adresse), le fichier nommé dans l'adresse est
+   * reconstruit depuis le catalogue. Le tunnel ne dépend donc pas d'un état
+   * éphémère pour savoir ce qu'il doit encaisser.
    */
   useEffect(() => {
-    if (!directCheckoutCart) return;
-    if (isCartView) return;
+    if (!isMounted || !isDirectCheckoutPath || directCheckoutCart) return;
+    /* Commande déjà passée : on ne rouvre pas un tunnel sur le même fichier. */
+    if (checkoutStage === "success") return;
+    if (allProducts.length === 0) return;
+    const params = new URLSearchParams(location.search);
+    const fileId = params.get("file");
+    if (!fileId) return;
+    const product = allProducts.find((item) => item.id === fileId);
+    if (!product) return;
+    const variantId = params.get("v") || undefined;
+    setDirectCheckoutCart([{ product, quantity: 1, variantId }]);
+    const provider = params.get("pay");
+    if (provider) {
+      setStorePaymentSelections((prev) => ({
+        ...prev,
+        [product.storeId]: provider,
+      }));
+    }
+    setCheckoutStage((stage) => (stage === "cart" ? "shipping" : stage));
+  }, [
+    allProducts,
+    checkoutStage,
+    isMounted,
+    isDirectCheckoutPath,
+    directCheckoutCart,
+    location.search,
+  ]);
+
+  /*
+   * Hygiène : le panier physique et l'achat direct d'un fichier ne se croisent
+   * jamais. Ouvrir la page panier abandonne donc un tunnel direct resté ouvert.
+   *
+   * ⚠️ Ce nettoyage ne doit dépendre que du *panier* (`/cart`), jamais d'un
+   * changement de `pathname` : au clic sur « Acheter », l'état du tunnel est
+   * posé immédiatement alors que la navigation Next.js est différée. Un
+   * nettoyage déclenché par le chemin courant effaçait la commande *avant*
+   * l'arrivée sur `/paiement`, et l'acheteur tombait sur « aucun fichier à
+   * payer » au lieu de son tunnel.
+   */
+  useEffect(() => {
+    if (!isCartView || isDirectCheckoutPath) return;
     setDirectCheckoutCart(null);
     try {
       sessionStorage.removeItem(DIRECT_CHECKOUT_KEY);
     } catch {}
-  }, [DIRECT_CHECKOUT_KEY, isCartView, directCheckoutCart]);
+  }, [DIRECT_CHECKOUT_KEY, isCartView, isDirectCheckoutPath]);
+
+  /*
+   * Arrivée sur `/paiement` : le fichier s'achète sans étape panier. Si le
+   * tunnel s'est ouvert sur l'étape panier (état remis à zéro par un
+   * remontage), on repart directement aux coordonnées.
+   */
+  useEffect(() => {
+    if (!isDirectCheckoutPath || !directCheckoutCart) return;
+    setCheckoutStage((stage) => (stage === "cart" ? "shipping" : stage));
+  }, [isDirectCheckoutPath, directCheckoutCart]);
 
   const handleStageChange = useCallback(
     (newStage: typeof checkoutStage) => {
@@ -2424,6 +2494,8 @@ const WHOLESALE_FILTER = "wholesale";
     product: StorefrontProduct,
     variantId?: string,
     options?: Record<string, string>,
+    /** Moyen de paiement retenu dans la feuille (fichier payant). */
+    digitalPayment?: string,
   ) => {
     if (digitalFilePending(product)) {
       showStockNotice(`« ${product.name} » : le fichier est en préparation, bientôt disponible.`);
@@ -2445,16 +2517,41 @@ const WHOLESALE_FILTER = "wholesale";
      * commande. Le panier physique de l'acheteur reste donc intact.
      */
     const digital = isDigitalProduct(product);
-    safeNavigate(digital ? "/paiement" : "/cart", {
+    if (digital) {
+      /*
+       * Tout est posé *avant* la navigation : l'état du tunnel, le moyen de
+       * paiement choisi et sa trace de session. La navigation Next.js étant
+       * différée, l'écriture doit précéder l'arrivée sur `/paiement` — c'est
+       * cette trace qui rend le tunnel survivant à une actualisation.
+       */
+      const snapshot: DirectCheckoutSnapshot = {
+        items: [directItem],
+        ...(digitalPayment
+          ? { payments: { [product.storeId]: digitalPayment } }
+          : {}),
+      };
+      setDirectCheckoutCart([directItem]);
+      if (digitalPayment) {
+        setStorePaymentSelections((prev) => ({
+          ...prev,
+          [product.storeId]: digitalPayment,
+        }));
+      }
+      try {
+        sessionStorage.setItem(DIRECT_CHECKOUT_KEY, JSON.stringify(snapshot));
+      } catch {}
+    }
+    /*
+     * L'adresse nomme le fichier acheté (`?file=`) : même si l'état du tunnel
+     * était perdu (onglet privé, stockage refusé), la page sait quoi encaisser
+     * et se reconstruit depuis le catalogue.
+     */
+    const directPath = `/paiement?file=${encodeURIComponent(product.id)}${
+      variantId ? `&v=${encodeURIComponent(variantId)}` : ""
+    }${digitalPayment ? `&pay=${encodeURIComponent(digitalPayment)}` : ""}`;
+    safeNavigate(digital ? directPath : "/cart", {
       action: () => {
-        if (digital) {
-          setDirectCheckoutCart([directItem]);
-          try {
-            sessionStorage.setItem(DIRECT_CHECKOUT_KEY, JSON.stringify([directItem]));
-          } catch {}
-        } else {
-          setCart([directItem]);
-        }
+        if (!digital) setCart([directItem]);
         setCheckoutStage("shipping");
         setIsAccountView(false);
       },
@@ -2505,7 +2602,7 @@ const WHOLESALE_FILTER = "wholesale";
     }));
     const target = digitalBuyTarget;
     setDigitalBuyTarget(null);
-    buyNow(target);
+    buyNow(target, undefined, undefined, digitalBuySelection);
   };
 
   /** Achat direct depuis une vignette : la feuille s'ouvre pour un fichier. */
@@ -2764,8 +2861,15 @@ const WHOLESALE_FILTER = "wholesale";
     return basePrice;
   }, []);
 
-  /** Articles réellement en cours de commande (achat direct prioritaire). */
-  const checkoutCart = directCheckoutCart ?? cart;
+  /*
+   * Articles réellement en cours de commande.
+   *
+   * Le tunnel ne voit que son panier : sur `/paiement`, uniquement le fichier
+   * acheté directement (jamais le panier physique) ; sur `/cart`, uniquement
+   * le panier physique (jamais un fichier). Un achat direct abandonné ne peut
+   * donc pas fuiter d'une page à l'autre.
+   */
+  const checkoutCart = isDirectCheckoutPath ? directCheckoutCart ?? [] : cart;
 
   const baseCartTotal = Math.max(
     0,
@@ -3193,6 +3297,16 @@ const WHOLESALE_FILTER = "wholesale";
               try {
                 sessionStorage.removeItem(DIRECT_CHECKOUT_KEY);
               } catch {}
+              /*
+               * L'adresse ne doit plus nommer le fichier : une actualisation de
+               * l'écran de confirmation ne doit pas rouvrir un tunnel de
+               * paiement (risque d'achat en double).
+               */
+              if (isDirectCheckoutPath) {
+                try {
+                  window.history.replaceState(window.history.state, "", "/paiement");
+                } catch {}
+              }
 
               if (serverOrders) {
                 // Les montants serveur font foi : un coupon expiré ou un prix

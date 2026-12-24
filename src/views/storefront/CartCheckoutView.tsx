@@ -143,8 +143,9 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
    * composants, mais parle de téléchargement et non de livraison.
    */
   const digitalOnly =
-    props.cart.length > 0 &&
-    props.cart.every((line) => line.product?.businessType === 'digital');
+    props.cart.length > 0
+      ? props.cart.every((line) => line.product?.businessType === 'digital')
+      : props.directCheckout === true;
   const fulfillmentWord = digitalOnly ? 'Téléchargement' : 'Livraison';
 
   const {
@@ -273,7 +274,9 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                   ? "Achat du fichier"
                   : `Mon ${cartWord}`
                 : checkoutStage === "shipping"
-                  ? fulfillmentWord
+                  ? digitalOnly
+                    ? "Vos coordonnées"
+                    : fulfillmentWord
                   : checkoutStage === "payment"
                     ? "Paiement"
                     : checkoutStage === "blocked"
@@ -304,8 +307,8 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
           </button>
         </div>
 
-        {/* Step Indicator */}
-        {checkoutStage !== "success" && (
+        {/* Step Indicator — rien à jalonner tant qu'il n'y a pas de fichier. */}
+        {checkoutStage !== "success" && !(directCheckout && cart.length === 0) && (
           <div className="bg-gray-50/50 px-2 md:px-6 py-1 border-b border-gray-100">
             <div className="flex items-center justify-between max-w-2xl mx-auto">
               {[
@@ -1203,8 +1206,10 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                 )}
               </div>
 
-              {(checkoutStage === "shipping" ||
-                checkoutStage === "payment") && (
+              {/* Sur un achat direct, l'étape précédente n'existe pas avant le
+                  paiement : le retour mènerait à un panier qui n'existe pas. */}
+              {(checkoutStage === "payment" ||
+                (checkoutStage === "shipping" && !directCheckout)) && (
                 <div className="mt-3 md:mt-0">
                   <Button
                     onClick={() =>
