@@ -38,7 +38,8 @@ import { formatCurrency, formatNumber } from '@/utils';
 import { Skeleton } from '../components/Skeleton';
 import ProductImage, { IMAGE_SIZES } from '@/components/ProductImage';
 import Button from '../components/Button';
-import { saveProductAction, deleteProductAction, bulkDeleteProductsAction, getProductsAction } from '@/app/actions/inventory';
+import { deleteProductAction, bulkDeleteProductsAction, getProductsAction } from '@/app/actions/inventory';
+import { saveProductRequest } from '@/lib/inventory-save';
 import { DescriptionBlocksEditor } from '@/components/storefront/DescriptionBlocksEditor';
 import { ProductDescription } from '@/components/storefront/ProductDescription';
 import { decodeDescription, encodeDescription, validateDescriptionBlocks, type ProductDescriptionBlock } from '@/lib/product-description-blocks';
@@ -529,7 +530,12 @@ const InventoryView: React.FC<InventoryViewProps> = ({
         return;
       }
 
-      const result = await saveProductAction(payload, currentStoreId || '');
+      /**
+       * HTTP et non Server Action : un onglet resté ouvert après un déploiement
+       * envoyait l'ancien identifiant d'action, que le serveur ne reconnaissait
+       * plus — d'où l'échec « connexion interrompue » sans la moindre écriture.
+       */
+      const result = await saveProductRequest(payload, currentStoreId || '');
 
       /**
        * Le fichier a besoin de l'identifiant du produit : il part une fois le
