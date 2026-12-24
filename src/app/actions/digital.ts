@@ -61,8 +61,10 @@ async function requireProductAccess(productId: string): Promise<Access> {
   }
 }
 
-/** Suite de `requireProductAccess`, isolée pour rester dans un `try`. */
-async function checkProductAccess(userId: string, productId: string): Promise<Access> {
+/** Suite de `requireProductAccess`, isolée pour rester dans un `try`.
+ * Exportée pour les routes HTTP qui doivent vérifier le même droit d'accès
+ * (envoi découpé d'un fichier lourd). */
+export async function checkProductAccess(userId: string, productId: string): Promise<Access> {
   const [row] = await db
     .select({ storeId: products.storeId, ownerId: stores.userId })
     .from(products)

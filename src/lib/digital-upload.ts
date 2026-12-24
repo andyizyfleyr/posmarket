@@ -24,6 +24,9 @@ export type DigitalUploadResult =
 /** Marge sous la limite de corps d'une fonction serverless (~4,5 Mo). */
 const RELAY_MAX_BYTES = 4 * 1024 * 1024;
 
+/** Taille d'un morceau quand le fichier est découpé pour passer par le serveur. */
+const CHUNK_BYTES = 3_500_000;
+
 const NETWORK_MESSAGE =
   'Connexion interrompue. Vérifiez votre réseau puis réessayez.'
 
@@ -116,6 +119,118 @@ function relayWithProgress(
   })
 }
 
+/** Envoi d'un morceau (même origine : jamais bloqué par le CORS). */
+function postFormWithProgress(
+  url: string,
+  form: FormData,
+  onProgress?: (loaded: number, total: number) => void,
+): Promise<{ ok: boolean; data: TicketResponse | null }> {
+  return new Promise((resolve) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', url)
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && onProgress) onProgress(event.loaded, event.total)
+    }
+    xhr.onload = () => {
+      const parsed = (() => {
+        try {
+          return JSON.parse(xhr.responseText) as TicketResponse
+        } catch {
+          return null
+        }
+      })()
+      resolve({ ok: xhr.status >= 200 && xhr.status < 300 && !!parsed?.success, data: parsed })
+    }
+    xhr.onerror = () => resolve({ ok: false, data: null })
+    xhr.send(form)
+  })
+}
+
+/**
+ * Envoi découpé : le fichier traverse le serveur morceau par morceau.
+ *
+ * C'est la seule voie quand le bucket refuse le dépôt direct (CORS absent) et
+ * que le fichier dépasse la limite d'un corps de fonction serverless.
+ */
+async function chunkedUpload(
+  productId: string,
+  file: File,
+  onProgress?: (percent: number) => void,
+): Promise<DigitalUploadResult> {
+  let start: (TicketResponse & { prefix?: string }) | null = null
+  try {
+    start = await postJson<TicketResponse & { prefix?: string }>(
+      '/api/seller/digital/chunks/start',
+      {
+        productId,
+        fileName: file.name,
+        contentType: file.type || 'application/octet-stream',
+        size: file.size,
+      },
+    )
+  } catch (error) {
+    console.error('[digital] ouverture de l’envoi découpé impossible', error)
+    return { success: false, error: NETWORK_MESSAGE }
+  }
+  if (!start?.success || !start.key || !start.prefix) {
+    return {
+      success: false,
+      error: start?.error || 'Envoi impossible pour le moment. Réessayez.',
+    }
+  }
+
+  const prefix = start.prefix
+  const total = file.size
+  let sent = 0
+  let index = 1
+
+  while (sent < total) {
+    const slice = file.slice(sent, Math.min(sent + CHUNK_BYTES, total))
+    const form = new FormData()
+    form.append('prefix', prefix)
+    form.append('index', String(index))
+    form.append('file', slice, `${file.name}.part${index}`)
+
+    const base = sent
+    const result = await postFormWithProgress('/api/seller/digital/chunks/part', form, (loaded) => {
+      if (onProgress) onProgress(Math.min(99, Math.round(((base + loaded) / total) * 100)))
+    })
+    if (!result.ok) {
+      return {
+        success: false,
+        error:
+          result.data?.error ||
+          'Un morceau du fichier n’a pas pu être envoyé. Vérifiez votre connexion puis réessayez.',
+      }
+    }
+
+    sent += slice.size
+    index += 1
+  }
+
+  let finished: TicketResponse | null = null
+  try {
+    finished = await postJson<TicketResponse>('/api/seller/digital/chunks/finish', {
+      productId,
+      key: start.key,
+      fileName: file.name,
+      size: file.size,
+      contentType: file.type || 'application/octet-stream',
+    })
+  } catch (error) {
+    console.error('[digital] clôture de l’envoi découpé impossible', error)
+    return { success: false, error: NETWORK_MESSAGE }
+  }
+  if (!finished?.success) {
+    return {
+      success: false,
+      error: finished?.error || "Le fichier n'a pas pu être enregistré. Réessayez.",
+    }
+  }
+  if (onProgress) onProgress(100)
+  return { success: true }
+}
+
 export async function uploadDigitalFile(
   productId: string,
   file: File,
@@ -169,11 +284,12 @@ export async function uploadDigitalFile(
     if (file.size <= RELAY_MAX_BYTES) {
       return relayWithProgress(productId, file, onProgress)
     }
-    return {
-      success: false,
-      error:
-        'Le stockage refuse les envois directs (règle CORS du bucket R2) et ce fichier dépasse 4 Mo : il ne peut pas passer par le serveur. Prévenez l’administrateur.',
-    }
+    /*
+     * Fichier trop lourd pour un envoi en une requête : il est découpé et
+     * traverse le serveur morceau par morceau. Plus lent qu'un dépôt direct,
+     * mais il aboutit sans toucher à la configuration du bucket.
+     */
+    return chunkedUpload(productId, file, onProgress)
   }
 
   // 4. Confirmation : le serveur vérifie l'objet puis enregistre la clé.

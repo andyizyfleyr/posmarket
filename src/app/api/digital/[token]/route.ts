@@ -2,7 +2,13 @@ import { NextResponse } from 'next/server'
 import { db } from '@/db'
 import { digitalEntitlements, orders, products } from '@/db/schema'
 import { eq, sql } from 'drizzle-orm'
-import { createDigitalDownloadUrl } from '@/lib/r2'
+import {
+  createDigitalDownloadUrl,
+  DIGITAL_PART_KEY_RE,
+  getDigitalObjectBody,
+  listDigitalPartKeys,
+  sanitizeDigitalFileName,
+} from '@/lib/r2'
 
 /**
  * Téléchargement d'un produit digital.
@@ -14,6 +20,8 @@ import { createDigitalDownloadUrl } from '@/lib/r2'
  * centaines de mégaoctets par la fonction.
  */
 export const dynamic = 'force-dynamic'
+/** Un fichier découpé est recollé à la volée : la réponse peut durer. */
+export const maxDuration = 300
 
 const CANCELLED_STATUSES = new Set(['CANCELLED', 'ANNULEE', 'REFUNDED', 'REMBOURSEE'])
 
@@ -75,18 +83,77 @@ async function serveDownload(token: string) {
     return message(404, 'Le vendeur n’a pas encore déposé le fichier de ce produit.')
   }
 
+  // Fichier découpé (bucket sans CORS, fichier lourd) : on recolle les morceaux.
+  if (DIGITAL_PART_KEY_RE.test(row.fileKey)) {
+    const download = await streamParts(
+      row.fileKey,
+      row.fileName || row.productName || 'fichier',
+    )
+    if (download) {
+      await countDownload(row.id)
+      return download
+    }
+    return message(503, 'Téléchargement momentanément indisponible. Réessayez dans un instant.')
+  }
+
   const url = await createDigitalDownloadUrl(row.fileKey, row.fileName || row.productName || 'fichier')
   if (!url) return message(503, 'Téléchargement momentanément indisponible.')
 
-  // Compteur d'usage : sert au vendeur et au support, jamais bloquant.
-  await db
-    .update(digitalEntitlements)
-    .set({ downloadCount: sql`${digitalEntitlements.downloadCount} + 1`, lastDownloadAt: new Date() })
-    .where(eq(digitalEntitlements.id, row.id))
-    .catch(() => undefined)
+  await countDownload(row.id)
 
   return NextResponse.redirect(url, {
     status: 302,
     headers: { 'cache-control': 'no-store' },
+  })
+}
+
+/** Compteur d'usage : sert au vendeur et au support, jamais bloquant. */
+async function countDownload(entitlementId: string) {
+  await db
+    .update(digitalEntitlements)
+    .set({ downloadCount: sql`${digitalEntitlements.downloadCount} + 1`, lastDownloadAt: new Date() })
+    .where(eq(digitalEntitlements.id, entitlementId))
+    .catch(() => undefined)
+}
+
+/**
+ * Recolle les morceaux d'un fichier découpé et les envoie en flux.
+ *
+ * Le fichier n'est jamais chargé entier en mémoire : chaque morceau est lu
+ * depuis R2 puis poussé tel quel dans la réponse.
+ */
+async function streamParts(firstKey: string, fileName: string): Promise<Response | null> {
+  const prefix = firstKey.replace(/part-\d+$/, '')
+  const keys = await listDigitalPartKeys(prefix)
+  if (keys.length === 0) return null
+
+  const safeName = sanitizeDigitalFileName(fileName)
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      try {
+        for (const key of keys) {
+          const body = await getDigitalObjectBody(key)
+          if (!body) {
+            controller.error(new Error('morceau illisible'))
+            return
+          }
+          for await (const chunk of body) {
+            controller.enqueue(chunk)
+          }
+        }
+        controller.close()
+      } catch (error) {
+        controller.error(error)
+      }
+    },
+  })
+
+  return new Response(stream, {
+    status: 200,
+    headers: {
+      'content-type': 'application/octet-stream',
+      'content-disposition': `attachment; filename="${safeName}"`,
+      'cache-control': 'no-store',
+    },
   })
 }

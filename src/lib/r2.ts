@@ -3,6 +3,7 @@ import {
   PutObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  ListObjectsV2Command,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
@@ -258,6 +259,51 @@ export async function uploadDigitalBytes(
   } catch (error) {
     console.error('[r2] dépôt serveur du fichier numérique impossible', error);
     return false;
+  }
+}
+
+/** Marqueur d'un fichier découpé en morceaux : `.../part-0001`. */
+export const DIGITAL_PART_KEY_RE = /\/part-\d+$/
+
+/**
+ * Liste les morceaux d'un fichier découpé, dans l'ordre.
+ *
+ * Un fichier trop lourd ne peut pas être déposé par le navigateur quand le
+ * bucket refuse le CORS, ni passer par une fonction serverless (4,5 Mo). Il est
+ * donc envoyé morceau par morceau ; le téléchargement les recolle à la volée.
+ */
+export async function listDigitalPartKeys(prefix: string): Promise<string[]> {
+  const client = getClient();
+  const bucket = digitalBucket();
+  if (!client || !bucket) return [];
+  try {
+    const listed = await client.send(
+      new ListObjectsV2Command({ Bucket: bucket, Prefix: prefix, MaxKeys: 1000 }),
+    );
+    return (listed.Contents || [])
+      .map((item) => item.Key || '')
+      .filter((key) => DIGITAL_PART_KEY_RE.test(key))
+      .sort();
+  } catch (error) {
+    console.error('[r2] liste des morceaux impossible', error);
+    return [];
+  }
+}
+
+/** Corps d'un objet (flux), pour recoller les morceaux à la volée. */
+export async function getDigitalObjectBody(
+  key: string,
+): Promise<AsyncIterable<Uint8Array> | null> {
+  const client = getClient();
+  const bucket = digitalBucket();
+  if (!client || !bucket) return null;
+  try {
+    const object = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+    const body = object.Body as unknown as AsyncIterable<Uint8Array> | undefined;
+    return body ?? null;
+  } catch (error) {
+    console.error('[r2] lecture d’un morceau impossible', error);
+    return null;
   }
 }
 
