@@ -1512,7 +1512,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                       <div className="w-12 h-12 rounded-lg bg-gray-100 overflow-hidden border border-gray-200 shrink-0">
                         {formData.images && formData.images[0] ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={formData.images[0]} alt="Aperçu" className="w-full h-full object-cover" loading="lazy" decoding="async" />
+                          <img src={formData.images[0]} alt="Aperçu" className={`w-full h-full ${businessType === 'digital' ? 'object-contain' : 'object-cover'}`} loading="lazy" decoding="async" />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center text-gray-300">
                             <Package size={20} />

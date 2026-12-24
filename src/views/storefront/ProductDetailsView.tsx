@@ -1047,32 +1047,59 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
 
         {/* ================= PRODUIT ================= */}
         <div id="pd-produit" className="scroll-mt-14">
-          <div className="grid grid-cols-1 lg:grid-cols-[380px_1fr] xl:grid-cols-[420px_1fr] gap-6 lg:gap-8 items-start">
+          <div
+            className={`grid grid-cols-1 gap-6 lg:gap-8 items-start ${
+              // Aperçu numérique : colonne plus large, l'image gardant son
+              // rapport d'origine (une capture 590×300 reste lisible).
+              isDigital
+                ? "lg:grid-cols-[480px_1fr] xl:grid-cols-[560px_1fr]"
+                : "lg:grid-cols-[380px_1fr] xl:grid-cols-[420px_1fr]"
+            }`}
+          >
             {/* ---------- Colonne Gauche: Galerie + Description (Desktop) ---------- */}
             <div className="space-y-4">
               {/* Galerie mobile en pleine largeur. */}
-              <div className="lg:hidden relative bg-white overflow-hidden border-b border-gray-100 mb-3.5 aspect-square">
+              {/* Produit numérique : l'aperçu est une capture d'écran (16:9,
+                  590×300…). On lui rend ses dimensions d'origine — le cadre
+                  carré en `object-cover` en rognait les bords, alors qu'une
+                  fiche de template montre toujours l'aperçu entier. */}
+              <div
+                className={`lg:hidden relative bg-white overflow-hidden border-b border-gray-100 mb-3.5 ${isDigital ? "" : "aspect-square"}`}
+              >
                 <div
                   ref={mobileGalleryRef}
-                  className="flex overflow-x-auto no-scrollbar snap-x snap-mandatory h-full"
+                  className={`flex overflow-x-auto no-scrollbar snap-x snap-mandatory ${isDigital ? "" : "h-full"}`}
                   onScroll={onGalleryScroll}
                 >
                   {galleryImages.map((img, idx) => (
                     <div
                       key={idx}
-                      className="min-w-full snap-center h-full relative"
+                      className={`min-w-full snap-center relative ${isDigital ? "" : "h-full"}`}
                       onClick={() => openZoom(galleryImages[productSwipeIdx])}
                     >
-                      <Image
-                        src={img}
-                        alt={`${product.name} - vue ${idx + 1}`}
-                        fill
-                        priority={idx === 0}
-                        quality={90}
-                        sizes="100vw"
-                        className="object-cover pointer-events-none"
-                        unoptimized={needsNoOptimization(img)}
-                      />
+                      {isDigital ? (
+                        // Hauteur libre : le navigateur applique le rapport
+                        // largeur/hauteur réel du fichier, sans recadrage.
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={img}
+                          alt={`${product.name} - vue ${idx + 1}`}
+                          className="block w-full h-auto pointer-events-none"
+                          loading={idx === 0 ? "eager" : "lazy"}
+                          decoding="async"
+                        />
+                      ) : (
+                        <Image
+                          src={img}
+                          alt={`${product.name} - vue ${idx + 1}`}
+                          fill
+                          priority={idx === 0}
+                          quality={90}
+                          sizes="100vw"
+                          className="object-cover pointer-events-none"
+                          unoptimized={needsNoOptimization(img)}
+                        />
+                      )}
                     </div>
                   ))}
                 </div>
@@ -1132,20 +1159,31 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
               {/* Desktop: Main Image + Thumbnails (Compact Sizing) */}
               <div className="hidden lg:block space-y-2.5">
                 <div
-                  className="relative w-full aspect-square max-h-[380px] xl:max-h-[420px] rounded-2xl overflow-hidden bg-white border border-gray-200/80 shadow-[0_2px_12px_rgba(0,0,0,0.04)] group/main cursor-zoom-in"
+                  className={`relative w-full rounded-2xl overflow-hidden bg-white border border-gray-200/80 shadow-[0_2px_12px_rgba(0,0,0,0.04)] group/main cursor-zoom-in ${isDigital ? "" : "aspect-square max-h-[380px] xl:max-h-[420px]"}`}
                   onClick={() => openZoom(currentImage)}
                 >
-                  <Image
-                    src={currentImage}
-                    width={800}
-                    height={800}
-                    priority
-                    quality={90}
-                    alt={product.name}
-                    sizes="(max-width: 1024px) 100vw, 420px"
-                    className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover/main:scale-105"
-                    unoptimized={needsNoOptimization(currentImage)}
-                  />
+                  {isDigital ? (
+                    // Dimensions d'origine, jamais de recadrage.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={currentImage}
+                      alt={product.name}
+                      className="block w-full h-auto"
+                      decoding="async"
+                    />
+                  ) : (
+                    <Image
+                      src={currentImage}
+                      width={800}
+                      height={800}
+                      priority
+                      quality={90}
+                      alt={product.name}
+                      sizes="(max-width: 1024px) 100vw, 420px"
+                      className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover/main:scale-105"
+                      unoptimized={needsNoOptimization(currentImage)}
+                    />
+                  )}
 
                   {/* Manual slide arrows (desktop) */}
                 {galleryImages.length > 1 && (
@@ -1226,7 +1264,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                             setSelectedDetailImage(img);
                           }}
                           aria-label={`Voir l'image ${idx + 1}`}
-                          className={`aspect-square rounded-xl overflow-hidden border transition-all duration-200 cursor-pointer ${
+                          className={`aspect-square rounded-xl overflow-hidden border bg-white transition-all duration-200 cursor-pointer ${
                             isActive
                               ? "border-brand ring-2 ring-orange-100 shadow-xs scale-[1.02]"
                               : "border-gray-200/70 opacity-60 hover:opacity-100 hover:border-gray-300"
@@ -1238,7 +1276,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                             width={80}
                             height={80}
                             quality={90}
-                            className="w-full h-full object-cover"
+                            className={`w-full h-full ${isDigital ? "object-contain" : "object-cover"}`}
                             sizes="70px"
                             unoptimized={needsNoOptimization(img)}
                           />

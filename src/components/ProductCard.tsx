@@ -279,10 +279,13 @@ const ProductCard: React.FC<ProductCardProps> = memo(
       () => productImageSources(product),
       [product],
     );
-    const resolvedImageMode = useMemo(
-      () => resolveImageMode(imageSources[0] ?? product.image, imageMode),
-      [imageSources, product.image, imageMode],
-    );
+    const resolvedImageMode = useMemo(() => {
+      // Un produit numérique s'illustre par une capture d'écran (16:9, 590×300,
+      // maquette de template…). La vignette carrée recadrée en coupait les
+      // bords : on montre l'aperçu entier, comme une fiche de template.
+      if (isDigitalProduct(product)) return 'contain' as const;
+      return resolveImageMode(imageSources[0] ?? product.image, imageMode);
+    }, [imageSources, product, imageMode]);
     const hasOptions =
       (Array.isArray(product.options) && product.options.length > 0) ||
       (Array.isArray(product.variants) && product.variants.length > 0);
