@@ -46,6 +46,19 @@ async function requireProductAccess(productId: string): Promise<Access> {
   } = await supabase.auth.getUser()
   if (!user) return { ok: false, error: 'Non authentifié' }
 
+  // Toute lecture peut échouer (Neon lent, coupure) : on répond par un message
+  // clair, jamais par une exception — une exception dans une action serveur
+  // arrive à l'écran sous la forme d'une erreur React opaque.
+  try {
+    return await checkProductAccess(user.id, productId)
+  } catch (error) {
+    console.error('[digital] contrôle d’accès impossible', error)
+    return { ok: false, error: 'Service momentanément indisponible. Réessayez.' }
+  }
+}
+
+/** Suite de `requireProductAccess`, isolée pour rester dans un `try`. */
+async function checkProductAccess(userId: string, productId: string): Promise<Access> {
   const [row] = await db
     .select({ storeId: products.storeId, ownerId: stores.userId })
     .from(products)
@@ -53,19 +66,19 @@ async function requireProductAccess(productId: string): Promise<Access> {
     .where(eq(products.id, productId))
     .limit(1)
   if (!row) return { ok: false, error: 'Produit introuvable' }
-  if (row.ownerId === user.id) return { ok: true, storeId: row.storeId }
+  if (row.ownerId === userId) return { ok: true, storeId: row.storeId }
 
   const [profile] = await db
     .select({ isSuperAdmin: profiles.isSuperAdmin })
     .from(profiles)
-    .where(eq(profiles.id, user.id))
+    .where(eq(profiles.id, userId))
     .limit(1)
   if (profile?.isSuperAdmin) return { ok: true, storeId: row.storeId }
 
   const [staff] = await db
     .select({ id: storeStaff.id })
     .from(storeStaff)
-    .where(and(eq(storeStaff.storeId, row.storeId), eq(storeStaff.userId, user.id)))
+    .where(and(eq(storeStaff.storeId, row.storeId), eq(storeStaff.userId, userId)))
     .limit(1)
   if (staff) return { ok: true, storeId: row.storeId }
 
@@ -107,9 +120,14 @@ export async function requestDigitalUploadAction(
 
   const safeName = sanitizeDigitalFileName(String(input?.fileName || 'fichier'))
   const key = `${digitalFilePrefix(access.storeId, productId)}${crypto.randomUUID()}-${safeName}`
-  const uploadUrl = await createDigitalUploadUrl(key, contentType)
-  if (!uploadUrl) return { success: false, error: 'Envoi impossible pour le moment.' }
-  return { success: true, uploadUrl, key }
+  try {
+    const uploadUrl = await createDigitalUploadUrl(key, contentType)
+    if (!uploadUrl) return { success: false, error: 'Envoi impossible pour le moment.' }
+    return { success: true, uploadUrl, key }
+  } catch (error) {
+    console.error('[digital] URL d’envoi impossible', error)
+    return { success: false, error: "L'envoi du fichier a échoué. Réessayez." }
+  }
 }
 
 /** Enregistre le fichier après l'envoi (la clé doit appartenir au produit). */
@@ -124,38 +142,52 @@ export async function confirmDigitalFileAction(
   if (!key.startsWith(digitalFilePrefix(access.storeId, productId))) {
     return { success: false as const, error: 'Fichier inattendu.' }
   }
-  const exists = await digitalObjectExists(key)
-  if (!exists) {
-    return { success: false as const, error: "Le fichier n'a pas été reçu. Réessayez." }
+
+  try {
+    const exists = await digitalObjectExists(key)
+    if (!exists) {
+      return { success: false as const, error: "Le fichier n'a pas été reçu. Réessayez." }
+    }
+
+    await db
+      .update(products)
+      .set({
+        digitalFileKey: key,
+        digitalFileName: String(input?.fileName || '').slice(0, 180) || null,
+        digitalFileSize: Number(input?.size) || null,
+        digitalFileType: String(input?.contentType || '').slice(0, 120) || null,
+      })
+      .where(eq(products.id, productId))
+
+    refreshTag('products')
+    return { success: true as const }
+  } catch (error) {
+    console.error('[digital] enregistrement du fichier impossible', error)
+    return {
+      success: false as const,
+      error: "Le fichier n'a pas pu être enregistré. Réessayez dans un instant.",
+    }
   }
-
-  await db
-    .update(products)
-    .set({
-      digitalFileKey: key,
-      digitalFileName: String(input?.fileName || '').slice(0, 180) || null,
-      digitalFileSize: Number(input?.size) || null,
-      digitalFileType: String(input?.contentType || '').slice(0, 120) || null,
-    })
-    .where(eq(products.id, productId))
-
-  refreshTag('products')
-  return { success: true as const }
 }
 
 /** Retire le fichier d'un produit (le fichier R2 n'est pas supprimé). */
 export async function clearDigitalFileAction(productId: string) {
   const access = await requireProductAccess(productId)
   if (!access.ok) return { success: false as const, error: access.error }
-  await db
-    .update(products)
-    .set({
-      digitalFileKey: null,
-      digitalFileName: null,
-      digitalFileSize: null,
-      digitalFileType: null,
-    })
-    .where(eq(products.id, productId))
-  refreshTag('products')
-  return { success: true as const }
+  try {
+    await db
+      .update(products)
+      .set({
+        digitalFileKey: null,
+        digitalFileName: null,
+        digitalFileSize: null,
+        digitalFileType: null,
+      })
+      .where(eq(products.id, productId))
+    refreshTag('products')
+    return { success: true as const }
+  } catch (error) {
+    console.error('[digital] retrait du fichier impossible', error)
+    return { success: false as const, error: 'Retrait impossible pour le moment. Réessayez.' }
+  }
 }

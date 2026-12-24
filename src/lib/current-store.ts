@@ -96,13 +96,20 @@ export async function resolveStorePermissions(
 
   // `permissions` est un jsonb de `store_staff`, absent d'`AccountAccess` :
   // une seule lecture ciblée reste nécessaire.
-  const [row] = await db
-    .select({ permissions: storeStaff.permissions })
-    .from(storeStaff)
-    .where(and(eq(storeStaff.storeId, storeId), eq(storeStaff.userId, user.id)))
-    .limit(1);
+  // Une lecture en échec ne doit pas faire tomber la page entière : on retombe
+  // sur les droits du rôle.
+  let stored: Record<string, boolean> | null = null;
+  try {
+    const [row] = await db
+      .select({ permissions: storeStaff.permissions })
+      .from(storeStaff)
+      .where(and(eq(storeStaff.storeId, storeId), eq(storeStaff.userId, user.id)))
+      .limit(1);
+    stored = (row?.permissions as Record<string, boolean> | null) ?? null;
+  } catch (error) {
+    console.error('[current-store] permissions illisibles', error);
+  }
 
-  const stored = (row?.permissions as Record<string, boolean> | null) ?? null;
   return {
     // Même règle qu'avant : un SELLER ne voit pas les rapports par défaut.
     permissions: stored || { ...fullPermissions, canViewReports: entry.role !== 'SELLER' },

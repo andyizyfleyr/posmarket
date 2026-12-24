@@ -34,6 +34,17 @@ export async function GET(
     return message(404, 'Lien de téléchargement invalide.')
   }
 
+  // Aucune exception ne doit sortir en HTML brut : un acheteur qui clique sur
+  // son lien doit toujours lire une phrase compréhensible.
+  try {
+    return await serveDownload(token)
+  } catch (error) {
+    console.error('[digital] téléchargement impossible', error)
+    return message(503, 'Téléchargement momentanément indisponible. Réessayez dans un instant.')
+  }
+}
+
+async function serveDownload(token: string) {
   const [row] = await db
     .select({
       id: digitalEntitlements.id,
@@ -72,6 +83,7 @@ export async function GET(
     .update(digitalEntitlements)
     .set({ downloadCount: sql`${digitalEntitlements.downloadCount} + 1`, lastDownloadAt: new Date() })
     .where(eq(digitalEntitlements.id, row.id))
+    .catch(() => undefined)
 
   return NextResponse.redirect(url, {
     status: 302,
