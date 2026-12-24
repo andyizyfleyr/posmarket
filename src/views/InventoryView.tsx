@@ -29,17 +29,20 @@ import {
   Clock,
   Sparkles,
   Info,
-  CheckCircle2
+  CheckCircle2,
+  Copy,
+  Link2
 } from 'lucide-react';
 import { getSubscriptionPlan, CATEGORY_MAPPING, categoriesForVertical, asVertical } from '@/constants';
 import { getProductCategoryTree } from '@/app/actions/categories';
 import type { ProductCategoryNode } from '@/app/actions/categories';
 import { Product, StaffPermissions, StaffRole, UserSubscription, BusinessVertical } from '@/types';
 import { formatCurrency, formatNumber } from '@/utils';
+import { generateProductSlug } from '@/utils/slug';
 import { Skeleton } from '../components/Skeleton';
 import ProductImage, { IMAGE_SIZES } from '@/components/ProductImage';
 import Button from '../components/Button';
-import { deleteProductAction, bulkDeleteProductsAction, getProductsAction } from '@/app/actions/inventory';
+import { deleteProductAction, bulkDeleteProductsAction, getProductsAction, duplicateProductAction } from '@/app/actions/inventory';
 import { saveProductRequest } from '@/lib/inventory-save';
 import { DescriptionBlocksEditor } from '@/components/storefront/DescriptionBlocksEditor';
 import { ProductDescription } from '@/components/storefront/ProductDescription';
@@ -127,6 +130,8 @@ const InventoryView: React.FC<InventoryViewProps> = ({
   const [selectedVertical, setSelectedVertical] = useState<'all' | 'shopping' | 'food' | 'digital'>('all');
   const [isModalOpen, setIsModalOpen] = useState(!!formPage);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showLimitModal, setShowLimitModal] = useState(false);
   /**
    * Verticale numérique : un fichier n'a ni stock, ni livraison, ni
@@ -425,6 +430,40 @@ const InventoryView: React.FC<InventoryViewProps> = ({
   const [deleteConfirmation, setDeleteConfirmation] = useState<{
     isOpen: boolean; title: string; message: string; onConfirm: () => Promise<void>;
   }>({ isOpen: false, title: '', message: '', onConfirm: async () => {} });
+
+  /**
+   * Dupliquer une fiche : le vendeur de fichiers décline un même contenu, et
+   * la copie est le point de départ le plus fréquent. La copie reste hors
+   * ligne jusqu'à relecture.
+   */
+  const handleDuplicate = async (product: Product) => {
+    if (!currentStoreId) return;
+    setDuplicatingId(product.id);
+    try {
+      const result = await duplicateProductAction(product.id, currentStoreId);
+      if (result.success) {
+        router.refresh();
+      } else {
+        setSubmitError(result.error || 'Duplication impossible');
+      }
+    } finally {
+      setDuplicatingId(null);
+    }
+  };
+
+  /** Lien public de la fiche, prêt à coller dans WhatsApp ou une bio. */
+  const handleCopyProductLink = async (product: Product) => {
+    const slug = generateProductSlug({ id: product.id, name: product.name });
+    if (!slug || typeof window === 'undefined') return;
+    const url = `${window.location.origin}/product/${slug}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedId(product.id);
+      window.setTimeout(() => setCopiedId(null), 2000);
+    } catch {
+      setSubmitError('Impossible de copier le lien');
+    }
+  };
 
   const handleDelete = (id: string, name?: string) => {
     setDeleteConfirmation({
@@ -859,7 +898,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                             <span className="max-w-[160px] truncate text-stone-500" title={product.digitalFileName || 'Aucun fichier'}>{product.digitalFileName ? `${product.digitalFileName}${product.digitalFileSize ? ` · ${formatFileSize(product.digitalFileSize)}` : ''}` : 'Aucun fichier'}</span>
                           </>
                         ) : <>{lowStock && <AlertCircle size={12} className="mr-1 inline" />}Stock : {product.stock}</>}</p></div>
-                    {permissions.canManageInventory && <div className="flex shrink-0 gap-1"><button type="button" onClick={() => handleOpenModal(product)} aria-label={`Modifier ${product.name}`} className="rounded-lg p-2.5 text-stone-500 hover:bg-stone-100 hover:text-stone-900"><Edit size={16} /></button><button type="button" onClick={() => handleDelete(product.id, product.name)} aria-label={`Supprimer ${product.name}`} className="rounded-lg p-2.5 text-stone-400 hover:bg-red-50 hover:text-red-600"><Trash2 size={16} /></button></div>}</div>
+                    {permissions.canManageInventory && <div className="flex shrink-0 gap-1"><button type="button" onClick={() => void handleCopyProductLink(product)} aria-label={`Copier le lien de ${product.name}`} title="Copier le lien de la fiche" className="rounded-lg p-2.5 text-stone-400 hover:bg-stone-100 hover:text-stone-900">{copiedId === product.id ? <Check size={16} className="text-emerald-600" /> : <Link2 size={16} />}</button><button type="button" onClick={() => void handleDuplicate(product)} disabled={duplicatingId === product.id} aria-label={`Dupliquer ${product.name}`} title="Dupliquer cette fiche (copie hors ligne)" className="rounded-lg p-2.5 text-stone-400 hover:bg-stone-100 hover:text-stone-900 disabled:opacity-50">{duplicatingId === product.id ? <Loader2 size={16} className="animate-spin spinner-always" /> : <Copy size={16} />}</button><button type="button" onClick={() => handleOpenModal(product)} aria-label={`Modifier ${product.name}`} className="rounded-lg p-2.5 text-stone-500 hover:bg-stone-100 hover:text-stone-900"><Edit size={16} /></button><button type="button" onClick={() => handleDelete(product.id, product.name)} aria-label={`Supprimer ${product.name}`} className="rounded-lg p-2.5 text-stone-400 hover:bg-red-50 hover:text-red-600"><Trash2 size={16} /></button></div>}</div>
                 </article>;
               })}
             </div>

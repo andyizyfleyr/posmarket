@@ -11,8 +11,8 @@
 
 import { randomBytes } from 'node:crypto'
 import { db } from '@/db'
-import { digitalEntitlements, products, profiles, stores, storeStaff } from '@/db/schema'
-import { and, eq } from 'drizzle-orm'
+import { digitalEntitlements, orders, products, profiles, stores, storeStaff } from '@/db/schema'
+import { and, eq, isNull, or, sql } from 'drizzle-orm'
 import { createClient } from '@/utils/supabase/server'
 import {
   createDigitalUploadUrl,
@@ -380,4 +380,100 @@ export async function extendDigitalAccessAction(
     console.error('[digital] prolongation impossible', error)
     return { success: false, error: 'Opération impossible pour le moment.' }
   }
+}
+
+
+/** Un fichier acheté, tel que l'acheteur doit le voir. */
+export type BuyerFile = {
+    entitlementId: string;
+    productName: string;
+    fileName: string | null;
+    fileSize: number | null;
+    storeName: string;
+    orderId: string;
+    token: string;
+    downloadCount: number;
+    maxDownloads: number | null;
+    lastDownloadAt: string | null;
+    expiresAt: string | null;
+    revoked: boolean;
+    purchasedAt: string | null;
+};
+
+/**
+ * « Mes fichiers » côté acheteur.
+ *
+ * L'e-mail de livraison reste le canal principal, mais il se perd, part en
+ * indésirables ou arrive sur une adresse que l'acheteur ne relève plus. Sans
+ * cet écran, chaque fichier perdu devient une demande au vendeur. On retrouve
+ * donc les droits par le compte (identifiant) et, à défaut, par l'e-mail du
+ * compte pour les commandes passées en invité.
+ */
+export async function loadMyFilesAction(): Promise<{ success: boolean; files?: BuyerFile[]; error?: string }> {
+    const supabase = await createClient()
+    const {
+        data: { user },
+    } = await supabase.auth.getUser()
+    if (!user) return { success: false, error: 'Non authentifié' }
+
+    try {
+        const [profile] = await db
+            .select({ email: profiles.email })
+            .from(profiles)
+            .where(eq(profiles.id, String(user.id)))
+            .limit(1)
+        const email = String(profile?.email || user.email || '').trim().toLowerCase()
+
+        const ownership = email
+            ? or(
+                eq(orders.buyerUserId, String(user.id)),
+                and(eq(orders.buyerEmail, email), isNull(orders.buyerUserId)),
+            )
+            : eq(orders.buyerUserId, String(user.id))
+
+        const rows = await db
+            .select({
+                entitlementId: digitalEntitlements.id,
+                token: digitalEntitlements.token,
+                downloadCount: digitalEntitlements.downloadCount,
+                lastDownloadAt: digitalEntitlements.lastDownloadAt,
+                expiresAt: digitalEntitlements.expiresAt,
+                revokedAt: digitalEntitlements.revokedAt,
+                orderId: orders.id,
+                purchasedAt: orders.date,
+                storeName: stores.name,
+                productName: products.name,
+                fileName: products.digitalFileName,
+                fileSize: products.digitalFileSize,
+                maxDownloads: products.digitalMaxDownloads,
+            })
+            .from(digitalEntitlements)
+            .innerJoin(orders, eq(orders.id, digitalEntitlements.orderId))
+            .innerJoin(stores, eq(stores.id, digitalEntitlements.storeId))
+            .leftJoin(products, eq(products.id, digitalEntitlements.productId))
+            .where(and(ownership, sql`UPPER(COALESCE(${orders.paymentStatus}, '')) = 'PAID'`))
+            .orderBy(sql`${orders.date} DESC`)
+            .limit(200)
+
+        const files: BuyerFile[] = (rows || []).map((row) => ({
+            entitlementId: row.entitlementId,
+            productName: row.productName || 'Fichier',
+            fileName: row.fileName,
+            fileSize: row.fileSize,
+            storeName: row.storeName || 'Boutique',
+            orderId: row.orderId,
+            token: row.token,
+            downloadCount: Number(row.downloadCount) || 0,
+            maxDownloads: row.maxDownloads ?? null,
+            lastDownloadAt: row.lastDownloadAt ? new Date(row.lastDownloadAt).toISOString() : null,
+            expiresAt: row.expiresAt ? new Date(row.expiresAt).toISOString() : null,
+            revoked: !!row.revokedAt,
+            purchasedAt: row.purchasedAt ? new Date(row.purchasedAt).toISOString() : null,
+        }))
+
+        return { success: true, files }
+    } catch (error) {
+        console.error('[digital] fichiers de l’acheteur indisponibles', error)
+        return { success: false, error: 'Vos fichiers sont momentanément indisponibles.' }
+    }
 }

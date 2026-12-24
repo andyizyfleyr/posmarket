@@ -61,6 +61,7 @@ export type BuyerReview = {
 export type BuyerTabId =
   | 'overview'
   | 'orders'
+  | 'files'
   | 'addresses'
   | 'reviews'
   | 'stores'

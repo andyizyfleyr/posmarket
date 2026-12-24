@@ -17,6 +17,7 @@ import {
   LayoutDashboard,
   Store as StoreIcon,
   ChevronRight,
+  FileText,
 } from 'lucide-react';
 import { useBuyerData } from '@/components/buyer/useBuyerData';
 import { OrdersTab, ReviewTargetProduct } from '@/components/buyer/OrdersTab';
@@ -36,6 +37,7 @@ const AddressesTab = dynamic(() => import('@/components/buyer/AddressesTab').the
 const ReviewsTab = dynamic(() => import('@/components/buyer/ReviewsTab').then((m) => m.ReviewsTab));
 const NotificationsTab = dynamic(() => import('@/components/buyer/NotificationsTab').then((m) => m.NotificationsTab));
 const ProfileTab = dynamic(() => import('@/components/buyer/ProfileTab').then((m) => m.ProfileTab));
+const FilesTab = dynamic(() => import('@/components/buyer/FilesTab').then((m) => m.FilesTab));
 import { AddressModal } from '@/components/buyer/AddressModal';
 import { ReviewModal } from '@/components/buyer/ReviewModal';
 import { Modal } from '@/components/buyer/Modal';
@@ -82,6 +84,14 @@ const ALL_TABS: TabDef[] = [
     desc: 'Historique et suivi de vos achats',
     icon: Package,
     tileLabel: 'Mes commandes',
+  },
+  {
+    id: 'files',
+    path: 'fichiers',
+    label: 'Fichiers',
+    desc: 'Vos téléchargements, même sans l’e-mail',
+    icon: FileText,
+    tileLabel: 'Mes fichiers',
   },
   {
     id: 'addresses',
@@ -138,6 +148,8 @@ const TAB_FROM_PATH: Record<string, BuyerTabId> = {
   overview: 'overview',
   commandes: 'orders',
   orders: 'orders',
+  fichiers: 'files',
+  files: 'files',
   adresses: 'addresses',
   addresses: 'addresses',
   avis: 'reviews',
@@ -290,6 +302,7 @@ export const BuyerView: React.FC<BuyerViewProps> = ({
   const counts: Record<BuyerTabId, number> = {
     overview: 0,
     orders: data.totalOrders,
+    files: 0,
     addresses: data.addresses.length,
     reviews: data.reviews.length,
     stores: followedStoresCount,
@@ -442,6 +455,8 @@ export const BuyerView: React.FC<BuyerViewProps> = ({
             highlightOrderId={targetOrderId}
           />
         );
+      case 'files':
+        return <FilesTab />;
       case 'addresses':
         return (
           <AddressesTab

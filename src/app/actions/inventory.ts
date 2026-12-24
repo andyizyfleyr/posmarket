@@ -540,6 +540,55 @@ export async function deleteProductAction(id: string, storeId: string) {
   }
 }
 
+/**
+ * Duplique un produit, fichier compris.
+ *
+ * Un vendeur de fichiers décline souvent un même contenu (formats, éditions,
+ * packs). Retaper la fiche — et re-téléverser le fichier — à chaque fois est
+ * une perte de temps : la copie reprend tout sauf les ventes et l'état de
+ * publication. La clé R2 est réutilisée telle quelle : un même objet peut
+ * servir plusieurs fiches de la même boutique.
+ */
+export async function duplicateProductAction(id: string, storeId: string) {
+  try {
+    const access = await requireStoreAccess(storeId);
+    if (!access.ok) return { success: false, error: access.error };
+    if (!id) return { success: false, error: 'Produit introuvable' };
+
+    const [source] = await db
+      .select()
+      .from(products)
+      .where(and(eq(products.id, id), eq(products.storeId, storeId)))
+      .limit(1);
+    if (!source) return { success: false, error: 'Produit introuvable' };
+
+    const { id: _id, createdAt: _createdAt, views: _views, boostedViews: _boostedViews, ...rest } = source;
+    const [copy] = await db
+      .insert(products)
+      .values({
+        ...rest,
+        name: `${source.name} (copie)`.slice(0, 160),
+        // Une copie ne part pas en ligne toute seule : le vendeur la relit
+        // d'abord (prix, fichier, description), puis la publie.
+        isOnline: false,
+        barcode: null,
+        views: 0,
+        boostedViews: 0,
+      })
+      .returning({ id: products.id });
+
+    refreshTag(`products:${storeId}`);
+    refreshTag('marketplace');
+    // Les variantes de la source sont recopiées dans le JSON par la copie de
+    // ligne ; on réaligne seulement la table de synchronisation.
+    resyncVariantsFromJson(db, [copy.id]).catch(() => undefined);
+    return { success: true, id: copy.id };
+  } catch (error: unknown) {
+    console.error('Error duplicating product:', error);
+    return { success: false, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
 export async function bulkDeleteProductsAction(ids: string[], storeId: string) {
   try {
     const access = await requireStoreAccess(storeId);

@@ -324,6 +324,8 @@ Tout le plan A et B est en production, sauf trois éléments explicitement laiss
 | A2.2–A2.4 fiche fichier côté acheteur (licence, version, quota) | livré | `ProductDetailsView.tsx`, `marketplace.ts`, `lightweight-product.ts` |
 | A2.5 acheteurs agrégés par e-mail | livré | `loadDigitalBuyersAction`, `CustomersView.tsx` |
 | A3 recherche par e-mail, export CSV des droits, expiration paramétrable | livré | `orders.ts`, `export.ts`, `checkout.ts`, `[token]/route.ts` |
+| A3 duplication d'une fiche fichier + copie du lien public | livré | `inventory.ts` (`duplicateProductAction`), `InventoryView.tsx` |
+| A3 « Mes fichiers » côté acheteur (compte, e-mail perdu) | livré | `loadMyFilesAction`, `src/components/buyer/FilesTab.tsx` |
 | B1–B2 cartes et panneaux numériques | livré | `DashboardView.tsx` |
 | B3–B5 bruit retiré (stock, caisse, libellés) | livré | `DashboardView.tsx`, `Sidebar.tsx` |
 | B6 vue « fichiers » de la liste produits | livré | `InventoryView.tsx` |
