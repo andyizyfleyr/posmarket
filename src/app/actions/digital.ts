@@ -11,7 +11,7 @@
 
 import { randomBytes } from 'node:crypto'
 import { db } from '@/db'
-import { digitalEntitlements, orderItems, orders, products, profiles, stores, storeStaff } from '@/db/schema'
+import { digitalBuyerDevices, digitalEntitlements, orderItems, orders, products, profiles, stores, storeStaff } from '@/db/schema'
 import { and, eq, isNull, or, sql } from 'drizzle-orm'
 import { createClient } from '@/utils/supabase/server'
 import {
@@ -23,6 +23,9 @@ import {
 } from '@/lib/r2'
 import { refreshTag } from '@/lib/revalidate'
 import { digitalExpiryByStore, sendDigitalAccessEmail } from '@/lib/digital-delivery'
+import { resolveOwnedDigital } from '@/lib/digital-ownership'
+import { DIGITAL_TOKEN_RE, resolveDigitalAccess } from '@/lib/digital-access'
+import { ensureVisitorId } from '@/lib/visitor'
 
 /**
  * 200 Mo. La constante vit dans un module ordinaire : un fichier « use server »
@@ -634,5 +637,54 @@ export async function loadMyFilesAction(): Promise<{ success: boolean; files?: B
     } catch (error) {
         console.error('[digital] fichiers de l’acheteur indisponibles', error)
         return { success: false, error: 'Vos fichiers sont momentanément indisponibles.' }
+    }
+}
+
+/**
+ * Les fichiers numériques que CE visiteur a déjà payés, parmi ceux affichés.
+ *
+ * Appelée par la fiche produit pour remplacer « Acheter » par « Télécharger ».
+ * L'action ne reçoit qu'une liste d'identifiants produits : la preuve d'achat
+ * (compte, appareil, IP) est évaluée côté serveur, jamais envoyée par le client.
+ */
+export async function loadOwnedDigitalAction(
+    productIds: string[],
+): Promise<{ success: boolean; owned?: Record<string, string> }> {
+    try {
+        const owned = await resolveOwnedDigital(Array.isArray(productIds) ? productIds : [])
+        const tokens: Record<string, string> = {}
+        for (const [productId, access] of Object.entries(owned)) tokens[productId] = access.token
+        return { success: true, owned: tokens }
+    } catch (error) {
+        console.error('[digital] droits de l’acheteur indisponibles', error)
+        return { success: false, owned: {} }
+    }
+}
+
+/**
+ * Rattache l'appareil courant à la commande d'un jeton valide.
+ *
+ * Appelée à l'ouverture de la page de téléchargement : l'acheteur qui clique
+ * sur le lien reçu par e-mail prouve qu'il possède l'achat, et son appareil est
+ * reconnu ensuite (autre navigateur, téléphone, ordinateur partagé). C'est ce
+ * qui rend la reconnaissance fiable sans dépendre de l'IP.
+ */
+export async function linkDeviceToPurchaseAction(token: string): Promise<{ success: boolean }> {
+    const clean = String(token || '').trim()
+    if (!DIGITAL_TOKEN_RE.test(clean)) return { success: false }
+    try {
+        const info = await resolveDigitalAccess(clean)
+        if (info.reason !== 'ready' || !info.orderId) return { success: false }
+        const visitorId = await ensureVisitorId()
+        if (!visitorId) return { success: false }
+        await db
+            .insert(digitalBuyerDevices)
+            .values({ visitorId, orderId: info.orderId })
+            .onConflictDoNothing()
+        return { success: true }
+    } catch (error) {
+        // Sans conséquence : l'acheteur garde son lien e-mail.
+        console.error('[digital] rattachement de l’appareil impossible', error)
+        return { success: false }
     }
 }

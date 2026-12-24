@@ -245,6 +245,14 @@ export const orders = pgTable('orders', {
   type: text('type').default('IN_STORE').notNull(),
   date: timestamp('date').defaultNow().notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
+  /**
+   * Empreinte (SHA-256 salé) de l'adresse IP qui a passé la commande.
+   *
+   * Jamais l'IP en clair : on ne garde qu'un moyen de rapprochement. Sert à
+   * reconnaître un acheteur invité qui revient depuis un autre appareil du
+   * même réseau, quand le cookie d'appareil ne peut pas le faire.
+   */
+  buyerIpHash: text('buyer_ip_hash'),
   // Vrai = commande fabriquée par le panneau admin « Booster les statistiques » :
   // son stock n'a jamais été décrémenté, annulation/suppression ne doit donc
   // rien réintégrer (voir `updateOrderStatusAction` / `deleteOrderAction`).
@@ -285,6 +293,27 @@ export const digitalEntitlements = pgTable('digital_entitlements', {
 }, (t) => [
   { orderProductIdx: { columns: [t.orderId, t.productId], name: 'digital_entitlements_order_product_key', unique: true } as const },
   { orderIdx: { columns: [t.orderId], name: 'digital_entitlements_order_idx' } as const },
+]);
+
+/**
+ * Appareil reconnu comme acheteur, rattaché à une commande.
+ *
+ * Un invité n'a pas de compte : le seul lien durable entre lui et son achat,
+ * c'est l'appareil qui a payé. Le cookie opaque `pm_visiteur` (180 jours) est
+ * inscrit ici au moment de la commande, puis de nouveau à l'ouverture du lien
+ * reçu par e-mail — c'est ce qui permet à la fiche produit de remplacer
+ * « Acheter » par « Télécharger » au retour de l'acheteur.
+ *
+ * Plusieurs appareils peuvent être liés à une même commande (téléphone + ordi),
+ * et une commande n'appartient jamais à un seul appareil.
+ */
+export const digitalBuyerDevices = pgTable('digital_buyer_devices', {
+  visitorId: text('visitor_id').notNull(),
+  orderId: uuid('order_id').references(() => orders.id, { onDelete: 'cascade' }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  { visitorOrderIdx: { columns: [t.visitorId, t.orderId], name: 'digital_buyer_devices_visitor_order_key', unique: true } as const },
+  { orderIdx: { columns: [t.orderId], name: 'digital_buyer_devices_order_idx' } as const },
 ]);
 
 export const orderItems = pgTable('order_items', {  id: uuid('id').primaryKey().defaultRandom(),

@@ -69,6 +69,14 @@ type ProductDetailsProps = {
   setShowAllProductReviews: React.Dispatch<React.SetStateAction<boolean>>;
   handleCardAddToCart: (product: Product) => void;
   handleCardBuyNow: (product: Product) => void;
+  /**
+   * Jeton du fichier déjà payé par ce visiteur, s'il existe.
+   *
+   * Un acheteur sans compte retrouve son achat par l'appareil qui a payé (ou
+   * par le réseau) : la fiche affiche alors « Télécharger » au lieu de
+   * « Acheter », pour ne pas lui revendre ce qu'il possède déjà.
+   */
+  ownedDigitalToken?: string | null;
   warmProduct: (product: { id: string; image?: string }) => void;
   safeNavigate: (path: string, options?: { action?: () => void }) => void;
   setSelectedCategory: (category: string) => void;
@@ -878,10 +886,20 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
     const isLowStock =
       !isDigital && stockValue !== null && stockValue > 0 && stockValue <= 5;
 
+    /*
+     * Fichier déjà payé : « Acheter » devient « Télécharger ». Le bouton ne
+     * dépend ni du stock (un fichier n'en a pas) ni du dépôt du fichier (le
+     * vendeur peut l'avoir remplacé), c'est le lien qui tranche.
+     */
+    const ownedDownloadToken = isDigital ? props.ownedDigitalToken || null : null;
+    const canDownload = Boolean(ownedDownloadToken);
+
     // Le libellé annonce l'action réellement possible : proposer « Ajouter »
     // alors qu'il manque une option ne fait qu'un clic perdu.
     const primaryActionLabel =
-      missingDigitalFile
+      canDownload
+        ? "Télécharger"
+        : missingDigitalFile
         ? "Bientôt disponible"
         : isOutOfStock || isSelectedOutOfStock
         ? "Rupture"
@@ -1534,15 +1552,33 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                 */}
                 {isDigital ? (
                   <div className="pt-1">
-                    <button
-                      type="button"
-                      onClick={handleBuyNow}
-                      disabled={isBuyDisabled}
-                      className="h-11 w-full rounded-xl bg-brand hover:bg-[#e04e0f] text-white font-semibold text-xs flex items-center justify-center gap-2 shadow-sm shadow-orange-500/20 active:brightness-95 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      <Zap size={15} fill="currentColor" className="flex-shrink-0" />
-                      <span className="truncate">{primaryActionLabel}</span>
-                    </button>
+                    {canDownload ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            props.safeNavigate(`/telechargement/${ownedDownloadToken}`)
+                          }
+                          className="h-11 w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-2 shadow-sm shadow-emerald-600/20 active:brightness-95 transition-colors"
+                        >
+                          <Download size={15} className="flex-shrink-0" />
+                          <span className="truncate">Télécharger</span>
+                        </button>
+                        <p className="mt-1.5 text-center text-[11px] font-semibold text-emerald-700">
+                          Vous avez déjà ce fichier.
+                        </p>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleBuyNow}
+                        disabled={isBuyDisabled}
+                        className="h-11 w-full rounded-xl bg-brand hover:bg-[#e04e0f] text-white font-semibold text-xs flex items-center justify-center gap-2 shadow-sm shadow-orange-500/20 active:brightness-95 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <Zap size={15} fill="currentColor" className="flex-shrink-0" />
+                        <span className="truncate">{primaryActionLabel}</span>
+                      </button>
+                    )}
                   </div>
                 ) : (
                 /* CTAs côte à côte pour un produit physique : une action

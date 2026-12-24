@@ -12,6 +12,7 @@ import {
   customers,
   coupons,
   checkoutIdempotency,
+  digitalBuyerDevices,
   digitalEntitlements,
 } from '@/db/schema'
 import { and, eq, inArray, sql } from 'drizzle-orm'
@@ -24,6 +25,7 @@ import { detectClientCountry, isCountryAllowed, getSupportedCountriesLabel } fro
 import { generateProductSlug } from '@/utils/slug'
 import { getEffectiveWholesaleUnitPrice } from '@/utils/wholesale'
 import { getClientIp, rateLimit, rateLimitMessage } from '@/lib/rate-limit'
+import { ensureVisitorId, hashIpAddress, ipRecognitionEnabled } from '@/lib/visitor'
 import { checkoutActionSchema } from '@/lib/schemas'
 import {
   createOrderPaymentToken,
@@ -772,6 +774,15 @@ export async function submitCheckoutAction(
   const { user } = await getCurrentSession()
   const customer = validatedCustomer || {}
 
+  /*
+   * Reconnaissance de l'acheteur invité : l'appareil qui paie est mémorisé avec
+   * la commande (cookie opaque, aucun faux positif), et l'IP n'est conservée
+   * que sous forme d'empreinte salée, pour retrouver l'achat depuis un autre
+   * appareil du même réseau. Voir `src/lib/digital-ownership.ts`.
+   */
+  const visitorId = await ensureVisitorId()
+  const buyerIpHash = ipRecognitionEnabled() ? hashIpAddress(ip) : null
+
   try {
     if (key) {
       // Purge les réservations orphelines (crash, coupure réseau) : une clé
@@ -1142,12 +1153,12 @@ export async function submitCheckoutAction(
                 id, store_id, customer_id, buyer_user_id, buyer_email, buyer_phone,
                 total, subtotal, discount_amount, promo_code, payment_method,
                 payment_status, payment_provider,
-                status, type, date
+                status, type, date, buyer_ip_hash
               ) VALUES (
                 ${sc.orderId}::uuid, ${sc.storeId}::uuid, ${customerIdSql}, ${user?.id || null}::uuid, ${buyerEmail}, ${buyerPhone},
                 ${sc.total}, ${sc.subtotal}, ${sc.discount}, ${sc.promoCode}, ${orderPaymentMethodLabel(sc.paymentProvider)},
                 ${isPrepaid ? 'PAID' : 'PENDING'}, ${sc.paymentProvider},
-                'PENDING', 'ONLINE', ${new Date()}
+                'PENDING', 'ONLINE', ${new Date()}, ${buyerIpHash}
               )`,
         ),
       )
@@ -1197,6 +1208,14 @@ export async function submitCheckoutAction(
         (line) => line.businessType === 'digital' && line.productId,
       )
       if (digitalLines.length > 0) {
+        if (visitorId) {
+          batch.push(
+            db
+              .insert(digitalBuyerDevices)
+              .values({ visitorId, orderId: sc.orderId })
+              .onConflictDoNothing(),
+          )
+        }
         batch.push(
           db
             .insert(digitalEntitlements)

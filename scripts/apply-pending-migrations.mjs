@@ -75,6 +75,15 @@ if (!url) {
  */
 const MIGRATIONS = [
   {
+    file: '0063_buyer_recognition.sql',
+    describe: 'reconnaissance d’un acheteur invité (appareil + empreinte IP)',
+    probe: `SELECT 1 WHERE to_regclass('digital_buyer_devices') IS NOT NULL
+              AND EXISTS (
+                SELECT 1 FROM information_schema.columns
+                 WHERE table_name = 'orders' AND column_name = 'buyer_ip_hash'
+              )`,
+  },
+  {
     file: '0062_digital_entitlement_quota.sql',
     describe: 'quota de téléchargements propre à un achat',
     probe: `SELECT 1 FROM information_schema.columns

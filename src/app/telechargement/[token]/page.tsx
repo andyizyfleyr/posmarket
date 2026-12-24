@@ -5,6 +5,7 @@ import { DIGITAL_ACCESS_MESSAGE, resolveDigitalAccess } from '@/lib/digital-acce
 import { digitalDownloadPath } from '@/lib/digital-link';
 import { storeUrl } from '@/lib/store-url';
 import DownloadPanel from '@/components/digital/DownloadPanel';
+import RememberDevice from '@/components/digital/RememberDevice';
 
 /**
  * Page de téléchargement d'un achat numérique.
@@ -98,6 +99,8 @@ export default async function DigitalDownloadPage({ params }: PageProps) {
 
   return (
     <Shell>
+      {/* Ouvre le lien = preuve d'achat : on retient l'appareil pour la fiche produit. */}
+      <RememberDevice token={info.token} />
       <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f1fbf3] px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
         <Check size={12} strokeWidth={3} aria-hidden="true" /> Paiement confirmé
       </span>

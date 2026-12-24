@@ -305,6 +305,36 @@ zip chiffré hors scope.
 téléchargements vous a été envoyé par email ». Si invité : même message, liens visibles
 uniquement jusqu'à fermeture de l'onglet (pas de persistance publique).
 
+### 5.4 Fiche produit : « Acheter » devient « Télécharger »
+
+Un acheteur sans compte n'a aucune surface pour retrouver son achat : pas d'espace
+client, pas de session. Sur la fiche du fichier qu'il a déjà payé, le bouton repasse
+donc en « Télécharger » — sans quoi on lui propose de racheter ce qu'il possède.
+
+Trois preuves, du plus fiable au plus approximatif, évaluées **côté serveur**
+(`src/lib/digital-ownership.ts`) :
+
+| Preuve | Mécanisme | Précision |
+|---|---|---|
+| Compte | `orders.buyer_user_id = session` | exacte |
+| Appareil | cookie `pm_visiteur` (opaque, 180 j) ↔ table `digital_buyer_devices` | exacte — c'est la machine qui a payé |
+| IP | `orders.buyer_ip_hash` = empreinte de l'IP courante, fenêtre **7 jours** | approximative |
+
+L'empreinte IP est un SHA-256 salé : **aucune IP en clair** n'est stockée. La fenêtre
+courte et l'interrupteur `DIGITAL_IP_RECOGNITION=off` existent parce que l'IP est un
+signal faible : derrière un opérateur mobile (ou du CGNAT), plusieurs inconnus
+partagent une IP publique, et le jeton de téléchargement est la seule clé du fichier.
+L'appareil, lui, ne se trompe pas.
+
+Le jeton est aussi rattaché à l'appareil qui **ouvre** le lien reçu par e-mail
+(`RememberDevice`, page `/telechargement/<token>`) : un acheteur qui paie sur son
+téléphone et ouvre le lien sur son ordinateur est reconnu sur les deux.
+
+La reconnaissance **n'ouvre aucun droit** : elle ne fait que retrouver un jeton
+existant, et la validité (paiement, révocation, expiration, quota) reste tranchée par
+`resolveDigitalAccess` au moment du téléchargement. Un fichier possédé ne se rachète
+pas non plus depuis les vignettes : le clic ouvre le téléchargement.
+
 ## 6. Administration /pam
 
 Extensions minimales (pas de page dédiée en v1 pour rester léger) :

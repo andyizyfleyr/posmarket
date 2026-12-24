@@ -1,6 +1,7 @@
 "use client";
 import { storeProfileFields } from '@/lib/store-profile';
 import { fetchMarketplaceData } from '@/app/actions/marketplace';
+import { loadOwnedDigitalAction } from '@/app/actions/digital';
 import {
   isClientRootSegment,
   isReservedRootSegment,
@@ -797,6 +798,39 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     });
     return products;
   }, [activeStores, isSlow]);
+
+  /*
+   * Fichiers déjà payés par ce visiteur.
+   *
+   * Un acheteur invité n'a pas de compte, mais il lui reste l'appareil qui a
+   * payé (ou, à défaut, le réseau). Le serveur seul en décide : le navigateur
+   * n'envoie que des identifiants de produits, jamais une preuve d'achat.
+   * La fiche produit remplace alors « Acheter » par « Télécharger ».
+   */
+  const digitalProductIdsKey = useMemo(
+    () =>
+      Array.from(new Set(allProducts.filter((product) => isDigitalProduct(product)).map((product) => product.id)))
+        .sort()
+        .join(","),
+    [allProducts],
+  );
+  const [ownedDigital, setOwnedDigital] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    const ids = digitalProductIdsKey ? digitalProductIdsKey.split(",") : [];
+    if (ids.length === 0) return;
+    let alive = true;
+    loadOwnedDigitalAction(ids)
+      .then((result) => {
+        if (alive && result?.success && result.owned) setOwnedDigital(result.owned);
+      })
+      .catch(() => {
+        // Sans rapprochement, la fiche propose simplement l'achat.
+      });
+    return () => {
+      alive = false;
+    };
+  }, [digitalProductIdsKey]);
 
   // 2. Update Data Cache when fresh props arrive (Data Cache)
   React.useEffect(() => {
@@ -2546,6 +2580,13 @@ const WHOLESALE_FILTER = "wholesale";
       ? result.response.downloads
       : [];
     setDigitalBuyDownloads(downloads);
+    /*
+     * Le fichier vient d'être payé sur cet appareil : la fiche passe tout de
+     * suite en « Télécharger » (même si la confirmation du fournisseur arrive
+     * par webhook un peu plus tard, le jeton est déjà créé).
+     */
+    const purchasedToken = downloads.find((download) => download?.token)?.token;
+    if (purchasedToken) setOwnedDigital((previous) => ({ ...previous, [target.id]: purchasedToken }));
     setDigitalBuyPhase("success");
     playSuccessSound();
     /* Commande enregistrée : l'achat suivant repart sur une clé neuve. */
@@ -2577,6 +2618,12 @@ const WHOLESALE_FILTER = "wholesale";
   const handleCardBuyNow = (p: Product) => {
     const product = p as StorefrontProduct;
     if (isDigitalProduct(product)) {
+      // Un fichier déjà payé par ce visiteur ne se rachète pas.
+      const ownedToken = ownedDigital[product.id];
+      if (ownedToken) {
+        safeNavigate(digitalDownloadPath(ownedToken));
+        return;
+      }
       openDigitalBuySheet(product);
       return;
     }
@@ -3899,6 +3946,7 @@ const WHOLESALE_FILTER = "wholesale";
       setShowAllProductReviews={setShowAllProductReviews}
       handleCardAddToCart={handleCardAddToCart}
       handleCardBuyNow={handleCardBuyNow}
+      ownedDigitalToken={product ? ownedDigital[product.id] : undefined}
       warmProduct={warmProduct}
       safeNavigate={safeNavigate}
       setSelectedCategory={setSelectedCategory}
