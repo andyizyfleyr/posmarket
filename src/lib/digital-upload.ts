@@ -22,6 +22,26 @@ export async function uploadDigitalFile(
   if (!file || file.size === 0) return { success: false, error: 'Fichier vide.' }
 
   const contentType = file.type || 'application/octet-stream'
+  try {
+    return await runUpload(productId, file, contentType, onProgress)
+  } catch (error) {
+    // Une action serveur qui échoue (réponse RSC en erreur, coupure réseau)
+    // remonte sinon comme un message React incompréhensible : on préfère une
+    // phrase qui dit quoi faire.
+    console.error('[digital] envoi du fichier interrompu', error)
+    return {
+      success: false,
+      error: 'Envoi interrompu. Vérifiez votre connexion puis réessayez.',
+    }
+  }
+}
+
+async function runUpload(
+  productId: string,
+  file: File,
+  contentType: string,
+  onProgress?: (percent: number) => void,
+): Promise<DigitalUploadResult> {
   const ticket = await requestDigitalUploadAction(productId, {
     fileName: file.name,
     contentType,
