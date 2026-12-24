@@ -1,26 +1,22 @@
-import { revalidateTag, updateTag } from 'next/cache';
+import { revalidateTag } from 'next/cache';
 
 /**
  * Invalide un tag de cache, quel que soit le contexte d'appel.
  *
- * `updateTag` — le bon outil pour le web (read-your-own-writes d'un Server
- * Action) — **lève une erreur** dès qu'il est appelé ailleurs : « updateTag
- * can only be called from within a Server Action ». Or les routes API de
- * l'application mobile appellent les mêmes actions serveur directement
- * (hors contexte Server Action), ce qui faisait échouer toutes les
- * soumissions (vendeur comme acheteur).
+ * Historiquement, cette fonction privilégiait `updateTag` (le « read your own
+ * writes » des Server Actions). Ce choix avait un effet de bord invisible : un
+ * `updateTag` dont le tag n'est rattaché à aucune entrée mise en cache de la
+ * requête courante faisait échouer **la réponse** de l'action, après que
+ * l'écriture a réussi. Le navigateur recevait alors « une erreur est survenue
+ * dans le rendu des Server Components » (React #441) alors que le produit
+ * était bel et bien enregistré — constaté sur le formulaire produit.
  *
- * Ici : `updateTag` en Server Action, sinon repli sur `revalidateTag` avec
- * `{ expire: 0 }` (expiration immédiate, sémantique identique) — autorisé
- * dans les Route Handlers.
+ * `revalidateTag` avec `{ expire: 0 }` produit la même fraîcheur (invalidation
+ * immédiate, lecture suivante obligatoirement rejouée) sans exposer la réponse
+ * de l'action à cette classe d'échec, et reste valable dans les Route Handlers
+ * comme dans les Server Actions.
  */
 export function refreshTag(tag: string): void {
-  try {
-    updateTag(tag);
-    return;
-  } catch {
-    // Hors contexte Server Action (route API mobile) : repli ci-dessous.
-  }
   try {
     revalidateTag(tag, { expire: 0 });
   } catch {

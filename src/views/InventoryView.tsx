@@ -571,7 +571,24 @@ const InventoryView: React.FC<InventoryViewProps> = ({
         setSubmitError(result.error || 'Impossible d\'enregistrer le produit');
       }
     } catch (err: unknown) {
-      setSubmitError(err instanceof Error ? err.message : 'Une erreur est survenue');
+      const raw = err instanceof Error ? err.message : String(err ?? '');
+      /**
+       * Un échec de la *réponse* de l'action — et non de l'écriture — arrive
+       * ici sous la forme d'une erreur React minifiée (« Minified React error
+       * #441 »). Dans ce cas le produit est très souvent déjà enregistré :
+       * plutôt qu'un message technique incompréhensible, on amène le vendeur
+       * sur la liste où il voit la vérité.
+       */
+      const opaqueResponse = /minified react error|server components render|server-side exception|unexpected response from the server/i.test(raw);
+      if (opaqueResponse) {
+        setSubmitError(null);
+        setShowSuccessToast('Vérification de l’enregistrement…');
+        setTimeout(() => setShowSuccessToast(null), 2500);
+        router.push('/inventory');
+        router.refresh();
+        return;
+      }
+      setSubmitError(raw || 'Une erreur est survenue');
     } finally {
       setIsSubmitting(false);
     }
