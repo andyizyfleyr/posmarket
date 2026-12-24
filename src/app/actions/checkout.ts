@@ -1,6 +1,6 @@
 'use server'
 
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { db } from '@/db'
 import {
   stores,
@@ -12,6 +12,7 @@ import {
   customers,
   coupons,
   checkoutIdempotency,
+  digitalEntitlements,
 } from '@/db/schema'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
@@ -70,6 +71,14 @@ type CheckoutCustomer = {
   zip?: string
 }
 
+/**
+ * Jeton de téléchargement : 32 octets aléatoires, non devinable, encodé en
+ * base64url pour tenir dans une URL. Il identifie UN droit (commande + produit).
+ */
+function createDownloadToken(): string {
+  return randomBytes(32).toString('base64url')
+}
+
 type PricedLine = {
   productId: string
   storeId: string
@@ -85,6 +94,8 @@ type PricedLine = {
   productUnit: string | null
   productImage: string | null
   productOptions: ProductOption[]
+  /** Verticale du produit : un digital ne consomme ni stock ni livraison. */
+  businessType: string
   wholesaleApplied: boolean
   wholesaleTiers: WholesaleTier[]
   wholesalePrice: number | null
@@ -335,6 +346,16 @@ for (const [storeId, storeOrder] of storeEntries) {
   const items = Array.isArray(storeOrder.items) ? storeOrder.items : []
   if (items.length === 0) continue
   const requested = normalizeStorePaymentProvider(storeOrder.paymentMethod) || 'cod'
+  /*
+   * Une boutique de fichiers ne peut pas vendre « à la livraison » : il n'y a
+   * pas de remise en main propre contre paiement, et le téléchargement
+   * resterait fermé indéfiniment. Le paiement en ligne est donc obligatoire.
+   */
+  if (storeMap.get(storeId)?.businessType === 'digital' && requested === 'cod') {
+    reject(
+      'Cette boutique vend des fichiers numériques : choisissez un paiement en ligne (mobile money ou carte).',
+    )
+  }
   const available = enabledMethodsByStore[storeId] || []
   if (!available.some((method) => method.provider === requested)) {
     reject(
@@ -443,7 +464,11 @@ for (const [storeId, storeOrder] of storeEntries) {
     if (!row.isOnline) {
       reject(`« ${row.name} » n’est plus disponible à la vente.`)
     }
-    if (row.businessType !== 'shopping' && row.businessType !== 'food') {
+    if (
+      row.businessType !== 'shopping' &&
+      row.businessType !== 'food' &&
+      row.businessType !== 'digital'
+    ) {
       reject(`La catégorie de « ${row.name} » n’est pas supportée.`)
     }
 
@@ -524,7 +549,8 @@ for (const [storeId, storeOrder] of storeEntries) {
     if (!Number.isFinite(basePrice) || basePrice <= 0) {
       reject(`Le prix de « ${row.name} » est invalide.`)
     }
-    if (!Number.isFinite(expectedStock) || expectedStock < quantity) {
+    const isDigitalLine = row.businessType === 'digital'
+    if (!isDigitalLine && (!Number.isFinite(expectedStock) || expectedStock < quantity)) {
       const detail = variantLabel ? ` (${variantLabel})` : ''
       reject(
         `Stock insuffisant pour « ${row.name}${detail} » : ${Math.max(
@@ -578,6 +604,7 @@ for (const [storeId, storeOrder] of storeEntries) {
       productUnit: row.unit,
       productImage: row.image,
       productOptions: options,
+      businessType: row.businessType,
       wholesaleApplied: unitPrice < basePrice - 0.005,
       wholesaleTiers: tiers,
       wholesalePrice: legacyWholesalePrice,
@@ -867,6 +894,8 @@ export async function submitCheckoutAction(
 
     for (const sc of storeCheckouts) {
       for (const line of sc.items) {
+        // Un fichier n'a pas de stock : ni décrément, ni garde-fou de stock.
+        if (line.businessType === 'digital') continue
         if (line.variantId) {
           const opKey = `${sc.storeId}:${line.productId}:${line.variantId}`
           const current = variantOps.get(opKey)
@@ -1107,6 +1136,29 @@ export async function submitCheckoutAction(
               productImage: line.productImage,
             })),
           ),
+        )
+      }
+
+      // Un fichier acheté ouvre un droit de téléchargement : le jeton est créé
+      // avec la commande, mais l'accès reste soumis au paiement (voir
+      // `/api/digital/[token]`). Aucune ligne « produit supprimé » n'ouvre de
+      // droit : `productId` est obligatoire ici.
+      const digitalLines = sc.items.filter(
+        (line) => line.businessType === 'digital' && line.productId,
+      )
+      if (digitalLines.length > 0) {
+        batch.push(
+          db
+            .insert(digitalEntitlements)
+            .values(
+              digitalLines.map((line) => ({
+                token: createDownloadToken(),
+                orderId: sc.orderId,
+                productId: line.productId,
+                storeId: sc.storeId,
+              })),
+            )
+            .onConflictDoNothing(),
         )
       }
 
@@ -1372,6 +1424,34 @@ export async function submitCheckoutAction(
       // `response.customer` (inexistant) et n'enregistrait jamais le jeton,
       // privant l'acheteur de tout suivi de commande.
       customer: { name: customerName, email: buyerEmail, phone: buyerPhone },
+      // Fichiers achetés : le jeton de téléchargement est renvoyé pour que
+      // l'écran de confirmation propose le lien tout de suite. L'accès reste
+      // fermé tant que la commande n'est pas payée (cf. /api/digital/[token]).
+      downloads: await (async () => {
+        try {
+          const rows = await db
+            .select({
+              token: digitalEntitlements.token,
+              orderId: digitalEntitlements.orderId,
+              storeId: digitalEntitlements.storeId,
+              fileName: products.digitalFileName,
+              productName: products.name,
+            })
+            .from(digitalEntitlements)
+            .leftJoin(products, eq(products.id, digitalEntitlements.productId))
+            .where(inArray(digitalEntitlements.orderId, createdOrderIds))
+          return rows.map((row) => ({
+            token: row.token,
+            orderId: row.orderId,
+            storeId: row.storeId,
+            fileName: row.fileName || null,
+            productName: row.productName || 'Fichier',
+          }))
+        } catch (error) {
+          console.error('[checkout] téléchargements indisponibles:', error)
+          return []
+        }
+      })(),
       error: undefined,
     }
   } catch (error) {

@@ -16,6 +16,7 @@ import {
   ArrowDown,
   UtensilsCrossed,
   ShoppingBag,
+  Download,
   Eye,
   EyeOff,
   Layers,
@@ -37,6 +38,7 @@ import {
 } from '@/app/actions/categories';
 import type { ProductCategoryNode } from '@/app/actions/categories';
 import type { CategoryRenameImpact } from '@/app/actions/categories';
+import { asVertical } from '@/constants';
 import Loader from '@/components/Loader';
 import { formatNumber } from '@/utils';
 
@@ -45,7 +47,7 @@ type Draft = {
   name: string;
   icon: string;
   parentId: string | null;
-  businessType: 'shopping' | 'food';
+  businessType: 'shopping' | 'food' | 'digital';
   isActive: boolean;
 };
 
@@ -73,15 +75,19 @@ type InlineEdit = {
 };
 
 function CategoryIcon({ businessType, size = 20 }: { businessType: string; size?: number }) {
-  return businessType === 'food' ? (
-    <UtensilsCrossed size={size} className="text-emerald-600" />
-  ) : (
-    <ShoppingBag size={size} className="text-brand" />
-  );
+  if (businessType === 'food') {
+    return <UtensilsCrossed size={size} className="text-emerald-600" />;
+  }
+  if (businessType === 'digital') {
+    return <Download size={size} className="text-brand" />;
+  }
+  return <ShoppingBag size={size} className="text-brand" />;
 }
 
 function verticalLabel(value: string) {
-  return value === 'food' ? 'Restauration' : 'Commerce';
+  if (value === 'food') return 'Restauration';
+  if (value === 'digital') return 'Numérique';
+  return 'Commerce';
 }
 
 function countLabel(count: number) {
@@ -320,7 +326,7 @@ export default function AdminCategoriesPage() {
       name: node.name,
       icon: node.icon || '',
       parentId: node.parentId,
-      businessType: node.businessType === 'food' ? 'food' : 'shopping',
+      businessType: asVertical(node.businessType),
       isActive: node.isActive,
     });
   };
@@ -1080,11 +1086,12 @@ export default function AdminCategoriesPage() {
                   <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-widest px-1">Verticale</label>
                   <select
                     value={draft.businessType}
-                    onChange={(e) => setDraft({ ...draft, businessType: e.target.value as 'shopping' | 'food' })}
+                    onChange={(e) => setDraft({ ...draft, businessType: e.target.value as 'shopping' | 'food' | 'digital' })}
                     className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-orange-500/20 focus:bg-white outline-none appearance-none cursor-pointer transition-all"
                   >
                     <option value="shopping">Commerce</option>
                     <option value="food">Restauration</option>
+                    <option value="digital">Numérique</option>
                   </select>
                 </div>
               </div>

@@ -1,4 +1,10 @@
-import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
+import {
+  S3Client,
+  PutObjectCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+} from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 let _client: S3Client | null = null;
 
@@ -66,4 +72,97 @@ export async function uploadDataUriToR2(
     })
   );
   return `${publicUrl.replace(/\/$/, '')}/${key}`;
+}
+
+/* ── Produits digitaux ──────────────────────────────────────────────────────
+ * Un fichier payant ne doit jamais être servi par l'URL publique du bucket :
+ * il vit sous un préfixe `digital/` à clé aléatoire, et l'accès passe
+ * exclusivement par une URL présignée de courte durée, émise après
+ * vérification du droit d'achat.
+ *
+ * `R2_DIGITAL_BUCKET` permet d'isoler ces fichiers dans un bucket privé (sans
+ * domaine public). À défaut, le bucket principal est utilisé : la clé reste
+ * alors non devinable, mais le bucket doit être privé pour une étanchéité
+ * totale.
+ */
+
+function digitalBucket(): string | null {
+  return process.env.R2_DIGITAL_BUCKET || process.env.R2_BUCKET || null;
+}
+
+/** Supprime les caractères qui n'ont rien à faire dans une clé S3. */
+export function sanitizeDigitalFileName(name: string): string {
+  return (
+    String(name || 'fichier')
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-zA-Z0-9._-]+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^[-.]+|[-.]+$/g, '')
+      .slice(0, 80) || 'fichier'
+  );
+}
+
+/** Préfixe de clé d'un produit : `digital/{storeId}/{productId}/…`. */
+export function digitalFilePrefix(storeId: string, productId: string): string {
+  return `digital/${storeId}/${productId}/`;
+}
+
+/**
+ * URL d'envoi direct navigateur → R2 (PUT), valable 10 minutes.
+ * Le fichier ne transite donc pas par la fonction serverless : pas de limite
+ * de 4,5 Mo et pas de facturation de bande passante.
+ */
+export async function createDigitalUploadUrl(
+  key: string,
+  contentType: string,
+): Promise<string | null> {
+  const client = getClient();
+  const bucket = digitalBucket();
+  if (!client || !bucket) return null;
+  return getSignedUrl(
+    client,
+    new PutObjectCommand({
+      Bucket: bucket,
+      Key: key,
+      ContentType: contentType,
+    }),
+    { expiresIn: 600 },
+  );
+}
+
+/**
+ * URL de téléchargement présignée (5 minutes), avec le nom d'origine du
+ * fichier en pièce jointe. `null` si R2 n'est pas configuré.
+ */
+export async function createDigitalDownloadUrl(
+  key: string,
+  fileName: string,
+): Promise<string | null> {
+  const client = getClient();
+  const bucket = digitalBucket();
+  if (!client || !bucket) return null;
+  const safeName = sanitizeDigitalFileName(fileName);
+  return getSignedUrl(
+    client,
+    new GetObjectCommand({
+      Bucket: bucket,
+      Key: key,
+      ResponseContentDisposition: `attachment; filename="${safeName}"`,
+    }),
+    { expiresIn: 300 },
+  );
+}
+
+/** Le fichier existe-t-il vraiment dans le bucket ? */
+export async function digitalObjectExists(key: string): Promise<boolean> {
+  const client = getClient();
+  const bucket = digitalBucket();
+  if (!client || !bucket) return false;
+  try {
+    await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+    return true;
+  } catch {
+    return false;
+  }
 }

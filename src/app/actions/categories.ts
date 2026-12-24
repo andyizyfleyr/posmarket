@@ -1,5 +1,6 @@
 'use server';
 
+import { asVertical } from '@/constants';
 import { db } from '@/db';
 import { productCategories, products } from '@/db/schema';
 import { eq, and, isNull, isNotNull, sql, asc, ne, inArray } from 'drizzle-orm';
@@ -69,7 +70,10 @@ async function countProductsByCategoryNames(
   businessType?: string,
 ): Promise<Record<string, number>> {
   if (names.length === 0) return {};
-  const verticalFilter = businessType === 'food' ? 'food' : businessType === 'shopping' ? 'shopping' : null;
+  const verticalFilter =
+    businessType === 'food' || businessType === 'digital' || businessType === 'shopping'
+      ? businessType
+      : null;
 
   const rows = await db
     .select({ name: products.mainCategory, count: sql<number>`count(*)::int` })
@@ -128,7 +132,7 @@ function buildTree(rows: ProductCategoryRow[], counts: Record<string, number>): 
 const getCachedProductCategoryTree = (businessType: string) =>
   unstable_cache(
     async () => {
-      const vertical = businessType === 'food' ? 'food' : 'shopping';
+      const vertical = asVertical(businessType);
       const rows = await db
         .select()
         .from(productCategories)
@@ -142,7 +146,7 @@ const getCachedProductCategoryTree = (businessType: string) =>
       const counts = await countProductsByCategoryNames(names, vertical);
       return buildTree(rows, counts);
     },
-    ['product-category-tree', businessType === 'food' ? 'food' : 'shopping'],
+    ['product-category-tree', asVertical(businessType)],
     {
       tags: ['categories', 'marketplace'],
       revalidate: 3600,
@@ -291,7 +295,7 @@ export async function createProductCategoryAction(input: ProductCategoryInput) {
     const parent = await resolveParentId(input?.parentId ?? null);
     if (!parent.ok) return { success: false, error: parent.error };
 
-    const businessType = input?.businessType === 'food' ? 'food' : 'shopping';
+    const businessType = asVertical(input?.businessType);
     const position = Number.isFinite(input?.position)
       ? Number(input?.position)
       : await nextPosition(parent.value);
@@ -383,7 +387,10 @@ export async function updateProductCategoryAction(id: string, input: ProductCate
         slug,
         icon: typeof input?.icon === 'undefined' ? existing.icon : input.icon ? String(input.icon).trim().slice(0, 40) : null,
         parentId: parent.value,
-        businessType: input?.businessType === 'food' ? 'food' : input?.businessType === 'shopping' ? 'shopping' : existing.businessType,
+        businessType:
+          typeof input?.businessType === 'string'
+            ? asVertical(input.businessType)
+            : existing.businessType,
         position: Number.isFinite(input?.position) ? Number(input?.position) : existing.position,
         isActive: typeof input?.isActive === 'boolean' ? input.isActive : existing.isActive,
         updatedAt: new Date(),

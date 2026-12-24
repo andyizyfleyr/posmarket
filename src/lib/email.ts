@@ -2,7 +2,7 @@ import nodemailer from 'nodemailer';
 import type { Transporter } from 'nodemailer';
 import { inArray, eq } from 'drizzle-orm';
 import { db } from '@/db';
-import { orderItems, products, systemSettings } from '@/db/schema';
+import { digitalEntitlements, orderItems, products, systemSettings } from '@/db/schema';
 import { generateProductSlug } from '@/utils/slug';
 import { storeUrl } from '@/lib/store-url';
 
@@ -178,6 +178,8 @@ export interface ProductEmailItem {
    * jamais apparaître dans un email.
    */
   detail?: string;
+  /** Produit digital : lien de téléchargement sécurisé (jeton d'achat). */
+  downloadUrl?: string;
 }
 
 export interface RenderInput {
@@ -396,6 +398,7 @@ const productRow = (it: ProductEmailItem, last: boolean): string => {
             <td valign="middle" style="overflow:hidden;padding:0 12px 0 0;color:#202124;font-size:14px;font-weight:600;line-height:1.4;">
               ${nameCell}
               ${it.detail ? `<div style="color:#5F6368;font-size:12px;font-weight:400;margin-top:3px;word-break:break-word;">${esc(it.detail)}</div>` : ''}
+              ${it.downloadUrl ? `<div style="margin-top:8px;"><a href="${it.downloadUrl}" style="display:inline-block;background:#F56B2A;color:#FFFFFF;font-size:12px;font-weight:700;text-decoration:none;padding:7px 14px;border-radius:999px;">Télécharger le fichier</a></div>` : ''}
               ${href ? `<div style="margin-top:6px;"><a href="${href}" style="color:#1A73E8;font-size:12px;font-weight:600;text-decoration:none;white-space:nowrap;">Voir →</a></div>` : ''}
             </td>
             <td valign="top" align="right" style="color:#202124;font-size:14px;font-weight:700;white-space:nowrap;line-height:1.4;padding-left:8px;padding-top:2px;">
@@ -446,6 +449,21 @@ export async function orderEmailProducts(orderId: string): Promise<ProductEmailI
       .leftJoin(products, eq(orderItems.productId, products.id))
       .where(eq(orderItems.orderId, orderId));
     const fmt = (n: string | number | null | undefined): string => new Intl.NumberFormat('fr-FR').format(Number(n) || 0);
+    // Produits digitaux : le lien de téléchargement est le jeton d'achat.
+    // Une table absente (déploiement antérieur) ne doit pas priver l'acheteur
+    // du reçu : on retombe simplement sur une commande sans fichier.
+    const downloads = new Map<string, string>();
+    try {
+      const granted = await db
+        .select({ productId: digitalEntitlements.productId, token: digitalEntitlements.token })
+        .from(digitalEntitlements)
+        .where(eq(digitalEntitlements.orderId, orderId));
+      for (const g of granted) {
+        if (g.productId && g.token) downloads.set(g.productId, g.token);
+      }
+    } catch {
+      // Pas de droits de téléchargement pour cette commande.
+    }
     const out = rows.map((r) => {
       // L'instantané prime : le produit a pu être renommé ou supprimé depuis.
       const name = r.snapName || r.name || 'Article supprimé';
@@ -470,6 +488,9 @@ export async function orderEmailProducts(orderId: string): Promise<ProductEmailI
         qty: Number(r.quantity) || 1,
         unit: r.snapUnit || r.unit || undefined,
         detail: detailBits.join(' · ') || undefined,
+        downloadUrl: r.productId && downloads.has(r.productId)
+          ? `${siteUrl()}/api/digital/${downloads.get(r.productId)}`
+          : undefined,
         // Non renvoyé au rendu : sert uniquement à distinguer les lignes fusionnables.
         mergeKey: `${r.productId || name}::${variantLabel}::${isWholesale ? 'gros' : ''}`,
       };

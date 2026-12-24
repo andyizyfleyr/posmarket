@@ -128,6 +128,10 @@ async function fetchMarketplaceDataUncached(): Promise<StoreData[]> {
           unit: products.unit,
           deliveryTime: products.deliveryTime,
           preparationTime: products.preparationTime,
+          // Métadonnées du fichier digital : la clé R2 reste côté serveur.
+          digitalFileName: products.digitalFileName,
+          digitalFileSize: products.digitalFileSize,
+          digitalFileType: products.digitalFileType,
           options: products.options,
           variants: products.variants,
           createdAt: products.createdAt,
@@ -286,6 +290,9 @@ async function fetchMarketplaceDataUncached(): Promise<StoreData[]> {
               options: Array.isArray(p.options) ? (p.options as ProductOption[]) : [],
               variants: Array.isArray(p.variants) ? (p.variants as ProductVariant[]) : [],
               businessType: (p.businessType as BusinessVertical) || undefined,
+              digitalFileName: p.digitalFileName || undefined,
+              digitalFileSize: p.digitalFileSize ?? undefined,
+              digitalFileType: p.digitalFileType || undefined,
               createdAt:
                 p.createdAt instanceof Date
                   ? p.createdAt.toISOString()
@@ -355,6 +362,9 @@ async function fetchHomeMarketplaceDataUncached(): Promise<StoreData[]> {
           stock: products.stock,
           mainCategory: products.mainCategory,
           businessType: products.businessType,
+          digitalFileName: products.digitalFileName,
+          digitalFileSize: products.digitalFileSize,
+          digitalFileType: products.digitalFileType,
           wholesalePrice: products.wholesalePrice,
           wholesaleMinQty: products.wholesaleMinQty,
           wholesaleTiers: products.wholesaleTiers,
@@ -499,6 +509,9 @@ async function fetchHomeMarketplaceDataUncached(): Promise<StoreData[]> {
               options: Array.isArray(p.options) ? (p.options as ProductOption[]) : [],
               variants: Array.isArray(p.variants) ? (p.variants as ProductVariant[]) : [],
               businessType: (p.businessType as BusinessVertical) || undefined,
+              digitalFileName: p.digitalFileName || undefined,
+              digitalFileSize: p.digitalFileSize ?? undefined,
+              digitalFileType: p.digitalFileType || undefined,
               createdAt:
                 p.createdAt instanceof Date
                   ? p.createdAt.toISOString()

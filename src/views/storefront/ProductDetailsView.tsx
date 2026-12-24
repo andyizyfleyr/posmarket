@@ -1,6 +1,6 @@
 import React from "react";
 import Image from "next/image";
-import { Package, ArrowRight, ChevronRight, Maximize2, Zap, Clock, Star, ShoppingCart, AlertCircle, Check, MessageCircle, ShieldCheck, RotateCcw, Truck, ChevronLeft, Loader2, Store, CheckCircle2, X, ChevronDown } from "lucide-react";
+import { Package, ArrowRight, ChevronRight, Maximize2, Zap, Clock, Star, ShoppingCart, AlertCircle, Check, MessageCircle, ShieldCheck, RotateCcw, Truck, ChevronLeft, Loader2, Store, CheckCircle2, X, ChevronDown, Download, FileText } from "lucide-react";
 import Button from "@/components/Button";
 import { ProductTile } from "@/components/storefront/ProductTile";
 import { ProductRail } from "@/components/storefront/ProductRail";
@@ -10,6 +10,8 @@ import { ProductDescription } from "@/components/storefront/ProductDescription";
 import { generateProductSlug } from "@/utils/slug";
 import { needsNoOptimization } from "@/lib/imageOptimizer";
 import { storeUrl } from "@/lib/store-url";
+import { formatFileSize } from "@/utils/file-size";
+import { DIGITAL_MAIN_CATEGORIES } from "@/constants";
 import {
   findVariantByOptions,
   optionValueAvailability,
@@ -240,6 +242,9 @@ function ProductStockRow({
   stockValue,
   isSelectedOutOfStock,
   isFood,
+  isDigital,
+  digitalFileName,
+  digitalFileSize,
   deliveryTime,
   preparationTime,
 }: {
@@ -248,9 +253,38 @@ function ProductStockRow({
   stockValue: number | null;
   isSelectedOutOfStock: boolean;
   isFood: boolean;
+  isDigital?: boolean;
+  digitalFileName?: string | null;
+  digitalFileSize?: number | null;
   deliveryTime?: string;
   preparationTime?: string;
 }) {
+  /*
+   * Un fichier n'a pas de stock : afficher « rupture » ou un compteur n'aurait
+   * aucun sens. La rangée annonce le téléchargement et, si le vendeur l'a
+   * déposé, le fichier lui-même (nom + poids).
+   */
+  if (isDigital) {
+    return (
+      <div className="flex items-center gap-x-3 gap-y-1.5 flex-wrap">
+        <p className="flex items-center gap-1.5 text-[12px] font-medium text-emerald-700">
+          <Download size={13} className="flex-shrink-0" />
+          Téléchargement immédiat
+        </p>
+        <div className="flex flex-wrap items-center gap-x-3 text-[11px] text-gray-500">
+          <span className="flex items-center gap-1.5 min-w-0">
+            <FileText size={13} className="text-blue-500 flex-shrink-0" />
+            <span className="truncate">
+              {digitalFileName
+                ? `${digitalFileName}${digitalFileSize ? ` · ${formatFileSize(digitalFileSize)}` : ''}`
+                : 'Fichier numérique'}
+            </span>
+          </span>
+        </div>
+      </div>
+    );
+  }
+
   const unavailable = isOutOfStock || isSelectedOutOfStock;
   const hasCount = stockValue !== null && !unavailable;
 
@@ -599,6 +633,10 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
     const isFood =
       product.businessType === "food" ||
       mainCat === "Restauration & Livraison Rapide";
+    /** Boutique de produits digitaux : fichier, pas de stock ni de livraison. */
+    const isDigital =
+      product.businessType === "digital" ||
+      DIGITAL_MAIN_CATEGORIES.includes(mainCat);
     // Pas de texte de repli : une description absente ne doit pas inventer un
     // argumentaire commercial qui n'a pas été saisi par le vendeur.
     const descriptionText = product.description || "";
@@ -679,6 +717,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
         ? (product.stock as number)
         : null;
     const isSelectedOutOfStock =
+      !isDigital &&
       hasOptions &&
       variants.length > 0 &&
       allSelected &&
@@ -714,6 +753,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
     const hasWholesale =
       wholesaleTiers.length > 0 &&
       !isFood &&
+      !isDigital &&
       product.businessType !== "food" &&
       wholesaleStore?.business_type !== "food" &&
       wholesaleStore?.settings?.wholesaleEnabled !== false;
@@ -793,14 +833,15 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
     // Dès qu'une combinaison est sélectionnée, on affiche SON stock : le
     // total du produit masque sinon les ruptures de variante.
     const stockValue = selectedStock;
-    const isOutOfStock = stockValue === 0;
+    const isOutOfStock = !isDigital && stockValue === 0;
     const isBuyDisabled = isOutOfStock || isSelectedOutOfStock;
     const pendingWholesaleStockMissing =
+      !isDigital &&
       pendingWholesale !== null &&
       stockValue !== null &&
       stockValue < pendingWholesale.minQty;
     const isLowStock =
-      stockValue !== null && stockValue > 0 && stockValue <= 5;
+      !isDigital && stockValue !== null && stockValue > 0 && stockValue <= 5;
 
     // Le libellé annonce l'action réellement possible : proposer « Ajouter »
     // alors qu'il manque une option ne fait qu'un clic perdu.
@@ -1263,6 +1304,9 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                     isOutOfStock={isOutOfStock}
                     isLowStock={isLowStock}
                     stockValue={stockValue}
+                    isDigital={isDigital}
+                    digitalFileName={product.digitalFileName}
+                    digitalFileSize={product.digitalFileSize}
                     isSelectedOutOfStock={isSelectedOutOfStock}
                     isFood={isFood}
                     deliveryTime={product.deliveryTime}
@@ -1409,7 +1453,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                     className="h-11 px-3 rounded-xl bg-white hover:bg-gray-50 text-gray-900 font-semibold text-xs flex items-center justify-center gap-2 border border-gray-300 hover:border-gray-400 active:brightness-95 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shadow-xs"
                   >
                     <ShoppingCart size={15} strokeWidth={2.2} className="text-brand flex-shrink-0" />
-                    <span className="truncate">{isOutOfStock || isSelectedOutOfStock ? "Rupture" : isFood ? "Commander" : "Ajouter au panier"}</span>
+                    <span className="truncate">{isOutOfStock || isSelectedOutOfStock ? "Rupture" : isFood ? "Commander" : isDigital ? "Ajouter à la commande" : "Ajouter au panier"}</span>
                   </button>
                   <button
                     type="button"
@@ -1418,7 +1462,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                     className="h-11 px-3 rounded-xl bg-brand hover:bg-[#e04e0f] text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-sm shadow-orange-500/20 active:brightness-95 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                   >
                     <Zap size={14} fill="currentColor" className="flex-shrink-0" />
-                    <span className="truncate">{isOutOfStock || isSelectedOutOfStock ? "Rupture" : isFood ? "Commander direct" : "Acheter direct"}</span>
+                    <span className="truncate">{isOutOfStock || isSelectedOutOfStock ? "Rupture" : isFood ? "Commander direct" : isDigital ? "Acheter maintenant" : "Acheter direct"}</span>
                   </button>
                 </div>
 
@@ -1436,6 +1480,18 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                       <span className="flex items-center gap-1">
                         <ShieldCheck size={11} className="text-emerald-600 flex-shrink-0" />
                         Fraîcheur
+                      </span>
+                    </>
+                  ) : isDigital ? (
+                    <>
+                      <span className="flex items-center gap-1">
+                        <ShieldCheck size={11} className="text-emerald-600 flex-shrink-0" />
+                        Paiement sécurisé
+                      </span>
+                      <span className="text-gray-300">·</span>
+                      <span className="flex items-center gap-1">
+                        <Download size={11} className="text-blue-600 flex-shrink-0" />
+                        Accès immédiat après paiement
                       </span>
                     </>
                   ) : (
@@ -1501,6 +1557,9 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                     isOutOfStock={isOutOfStock}
                     isLowStock={isLowStock}
                     stockValue={stockValue}
+                    isDigital={isDigital}
+                    digitalFileName={product.digitalFileName}
+                    digitalFileSize={product.digitalFileSize}
                     isSelectedOutOfStock={isSelectedOutOfStock}
                     isFood={isFood}
                     deliveryTime={product.deliveryTime}
@@ -1970,7 +2029,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                       {selectedOptionCount}/{options.length} sélectionné{options.length > 1 ? "s" : ""}
                     </span>
                     {/* D4 : stock de la combinaison choisie */}
-                    {matchedVariant && (
+                    {matchedVariant && !isDigital && (
                       <span
                         className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ${
                           (Number(matchedVariant.stock) || 0) > 0

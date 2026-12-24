@@ -320,7 +320,7 @@ export const bootstrapQuerySchema = z.object({
 export const sellerStoreActionSchema = z.object({
   action: z.enum(['create', 'delete', 'settings']).default('create'),
   name: z.string().trim().max(160).optional(),
-  businessType: z.enum(['shopping', 'food']).optional(),
+  businessType: z.enum(['shopping', 'food', 'digital']).optional(),
   storeId: z.string().trim().max(64).optional(),
   settings: freeObject.optional(),
 });

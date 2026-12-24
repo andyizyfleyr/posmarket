@@ -75,6 +75,16 @@ if (!url) {
  */
 const MIGRATIONS = [
   {
+    file: '0060_digital_products.sql',
+    describe: 'produits digitaux (fichier privé + droits de téléchargement)',
+    // Deux objets : les colonnes du produit ET la table des droits.
+    probe: `SELECT 1 WHERE to_regclass('digital_entitlements') IS NOT NULL
+              AND EXISTS (
+                SELECT 1 FROM information_schema.columns
+                 WHERE table_name = 'products' AND column_name = 'digital_file_key'
+              )`,
+  },
+  {
     file: '0025_saspay_subscriptions.sql',
     describe: 'subscription_payments.saspay_checkout_id',
     probe: `SELECT 1 FROM information_schema.columns

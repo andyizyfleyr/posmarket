@@ -1,5 +1,5 @@
 import React from "react";
-import { ShoppingCart, ShieldCheck, ChevronLeft, Store, MapPin, CreditCard, User, Truck, Zap, CheckCircle2, ArrowRight, X, Check, ChevronUp, ChevronDown, Trash2, Tag, AlertTriangle, Loader2, Globe, Copy } from "lucide-react";
+import { ShoppingCart, ShieldCheck, ChevronLeft, Store, MapPin, CreditCard, User, Truck, Zap, CheckCircle2, ArrowRight, X, Check, ChevronUp, ChevronDown, Trash2, Tag, AlertTriangle, Loader2, Globe, Copy, Download } from "lucide-react";
 import SuccessCheckLottie from "@/components/storefront/SuccessCheckLottie";
 import { PAYMENT_PROVIDER_LOGOS } from "@/lib/payment-logos";
 import { isOnlineProvider, type StoreCheckoutPaymentView } from "@/components/storefront/StorePaymentPanel";
@@ -112,6 +112,14 @@ export interface CartCheckoutViewBundle {
   discountAmount: number;
   cartTotal: number;
   completedOrderStores: CompletedOrderStore[];
+  /** Fichiers achetés (produits digitaux) : jeton de téléchargement + libellé. */
+  completedDownloads?: Array<{
+    token: string;
+    orderId: string;
+    storeId: string;
+    fileName: string | null;
+    productName: string;
+  }>;
   completedOrderItems: CompletedOrderItem[];
   completedOrderTotal: number;
   /** Appel serveur de commande en cours : pilote le spinner de confirmation. */
@@ -125,6 +133,15 @@ export interface CartCheckoutViewBundle {
 }
 
 export function CartCheckoutView(props: CartCheckoutViewBundle) {
+  /**
+   * Panier 100 % numérique : le tunnel garde les mêmes étapes et les mêmes
+   * composants, mais parle de téléchargement et non de livraison.
+   */
+  const digitalOnly =
+    props.cart.length > 0 &&
+    props.cart.every((line) => line.product?.businessType === 'digital');
+  const fulfillmentWord = digitalOnly ? 'Téléchargement' : 'Livraison';
+
   const {
     checkoutStage, countryGate, cart, cartItemsCount, isNavigating, expandedCartStores,
     swipeState, swipeStartRef, customerInfo,
@@ -242,7 +259,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
               {checkoutStage === "cart"
                 ? `Mon ${cartWord}`
                 : checkoutStage === "shipping"
-                  ? "Livraison"
+                  ? fulfillmentWord
                   : checkoutStage === "payment"
                     ? "Paiement"
                     : checkoutStage === "blocked"
@@ -279,7 +296,11 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
             <div className="flex items-center justify-between max-w-2xl mx-auto">
               {[
                 { id: "cart", label: cartWord, icon: ShoppingCart },
-                { id: "shipping", label: "Livraison", icon: MapPin },
+                {
+                  id: "shipping",
+                  label: fulfillmentWord,
+                  icon: digitalOnly ? Download : MapPin,
+                },
                 { id: "payment", label: "Paiement", icon: CreditCard },
               ].map((stage, idx, array) => {
                 const Icon = stage.icon;
@@ -683,7 +704,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                         1
                       </div>
                       <h3 className="text-[11px] md:text-xs font-bold text-gray-900 uppercase tracking-widest">
-                        Contact à livrer
+                        {digitalOnly ? 'Vos coordonnées' : 'Contact à livrer'}
                       </h3>
                     </div>
 
@@ -750,8 +771,19 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                       cart.find((i) => i.product?.storeId === storeId)?.product?.storeName ||
                       storeObj?.name ||
                       "Boutique";
-                    const methods = storePaymentMethods[storeId] ||
-                      [{ provider: "cod", label: "Paiement à la livraison", isOnline: false, config: {} }];
+                    /*
+                     * Une boutique qui ne vend que des fichiers n'a pas de
+                     * « paiement à la livraison » : rien n'est remis en main
+                     * propre, et le téléchargement resterait fermé. On ne
+                     * propose donc que les moyens en ligne.
+                     */
+                    const storeIsDigital = cart
+                      .filter((i) => i.product?.storeId === storeId)
+                      .every((i) => i.product?.businessType === "digital");
+                    const methods = (
+                      storePaymentMethods[storeId] ||
+                      [{ provider: "cod", label: "Paiement à la livraison", isOnline: false, config: {} }]
+                    ).filter((method) => !(storeIsDigital && method.provider === "cod"));
                     const selected = storePaymentSelections[storeId] || methods[0]?.provider || "cod";
                     return (
                       <div key={storeId} className="bg-white rounded-2xl p-3.5 md:p-4 shadow-sm border border-gray-100">
@@ -762,6 +794,13 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                           </h3>
                         </div>
                         <div className="grid gap-3">
+                          {methods.length === 0 && (
+                            <p className="rounded-xl border border-dashed border-gray-200 bg-gray-50/70 px-3 py-2.5 text-[11px] font-semibold leading-relaxed text-gray-500">
+                              Cette boutique n’a pas encore activé de paiement en
+                              ligne. Les fichiers se téléchargent après paiement :
+                              choisissez une autre boutique ou revenez plus tard.
+                            </p>
+                          )}
                           {methods.map((method) => {
                             const isSelected = selected === method.provider;
                             const logo = PAYMENT_PROVIDER_LOGOS[method.provider];
@@ -861,6 +900,44 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                     <Copy size={12} className="text-gray-400" />
                   )}
                 </button>
+              )}
+
+              {/* Produits digitaux : le fichier se télécharge tout de suite
+                  après paiement, depuis cet écran. */}
+              {(props.completedDownloads?.length ?? 0) > 0 && (
+                <div className="relative mt-4 w-full max-w-sm rounded-2xl border border-gray-100 bg-white p-3 text-left shadow-sm">
+                  <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-gray-900">
+                    <Download size={13} className="text-brand" />
+                    Vos téléchargements
+                  </p>
+                  <div className="mt-2 space-y-1.5">
+                    {props.completedDownloads!.map((download) => (
+                      <a
+                        key={download.token}
+                        href={`/api/digital/${download.token}`}
+                        className="flex items-center gap-2 rounded-xl border border-gray-100 bg-gray-50/70 px-2.5 py-2 transition-colors hover:border-brand/40 hover:bg-orange-50/40"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[12px] font-bold text-gray-900">
+                            {download.productName}
+                          </span>
+                          {download.fileName && (
+                            <span className="block truncate text-[10px] font-semibold text-gray-500">
+                              {download.fileName}
+                            </span>
+                          )}
+                        </span>
+                        <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-brand">
+                          Télécharger
+                        </span>
+                      </a>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-[10px] font-semibold leading-relaxed text-gray-400">
+                    Le lien s’ouvre dès que le paiement est confirmé. Conservez
+                    cette page ou votre reçu : il reste valable.
+                  </p>
+                </div>
               )}
 
               <div className="relative mt-4 flex w-full max-w-xs gap-2 sm:max-w-sm">
@@ -1044,7 +1121,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                     icon={<ArrowRight size={16} />}
                     iconPosition="right"
                   >
-                    Passer à la livraison
+                    {digitalOnly ? 'Continuer' : 'Passer à la livraison'}
                   </Button>
                 )}
                 {(checkoutStage === "shipping" ||
@@ -1113,7 +1190,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                     icon={<ArrowRight size={16} />}
                     iconPosition="right"
                   >
-                    Passer à la livraison
+                    {digitalOnly ? 'Continuer' : 'Passer à la livraison'}
                   </Button>
                 )}
                 {(checkoutStage === "shipping" ||

@@ -13,8 +13,14 @@ export interface Review {
   sellerReply?: string | null;
 }
 
-/** Verticales de boutique : commerce et restauration. */
-export type BusinessVertical = 'shopping' | 'food';
+/**
+ * Verticales de boutique.
+ *
+ * « digital » vend des fichiers (formations, templates, logiciels…) : mêmes
+ * écrans et mêmes composants que les autres, mais sans stock, sans livraison
+ * et avec un vocabulaire de téléchargement.
+ */
+export type BusinessVertical = 'shopping' | 'food' | 'digital';
 
 export interface WholesaleTier {
   minQty: number;
@@ -51,6 +57,13 @@ export interface Product {
   options?: ProductOption[];
   variants?: ProductVariant[];
   businessType?: BusinessVertical;
+  /**
+   * Produit digital : métadonnées du fichier livré. La clé R2 n'est JAMAIS
+   * exposée au client, elle ne sert qu'au serveur au moment du téléchargement.
+   */
+  digitalFileName?: string | null;
+  digitalFileSize?: number | null;
+  digitalFileType?: string | null;
   preparationTime?: string;
   /** Date de publication ISO — sert au classement « Nouveautés ». */
   createdAt?: string;

@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, timestamp, numeric, integer, boolean, jsonb, AnyPgColumn, index, uniqueIndex } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, timestamp, numeric, integer, bigint, boolean, jsonb, AnyPgColumn, index, uniqueIndex } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
 
 export const profiles = pgTable('profiles', {
@@ -127,7 +127,15 @@ export const products = pgTable('products', {
   wholesaleMinQty: integer('wholesale_min_qty'),
   wholesaleTiers: jsonb('wholesale_tiers').default([]),
   mainCategory: text('main_category'),
-  businessType: text('business_type').default('shopping').notNull(), // 'shopping' or 'food'
+  businessType: text('business_type').default('shopping').notNull(), // 'shopping' | 'food' | 'digital'
+  /**
+   * Fichier du produit digital : clé R2 **privée** (le bucket public ne doit
+   * jamais servir un fichier payant), plus les métadonnées affichées au client.
+   */
+  digitalFileKey: text('digital_file_key'),
+  digitalFileName: text('digital_file_name'),
+  digitalFileSize: bigint('digital_file_size', { mode: 'number' }),
+  digitalFileType: text('digital_file_type'),
   options: jsonb('options').default([]),
   variants: jsonb('variants').default([]),
   searchVector: text('search_vector').notNull().default(''),
@@ -237,6 +245,28 @@ export const orders = pgTable('orders', {
   boosted: boolean('boosted').default(false).notNull(),
 }, (t) => [
   { storeDateIdx: { columns: [t.storeId, t.date], name: 'orders_store_date_idx' } as const },
+]);
+
+
+/**
+ * Droit de téléchargement d'un produit digital.
+ *
+ * Créé avec la commande, il porte le jeton opaque qui sert d'URL de
+ * téléchargement. L'accès reste conditionné au paiement de la commande :
+ * révoquer le droit ou annuler la commande ferme le lien immédiatement.
+ */
+export const digitalEntitlements = pgTable('digital_entitlements', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  token: text('token').notNull().unique(),
+  orderId: uuid('order_id').references(() => orders.id, { onDelete: 'cascade' }).notNull(),
+  productId: uuid('product_id').references(() => products.id, { onDelete: 'set null' }),
+  storeId: uuid('store_id').references(() => stores.id, { onDelete: 'cascade' }).notNull(),
+  downloadCount: integer('download_count').default(0).notNull(),
+  lastDownloadAt: timestamp('last_download_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  { orderProductIdx: { columns: [t.orderId, t.productId], name: 'digital_entitlements_order_product_key', unique: true } as const },
+  { orderIdx: { columns: [t.orderId], name: 'digital_entitlements_order_idx' } as const },
 ]);
 
 export const orderItems = pgTable('order_items', {  id: uuid('id').primaryKey().defaultRandom(),

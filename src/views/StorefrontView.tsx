@@ -35,7 +35,7 @@ import {
   ToastNotification,
 } from "@/types";
 import { generateProductSlug } from "@/utils/slug";
-import { MAIN_CATEGORIES, verticalOfProduct } from "@/constants";
+import { MAIN_CATEGORIES, DIGITAL_MAIN_CATEGORIES, verticalOfProduct } from "@/constants";
 import { buildHomeSections } from "@/lib/home-sections";
 import { DEFAULT_HOMEPAGE_LAYOUT, type HomepageLayout } from "@/lib/homepage-layout";
 import { HomeHeader } from "@/components/home/HomeHeader";
@@ -281,6 +281,14 @@ interface StorefrontViewProps {
         variantOptionValues: Record<string, string>;
       }>;
     }>;
+    /** Fichiers achetés, avec leur jeton de téléchargement (produits digitaux). */
+    downloads?: Array<{
+      token: string;
+      orderId: string;
+      storeId: string;
+      fileName: string | null;
+      productName: string;
+    }>;
   }>;
   onNotifyCartInterest: (
     storeId: string,
@@ -447,7 +455,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   // Le sélecteur de verticale n'est pas exposé dans l'UI marketplace :
   // la valeur reste sur "all" et le code de filtrage est conservé pour le jour où
   // le sélecteur est réintroduit (une seule source de vérité, pas de useState fantôme).
-  const selectedVertical: "all" | "shopping" | "food" = "all";
+  const selectedVertical: "all" | "shopping" | "food" | "digital" = "all";
   const [isMounted, setIsMounted] = useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [countryGate, setCountryGate] = useState<{
@@ -1127,6 +1135,15 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   // Params logic moved to top
 
   // Post-order review state
+  const [completedDownloads, setCompletedDownloads] = useState<
+    Array<{
+      token: string;
+      orderId: string;
+      storeId: string;
+      fileName: string | null;
+      productName: string;
+    }>
+  >([]);
   const [completedOrderStores, setCompletedOrderStores] = useState<
     Array<{
       storeId: string;
@@ -1897,8 +1914,11 @@ const WHOLESALE_FILTER = "wholesale";
       if (m) present.add(m);
     });
 
-    const ordered = MAIN_CATEGORIES.filter((cat) => present.has(cat));
-    const extras = [...present].filter((cat) => !MAIN_CATEGORIES.includes(cat));
+    // Ordre d'affichage : commerce, restauration, puis numérique — les trois
+    // verticales gardent leur ordre historique dans leurs propres onglets.
+    const order = [...MAIN_CATEGORIES, ...DIGITAL_MAIN_CATEGORIES];
+    const ordered = order.filter((cat) => present.has(cat));
+    const extras = [...present].filter((cat) => !order.includes(cat));
     const tabs = [...ordered, ...extras];
 
     const hasWholesale = allProducts.some(
@@ -1970,8 +1990,9 @@ const WHOLESALE_FILTER = "wholesale";
         const catA = a.mainCategory || a.category || "Autre";
         const catB = b.mainCategory || b.category || "Autre";
         if (catA !== catB) {
-          const idxA = MAIN_CATEGORIES.indexOf(catA);
-          const idxB = MAIN_CATEGORIES.indexOf(catB);
+          const catOrder = [...MAIN_CATEGORIES, ...DIGITAL_MAIN_CATEGORIES];
+          const idxA = catOrder.indexOf(catA);
+          const idxB = catOrder.indexOf(catB);
           return (idxA === -1 ? 999 : idxA) - (idxB === -1 ? 999 : idxB);
         }
 
@@ -2955,6 +2976,11 @@ const WHOLESALE_FILTER = "wholesale";
                 : [];
               setStorePayments(serverPayments);
 
+              // Fichiers achetés : liens de téléchargement immédiats.
+              setCompletedDownloads(
+                Array.isArray(response.downloads) ? response.downloads : [],
+              );
+
               const serverOrders =
                 Array.isArray(response.orders) && response.orders.length > 0
                   ? response.orders
@@ -3266,6 +3292,7 @@ const WHOLESALE_FILTER = "wholesale";
       discountAmount={discountAmount}
       cartTotal={cartTotal}
       completedOrderStores={completedOrderStores}
+      completedDownloads={completedDownloads}
       completedOrderItems={completedOrderItems}
             completedOrderTotal={completedOrderTotal}
             isCheckoutSubmitting={isCheckoutSubmitting}
@@ -3478,6 +3505,7 @@ const WHOLESALE_FILTER = "wholesale";
     if (checkoutStage === 'success') {
       setCheckoutStage('cart');
       setCompletedOrderStores([]);
+      setCompletedDownloads([]);
       setCompletedOrderItems([]);
       setCompletedOrderTotal(0);
     }
@@ -4084,6 +4112,11 @@ const WHOLESALE_FILTER = "wholesale";
                                           Restauration
                                         </span>
                                       )}
+                                      {section.vertical === "digital" && (
+                                        <span className="ml-2 align-middle text-[10px] font-bold uppercase tracking-wide text-brand">
+                                          Numérique
+                                        </span>
+                                      )}
                                     </h3>
                                     {section.canSeeAll && (
                                       <button
@@ -4455,9 +4488,11 @@ const WHOLESALE_FILTER = "wholesale";
                             (a: string, b: string) => {
                               const [va, ca] = a.split("::");
                               const [vb, cb] = b.split("::");
-                              if (va !== vb) return va === "shopping" ? -1 : 1;
-                              const idxA = MAIN_CATEGORIES.indexOf(ca);
-                              const idxB = MAIN_CATEGORIES.indexOf(cb);
+                              const rank = (v: string) => (v === "shopping" ? 0 : v === "food" ? 1 : 2);
+                              if (va !== vb) return rank(va) - rank(vb);
+                              const catOrder = [...MAIN_CATEGORIES, ...DIGITAL_MAIN_CATEGORIES];
+                              const idxA = catOrder.indexOf(ca);
+                              const idxB = catOrder.indexOf(cb);
                               return (
                                 (idxA === -1 ? 999 : idxA) -
                                 (idxB === -1 ? 999 : idxB)
@@ -4489,7 +4524,7 @@ const WHOLESALE_FILTER = "wholesale";
                             // affiche et utilise pour le filtre, sinon le titre afficherait
                             // un libelle technique.
                             const cat = groupKey.slice(groupKey.indexOf("::") + 2);
-                            const vertical = groupKey.slice(0, groupKey.indexOf("::")) as "shopping" | "food";
+                            const vertical = groupKey.slice(0, groupKey.indexOf("::")) as "shopping" | "food" | "digital";
                               // Pas de titre de groupe redondant avec la
                               // catégorie déjà filtrée via les chips.
                               const showGroupHeader =

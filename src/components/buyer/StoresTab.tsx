@@ -152,7 +152,7 @@ export const StoresTab: React.FC<StoresTabProps> = ({ orders, loading }) => {
                   {store.name}
                 </p>
                 <p className="mt-0.5 truncate text-[10px] font-medium text-gray-500">
-                  {businessType === 'food' ? 'Restauration' : 'Boutique'} ·{' '}
+                  {businessType === 'food' ? 'Restauration' : businessType === 'digital' ? 'Numérique' : 'Boutique'} ·{' '}
                   {store.orderCount} commande{store.orderCount > 1 ? 's' : ''}
                 </p>
               </div>

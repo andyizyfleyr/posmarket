@@ -253,7 +253,9 @@ POSCartItem.displayName = 'POSCartItem';
 const POSView: React.FC<POSViewProps> = ({ products, customers, currentStoreId, storeSettings, permissions, notify, businessType, coupons = [] }) => {
   const router = useRouter();
   // Un resto parle de « commande », pas de « panier ».
-  const cartWord = cartNoun(businessType === 'food' ? 'food' : 'shopping');
+  const cartWord = cartNoun(
+    businessType === 'food' || businessType === 'digital' ? businessType : 'shopping',
+  );
   const [searchTerm, setSearchTerm] = useState('');
   /*
    * La saisie met à jour l'état immédiatement (le champ reste synchrone), mais

@@ -230,7 +230,7 @@ export default function TransferProductsModal({
                             {s.name}
                           </span>
                           <span className="block text-[10px] text-gray-500 uppercase tracking-wider mt-0.5">
-                            {s.businessType === 'food' ? 'Resto' : 'Shop'} • {s.isOwner ? 'Propriétaire' : 'Équipe'}
+                            {s.businessType === 'food' ? 'Resto' : s.businessType === 'digital' ? 'Numérique' : 'Shop'} • {s.isOwner ? 'Propriétaire' : 'Équipe'}
                           </span>
                         </div>
                       </div>

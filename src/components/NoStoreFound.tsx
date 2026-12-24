@@ -7,6 +7,7 @@ import {
   Loader2,
   ShoppingBag,
   UtensilsCrossed,
+  Download,
   Check,
   CircleAlert,
   CalendarDays,
@@ -28,11 +29,22 @@ const TEMPLATES = [
     icon: UtensilsCrossed,
     chips: ['Menu', 'Préparation'],
   },
+  {
+    /*
+     * Troisième verticale : mêmes écrans, mêmes composants, mais un produit
+     * sans stock ni livraison — un fichier que l'acheteur télécharge.
+     */
+    id: 'digital' as const,
+    label: 'DIGITAL',
+    desc: 'Fichiers & Contenus numériques',
+    icon: Download,
+    chips: ['Fichiers', 'Téléchargement'],
+  },
 ];
 
 export default function NoStoreFound() {
   const [storeName, setStoreName] = useState('');
-  const [businessType, setBusinessType] = useState<'shopping' | 'food'>('shopping');
+  const [businessType, setBusinessType] = useState<'shopping' | 'food' | 'digital'>('shopping');
   const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

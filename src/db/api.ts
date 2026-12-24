@@ -663,7 +663,7 @@ export async function dbCreateStore(userId: string, name: string, businessType: 
       phone: '',
       address: '',
       ninea: '',
-      businessType: businessType === 'food' ? 'food' : 'shopping',
+      businessType: businessType === 'food' || businessType === 'digital' ? businessType : 'shopping',
       settings: {},
     })
     .returning();

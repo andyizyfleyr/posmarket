@@ -30,7 +30,7 @@ import {
   Info,
   CheckCircle2
 } from 'lucide-react';
-import { getSubscriptionPlan, MAIN_CATEGORIES, CATEGORY_MAPPING } from '@/constants';
+import { getSubscriptionPlan, CATEGORY_MAPPING, categoriesForVertical, asVertical } from '@/constants';
 import { getProductCategoryTree } from '@/app/actions/categories';
 import type { ProductCategoryNode } from '@/app/actions/categories';
 import { Product, StaffPermissions, StaffRole, UserSubscription, BusinessVertical } from '@/types';
@@ -44,6 +44,8 @@ import { ProductDescription } from '@/components/storefront/ProductDescription';
 import { decodeDescription, encodeDescription, validateDescriptionBlocks, type ProductDescriptionBlock } from '@/lib/product-description-blocks';
 import { parseDescription } from '@/utils/product-description';
 import { optimizeImage, fileToBase64 } from '@/utils/image-optimization';
+import { uploadDigitalFile, formatFileSize } from '@/lib/digital-upload';
+import { clearDigitalFileAction } from '@/app/actions/digital';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 
@@ -114,7 +116,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
   const [viewType, setViewType] = useState<'grid' | 'table'>('table');
   const [productType, setProductType] = useState<'all' | 'pos' | 'marketplace'>('all');
   const [editingProduct] = useState<Product | null>(formPage?.product || null);
-  const [selectedVertical, setSelectedVertical] = useState<'all' | 'shopping' | 'food'>('all');
+  const [selectedVertical, setSelectedVertical] = useState<'all' | 'shopping' | 'food' | 'digital'>('all');
   const [isModalOpen, setIsModalOpen] = useState(!!formPage);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showLimitModal, setShowLimitModal] = useState(false);
@@ -174,6 +176,16 @@ const InventoryView: React.FC<InventoryViewProps> = ({
   }, [initialProducts, totalProducts]);
 
   const [descriptionBlocks, setDescriptionBlocks] = useState<ProductDescriptionBlock[] | null>(() => formPage?.product ? decodeDescription(formPage.product.description || '').blocks : null);
+  /* Fichier du produit digital : envoyé après l'enregistrement du produit, car
+     il faut son identifiant pour construire la clé R2. */
+  const [pendingDigitalFile, setPendingDigitalFile] = useState<File | null>(null);
+  const [digitalUploadProgress, setDigitalUploadProgress] = useState(0);
+  const [digitalFileBusy, setDigitalFileBusy] = useState(false);
+  const [digitalFileMeta, setDigitalFileMeta] = useState<{ name: string; size?: number | null } | null>(
+    formPage?.product?.digitalFileName
+      ? { name: formPage.product.digitalFileName, size: formPage.product.digitalFileSize }
+      : null,
+  );
   const [showDescriptionPreview, setShowDescriptionPreview] = useState(false);
   const [formData, setFormData] = useState<Partial<Product> & { isOnline: boolean, images: string[] }>(() => {
     const product = formPage?.product;
@@ -193,8 +205,8 @@ const InventoryView: React.FC<InventoryViewProps> = ({
     }
     return {
       name: '', price: undefined, stock: undefined, lowStockThreshold: undefined, barcode: '',
-      category: businessType === 'food' ? 'Plats Cuisinés' : 'Général',
-      mainCategory: businessType === 'food' ? 'Restauration & Livraison Rapide' : 'Divers',
+      category: businessType === 'food' ? 'Plats Cuisinés' : businessType === 'digital' ? 'Formations & E-books' : 'Général',
+      mainCategory: businessType === 'food' ? 'Restauration & Livraison Rapide' : businessType === 'digital' ? 'Formations & E-books' : 'Divers',
       image: '', images: [], unit: 'pièce', description: '', isOnline: formPage?.type !== 'pos',
       wholesalePrice: undefined, wholesaleMinQty: undefined, wholesaleTiers: [], deliveryTime: '', preparationTime: '',
       businessType, options: [], variants: [],
@@ -202,15 +214,14 @@ const InventoryView: React.FC<InventoryViewProps> = ({
   });
 
   const filteredMainCategories = useMemo(() => {
+    // Les catégories des trois verticales ne se mélangent jamais : un fichier
+    // ne se range pas dans « Cosmétique & Emballage », et l'inverse non plus.
     if (useLiveCategories) {
       return categoryTree
-        .filter((n) => (businessType === 'food' ? n.businessType === 'food' : n.businessType !== 'food'))
+        .filter((n) => asVertical(n.businessType) === businessType)
         .map((n) => n.name);
     }
-    if (businessType === 'food') return ['Restauration & Livraison Rapide'];
-    return MAIN_CATEGORIES.filter(
-      (c) => c !== 'Restauration & Livraison Rapide' && c !== 'Séjours, Expériences & Immobilier' && c !== 'Produits Digitaux & Services'
-    );
+    return categoriesForVertical(businessType);
   }, [businessType, categoryTree, useLiveCategories]);
 
   const filteredCategoryMapping = useMemo(() => {
@@ -498,13 +509,50 @@ const InventoryView: React.FC<InventoryViewProps> = ({
       }
       const payload = editingProduct ? { ...editingProduct, ...formData, description } : { ...formData, description };
       const result = await saveProductAction(payload, currentStoreId || '');
+
+      /**
+       * Le fichier a besoin de l'identifiant du produit : il part une fois le
+       * produit enregistré. Un échec d'envoi n'annule pas le produit — il est
+       * déjà en base — mais il est signalé, et la navigation est bloquée.
+       */
+      const flushDigitalFile = async (productId?: string | null) => {
+        if (!pendingDigitalFile || !productId) return true;
+        setDigitalFileBusy(true);
+        setDigitalUploadProgress(0);
+        const uploaded = await uploadDigitalFile(productId, pendingDigitalFile, setDigitalUploadProgress);
+        setDigitalFileBusy(false);
+        if (!uploaded.success) {
+          setSubmitError(uploaded.error);
+          return false;
+        }
+        setDigitalFileMeta({ name: pendingDigitalFile.name, size: pendingDigitalFile.size });
+        setPendingDigitalFile(null);
+        setDigitalUploadProgress(0);
+        return true;
+      };
+
       if (result.success && formPage) {
+        const saved = result.product as { id?: string } | undefined;
+        const ok = await flushDigitalFile(saved?.id || editingProduct?.id);
+        if (!ok) {
+          setIsSubmitting(false);
+          return;
+        }
         router.push('/inventory');
         router.refresh();
         return;
       }
       if (result.success && result.product) {
+        const ok = await flushDigitalFile((result.product as { id?: string }).id || editingProduct?.id);
+        if (!ok) {
+          setIsSubmitting(false);
+          return;
+        }
         const saved = { ...result.product, price: Number(result.product.price) || 0, originalPrice: result.product.originalPrice ? Number(result.product.originalPrice) : undefined } as unknown as Product;
+        if (pendingDigitalFile) {
+          saved.digitalFileName = pendingDigitalFile.name;
+          saved.digitalFileSize = pendingDigitalFile.size;
+        }
         setLocalProducts(prev => {
           if (editingProduct?.id) {
             return prev.map(p => p.id === editingProduct.id ? { ...p, ...saved, id: p.id } : p);
@@ -648,7 +696,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
               <div className="relative min-w-0 flex-1"><Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" /><input type="search" aria-label="Rechercher un produit" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} placeholder="Rechercher un produit..." className="h-11 w-full rounded-xl border border-stone-200 bg-stone-50/70 pl-10 pr-10 text-sm text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-100" />{isLoadingMore && <Loader2 size={16} className="absolute right-3 top-3.5 animate-spin text-orange-600" />}</div>
               <div className="flex flex-wrap items-center gap-2">
                 <label className="sr-only" htmlFor="inventory-channel">Canal de vente</label><select id="inventory-channel" value={productType} onChange={e => setProductType(e.target.value as 'all' | 'pos' | 'marketplace')} className="h-11 min-w-0 flex-1 rounded-xl border border-stone-200 bg-white px-3 text-sm font-semibold text-stone-700 outline-none focus:border-orange-400 sm:flex-none"><option value="all">Tous les canaux</option><option value="pos">Caisse uniquement</option><option value="marketplace">En ligne</option></select>
-                <label className="sr-only" htmlFor="inventory-vertical">Type de catalogue</label><select id="inventory-vertical" value={selectedVertical} onChange={e => setSelectedVertical(e.target.value as 'all' | 'shopping' | 'food')} className="h-11 min-w-0 flex-1 rounded-xl border border-stone-200 bg-white px-3 text-sm font-semibold text-stone-700 outline-none focus:border-orange-400 sm:flex-none"><option value="all">Tous les flux</option><option value={businessType}>{businessType === 'food' ? 'Resto' : 'Shop'}</option></select>
+                <label className="sr-only" htmlFor="inventory-vertical">Type de catalogue</label><select id="inventory-vertical" value={selectedVertical} onChange={e => setSelectedVertical(e.target.value as 'all' | 'shopping' | 'food' | 'digital')} className="h-11 min-w-0 flex-1 rounded-xl border border-stone-200 bg-white px-3 text-sm font-semibold text-stone-700 outline-none focus:border-orange-400 sm:flex-none"><option value="all">Tous les flux</option><option value={businessType}>{businessType === 'food' ? 'Resto' : businessType === 'digital' ? 'Numérique' : 'Shop'}</option></select>
                 <div className="flex rounded-xl border border-stone-200 bg-stone-50 p-1" aria-label="Mode d’affichage"><button type="button" aria-label="Afficher en liste" aria-pressed={viewType === 'table'} onClick={() => setViewType('table')} className={`rounded-lg p-2 ${viewType === 'table' ? 'bg-white text-orange-600 shadow-sm' : 'text-stone-400 hover:text-stone-700'}`}><List size={17} /></button><button type="button" aria-label="Afficher en grille" aria-pressed={viewType === 'grid'} onClick={() => setViewType('grid')} className={`rounded-lg p-2 ${viewType === 'grid' ? 'bg-white text-orange-600 shadow-sm' : 'text-stone-400 hover:text-stone-700'}`}><LayoutGrid size={17} /></button></div>
               </div>
             </div>
@@ -880,6 +928,89 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                       </p>
                     </div>
                   </div>
+
+                  {/* Fichier du produit digital — même carte que les photos */}
+                  {businessType === 'digital' && (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-bold text-gray-700 uppercase tracking-wider flex items-center gap-1.5">
+                          <Download size={14} className="text-brand" />
+                          Fichier du produit
+                        </label>
+                        <span className="text-[10px] font-bold text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
+                          {pendingDigitalFile || digitalFileMeta ? '1 fichier' : 'Aucun fichier'}
+                        </span>
+                      </div>
+                      <div className="space-y-3 rounded-2xl border border-dashed border-stone-300 bg-stone-50/60 p-4">
+                        {(pendingDigitalFile || digitalFileMeta) && (
+                          <div className="flex items-center gap-3 rounded-xl border border-stone-200 bg-white p-3">
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-brand">
+                              <Download size={18} />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-sm font-bold text-gray-900">
+                                {pendingDigitalFile?.name || digitalFileMeta?.name}
+                              </span>
+                              <span className="block text-[11px] font-semibold text-gray-500">
+                                {formatFileSize(pendingDigitalFile?.size ?? digitalFileMeta?.size)}
+                                {' · '}
+                                {digitalFileBusy
+                                  ? `envoi ${digitalUploadProgress}%`
+                                  : pendingDigitalFile
+                                    ? 'à envoyer à l’enregistrement'
+                                    : 'en ligne'}
+                              </span>
+                            </span>
+                            <button
+                              type="button"
+                              disabled={digitalFileBusy}
+                              onClick={async () => {
+                                if (pendingDigitalFile) {
+                                  setPendingDigitalFile(null);
+                                  setDigitalUploadProgress(0);
+                                  return;
+                                }
+                                if (!editingProduct?.id) return;
+                                setDigitalFileBusy(true);
+                                const cleared = await clearDigitalFileAction(editingProduct.id);
+                                setDigitalFileBusy(false);
+                                if (cleared.success) setDigitalFileMeta(null);
+                                else setSubmitError(cleared.error || 'Suppression impossible.');
+                              }}
+                              className="p-1 rounded-lg bg-red-600 text-white hover:brightness-110 transition-all shadow-sm disabled:opacity-50"
+                              title="Retirer le fichier"
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          </div>
+                        )}
+                        <label className={`flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-stone-300 bg-stone-50 px-4 py-4 text-xs font-bold text-orange-950 transition-all ${digitalFileBusy ? 'opacity-60' : 'cursor-pointer hover:border-brand hover:bg-stone-100'}`}>
+                          <Upload size={15} />
+                          {pendingDigitalFile || digitalFileMeta ? 'Remplacer le fichier' : 'Déposer le fichier'}
+                          <input
+                            type="file"
+                            className="hidden"
+                            disabled={digitalFileBusy}
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = '';
+                              if (!file) return;
+                              if (file.size > 200 * 1024 * 1024) {
+                                setSubmitError('Fichier trop volumineux (200 Mo maximum).');
+                                return;
+                              }
+                              setSubmitError(null);
+                              setPendingDigitalFile(file);
+                            }}
+                          />
+                        </label>
+                        <p className="flex items-start gap-2 pt-1 text-xs leading-relaxed text-stone-500">
+                          <Info size={12} className="text-brand shrink-0" />
+                          PDF, ZIP, vidéo, audio… 200 Mo maximum. Le fichier reste privé : l’acheteur ne peut le télécharger qu’après le paiement de sa commande.
+                        </p>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Canal & Visibilité */}
                   <div className="flex items-center justify-between p-4 bg-stone-50 rounded-2xl border border-stone-200">

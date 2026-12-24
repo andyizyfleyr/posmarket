@@ -6,6 +6,8 @@ import { unstable_cache } from 'next/cache'
 import { refreshTag } from '@/lib/revalidate'
 import { toClientProduct, toClientProducts } from '@/lib/product-image-url'
 import { uploadDataUriToR2 } from '@/lib/r2'
+import { asVertical } from '@/constants'
+import type { BusinessVertical } from '@/types'
 import { db } from '@/db'
 import { products, profiles, stores, storeStaff, categories, productCategories } from '@/db/schema'
 import { lightweightProductFields } from '@/db/lightweight-product'
@@ -114,7 +116,7 @@ export async function saveProductAction(product: ProductInput, storeId: string) 
       .from(stores)
       .where(eq(stores.id, storeId))
       .limit(1);
-    const storeVertical: 'shopping' | 'food' = storeRow?.businessType === 'food' ? 'food' : 'shopping';
+    const storeVertical = asVertical(storeRow?.businessType);
 
     // 1. Check Limits for NEW products
     if (!product.id) {
@@ -155,7 +157,7 @@ export async function saveProductAction(product: ProductInput, storeId: string) 
         .from(productCategories)
         .where(inArray(productCategories.name, [...new Set(wantedCategories)]));
       for (const row of rows) {
-        if ((row.businessType === 'food' ? 'food' : 'shopping') !== storeVertical) {
+        if (asVertical(row.businessType) !== storeVertical) {
           return {
             success: false,
             error:
@@ -568,8 +570,7 @@ export async function bulkUpdateProductsAction(
       .where(eq(stores.id, storeId))
       .limit(1);
     if (!storeRow) return failure('Boutique introuvable');
-    const storeVertical: 'shopping' | 'food' =
-      storeRow.businessType === 'food' ? 'food' : 'shopping';
+    const storeVertical = asVertical(storeRow.businessType);
 
     if (patch.category) {
       const wantedCategories = [patch.category.mainCategory, patch.category.category]
@@ -581,7 +582,7 @@ export async function bulkUpdateProductsAction(
           .from(productCategories)
           .where(inArray(productCategories.name, [...new Set(wantedCategories)]));
         for (const row of categoryRows) {
-          if ((row.businessType === 'food' ? 'food' : 'shopping') !== storeVertical) {
+          if (asVertical(row.businessType) !== storeVertical) {
             return failure(
               storeVertical === 'food'
                 ? `La catégorie « ${row.name} » n'appartient pas à la restauration.`
@@ -715,7 +716,7 @@ export async function getProductsAction(
   offset: number = 0, 
   limit: number = 10, 
   search: string = '',
-  options: { productType?: 'all' | 'pos' | 'marketplace', businessType?: 'all' | 'shopping' | 'food' } = {}
+  options: { productType?: 'all' | 'pos' | 'marketplace', businessType?: 'all' | BusinessVertical } = {}
 ) {
     try {
       const access = await requireStoreAccess(storeId);
@@ -801,7 +802,7 @@ const getCachedStoreVertical = (storeId: string) =>
         .from(stores)
         .where(eq(stores.id, storeId))
         .limit(1);
-      return storeRow?.businessType === 'food' ? 'food' : 'shopping';
+      return asVertical(storeRow?.businessType);
     },
     ['store-vertical', storeId],
     {
@@ -994,7 +995,7 @@ export async function exportStoreProductsAction(
         image: p.image || images[0] || '',
         images,
         isOnline: p.isOnline !== false,
-        businessType: (p.businessType as 'shopping' | 'food') || 'shopping',
+        businessType: asVertical(p.businessType),
         deliveryTime: p.deliveryTime || '',
         preparationTime: p.preparationTime || '',
         wholesalePrice: p.wholesalePrice ? parseFloat(p.wholesalePrice) : null,
@@ -1301,7 +1302,7 @@ export async function importProductsBatchAction(
           wholesalePrice: item.wholesalePrice ? String(item.wholesalePrice) : null,
           wholesaleMinQty: item.wholesaleMinQty || null,
           wholesaleTiers: item.wholesaleTiers || [],
-          businessType: targetStore.businessType === 'food' ? 'food' : 'shopping',
+          businessType: asVertical(targetStore.businessType),
           options: normalizedOpts,
           variants: normalizedVars,
         };
@@ -1394,8 +1395,8 @@ export async function transferProductsBetweenStoresAction(
       .from(stores)
       .where(eq(stores.id, sourceStoreId))
       .limit(1);
-    const sourceVertical = verticalRows?.source === 'food' ? 'food' : 'shopping';
-    const targetVertical = verticalRows?.target === 'food' ? 'food' : 'shopping';
+    const sourceVertical = asVertical(verticalRows?.source);
+    const targetVertical = asVertical(verticalRows?.target);
     if (sourceVertical !== targetVertical) {
       const error = "Le transfert est impossible entre une boutique commerce et une boutique restauration.";
       return { success: false, createdCount: 0, updatedCount: 0, skippedCount: 0, totalProcessed: 0, errors: [error], error };
@@ -1464,7 +1465,7 @@ export async function transferProductsBetweenStoresAction(
         image: p.image || images[0] || '',
         images,
         isOnline: p.isOnline !== false,
-        businessType: (p.businessType as 'shopping' | 'food') || 'shopping',
+        businessType: asVertical(p.businessType),
         deliveryTime: p.deliveryTime || '',
         preparationTime: p.preparationTime || '',
         wholesalePrice: p.wholesalePrice ? parseFloat(p.wholesalePrice) : null,

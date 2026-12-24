@@ -61,7 +61,11 @@ export default async function StoreDetailPage({ params }: { params: Promise<{ id
                 {store.status === 'PENDING' ? 'En attente' : store.status === 'REJECTED' ? 'Refusée' : store.status === 'DISABLED' ? 'Désactivée' : 'Active'}
               </span>
               <span className="px-3 py-1 bg-purple-50 text-purple-600 rounded-lg text-[9px] font-bold uppercase border border-purple-100">
-                {store.businessType === 'food' ? 'Alimentation' : 'Shopping'}
+                {store.businessType === 'food'
+                  ? 'Alimentation'
+                  : store.businessType === 'digital'
+                    ? 'Numérique'
+                    : 'Shopping'}
               </span>
             </div>
           </div>

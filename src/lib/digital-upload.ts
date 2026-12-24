@@ -1,0 +1,70 @@
+/**
+ * Envoi d'un fichier digital depuis le navigateur du vendeur.
+ *
+ * Le fichier part directement vers R2 via une URL présignée : ni le corps de
+ * la requête serveur (limité à 4,5 Mo) ni la bande passante de la fonction ne
+ * sont sollicités. La clé est ensuite confirmée côté serveur, qui vérifie
+ * qu'elle appartient bien au produit avant de l'enregistrer.
+ */
+
+import { confirmDigitalFileAction, requestDigitalUploadAction } from '@/app/actions/digital'
+
+export type DigitalUploadResult =
+  | { success: true }
+  | { success: false; error: string }
+
+export async function uploadDigitalFile(
+  productId: string,
+  file: File,
+  onProgress?: (percent: number) => void,
+): Promise<DigitalUploadResult> {
+  if (!productId) return { success: false, error: 'Enregistrez le produit avant de déposer le fichier.' }
+  if (!file || file.size === 0) return { success: false, error: 'Fichier vide.' }
+
+  const contentType = file.type || 'application/octet-stream'
+  const ticket = await requestDigitalUploadAction(productId, {
+    fileName: file.name,
+    contentType,
+    size: file.size,
+  })
+  if (!ticket.success || !ticket.uploadUrl || !ticket.key) {
+    return { success: false, error: ticket.error || 'Envoi impossible pour le moment.' }
+  }
+
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const xhr = new XMLHttpRequest()
+      xhr.open('PUT', ticket.uploadUrl as string)
+      xhr.setRequestHeader('Content-Type', contentType)
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable && onProgress) {
+          onProgress(Math.round((event.loaded / event.total) * 100))
+        }
+      }
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) resolve()
+        else reject(new Error(`Envoi refusé (${xhr.status}).`))
+      }
+      xhr.onerror = () => reject(new Error('Connexion interrompue pendant l’envoi.'))
+      xhr.send(file)
+    })
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Envoi interrompu.',
+    }
+  }
+
+  const confirmed = await confirmDigitalFileAction(productId, {
+    key: ticket.key,
+    fileName: file.name,
+    size: file.size,
+    contentType,
+  })
+  if (!confirmed.success) {
+    return { success: false, error: confirmed.error || 'Le fichier n’a pas pu être enregistré.' }
+  }
+  return { success: true }
+}
+
+export { formatFileSize } from '@/utils/file-size'

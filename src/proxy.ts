@@ -99,6 +99,6 @@ export const config = {
     // compteur de débit. Le filtre anti-bots y renvoyait 403 quand l'en-tête
     // `User-Agent` manquait (webview d'application), et le navigateur ne
     // pouvait alors qu'afficher « Visuel indisponible ».
-    '/((?!_next/static|_next/image|favicon.ico|api/products/[^/]+/image|api/image/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|api/products/[^/]+/image|api/image/|api/digital/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 }
