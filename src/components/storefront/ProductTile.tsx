@@ -1,6 +1,7 @@
 'use client';
 
 import ProductCard from '@/components/ProductCard';
+import { isDigitalProduct } from '@/utils';
 import type { Product } from '@/types';
 
 /** Largeur d'affichage annoncée au navigateur (grille 2 → 6 colonnes). */
@@ -9,6 +10,8 @@ export const PRODUCT_TILE_SIZES = '(max-width: 640px) 45vw, (max-width: 1024px) 
 interface ProductTileProps {
   product: Product;
   onAddToCart: (product: Product) => void;
+  /** Achat direct d'un fichier : ouvre le choix du moyen de paiement. */
+  onBuyNow?: (product: Product) => void;
   onClick?: () => void;
   onPrefetch?: () => void;
   /** Première rangée visible : image chargée sans attendre. */
@@ -30,6 +33,7 @@ interface ProductTileProps {
 export function ProductTile({
   product,
   onAddToCart,
+  onBuyNow,
   onClick,
   onPrefetch,
   eager = false,
@@ -39,12 +43,17 @@ export function ProductTile({
   return (
     <article
       className={`h-full rounded-xl border border-[#efefef] bg-white p-1.5 transition-shadow duration-200 hover:shadow-[0_10px_24px_-16px_rgba(0,0,0,0.35)] ${
-        className ?? ''
-      }`}
+        /*
+         * Un fichier numérique occupe toute la largeur sur mobile : son aperçu
+         * est un paysage 590×300, illisible dans une demi-colonne.
+         */
+        isDigitalProduct(product) ? 'col-span-full md:col-span-1' : ''
+      } ${className ?? ''}`}
     >
       <ProductCard
         product={product}
         onAddToCart={onAddToCart}
+        onBuyNow={onBuyNow}
         onClick={onClick}
         onPrefetch={onPrefetch}
         eager={eager}

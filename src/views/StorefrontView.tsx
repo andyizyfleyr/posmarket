@@ -1295,6 +1295,14 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const [storePaymentMethods, setStorePaymentMethods] = useState<Record<string, CheckoutPaymentMethodOption[]>>({});
   const [storePaymentSelections, setStorePaymentSelections] = useState<Record<string, string>>({});
   const [storePayments, setStorePayments] = useState<StoreCheckoutPaymentView[]>([]);
+  /*
+   * Achat direct d'un fichier : la feuille ne sert qu'à choisir le moyen de
+   * paiement de la boutique. Aucun panier n'est ouvert au passage.
+   */
+  const [digitalBuyTarget, setDigitalBuyTarget] = useState<StorefrontProduct | null>(null);
+  const [digitalBuyMethods, setDigitalBuyMethods] = useState<CheckoutPaymentMethodOption[]>([]);
+  const [digitalBuySelection, setDigitalBuySelection] = useState<string>("");
+  const [digitalBuyLoading, setDigitalBuyLoading] = useState(false);
 
   // Charge les moyens activés par les boutiques du panier (clés publiques seulement).
   const paymentCartStoreIdsKey = useMemo(
@@ -2379,9 +2387,80 @@ const WHOLESALE_FILTER = "wholesale";
     });
   };
 
+  /**
+   * « Acheter » un fichier : on demande d'abord le moyen de paiement de la
+   * boutique. Un fichier offert (0 F) n'a rien à encaisser, il part direct.
+   */
+  const openDigitalBuySheet = (product: StorefrontProduct) => {
+    if (digitalFilePending(product)) {
+      showStockNotice(`« ${product.name} » : le fichier est en préparation, bientôt disponible.`);
+      return;
+    }
+    if ((Number(product.price) || 0) <= 0) {
+      buyNow(product);
+      return;
+    }
+    setDigitalBuyTarget(product);
+    setDigitalBuyMethods([]);
+    setDigitalBuySelection("");
+    setDigitalBuyLoading(true);
+    fetchStorePaymentMethodsAction([product.storeId])
+      .then((res) => {
+        const methods = res?.success
+          ? (res.methods as Record<string, CheckoutPaymentMethodOption[]>)?.[product.storeId] || []
+          : [];
+        // Une boutique de fichiers ne vend pas « à la livraison » : le
+        // téléchargement resterait fermé.
+        const online = methods.filter((method) => method.provider !== "cod");
+        setDigitalBuyMethods(online);
+        setDigitalBuySelection(online[0]?.provider || "");
+      })
+      .catch(() => setDigitalBuyMethods([]))
+      .finally(() => setDigitalBuyLoading(false));
+  };
+
+  const confirmDigitalBuy = () => {
+    if (!digitalBuyTarget) return;
+    if (!digitalBuySelection) {
+      localNotify("Choisissez un moyen de paiement pour continuer.", "error");
+      return;
+    }
+    setStorePaymentSelections((prev) => ({
+      ...prev,
+      [digitalBuyTarget.storeId]: digitalBuySelection,
+    }));
+    const target = digitalBuyTarget;
+    setDigitalBuyTarget(null);
+    buyNow(target);
+  };
+
+  /** Achat direct depuis une vignette : la feuille s'ouvre pour un fichier. */
+  const requestPurchase = (
+    product: StorefrontProduct,
+    variantId?: string,
+    options?: Record<string, string>,
+  ) => {
+    if (isDigitalProduct(product)) {
+      openDigitalBuySheet(product);
+      return;
+    }
+    buyNow(product, variantId, options);
+  };
+
   const handleCardAddToCart = (p: Product) => addToCart(p as StorefrontProduct);
 
-  const handleCardBuyNow = (p: Product) => buyNow(p as StorefrontProduct);
+  /** Achat direct depuis l'accueil classé (vignettes `HomeProduct`). */
+  const handleHomeBuyNow = (product: HomeProduct) =>
+    handleCardBuyNow(product as unknown as Product);
+
+  const handleCardBuyNow = (p: Product) => {
+    const product = p as StorefrontProduct;
+    if (isDigitalProduct(product)) {
+      openDigitalBuySheet(product);
+      return;
+    }
+    buyNow(product);
+  };
 
   const addWholesaleToCart = (
     product: StorefrontProduct,
@@ -3612,7 +3691,7 @@ const WHOLESALE_FILTER = "wholesale";
       lastVisitedStoreRef={lastVisitedStoreRef}
       handleGoBack={handleGoBack}
       addToCart={addToCart}
-      buyNow={buyNow}
+      buyNow={requestPurchase}
       localNotify={localNotify}
       user={user}
       setAuthMode={setAuthMode}
@@ -3865,6 +3944,7 @@ const WHOLESALE_FILTER = "wholesale";
                     slides={homeHeroSlides}
                     onOpenProduct={openHomeProduct}
                     onQuickAdd={quickAddHomeProduct}
+                    onBuyNow={handleHomeBuyNow}
                     onSelectStore={(slug) => safeNavigate(storeUrl(slug))}
                     onNavigate={(href) => safeNavigate(href)}
                   />
@@ -4088,6 +4168,7 @@ const WHOLESALE_FILTER = "wholesale";
                               warmProduct({ id: product.id, image: product.image })
                             }
                             onAddToCart={handleCardAddToCart}
+                            onBuyNow={handleCardBuyNow}
                           />
                         );
 
@@ -4864,6 +4945,7 @@ const WHOLESALE_FILTER = "wholesale";
                 loading={isInitialLoading}
                 onOpenProduct={openHomeProduct}
                 onQuickAdd={quickAddHomeProduct}
+                onBuyNow={handleHomeBuyNow}
                 onBack={() => safeNavigate("/")}
                 onOpenList={(slug) => safeNavigate(`/liste/${slug}`)}
               />
@@ -5251,6 +5333,7 @@ const WHOLESALE_FILTER = "wholesale";
                   product={product}
                   eager={index < 4}
                   onAddToCart={handleCardAddToCart}
+                  onBuyNow={handleCardBuyNow}
                   onClick={() =>
                     safeNavigate(
                       `/product/${generateProductSlug(product)}`,
@@ -5270,6 +5353,113 @@ const WHOLESALE_FILTER = "wholesale";
           )}
         </div>
       </BottomSheet>
+
+      {/* Choix du moyen de paiement — achat direct d'un fichier numérique.
+          Feuille collée en bas sur mobile, panneau centré sur grand écran. */}
+      {digitalBuyTarget && (
+        <div
+          className="fixed inset-0 z-[4000] flex items-end justify-center md:items-center md:p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="digital-buy-title"
+        >
+          <button
+            type="button"
+            aria-label="Fermer"
+            onClick={() => setDigitalBuyTarget(null)}
+            className="absolute inset-0 bg-black/50"
+          />
+          <div
+            className="relative w-full max-w-md rounded-t-3xl bg-white p-4 shadow-2xl md:rounded-3xl md:p-5"
+            style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom, 0px))" }}
+          >
+            <div className="mb-3 flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-widest text-brand">
+                  Achat direct
+                </p>
+                <h2
+                  id="digital-buy-title"
+                  className="mt-0.5 truncate text-[15px] font-bold text-gray-900"
+                >
+                  {digitalBuyTarget.name}
+                </h2>
+                <p className="mt-0.5 text-xs font-semibold text-gray-500">
+                  {formatPriceLabel(digitalBuyTarget.price)} · téléchargement immédiat
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDigitalBuyTarget(null)}
+                aria-label="Fermer"
+                className="shrink-0 rounded-full bg-gray-100 p-1.5 text-gray-500 active:bg-gray-200"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <p className="mb-1.5 text-[10px] font-bold uppercase tracking-widest text-gray-400">
+              Moyen de paiement
+            </p>
+            {digitalBuyLoading ? (
+              <div className="rounded-xl border border-dashed border-gray-200 bg-gray-50 px-3 py-4 text-center text-xs font-semibold text-gray-500">
+                Chargement des moyens de paiement…
+              </div>
+            ) : digitalBuyMethods.length === 0 ? (
+              <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-3 text-[11px] font-semibold leading-relaxed text-amber-800">
+                Cette boutique n’a pas encore activé de paiement en ligne : ce fichier ne
+                peut pas être acheté pour le moment.
+              </p>
+            ) : (
+              <div className="grid gap-2">
+                {digitalBuyMethods.map((method) => {
+                  const selected = digitalBuySelection === method.provider;
+                  return (
+                    <button
+                      key={method.provider}
+                      type="button"
+                      onClick={() => setDigitalBuySelection(method.provider)}
+                      aria-pressed={selected}
+                      className={`flex items-center gap-3 rounded-xl border-2 p-2.5 text-left transition-colors ${
+                        selected ? "border-brand bg-orange-50" : "border-gray-100 bg-white"
+                      }`}
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[12px] font-bold text-gray-900">
+                          {method.label}
+                        </span>
+                        <span className="block text-[10px] font-semibold text-gray-500">
+                          Paiement depuis votre mobile money ou votre carte
+                        </span>
+                      </span>
+                      <span
+                        className={`grid h-4 w-4 shrink-0 place-items-center rounded-full border-2 ${
+                          selected ? "border-brand bg-brand text-white" : "border-gray-200"
+                        }`}
+                      >
+                        {selected && <CheckCircle2 size={11} />}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <Button
+              onClick={confirmDigitalBuy}
+              disabled={digitalBuyMethods.length === 0 || !digitalBuySelection}
+              fullWidth
+              size="lg"
+              className="mt-3"
+            >
+              Continuer
+            </Button>
+            <p className="mt-2 text-center text-[10px] font-medium text-gray-400">
+              Le fichier se télécharge dès la confirmation du paiement.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Confirmation : panier mono-boutique */}
       {pendingStoreSwitch && (

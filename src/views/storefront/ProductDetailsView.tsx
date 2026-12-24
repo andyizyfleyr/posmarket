@@ -867,8 +867,10 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
         ? "Bientôt disponible"
         : isOutOfStock || isSelectedOutOfStock
         ? "Rupture"
-        : isDigital && basePrice <= 0
-        ? "Obtenir gratuitement"
+        : isDigital
+        ? basePrice <= 0
+          ? "Obtenir"
+          : "Acheter"
         : hasOptions
           ? "Choisir les options"
           : isFood
@@ -1505,7 +1507,25 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                   </div>
                 )}
 
-                {/* CTAs: Side-by-side, perfectly balanced, sleek 44px */}
+                {/*
+                  Un fichier ne s'ajoute pas au panier : une seule action, le
+                  choix du moyen de paiement s'ouvre ensuite dans une feuille.
+                */}
+                {isDigital ? (
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={handleBuyNow}
+                      disabled={isBuyDisabled}
+                      className="h-11 w-full rounded-xl bg-brand hover:bg-[#e04e0f] text-white font-semibold text-xs flex items-center justify-center gap-2 shadow-sm shadow-orange-500/20 active:brightness-95 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <Zap size={15} fill="currentColor" className="flex-shrink-0" />
+                      <span className="truncate">{primaryActionLabel}</span>
+                    </button>
+                  </div>
+                ) : (
+                /* CTAs côte à côte pour un produit physique : une action
+                   d'ajout, une action d'achat immédiat. */
                 <div className="grid grid-cols-2 gap-2 pt-1">
                   <button
                     type="button"
@@ -1523,9 +1543,10 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                     className="h-11 px-3 rounded-xl bg-brand hover:bg-[#e04e0f] text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-sm shadow-orange-500/20 active:brightness-95 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                   >
                     <Zap size={14} fill="currentColor" className="flex-shrink-0" />
-                    <span className="truncate">{isOutOfStock || isSelectedOutOfStock ? "Rupture" : isDigital && basePrice <= 0 ? "Obtenir gratuitement" : isFood ? "Commander direct" : isDigital ? "Acheter maintenant" : "Acheter direct"}</span>
+                    <span className="truncate">{isOutOfStock || isSelectedOutOfStock ? "Rupture" : isFood ? "Commander direct" : isDigital ? "Acheter maintenant" : "Acheter direct"}</span>
                   </button>
                 </div>
+                )}
 
                 {/* Reassurance: réassurance pure, la livraison vit dans ProductStockRow.
                     Deux éléments en ligne calme — une grille à 2 cases laissait un
@@ -1976,7 +1997,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
             }}
           >
             <div className="flex items-center gap-2.5">
-              {isCurrentSelectionInCart ? (
+              {!isDigital && isCurrentSelectionInCart ? (
                 /* Le produit affiché est déjà au panier : l'action devient
                    « aller au panier » pour régler la quantité. */
                 <button
@@ -1998,11 +2019,15 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                 <>
                   <button
                     type="button"
-                    onClick={handleAddToCart}
+                    onClick={isDigital ? handleBuyNow : handleAddToCart}
                     disabled={isBuyDisabled}
                     className="h-12 min-w-0 px-4 rounded-full bg-brand active:bg-[#e04e0f] text-white font-bold text-[13px] shadow-sm shadow-orange-500/25 flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:active:bg-brand flex-1"
                   >
-                    <ShoppingCart size={15} strokeWidth={2.5} className="flex-shrink-0" />
+                    {isDigital ? (
+                      <Zap size={15} fill="currentColor" className="flex-shrink-0" />
+                    ) : (
+                      <ShoppingCart size={15} strokeWidth={2.5} className="flex-shrink-0" />
+                    )}
                     <span className="truncate">{primaryActionLabel}</span>
                   </button>
 

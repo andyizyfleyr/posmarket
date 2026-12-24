@@ -21,6 +21,8 @@ interface HomeFloorProps {
   onSeeAll?: () => void;
   onOpen: (product: HomeProduct) => void;
   onQuickAdd: (product: HomeProduct) => void;
+  /** Achat direct d'un fichier : ouvre le choix du moyen de paiement. */
+  onBuyNow?: (product: HomeProduct) => void;
   /** Les images de la première rangée sont chargées sans attendre. */
   eager?: boolean;
 }
@@ -43,6 +45,7 @@ export function HomeFloor({
   onSeeAll,
   onOpen,
   onQuickAdd,
+  onBuyNow,
   eager = false,
 }: HomeFloorProps) {
   if (items.length === 0) return null;
@@ -89,6 +92,7 @@ export function HomeFloor({
                 product={product}
                 onOpen={onOpen}
                 onQuickAdd={onQuickAdd}
+                onBuyNow={onBuyNow ? () => onBuyNow(product) : undefined}
                 eager={eager && index < 3}
               />
             </li>

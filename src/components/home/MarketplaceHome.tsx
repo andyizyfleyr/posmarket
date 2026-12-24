@@ -8,6 +8,7 @@ import { HomeFloor, HomeFloorSkeleton } from './HomeFloor';
 import { HomeHero, type HeroSlide } from './HomeHero';
 import type { HomeMenuSection, HomeProduct } from './home-ui';
 import { HOME_CONTAINER } from './home-ui';
+import { isDigitalProduct } from '@/utils';
 
 interface MarketplaceHomeProps {
   products: HomeProduct[];
@@ -17,6 +18,8 @@ interface MarketplaceHomeProps {
   slides?: HeroSlide[];
   onOpenProduct: (product: HomeProduct) => void;
   onQuickAdd: (product: HomeProduct) => void;
+  /** Achat direct d'un fichier : ouvre le choix du moyen de paiement. */
+  onBuyNow?: (product: HomeProduct) => void;
   onSelectStore: (slug: string) => void;
   onNavigate: (href: string) => void;
 }
@@ -93,6 +96,7 @@ export function MarketplaceHome({
   slides = [],
   onOpenProduct,
   onQuickAdd,
+  onBuyNow,
   onSelectStore,
   onNavigate,
 }: MarketplaceHomeProps) {
@@ -110,9 +114,12 @@ export function MarketplaceHome({
   const catalog = useMemo(
     () =>
       products
-        // Un fichier offert (prix 0) reste commandable : il ne doit pas
-        // disparaître du catalogue, seul un produit payant sans prix est écarté.
-        .filter((product) => product.price > 0 || product.businessType === 'digital')
+        /*
+         * Accueil = biens et plats. Un fichier numérique ne s'y affiche pas :
+         * il se découvre sur la vitrine de sa boutique, dans le catalogue et
+         * sur sa fiche produit — là où le bouton d'achat direct existe.
+         */
+        .filter((product) => !isDigitalProduct(product) && product.price > 0)
         .map((product) =>
           verifiedStoreIds.has(product.storeId) ? { ...product, storeVerified: true } : product,
         ),
@@ -334,6 +341,7 @@ export function MarketplaceHome({
                 onSeeAll={row.onSeeAll}
                 onOpen={onOpenProduct}
                 onQuickAdd={onQuickAdd}
+                onBuyNow={onBuyNow}
                 eager={row.eager}
               />
             </div>

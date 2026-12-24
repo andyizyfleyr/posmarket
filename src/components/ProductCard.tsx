@@ -213,6 +213,11 @@ function ProductVisual({ sources, alt, mode, sizes, eager, fallbackSrc, frameAsp
 interface ProductCardProps {
   product: Product;
   onAddToCart: (product: Product) => void;
+  /**
+   * Achat direct d'un fichier : ouvre le choix du moyen de paiement. Sans ce
+   * rappel (vignette d'un rail secondaire), la carte ouvre la fiche produit.
+   */
+  onBuyNow?: (product: Product) => void;
   onClick?: () => void;
   onPrefetch?: () => void;
   className?: string;
@@ -273,6 +278,7 @@ const ProductCard: React.FC<ProductCardProps> = memo(
   ({
     product,
     onAddToCart,
+    onBuyNow,
     onClick,
     onPrefetch,
     className = '',
@@ -350,6 +356,24 @@ const ProductCard: React.FC<ProductCardProps> = memo(
     const handleClick = useCallback(() => {
       onClick?.();
     }, [onClick]);
+
+    /*
+     * Un fichier ne s'empile pas dans un panier : le bouton de la carte est un
+     * achat direct (« Acheter » s'il est payant, « Obtenir » s'il est offert).
+     */
+    const isFreeDigital = digitalProduct && (Number(product.price) || 0) <= 0;
+    const handleDigitalBuy = useCallback(
+      (e: React.MouseEvent) => {
+        e.stopPropagation();
+        e.preventDefault();
+        if (onBuyNow) {
+          onBuyNow(product);
+          return;
+        }
+        onClick?.();
+      },
+      [onBuyNow, onClick, product],
+    );
 
     return (
       <div
@@ -466,7 +490,23 @@ const ProductCard: React.FC<ProductCardProps> = memo(
                 <span className="truncate text-[9px] text-gray-400">/ {product.unit}</span>
               ) : null}
             </a>
-            {!isOutOfStock && (
+            {digitalProduct ? (
+              <button
+                type="button"
+                onClick={handleDigitalBuy}
+                aria-label={
+                  isFreeDigital ? `Obtenir ${product.name}` : `Acheter ${product.name}`
+                }
+                className={`ml-auto flex h-[24px] shrink-0 items-center justify-center rounded-full px-2.5 text-[10px] font-bold shadow-sm transition-all duration-200 active:scale-95 ${
+                  isFreeDigital
+                    ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                    : 'bg-brand text-white hover:brightness-110'
+                }`}
+              >
+                {isFreeDigital ? 'Obtenir' : 'Acheter'}
+              </button>
+            ) : null}
+            {!digitalProduct && !isOutOfStock && (
               <button
                 type="button"
                 onClick={handleAddToCart}

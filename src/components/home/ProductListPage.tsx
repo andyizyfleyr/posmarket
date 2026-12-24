@@ -86,6 +86,8 @@ interface ProductListPageProps {
   loading?: boolean;
   onOpenProduct: (product: HomeProduct) => void;
   onQuickAdd: (product: HomeProduct) => void;
+  /** Achat direct d'un fichier : ouvre le choix du moyen de paiement. */
+  onBuyNow?: (product: HomeProduct) => void;
   onBack: () => void;
   onOpenList: (slug: ProductListKind) => void;
 }
@@ -97,6 +99,7 @@ export function ProductListPage({
   loading = false,
   onOpenProduct,
   onQuickAdd,
+  onBuyNow,
   onBack,
   onOpenList,
 }: ProductListPageProps) {
@@ -282,6 +285,7 @@ export function ProductListPage({
                     product={product}
                     onOpen={onOpenProduct}
                     onQuickAdd={onQuickAdd}
+                    onBuyNow={onBuyNow}
                     eager={index < 6}
                   />
                 </li>

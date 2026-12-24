@@ -8,6 +8,8 @@ interface HomeProductCardProps {
   product: HomeProduct;
   onOpen: (product: HomeProduct) => void;
   onQuickAdd: (product: HomeProduct) => void;
+  /** Achat direct d'un fichier : ouvre le choix du moyen de paiement. */
+  onBuyNow?: (product: HomeProduct) => void;
   /** Première rangée visible : chargement de l'image en priorité. */
   eager?: boolean;
   /** Largeur d'affichage annoncée au navigateur (grille 3 → 6 colonnes). */
@@ -26,6 +28,7 @@ export function HomeProductCard({
   product,
   onOpen,
   onQuickAdd,
+  onBuyNow,
   eager = false,
   imageSizes,
 }: HomeProductCardProps) {
@@ -33,6 +36,7 @@ export function HomeProductCard({
     <ProductTile
       product={product as unknown as Product}
       onAddToCart={() => onQuickAdd(product)}
+      onBuyNow={onBuyNow ? () => onBuyNow(product) : undefined}
       onClick={() => onOpen(product)}
       eager={eager}
       imageSizes={imageSizes}
