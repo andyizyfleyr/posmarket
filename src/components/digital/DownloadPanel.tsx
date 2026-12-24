@@ -1,33 +1,45 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertCircle, CheckCircle2, Download, FileText, Loader2, RotateCcw, X } from 'lucide-react';
+import { AlertCircle, Check, Download, FileText, Loader2, RotateCcw, X } from 'lucide-react';
+import { formatFileSize } from '@/utils/file-size';
 import { digitalFileApiPath } from '@/lib/digital-link';
 
 /**
- * Téléchargement d'un fichier acheté, avec avancement réel.
+ * Un fichier acheté, un seul bouton.
  *
- * On ne peut pas afficher une barre de progression sur une navigation vers
- * une pièce jointe : le navigateur garde le flux pour lui. On lit donc le flux
- * en `fetch` (même origine, donc pas de CORS), on compte les octets reçus, puis
- * on enregistre le fichier. Aucun octet ne part avant que l'acheteur ne
- * clique : un aperçu de lien ou un antispam qui ouvre la page ne consomme pas
- * son quota.
+ * La hiérarchie tient en trois lignes : quel fichier, le bouton, le droit
+ * d'accès (quota + expiration) en gris. Tout le reste a été supprimé —
+ * garanties, avertissements de fermeture de page, explications de webview :
+ * une page de téléchargement n'est pas une brochure.
+ *
+ * La barre n'apparaît qu'au-delà d'une demi-seconde de transfert. Un fichier
+ * de 40 Ko qui arrive instantanément n'a pas besoin d'un pourcentage qui
+ * clignote (NN/g : pas d'indicateur de progression sous 2 s).
+ *
+ * Le flux passe par notre serveur (`?stream=1`) : le bucket n'a pas de CORS,
+ * une redirection présignée ne laisserait aucun octet à observer. Aucun octet
+ * ne part avant le clic, et le quota n'est décompté qu'à la fin du transfert.
  */
 
-function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return '0 o';
-  const units = ['o', 'Ko', 'Mo', 'Go'];
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return `${value >= 10 || unit === 0 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
+type Phase = 'idle' | 'downloading' | 'done' | 'error';
+
+/** « PDF », « ZIP »… sinon « Fichier » : 3 lettres suffisent à rassurer. */
+function fileTypeLabel(name: string): string {
+  const ext = name.includes('.') ? (name.split('.').pop() ?? '') : '';
+  const clean = ext.replace(/[^a-z0-9]/gi, '').toUpperCase();
+  return clean.length >= 2 && clean.length <= 4 ? clean : 'Fichier';
 }
 
-type Phase = 'idle' | 'downloading' | 'done' | 'error';
+/** Date stable entre serveur (UTC) et navigateur : pas de décalage d'hydratation. */
+function formatExpiry(value: string): string {
+  return new Date(value).toLocaleDateString('fr-FR', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+}
 
 interface DownloadPanelProps {
   token: string;
@@ -47,19 +59,27 @@ export default function DownloadPanel({
   expiresAt,
 }: DownloadPanelProps) {
   const [phase, setPhase] = useState<Phase>('idle');
+  const [percent, setPercent] = useState(0);
   const [received, setReceived] = useState(0);
-  const [total, setTotal] = useState(fileSize || 0);
+  const [total, setTotal] = useState(fileSize ?? 0);
+  const [showBar, setShowBar] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [used, setUsed] = useState(0);
+
   const controllerRef = useRef<AbortController | null>(null);
-  const startedAt = useRef(0);
+  const barTimerRef = useRef<number | null>(null);
 
   const remaining = maxDownloads > 0 ? Math.max(0, maxDownloads - downloadCount - used) : null;
-  const percent = total > 0 ? Math.min(100, Math.round((received / total) * 100)) : 0;
-  const elapsed = startedAt.current ? (Date.now() - startedAt.current) / 1000 : 0;
+  const canDownloadAgain = remaining === null || remaining > 0;
+  const quotaLabel =
+    remaining === null
+      ? 'Téléchargements illimités'
+      : remaining > 0
+        ? `${remaining} téléchargement${remaining > 1 ? 's' : ''} restant${remaining > 1 ? 's' : ''}`
+        : 'Quota atteint';
 
-  /* Une navigation accidentelle pendant un long transfert ne doit pas passer
-     inaperçue : le navigateur demande confirmation. */
+  /* Une navigation accidentelle en plein transfert ne doit pas passer
+     inaperçue. Le texte d'avertissement, lui, n'apportait rien. */
   useEffect(() => {
     if (phase !== 'downloading') return;
     const guard = (event: BeforeUnloadEvent) => {
@@ -70,12 +90,24 @@ export default function DownloadPanel({
     return () => window.removeEventListener('beforeunload', guard);
   }, [phase]);
 
+  useEffect(
+    () => () => {
+      if (barTimerRef.current) window.clearTimeout(barTimerRef.current);
+      controllerRef.current?.abort();
+    },
+    [],
+  );
+
   const start = useCallback(async () => {
     setPhase('downloading');
     setError(null);
+    setPercent(0);
     setReceived(0);
-    setTotal(fileSize || 0);
-    startedAt.current = Date.now();
+    setShowBar(false);
+    setTotal(fileSize ?? 0);
+
+    if (barTimerRef.current) window.clearTimeout(barTimerRef.current);
+    barTimerRef.current = window.setTimeout(() => setShowBar(true), 550);
 
     const controller = new AbortController();
     controllerRef.current = controller;
@@ -89,12 +121,12 @@ export default function DownloadPanel({
       if (!response.ok) {
         const text = await response.text().catch(() => '');
         throw new Error(
-          text && text.length < 400 ? text : 'Le téléchargement a été refusé. Réessayez dans un instant.',
+          text && text.length <= 160 ? text : 'Téléchargement refusé. Réessayez dans un instant.',
         );
       }
       if (!response.body) {
-        // Pas de flux lisible (très vieux navigateur) : on laisse le navigateur
-        // faire le travail, quitte à perdre l'avancement.
+        // Flux illisible (navigateur très ancien) : on laisse le navigateur
+        // s'en occuper, quitte à perdre l'avancement.
         window.location.href = digitalFileApiPath(token);
         return;
       }
@@ -105,7 +137,6 @@ export default function DownloadPanel({
       const reader = response.body.getReader();
       const chunks: Uint8Array[] = [];
       let count = 0;
-      // Un rendu par paquet saturerait le thread : on limite à ~10 par seconde.
       let lastPaint = 0;
 
       for (;;) {
@@ -115,13 +146,19 @@ export default function DownloadPanel({
           chunks.push(value);
           count += value.byteLength;
           const now = Date.now();
-          if (now - lastPaint > 90) {
+          // ~10 rendus par seconde : au-delà, on sature le thread pour rien.
+          if (now - lastPaint > 100) {
             lastPaint = now;
             setReceived(count);
+            if (headerSize > 0) setPercent(Math.min(100, Math.round((count / headerSize) * 100)));
           }
         }
       }
+
+      /* Dernier rendu avant l'enregistrement : la barre ne doit pas s'arrêter
+         à 87 % puis disparaître. */
       setReceived(count);
+      setPercent(100);
 
       const type = response.headers.get('content-type') || 'application/octet-stream';
       const blob = new Blob(chunks as BlobPart[], { type });
@@ -133,21 +170,24 @@ export default function DownloadPanel({
       document.body.appendChild(link);
       link.click();
       link.remove();
-      // La révocation immédiate annule le téléchargement sur Safari.
+      // Révocation immédiate : Safari annule alors le téléchargement.
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 
+      if (barTimerRef.current) window.clearTimeout(barTimerRef.current);
       setUsed((value) => value + 1);
       setPhase('done');
     } catch (err) {
+      if (barTimerRef.current) window.clearTimeout(barTimerRef.current);
       if (controller.signal.aborted) {
         setPhase('idle');
         setReceived(0);
+        setPercent(0);
         return;
       }
       setError(
         err instanceof Error && err.message
           ? err.message
-          : 'Le téléchargement a échoué. Vérifiez votre connexion et réessayez.',
+          : 'Le téléchargement a échoué. Vérifiez votre connexion.',
       );
       setPhase('error');
     } finally {
@@ -155,139 +195,143 @@ export default function DownloadPanel({
     }
   }, [fileName, fileSize, token]);
 
-  const cancel = () => {
+  const cancel = useCallback(() => {
     controllerRef.current?.abort();
-  };
+  }, []);
 
-  const speed = elapsed > 0 && received > 0 ? received / elapsed : 0;
-  const etaSeconds =
-    speed > 0 && total > received ? Math.ceil((total - received) / speed) : null;
+  const receivedLabel = received > 0 ? formatFileSize(received) : '0 o';
 
   return (
-    <div className="rounded-3xl border border-stone-200 bg-white p-5 shadow-[0_10px_40px_rgba(41,37,36,0.08)] sm:p-7">
+    <section className="mt-5 rounded-2xl border border-line-strong bg-white p-4" aria-labelledby="fichier">
       {/* Le fichier */}
-      <div className="flex items-start gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-orange-50 text-[#d64000]">
-          <FileText size={20} aria-hidden="true" />
+      <div className="flex items-center gap-3">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#fff4ef] text-market">
+          <FileText size={18} aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="break-words text-sm font-bold text-stone-900">{fileName}</p>
-          <p className="mt-0.5 text-xs text-stone-500">
-            {fileSize ? formatBytes(fileSize) : 'Taille inconnue'}
-            {remaining !== null
-              ? ` · ${remaining} téléchargement${remaining > 1 ? 's' : ''} restant${remaining > 1 ? 's' : ''}`
-              : ' · téléchargements illimités'}
+          <p id="fichier" className="truncate text-[13px] font-semibold leading-5 text-ink" title={fileName}>
+            {fileName}
           </p>
-          {expiresAt && (
-            <p className="mt-0.5 text-[11px] text-stone-400">
-              Lien valable jusqu’au {new Date(expiresAt).toLocaleDateString('fr-FR')}
-            </p>
-          )}
+          <p className="text-[11px] leading-4 text-market-muted">
+            {fileTypeLabel(fileName)}
+            {fileSize ? ` · ${formatFileSize(fileSize)}` : ''}
+          </p>
         </div>
       </div>
 
-      {/* Avancement */}
-      {phase === 'downloading' && (
-        <div className="mt-5" role="status" aria-live="polite">
-          <div className="mb-1.5 flex items-baseline justify-between gap-2 text-xs">
-            <span className="font-semibold text-stone-700">
-              {total > 0 ? `${percent} %` : 'Téléchargement en cours…'}
-            </span>
-            <span className="tabular-nums text-stone-500">
-              {formatBytes(received)}
-              {total > 0 ? ` / ${formatBytes(total)}` : ''}
-              {speed > 0 ? ` · ${formatBytes(speed)}/s` : ''}
-              {etaSeconds !== null && etaSeconds > 1 ? ` · ${etaSeconds} s` : ''}
-            </span>
-          </div>
-          <div
-            className="h-2.5 w-full overflow-hidden rounded-full bg-stone-100"
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={total > 0 ? percent : undefined}
-            aria-label="Progression du téléchargement"
-          >
-            <div
-              className={`h-full rounded-full bg-gradient-to-r from-[#f56b2a] to-[#d64000] transition-[width] duration-200 ${
-                total > 0 ? '' : 'progress-indeterminate w-1/3'
-              }`}
-              style={total > 0 ? { width: `${percent}%` } : undefined}
-            />
-          </div>
-          <div className="mt-3 flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[11px] text-stone-400">
-              <Loader2 size={12} className="animate-spin spinner-always" aria-hidden="true" />
-              Ne fermez pas cette page.
-            </span>
-            <button
-              type="button"
-              onClick={cancel}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-stone-200 px-3 text-xs font-bold text-stone-600 hover:bg-stone-50"
-            >
-              <X size={13} aria-hidden="true" /> Annuler
-            </button>
-          </div>
-        </div>
-      )}
-
-      {phase === 'done' && (
-        <div className="mt-5 rounded-2xl bg-emerald-50 p-4" role="status">
-          <p className="flex items-center gap-2 text-sm font-bold text-emerald-800">
-            <CheckCircle2 size={17} aria-hidden="true" /> Fichier enregistré
-          </p>
-          <p className="mt-1 text-xs text-emerald-700">
-            Votre fichier est dans les téléchargements de votre téléphone ou de votre ordinateur.
-            Gardez aussi l’e-mail de la boutique : il contient ce lien.
-          </p>
-        </div>
-      )}
-
-      {phase === 'error' && error && (
-        <div className="mt-5 rounded-2xl bg-red-50 p-4" role="alert">
-          <p className="flex items-start gap-2 text-sm font-bold text-red-800">
-            <AlertCircle size={17} className="mt-0.5 shrink-0" aria-hidden="true" />
-            <span className="break-words">{error}</span>
-          </p>
-        </div>
-      )}
-
-      {/* Actions */}
-      <div className="mt-5 space-y-2.5">
-        {phase !== 'downloading' && (
+      {/* L'action — même hauteur dans tous les états : rien ne saute à l'écran */}
+      <div className="mt-4">
+        {phase === 'idle' && (
           <button
             type="button"
             onClick={() => void start()}
-            disabled={remaining !== null && remaining <= 0}
-            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#d64000] px-5 text-sm font-bold text-white shadow-sm transition hover:bg-[#b83600] disabled:cursor-not-allowed disabled:bg-stone-300"
+            disabled={!canDownloadAgain}
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-ink text-[14px] font-semibold text-white transition-colors hover:bg-[#0b4046] disabled:cursor-not-allowed disabled:bg-[#eceef0] disabled:text-[#9aa0a6]"
           >
-            {phase === 'done' || phase === 'error' ? (
-              <RotateCcw size={17} aria-hidden="true" />
-            ) : (
-              <Download size={17} aria-hidden="true" />
-            )}
-            {phase === 'done'
-              ? 'Télécharger encore'
-              : phase === 'error'
-                ? 'Réessayer'
-                : 'Télécharger le fichier'}
+            <Download size={17} aria-hidden="true" />
+            Télécharger
           </button>
         )}
 
-        {(phase === 'error' || phase === 'done') && (
-          <a
-            href={digitalFileApiPath(token)}
-            className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-stone-200 px-4 text-xs font-bold text-stone-600 hover:bg-stone-50"
-          >
-            Télécharger sans la barre de progression
-          </a>
+        {phase === 'downloading' && !showBar && (
+          <div className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#f5f6f4] text-[13px] font-medium text-market-muted">
+            <Loader2 size={15} className="animate-spin" aria-hidden="true" />
+            Préparation…
+          </div>
         )}
 
-        <p className="text-center text-[11px] leading-relaxed text-stone-400">
-          Si le bouton ne réagit pas, ouvrez cette page dans Chrome ou Safari (les navigateurs
-          intégrés à certaines applications bloquent les téléchargements).
-        </p>
+        {phase === 'downloading' && showBar && (
+          <div className="flex h-12 flex-col justify-center">
+            <div
+              className="h-1.5 w-full overflow-hidden rounded-full bg-line"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={total > 0 ? percent : undefined}
+              aria-label="Progression du téléchargement"
+            >
+              <div
+                className={
+                  total > 0
+                    ? 'h-full rounded-full bg-ink transition-[width] duration-200'
+                    : 'progress-indeterminate h-full w-1/3 rounded-full bg-ink'
+                }
+                style={total > 0 ? { width: `${percent}%` } : undefined}
+              />
+            </div>
+            <div className="mt-2 flex items-baseline justify-between gap-3 text-[11px]">
+              <span className="tabular-nums text-market-muted">
+                {total > 0 ? (
+                  <>
+                    <span className="font-semibold text-ink">{percent} %</span>
+                    {` · ${receivedLabel} / ${formatFileSize(total)}`}
+                  </>
+                ) : (
+                  'Téléchargement…'
+                )}
+              </span>
+              <button
+                type="button"
+                onClick={cancel}
+                className="inline-flex items-center gap-1 text-market-muted underline-offset-2 hover:text-ink hover:underline"
+              >
+                <X size={11} aria-hidden="true" /> Annuler
+              </button>
+            </div>
+          </div>
+        )}
+
+        {phase === 'done' && (
+          <div className="flex h-12 items-center justify-between gap-3 rounded-xl bg-[#f1fbf3] px-3">
+            <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-emerald-700">
+              <Check size={15} strokeWidth={3} aria-hidden="true" /> Enregistré
+            </span>
+            {canDownloadAgain ? (
+              <button
+                type="button"
+                onClick={() => void start()}
+                className="text-[11px] font-semibold text-emerald-800 underline decoration-emerald-800/40 underline-offset-2 hover:decoration-emerald-800"
+              >
+                Télécharger encore
+              </button>
+            ) : (
+              <span className="text-[11px] text-emerald-800/60">Quota atteint</span>
+            )}
+          </div>
+        )}
+
+        {phase === 'error' && (
+          <>
+            <div
+              className="flex items-start gap-2 rounded-xl bg-[#fef3f2] px-3 py-2.5 text-[12px] leading-4 text-red-700"
+              role="alert"
+            >
+              <AlertCircle size={14} className="mt-px shrink-0" aria-hidden="true" />
+              <span className="min-w-0 break-words">{error}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => void start()}
+              className="mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-ink text-[14px] font-semibold text-white transition-colors hover:bg-[#0b4046]"
+            >
+              <RotateCcw size={16} aria-hidden="true" />
+              Réessayer
+            </button>
+            <a
+              href={digitalFileApiPath(token)}
+              className="mt-2 block text-center text-[11px] text-market-muted-soft underline underline-offset-2 hover:text-ink"
+            >
+              Télécharger sans la barre
+            </a>
+          </>
+        )}
       </div>
-    </div>
+
+      {/* Le droit d'accès : deux informations, une ligne */}
+      <p className="mt-2.5 text-center text-[11px] leading-4 text-market-muted-soft">
+        {quotaLabel}
+        {expiresAt ? ` · jusqu’au ${formatExpiry(expiresAt)}` : ''}
+      </p>
+    </section>
   );
 }

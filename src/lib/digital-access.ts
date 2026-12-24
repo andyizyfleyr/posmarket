@@ -64,39 +64,46 @@ const EMPTY: Omit<DigitalAccessInfo, 'reason' | 'token'> = {
   purchasedAt: null,
 };
 
-/** Message unique : la page et le flux direct ne peuvent pas diverger. */
+/**
+ * Message unique : la page et le flux direct ne peuvent pas diverger.
+ *
+ * Deux champs, deux rôles : `title` dit ce qui se passe (3 mots), `body` dit
+ * quoi faire (une phrase, une seule action). Une cause par état, jamais de
+ * paragraphe : l'acheteur lit cette page debout, sur un téléphone, et il est
+ * déjà inquiet.
+ */
 export const DIGITAL_ACCESS_MESSAGE: Record<DigitalAccessReason, { title: string; body: string }> = {
   invalid: {
     title: 'Lien incomplet',
-    body: "Cette adresse ne contient pas de jeton valide. Ouvrez le lien tel qu'il figure dans l'e-mail de la boutique, ou demandez-en un nouveau.",
+    body: "Copiez le lien entier depuis l'e-mail de la boutique, ou demandez-en un nouveau.",
   },
   'not-found': {
     title: 'Lien introuvable',
-    body: "Ce lien de téléchargement n'existe pas (ou plus). Demandez un nouveau lien à la boutique : votre achat reste valable.",
+    body: 'Ce lien n’existe pas ou a été supprimé. La boutique peut vous le renvoyer.',
   },
   cancelled: {
     title: 'Commande annulée',
-    body: 'Cette commande a été annulée : le téléchargement est fermé. Contactez la boutique si vous pensez qu’il s’agit d’une erreur.',
+    body: 'Le téléchargement est fermé. Écrivez à la boutique si c’est une erreur.',
   },
   unpaid: {
     title: 'Paiement non confirmé',
-    body: "Cette commande n'est pas encore réglée. Le téléchargement s'ouvrira dès la confirmation du paiement — un e-mail partira à ce moment-là.",
+    body: 'Le téléchargement s’ouvrira dès la confirmation du paiement. Un e-mail partira à ce moment-là.',
   },
   revoked: {
-    title: 'Accès fermé par la boutique',
-    body: "Cet accès a été fermé par la boutique. Si vous pensez qu'il s'agit d'une erreur, contactez-la : elle peut vous rouvrir l'accès.",
+    title: 'Accès fermé',
+    body: 'La boutique a fermé cet accès. Elle peut le rouvrir : écrivez-lui.',
   },
   expired: {
     title: 'Lien expiré',
-    body: 'Ce lien de téléchargement a expiré. Demandez un nouveau lien à la boutique : votre achat reste valable.',
+    body: 'Votre achat reste valable : la boutique peut vous renvoyer un lien.',
   },
   quota: {
     title: 'Téléchargements épuisés',
-    body: "Le nombre de téléchargements autorisés pour cet achat est atteint. Contactez la boutique pour en obtenir davantage.",
+    body: 'Le quota de cet achat est atteint. La boutique peut vous en accorder d’autres.',
   },
   'no-file': {
     title: 'Fichier pas encore déposé',
-    body: "Le vendeur n'a pas encore déposé le fichier de ce produit. Vous recevrez un e-mail dès qu'il sera disponible.",
+    body: 'Vous recevrez un e-mail dès que la boutique l’aura mis en ligne.',
   },
   ready: {
     title: 'Votre fichier est prêt',

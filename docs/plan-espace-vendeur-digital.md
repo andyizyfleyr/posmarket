@@ -352,8 +352,8 @@ Tout le plan A et B est en production, sauf trois éléments explicitement laiss
 
 Les liens envoyés (e-mail, WhatsApp, SMS, « copier le lien » du vendeur) pointent désormais vers
 `/telechargement/<jeton>` — une page HTTPS qui s'ouvre dans le navigateur, rappelle le produit, la
-boutique et la date d'achat, puis propose un bouton avec **barre de progression réelle**
-(octets reçus, pourcentage, débit, temps restant).
+boutique et la date d'achat, puis propose un bouton avec **barre de progression réelle** (pourcentage
+et octets reçus).
 
 - `src/lib/digital-link.ts` : construction unique des adresses (page + flux de repli).
 - `src/lib/digital-access.ts` : validité du lien décidée à un seul endroit (payé, annulé, révoqué,
@@ -367,6 +367,30 @@ boutique et la date d'achat, puis propose un bouton avec **barre de progression 
   un antispam qui ouvre la page ne consomme pas le quota.
 - L'e-mail de confirmation ne montre plus de bouton « Télécharger » avant paiement : le lien est
   ajouté par l'e-mail de livraison, au passage à « payé ».
+
+### Une page sobre, calquée sur les pages d'accès des plateformes établies
+
+La première version expliquait trop : garanties, avertissements de fermeture, webview, deux boutons,
+deux phrases par état. La refonte ne garde qu'une hiérarchie de trois lignes — **quel fichier**, **le
+bouton**, **le droit d'accès** (quota + expiration) en gris — et s'appuie sur quatre règles
+observées ailleurs :
+
+- **Un écran, une action.** Comme la page `/d/<token>` de Gumroad ou l'écran post-achat de Lemon
+  Squeezy : le produit, un bouton, le reste en second plan. Le bouton unique est en encre (`#002f34`),
+  l'orange de marque ne sert plus qu'à l'accent (icône, tuile de fichier).
+- **Pas de barre pour un transfert instantané.** NN/g : un indicateur en pourcentage se justifie
+  au-delà de ~10 s, une animation courte entre 2 et 9 s, rien en dessous. La barre n'apparaît donc
+  qu'après 550 ms, avec un état « Préparation… » de la même hauteur (aucun saut de mise en page) ;
+  un fichier de 40 Ko affiche directement « Enregistré ».
+- **Un moyen d'arrêter.** « Annuler » reste à côté de la barre (NN/g : un pourcentage sans issue
+  enferme l'utilisateur).
+- **Des sorties discrètes.** Une seule ligne grise en bas (« Lien personnel · Écrire à la boutique ·
+  Mes fichiers ») au lieu du paragraphe de sécurité, du bouton secondaire et du pied de page de
+  marque. Les états bloqués tiennent en un titre de trois mots, une phrase, un bouton.
+
+Les messages d'erreur (`DIGITAL_ACCESS_MESSAGE`) suivent la même contrainte — titre court + une
+phrase d'action — et restent partagés par la page et le flux de repli, qui ne peuvent donc pas
+diverger.
 
 ### « À traiter maintenant », recalculé
 

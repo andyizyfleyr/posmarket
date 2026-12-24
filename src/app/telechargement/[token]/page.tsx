@@ -1,17 +1,20 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { AlertTriangle, ArrowLeft, Download, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, Check, Lock } from 'lucide-react';
 import { DIGITAL_ACCESS_MESSAGE, resolveDigitalAccess } from '@/lib/digital-access';
+import { digitalDownloadPath } from '@/lib/digital-link';
 import { storeUrl } from '@/lib/store-url';
 import DownloadPanel from '@/components/digital/DownloadPanel';
 
 /**
  * Page de téléchargement d'un achat numérique.
  *
- * C'est l'adresse que reçoivent les acheteurs (e-mail, WhatsApp, SMS) : une
- * vraie page HTTPS, qui s'ouvre dans le navigateur, explique ce qui a été
- * acheté et donne une barre de progression. La page ne consomme jamais de
- * téléchargement : seul le clic sur le bouton le fait, une fois.
+ * C'est l'adresse que reçoivent les acheteurs (e-mail, WhatsApp, SMS) : elle
+ * doit répondre en trois secondes à « ai-je bien payé », « où est mon
+ * fichier », « combien de fois puis-je le reprendre ». D'où une seule colonne,
+ * une seule couleur d'action, et deux lignes de texte gris en tout.
+ *
+ * Aucun téléchargement n'est consommé au chargement : seul le clic compte.
  */
 
 export const dynamic = 'force-dynamic';
@@ -42,9 +45,17 @@ export default async function DigitalDownloadPage({ params }: PageProps) {
     console.error('[telechargement] lecture impossible', error);
     return (
       <Shell>
-        <ProblemCard
-          title="Service momentanément indisponible"
-          body="Nous n’arrivons pas à vérifier ce lien pour le moment. Réessayez dans un instant."
+        <Notice
+          title="Réessayez dans un instant"
+          body="Nous n’arrivons pas à vérifier ce lien pour le moment."
+          action={
+            <a
+              href={digitalDownloadPath(token)}
+              className="flex h-12 w-full items-center justify-center rounded-xl bg-ink text-[14px] font-semibold text-white transition-colors hover:bg-[#0b4046]"
+            >
+              Réessayer
+            </a>
+          }
         />
       </Shell>
     );
@@ -53,31 +64,58 @@ export default async function DigitalDownloadPage({ params }: PageProps) {
   if (info.reason !== 'ready') {
     const message = DIGITAL_ACCESS_MESSAGE[info.reason];
     return (
-      <Shell storeName={info.storeName} storeSlug={info.storeSlug}>
-        <ProblemCard title={message.title} body={message.body} storeSlug={info.storeSlug} />
+      <Shell>
+        <Notice
+          title={message.title}
+          body={message.body}
+          action={
+            info.storeSlug ? (
+              <Link
+                href={storeUrl(info.storeSlug)}
+                className="flex h-12 w-full items-center justify-center rounded-xl bg-ink text-[14px] font-semibold text-white transition-colors hover:bg-[#0b4046]"
+              >
+                Ouvrir la boutique
+              </Link>
+            ) : null
+          }
+          aside={
+            <Link
+              href="/mon-compte/fichiers"
+              className="block text-center text-[12px] text-market-muted-soft underline underline-offset-2 hover:text-ink"
+            >
+              Mes fichiers
+            </Link>
+          }
+        />
       </Shell>
     );
   }
 
   const fileName = info.fileName || info.productName;
+  const purchasedLabel = info.purchasedAt
+    ? info.purchasedAt.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })
+    : null;
 
   return (
-    <Shell storeName={info.storeName} storeSlug={info.storeSlug}>
-      <div className="mb-4">
-        <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#d64000]">
-          Achat confirmé
-        </p>
-        <h1 className="mt-1 break-words text-xl font-extrabold tracking-tight text-stone-900 sm:text-2xl">
-          {info.productName}
-        </h1>
-        <p className="mt-1 text-sm text-stone-500">
-          Vendu par{' '}
-          <Link href={storeUrl(info.storeSlug)} className="font-semibold text-stone-700 underline-offset-2 hover:underline">
+    <Shell>
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f1fbf3] px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
+        <Check size={12} strokeWidth={3} aria-hidden="true" /> Paiement confirmé
+      </span>
+
+      <h1 className="mt-3 break-words text-[21px] font-extrabold leading-[1.25] tracking-[-0.02em] text-ink sm:text-[24px]">
+        {info.productName}
+      </h1>
+
+      <p className="mt-1 text-[12px] leading-4 text-market-muted">
+        {info.storeSlug ? (
+          <Link href={storeUrl(info.storeSlug)} className="hover:text-ink hover:underline">
             {info.storeName}
           </Link>
-          {info.purchasedAt ? ` · acheté le ${info.purchasedAt.toLocaleDateString('fr-FR')}` : ''}
-        </p>
-      </div>
+        ) : (
+          info.storeName
+        )}
+        {purchasedLabel ? ` · ${purchasedLabel}` : ''}
+      </p>
 
       <DownloadPanel
         token={info.token}
@@ -88,83 +126,64 @@ export default async function DigitalDownloadPage({ params }: PageProps) {
         expiresAt={info.expiresAt ? info.expiresAt.toISOString() : null}
       />
 
-      <p className="mt-4 flex items-start justify-center gap-1.5 text-center text-[11px] leading-relaxed text-stone-400">
-        <ShieldCheck size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
-        Ce lien est personnel. Ne le partagez pas : chaque téléchargement est compté et tracé.
-      </p>
+      <div className="mt-6 space-y-1.5 text-center text-[11px] leading-4 text-market-muted-soft">
+        <p className="inline-flex items-center justify-center gap-1.5">
+          <Lock size={11} aria-hidden="true" /> Lien personnel
+        </p>
+        <p>
+          {info.storeSlug ? (
+            <Link href={storeUrl(info.storeSlug)} className="underline underline-offset-2 hover:text-ink">
+              Écrire à {info.storeName}
+            </Link>
+          ) : (
+            <span>Écrire à {info.storeName}</span>
+          )}
+          <span aria-hidden="true" className="px-1.5 text-line-strong">
+            ·
+          </span>
+          <Link href="/mon-compte/fichiers" className="underline underline-offset-2 hover:text-ink">
+            Mes fichiers
+          </Link>
+        </p>
+      </div>
     </Shell>
   );
 }
 
-function Shell({
-  children,
-  storeName,
-  storeSlug,
-}: {
-  children: React.ReactNode;
-  storeName?: string;
-  storeSlug?: string | null;
-}) {
+/** Une colonne, une largeur de lecture, rien à côté. */
+function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="min-h-dvh bg-[#f8f7f4] px-4 py-8 sm:px-6 sm:py-14">
-      <div className="mx-auto w-full max-w-lg">
-        <div className="mb-5 flex items-center justify-between gap-2">
-          <Link href="/" className="text-sm font-extrabold tracking-tight text-stone-900">
-            Pos<span className="text-[#d64000]">Market</span>
-          </Link>
-          {storeName && storeSlug && (
-            <Link
-              href={storeUrl(storeSlug)}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-500 hover:text-stone-800"
-            >
-              <ArrowLeft size={13} aria-hidden="true" /> {storeName}
-            </Link>
-          )}
-        </div>
-        {children}
-        <p className="mt-6 flex items-center justify-center gap-1.5 text-[11px] text-stone-400">
-          <Download size={12} aria-hidden="true" /> Téléchargement sécurisé · PosMarket
-        </p>
+    <main className="min-h-dvh bg-white">
+      <div className="mx-auto flex min-h-dvh w-full max-w-[440px] flex-col px-5 pb-10 pt-6 sm:pt-10">
+        <span className="text-[15px] font-extrabold tracking-tight text-ink">
+          Pos<span className="text-market">Market</span>
+        </span>
+        <div className="flex-1 pt-7">{children}</div>
       </div>
     </main>
   );
 }
 
-function ProblemCard({
+/** Un état bloqué : ce qui se passe, quoi faire, et rien d'autre. */
+function Notice({
   title,
   body,
-  storeSlug,
+  action,
+  aside,
 }: {
   title: string;
   body: string;
-  storeSlug?: string | null;
+  action?: React.ReactNode;
+  aside?: React.ReactNode;
 }) {
   return (
-    <div className="rounded-3xl border border-stone-200 bg-white p-6 shadow-[0_10px_40px_rgba(41,37,36,0.08)] sm:p-8">
-      <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-amber-600">
-        <AlertTriangle size={22} aria-hidden="true" />
+    <div>
+      <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#fff7ed] text-[#b45309]">
+        <AlertTriangle size={18} aria-hidden="true" />
       </span>
-      <h1 className="mt-4 text-lg font-extrabold tracking-tight text-stone-900">{title}</h1>
-      <p className="mt-2 text-sm leading-relaxed text-stone-600">{body}</p>
-      <p className="mt-4 text-xs leading-relaxed text-stone-500">
-        Votre achat reste enregistré : la boutique peut vous renvoyer un lien à tout moment.
-      </p>
-      <div className="mt-5 flex flex-wrap gap-2">
-        {storeSlug && (
-          <Link
-            href={storeUrl(storeSlug)}
-            className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#d64000] px-4 text-xs font-bold text-white hover:bg-[#b83600]"
-          >
-            Contacter la boutique
-          </Link>
-        )}
-        <Link
-          href="/mon-compte/fichiers"
-          className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-stone-200 px-4 text-xs font-bold text-stone-700 hover:bg-stone-50"
-        >
-          Voir mes fichiers
-        </Link>
-      </div>
+      <h1 className="mt-4 text-[19px] font-extrabold leading-tight tracking-[-0.01em] text-ink">{title}</h1>
+      <p className="mt-1.5 text-[13px] leading-5 text-market-muted">{body}</p>
+      {action || aside ? <div className="mt-6 space-y-3">{action}{aside}</div> : null}
     </div>
   );
 }
