@@ -486,7 +486,8 @@ const ProductCard: React.FC<ProductCardProps> = memo(
                   {formatCurrency(product.originalPrice)}
                 </span>
               )}
-              {product.unit ? (
+              {/* Un fichier ne se vend pas « au kilo » ou « à la pièce ». */}
+              {product.unit && !digitalProduct ? (
                 <span className="truncate text-[9px] text-gray-400">/ {product.unit}</span>
               ) : null}
             </a>

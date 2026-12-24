@@ -30,6 +30,12 @@ interface ProductRailProps<T> {
    * en gardant une seule rangée de 6 sur grand écran.
    */
   limitFromSm?: number;
+  /**
+   * Renvoyer une valeur non vide met la cellule en pleine largeur sur
+   * téléphone. Sert aux vignettes de fichiers numériques, qui s'affichent une
+   * par ligne.
+   */
+  fullWidthItem?: (item: T, index: number) => boolean;
 }
 
 const DESKTOP_GRID: Record<4 | 5 | 6, string> = {
@@ -59,6 +65,7 @@ export function ProductRail<T>({
   className,
   showDots = true,
   limitFromSm,
+  fullWidthItem,
 }: ProductRailProps<T>) {
   const trackRef = useRef<HTMLUListElement>(null);
   const [pageIndex, setPageIndex] = useState(0);
@@ -102,12 +109,17 @@ export function ProductRail<T>({
           // du téléphone : `sm:hidden` la retire une fois la grille affichée.
           const hiddenFromSm =
             limitFromSm !== undefined && index >= limitFromSm;
+          // Une carte plein écran (fichier numérique) prend toute la largeur,
+          // y compris dans le carrousel : elle se parcourt au balayage.
+          const fullWidth = fullWidthItem?.(item, index) ?? false;
           return (
             <li
               key={keyOf(item, index)}
-              className={`w-[47%] min-w-[47%] shrink-0 snap-start sm:w-auto sm:min-w-0 ${
-                hiddenFromSm ? 'sm:hidden' : ''
-              }`}
+              className={`${
+                fullWidth
+                  ? 'w-full min-w-full shrink-0 snap-start sm:w-auto sm:min-w-0'
+                  : 'w-[47%] min-w-[47%] shrink-0 snap-start sm:w-auto sm:min-w-0'
+              } ${hiddenFromSm ? 'sm:hidden' : ''}`}
             >
               {renderItem(item, index)}
             </li>

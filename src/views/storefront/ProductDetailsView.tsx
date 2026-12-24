@@ -4,7 +4,7 @@ import { Package, ArrowRight, ChevronRight, Maximize2, Zap, Clock, Star, Shoppin
 import Button from "@/components/Button";
 import { ProductTile } from "@/components/storefront/ProductTile";
 import { ProductRail } from "@/components/storefront/ProductRail";
-import { formatCurrency, formatNumber, formatPriceLabel, maskName } from "@/utils";
+import { formatCurrency, formatNumber, formatPriceLabel, isDigitalProduct, maskName } from "@/utils";
 import { getNormalizedWholesaleTiers } from "@/utils/wholesale";
 import { ProductDescription } from "@/components/storefront/ProductDescription";
 import { generateProductSlug } from "@/utils/slug";
@@ -612,6 +612,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
     showAllProductReviews,
     setShowAllProductReviews,
     handleCardAddToCart,
+    handleCardBuyNow,
     warmProduct,
     safeNavigate,
     setSelectedCategory,
@@ -1616,7 +1617,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                     <span className={`text-[22px] font-bold tracking-tight leading-none ${isDigital && basePrice <= 0 ? 'text-emerald-600' : 'text-gray-950'}`}>
                       {formatPriceLabel(basePrice)}
                     </span>
-                    {product.unit && !hasOptions && (
+                    {product.unit && !hasOptions && !isDigital && (
                       <span className="text-[11px] font-medium text-gray-500">
                         /{product.unit}
                       </span>
@@ -1962,11 +1963,13 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                  rangée continue de 20 fiches au téléphone, 6 au-delà. */
               showDots={false}
               limitFromSm={6}
+              fullWidthItem={(relProduct) => isDigitalProduct(relProduct)}
               renderItem={(relProduct, index) => (
                 <ProductTile
                   product={relProduct}
                   eager={index < 2}
                   onAddToCart={handleCardAddToCart}
+                  onBuyNow={handleCardBuyNow}
                   onClick={() =>
                     safeNavigate(`/product/${generateProductSlug(relProduct)}`)
                   }

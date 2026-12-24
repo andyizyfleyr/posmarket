@@ -360,6 +360,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   // ⚡ Helpers defined early for use in effects
 
   const [cart, setCart] = useState<CartItem[]>([]);
+  /*
+   * Achat direct d'un fichier numérique : il ne passe pas par le panier. Cette
+   * liste sert uniquement au tunnel de commande en cours, ce qui laisse le
+   * vrai panier (produits physiques) intact.
+   */
+  const [directCheckoutCart, setDirectCheckoutCart] = useState<CartItem[] | null>(null);
   /**
    * Dernière valeur connue du panier. Un effet de sauvegarde en attente peut
    * être nettoyé (navigation, démontage) alors que sa fermeture porte encore
@@ -709,7 +715,14 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         if (savedCart) {
           const { data, timestamp } = JSON.parse(savedCart);
           if (Date.now() - timestamp < 24 * 60 * 60 * 1000 && data?.length > 0) {
-            setCart(data);
+            /*
+             * Un fichier ne s'achète pas par le panier : les lignes numériques
+             * enregistrées par une version précédente sont écartées.
+             */
+            const physicalOnly = (data as CartItem[]).filter(
+              (item) => !isDigitalProduct(item?.product),
+            );
+            if (physicalOnly.length > 0) setCart(physicalOnly);
           }
         }
       } catch {}
@@ -1013,6 +1026,16 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   }, [isNavigating]);
 
   // 🔄 Smooth Checkout Stage Transitions
+  /*
+   * Quitter la page de commande abandonne l'achat direct en cours : le fichier
+   * n'est pas laissé « en attente » dans un tunnel fantôme.
+   */
+  useEffect(() => {
+    if (!directCheckoutCart) return;
+    if (location.pathname.startsWith("/cart")) return;
+    setDirectCheckoutCart(null);
+  }, [location.pathname, directCheckoutCart]);
+
   const handleStageChange = useCallback(
     (newStage: typeof checkoutStage) => {
       setCheckoutStage(newStage);
@@ -1305,11 +1328,16 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const [digitalBuyLoading, setDigitalBuyLoading] = useState(false);
 
   // Charge les moyens activés par les boutiques du panier (clés publiques seulement).
-  const paymentCartStoreIdsKey = useMemo(
-    () =>
-      Array.from(new Set(cart.map((i) => i.product?.storeId).filter(Boolean))).sort().join(","),
-    [cart],
-  );
+  const paymentCartStoreIdsKey = useMemo(() => {
+    /*
+     * Les moyens de paiement doivent être chargés aussi pour un achat direct
+     * d'un fichier : ce panier-là ne contient rien, le tunnel vit à part.
+     */
+    const source = directCheckoutCart ?? cart;
+    return Array.from(new Set(source.map((i) => i.product?.storeId).filter(Boolean)))
+      .sort()
+      .join(",");
+  }, [cart, directCheckoutCart]);
   useEffect(() => {
     const ids = paymentCartStoreIdsKey ? paymentCartStoreIdsKey.split(",") : [];
     if (ids.length === 0) return;
@@ -2285,6 +2313,14 @@ const WHOLESALE_FILTER = "wholesale";
     product: StorefrontProduct,
     variantId?: string,
   ) => {
+    /*
+     * Un fichier ne s'empile pas dans un panier : tout appel résiduel bascule
+     * sur l'achat direct.
+     */
+    if (isDigitalProduct(product)) {
+      buyNow(product, variantId);
+      return;
+    }
     if (digitalFilePending(product)) {
       showStockNotice(`« ${product.name} » : le fichier est en préparation, bientôt disponible.`);
       return;
@@ -2370,17 +2406,24 @@ const WHOLESALE_FILTER = "wholesale";
       showStockNotice(`« ${product.name} » est en rupture de stock.`);
       return;
     }
-    // Achat direct : remplace le panier et ouvre le checkout (livraison)
+    const directItem: CartItem = {
+      product,
+      quantity: 1,
+      variantId: variantId || undefined,
+      selectedOptions: options,
+    };
+    /*
+     * Un fichier ne passe pas par le panier : il ouvre son propre tunnel de
+     * commande. Le panier physique de l'acheteur reste donc intact.
+     */
+    const digital = isDigitalProduct(product);
     safeNavigate("/cart", {
       action: () => {
-        setCart([
-          {
-            product,
-            quantity: 1,
-            variantId: variantId || undefined,
-            selectedOptions: options,
-          },
-        ]);
+        if (digital) {
+          setDirectCheckoutCart([directItem]);
+        } else {
+          setCart([directItem]);
+        }
         setCheckoutStage("shipping");
         setIsAccountView(false);
       },
@@ -2690,6 +2733,9 @@ const WHOLESALE_FILTER = "wholesale";
     return basePrice;
   }, []);
 
+  /** Articles réellement en cours de commande (achat direct prioritaire). */
+  const checkoutCart = directCheckoutCart ?? cart;
+
   const baseCartTotal = Math.max(
     0,
     cart.reduce(
@@ -2712,6 +2758,26 @@ const WHOLESALE_FILTER = "wholesale";
   const cartTotal = baseCartTotal - discountAmount + shippingCost;
   const cartItemsCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
+  /** Mêmes calculs, sur les articles réellement en cours de commande. */
+  const checkoutBaseTotal = Math.max(
+    0,
+    checkoutCart.reduce(
+      (sum, item) => sum + getEffectiveItemPrice(item) * (item.quantity || 1),
+      0,
+    ),
+  );
+  const checkoutDiscountAmount = promoApplied
+    ? checkoutCart
+        .filter((item) => item.product.storeId === promoApplied.store_id)
+        .reduce(
+          (sum, item) => sum + getEffectiveItemPrice(item) * (item.quantity || 1),
+          0,
+        ) *
+      (promoApplied.discount_pct / 100)
+    : 0;
+  const checkoutTotal = checkoutBaseTotal - checkoutDiscountAmount + shippingCost;
+  const checkoutItemsCount = checkoutCart.reduce((sum, item) => sum + (item.quantity || 1), 0);
+
   // Économies réalisées grâce aux tarifs de gros (hors coupon).
   // La référence est le prix de la variante si elle est choisie : sinon une
   // ligne à variante afficherait un « gain » négatif (prix de variante plus
@@ -2724,7 +2790,7 @@ const WHOLESALE_FILTER = "wholesale";
     return Number(item.product.price);
   }, []);
 
-  const wholesaleSavings = cart.reduce((sum, item) => {
+  const checkoutWholesaleSavings = checkoutCart.reduce((sum, item) => {
     const saved =
       (referenceItemPrice(item) - getEffectiveItemPrice(item)) *
       (item.quantity || 1);
@@ -2732,7 +2798,7 @@ const WHOLESALE_FILTER = "wholesale";
   }, 0);
   // Sous-total au prix de détail : les remises (gros puis coupon) s'affichent
   // ensuite et l'arithmétique du récapitulatif reste exacte.
-  const retailCartTotal = baseCartTotal + wholesaleSavings;
+  const checkoutRetailTotal = checkoutBaseTotal + checkoutWholesaleSavings;
 
   const handlePromoApply = async () => {
     const inputCode = promoCodeInput.trim().toUpperCase();
@@ -2820,7 +2886,7 @@ const WHOLESALE_FILTER = "wholesale";
         return;
       }
       const ordersData: Record<string, CheckoutStoreOrderDraft> = {};
-      cart.forEach((item) => {
+      checkoutCart.forEach((item) => {
         if (!ordersData[item.product.storeId]) {
           ordersData[item.product.storeId] = {
             items: [],
@@ -2854,8 +2920,8 @@ const WHOLESALE_FILTER = "wholesale";
         const discountedSubtotal =
           storeOrder.subtotal - storeOrder.discountAmount;
         const proportionalShipping =
-          baseCartTotal > 0
-            ? (storeOrder.subtotal / baseCartTotal) * shippingCost
+          checkoutBaseTotal > 0
+            ? (storeOrder.subtotal / checkoutBaseTotal) * shippingCost
             : 0;
         storeOrder.shippingCost = proportionalShipping;
         storeOrder.total = discountedSubtotal + proportionalShipping;
@@ -3088,6 +3154,12 @@ const WHOLESALE_FILTER = "wholesale";
                   ? response.orders
                   : null;
 
+              /*
+               * L'achat direct est terminé : le tunnel se vide, le panier
+               * physique de l'acheteur reste tel quel.
+               */
+              setDirectCheckoutCart(null);
+
               if (serverOrders) {
                 // Les montants serveur font foi : un coupon expiré ou un prix
                 // modifié entre-temps ne doit jamais produire un reçu faux.
@@ -3170,7 +3242,7 @@ const WHOLESALE_FILTER = "wholesale";
                       : null,
                   })),
                 );
-                setCompletedOrderTotal(cartTotal);
+                setCompletedOrderTotal(checkoutTotal);
               }
               setPromoApplied(null);
               setPromoCodeInput("");
@@ -3343,8 +3415,8 @@ const WHOLESALE_FILTER = "wholesale";
     <CartCheckoutView
       checkoutStage={checkoutStage}
       countryGate={countryGate}
-      cart={cart}
-      cartItemsCount={cartItemsCount}
+      cart={checkoutCart}
+      cartItemsCount={checkoutItemsCount}
       isNavigating={isNavigating}
       expandedCartStores={expandedCartStores}
       swipeState={swipeState}
@@ -3388,11 +3460,11 @@ const WHOLESALE_FILTER = "wholesale";
       setIsPromoOpen={setIsPromoOpen}
       isApplyingPromo={isApplyingPromo}
       setIsApplyingPromo={setIsApplyingPromo}
-      baseCartTotal={baseCartTotal}
-      retailCartTotal={retailCartTotal}
-      wholesaleSavings={wholesaleSavings}
-      discountAmount={discountAmount}
-      cartTotal={cartTotal}
+      baseCartTotal={checkoutBaseTotal}
+      retailCartTotal={checkoutRetailTotal}
+      wholesaleSavings={checkoutWholesaleSavings}
+      discountAmount={checkoutDiscountAmount}
+      cartTotal={checkoutTotal}
       completedOrderStores={completedOrderStores}
       completedDownloads={completedDownloads}
       completedOrderItems={completedOrderItems}
@@ -4275,6 +4347,7 @@ const WHOLESALE_FILTER = "wholesale";
                                     desktopColumns={6}
                                     keyOf={(product) => `${product.storeId}-${product.id}`}
                                     renderItem={(product, index) => renderCard(product, index)}
+                                    fullWidthItem={(product) => isDigitalProduct(product)}
                                   />
                                 </div>
                               );
@@ -4686,6 +4759,7 @@ const WHOLESALE_FILTER = "wholesale";
                                   desktopColumns={5}
                                   keyOf={(product) => `${product.storeId}-${product.id}`}
                                   renderItem={(product, index) => renderCard(product, index)}
+                                  fullWidthItem={(product) => isDigitalProduct(product)}
                                   /* Pas de puces de pagination sur la boutique :
                                      la rangée se parcourt au doigt, sans
                                      pagination à dix points. */
