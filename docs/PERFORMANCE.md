@@ -212,7 +212,7 @@ produits. Ce qui a changé, c'est **quand** et **combien** le navigateur en pein
 
 | Cause | Effet mesurable | Correctif |
 |---|---|---|
-| ~10 rangées × 20 cartes montées d'un coup | ~200 cartes à hydrater et autant d'images à décoder avant le premier écran utile | `DeferredRow` : les rangées sous la ligne de flottaison se montent 1 200 px avant d'entrer à l'écran, en `startTransition` (le défilement n'est jamais coupé) |
+| ~10 rangées × 20 cartes montées d'un coup | ~200 cartes à hydrater et autant d'images à décoder avant le premier écran utile | `DeferredRow` : les rangées sous la ligne de flottaison se montent 2 400 px avant d'entrer à l'écran **et** pendant les temps morts du navigateur (`requestIdleCallback`, étalé selon la position), en `startTransition` (le défilement n'est jamais coupé) |
 | `content-visibility` absent | mise en page et peinture des sections invisibles à chaque rendu | classe `.defer-paint` (`content-visibility: auto` + `contain-intrinsic-size: auto 340px`) |
 | `will-change: transform` sur **chaque** carte | une couche de composition GPU par carte (≈200) | supprimé : la carte n'anime aucune transformation |
 | `transition: all` sur tous les boutons | recalcul de style complet au moindre survol (400 boutons sur l'accueil) | propriétés réellement animées listées explicitement |
@@ -220,6 +220,11 @@ produits. Ce qui a changé, c'est **quand** et **combien** le navigateur en pein
 | Note en étoiles = 10 SVG empilés par carte | ~2 000 icônes sur une page | un seul SVG, cinq tracés, remplissage par dégradé |
 | `ProductRail` : `setState` à chaque événement `scroll` | re-rendu de la rangée à chaque pixel parcouru | un calcul par image (`requestAnimationFrame`), rendu seulement au changement de page |
 | Écouteur de défilement global des onglets boutique | React réveillé à chaque image, sur toutes les pages | installé seulement sur une vitrine, regroupé par image |
+
+Un premier réglage à 1 200 px d'avance laissait un blanc d'une demi-seconde sur un
+défilement rapide : un flick traverse plus de 1 200 px en quelques images. D'où la
+double détente (avance portée à 2 400 px + pré-montage pendant l'inactivité) et un
+squelette en forme de rangée plutôt qu'un bloc vide.
 
 Compromis assumé : le HTML initial ne contient plus que les deux premières rangées
 de produits (le reste se monte à l'approche). Les fiches restent indexables par

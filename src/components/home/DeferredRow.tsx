@@ -8,8 +8,13 @@ interface DeferredRowProps {
   immediate?: boolean;
   /** Hauteur approximative d'une rangée, en pixels : réserve la place. */
   estimate?: number;
+  /** Position dans la page : sert à étaler le pré-montage. */
+  index?: number;
   className?: string;
 }
+
+/** Avance sur l'écran : la rangée est prête bien avant d'être visible. */
+const AHEAD_PX = 2400;
 
 /**
  * Rangée de l'accueil montée seulement quand elle approche de l'écran.
@@ -20,38 +25,44 @@ interface DeferredRowProps {
  * de nœuds à mettre en page **avant** que l'acheteur ait vu quoi que ce soit.
  * Le contenu reste le même ; il arrive simplement au moment utile.
  *
- * Trois garde-fous :
+ * Deux déclencheurs, parce qu'un seul ne suffit pas :
  *
- *   1. `rootMargin` de 1 200 px : la rangée est montée plus d'un écran avant
- *      d'être visible, elle n'apparaît donc jamais vide ;
- *   2. repli immédiat quand `IntersectionObserver` n'existe pas — une rangée
- *      qui ne se monte jamais serait pire que lente ;
- *   3. démontage propre de l'observateur : aucune rangée déjà montée ne garde
- *      un écouteur.
+ *   1. **l'approche** — `IntersectionObserver` avec 2 400 px d'avance : même
+ *      un défilement rapide trouve la rangée déjà montée ;
+ *   2. **le temps mort** — après le premier rendu, chaque rangée se monte
+ *      pendant une période d'inactivité du navigateur, étalée selon sa
+ *      position. Un doigt très rapide (un flick qui traverse 3 000 px en
+ *      300 ms) dépasse n'importe quelle marge ; le pré-montage, lui, a déjà
+ *      préparé la suite pendant que la page était immobile.
  *
- * Le bloc reste peint une fois monté (`content-visibility`), pour que le
- * défilement au-delà ne repaye pas la mise en page des rangées précédentes.
+ * Le squelette affiché en attendant n'est pas vide : il reprend la forme de la
+ * rangée (titre + deux cartes), pour qu'un éventuel retard ressemble à un
+ * chargement et non à un trou blanc.
  */
 export function DeferredRow({
   children,
   immediate = false,
   estimate = 340,
+  index = 0,
   className,
 }: DeferredRowProps) {
   const [mounted, setMounted] = useState(immediate);
   const observerRef = useRef<IntersectionObserver | null>(null);
+  const cancelIdleRef = useRef<(() => void) | null>(null);
 
-  /* Observateur posé au montage du nœud (ref de rappel) : pas d'effet, donc
-     pas de second rendu inutile pour une rangée qui va rester en attente. */
   const attach = useCallback(
     (node: HTMLDivElement | null) => {
       observerRef.current?.disconnect();
       observerRef.current = null;
+      cancelIdleRef.current?.();
+      cancelIdleRef.current = null;
       if (!node || mounted) return;
+
       if (typeof IntersectionObserver === 'undefined') {
         setMounted(true);
         return;
       }
+
       const observer = new IntersectionObserver(
         (entries) => {
           if (!entries.some((entry) => entry.isIntersecting)) return;
@@ -60,19 +71,63 @@ export function DeferredRow({
           // défilement en cours, React peut l'interrompre si l'acheteur bouge.
           startTransition(() => setMounted(true));
         },
-        { rootMargin: '1200px 0px' },
+        { rootMargin: `${AHEAD_PX}px 0px` },
       );
       observer.observe(node);
       observerRef.current = observer;
+
+      /*
+       * Pré-montage étalé. `requestIdleCallback` attend que le navigateur soit
+       * libre ; le `timeout` garantit qu'on monte quand même si la page ne
+       * devient jamais inactive. Chaque rangée attend un peu plus que la
+       * précédente : la page se remplit de haut en bas, dans l'ordre de
+       * lecture, sans rafale de rendus sur le thread principal.
+       */
+      let cancelled = false;
+      const run = () => {
+        if (cancelled) return;
+        startTransition(() => setMounted(true));
+      };
+      const idle = typeof window.requestIdleCallback === 'function';
+      if (idle) {
+        const id = window.requestIdleCallback(run, { timeout: 450 + index * 140 });
+        cancelIdleRef.current = () => {
+          cancelled = true;
+          window.cancelIdleCallback(id);
+        };
+      } else {
+        const id = window.setTimeout(run, 180 + index * 110);
+        cancelIdleRef.current = () => {
+          cancelled = true;
+          window.clearTimeout(id);
+        };
+      }
     },
-    [mounted],
+    [mounted, index],
   );
 
-  useEffect(() => () => observerRef.current?.disconnect(), []);
+  useEffect(
+    () => () => {
+      observerRef.current?.disconnect();
+      cancelIdleRef.current?.();
+    },
+    [],
+  );
 
   return (
     <div ref={attach} className={`defer-paint ${className ?? ''}`}>
-      {mounted ? children : <div aria-hidden="true" style={{ minHeight: estimate }} />}
+      {mounted ? (
+        children
+      ) : (
+        <div aria-hidden="true" style={{ minHeight: estimate }} className="pt-3.5 lg:pt-6">
+          {/* Même silhouette qu'une rangée : titre, puis deux cartes. */}
+          <div className="mb-2.5 h-4 w-32 rounded bg-[#eeeeee] lg:h-5 lg:w-48" />
+          <div className="flex gap-2">
+            <div className="h-[148px] w-[47%] shrink-0 rounded-xl border border-[#efefef] bg-white" />
+            <div className="h-[148px] w-[47%] shrink-0 rounded-xl border border-[#efefef] bg-white" />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

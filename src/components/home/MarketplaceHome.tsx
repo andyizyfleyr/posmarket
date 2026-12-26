@@ -336,7 +336,7 @@ export function MarketplaceHome({
               que l'acheteur voit en arrivant. Les suivantes se montent à
               l'approche de l'écran, sans changer d'un pixel leur contenu. */}
           {rows.map((row, index) => (
-            <DeferredRow key={row.id} immediate={index < 2} className="bg-white">
+            <DeferredRow key={row.id} immediate={index < 2} index={index} className="bg-white">
               <HomeFloor
                 id={row.id}
                 title={row.title}
