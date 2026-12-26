@@ -128,6 +128,18 @@ button, a, [role="button"], input, select, textarea {
     background: #94a3b8;
 }
 
+/*
+ * Rangée sous la ligne de flottaison : le navigateur saute sa mise en page et
+ * sa peinture tant qu'elle n'approche pas de l'écran. Rien n'est retiré — le
+ * contenu est identique, seule la peinture des sections invisibles est différée.
+ * `contain-intrinsic-size: auto` mémorise la hauteur réelle une fois mesurée,
+ * ce qui évite les sauts de la barre de défilement.
+ */
+.defer-paint {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 340px;
+}
+
 .no-scrollbar::-webkit-scrollbar {
     display: none;
 }
@@ -230,8 +242,18 @@ button, a, [role="button"], input, select, textarea {
         background-color: #ffffff;
     }
 
+    /*
+     * `transition: all` obligeait le navigateur à surveiller **toutes** les
+     * propriétés animables de chaque bouton du site (400 boutons sur une seule
+     * page d'accueil : deux par carte produit). Chaque survol ou appui
+     * déclenchait alors un recalcul de style complet. On liste les propriétés
+     * réellement utilisées par les états `hover`/`active` : rendu identique,
+     * coût divisé.
+     */
     button {
-        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        transition-property: color, background-color, border-color, box-shadow, opacity, transform, filter;
+        transition-duration: 0.2s;
+        transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
     }
 
     /* Feedback de pression par défaut. Un `active:scale-*` Tailwind prend le dessus. */

@@ -3,7 +3,7 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import { Product } from '@/types';
-import { Check, ChevronRight, ImageOff, Plus, Star } from 'lucide-react';
+import { Check, ChevronRight, ImageOff, Plus } from 'lucide-react';
 import { formatCurrency, formatNumber, formatPriceLabel, formatRating, isDigitalProduct, variantPriceRange } from '@/utils';
 import { needsNoOptimization } from '@/lib/imageOptimizer';
 import { generateProductSlug } from '@/utils/slug';
@@ -252,25 +252,53 @@ interface ProductCardProps {
 
 const STAR_SIZE = 9;
 
-/** Étoiles pleines superposées aux étoiles vides (notation lisible). */
+/** Contour de l'étoile (tracé Lucide), dans une boîte de 24 unités. */
+const STAR_PATH =
+  'M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z';
+
+/**
+ * Note en étoiles — **un seul SVG**, cinq tracés.
+ *
+ * La version précédente empilait deux rangées de cinq icônes (vides puis
+ * pleines, rognées par un conteneur en pourcentage) : dix SVG, quatre
+ * conteneurs et deux `overflow: hidden` par carte notée. Sur une page de deux
+ * cents cartes, cela faisait deux mille icônes à peindre pour une information
+ * de trois caractères. Le dégradé à deux arrêts donne exactement le même
+ * remplissage partiel (jaune jusqu'au ratio, gris au-delà), en une seule
+ * forme.
+ */
 function Stars({ rating }: { rating: number }) {
   const ratio = Math.max(0, Math.min(5, rating)) / 5;
+  const gradientId = `pm-stars-${Math.round(ratio * 100)}`;
   return (
-    <span className="relative inline-flex align-middle" aria-hidden="true">
-      <span className="inline-flex gap-[1px]">
-        {[0, 1, 2, 3, 4].map((index) => (
-          <Star key={`empty-${index}`} size={STAR_SIZE} strokeWidth={2} className="text-gray-300" fill="none" />
-        ))}
-      </span>
-      <span
-        className="absolute inset-y-0 left-0 overflow-hidden inline-flex gap-[1px]"
-        style={{ width: `${ratio * 100}%` }}
+    <svg
+      aria-hidden="true"
+      width={STAR_SIZE * 5 + 4}
+      height={STAR_SIZE}
+      viewBox="0 0 130 24"
+      className="shrink-0 align-middle"
+      focusable="false"
+    >
+      <defs>
+        {/* `userSpaceOnUse` : le dégradé couvre la rangée entière (130 unités),
+            pas chaque étoile — sinon 4,3/5 remplirait chaque étoile à 86 %. */}
+        <linearGradient id={gradientId} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="130" y2="0">
+          <stop offset={ratio} stopColor="#eab308" />
+          <stop offset={ratio} stopColor="#d1d5db" />
+        </linearGradient>
+      </defs>
+      <g
+        fill={`url(#${gradientId})`}
+        stroke={`url(#${gradientId})`}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
       >
         {[0, 1, 2, 3, 4].map((index) => (
-          <Star key={`full-${index}`} size={STAR_SIZE} strokeWidth={2} className="text-yellow-500" fill="currentColor" />
+          <path key={index} d={STAR_PATH} transform={`translate(${index * 26} 0)`} />
         ))}
-      </span>
-    </span>
+      </g>
+    </svg>
   );
 }
 
@@ -375,10 +403,15 @@ const ProductCard: React.FC<ProductCardProps> = memo(
       [onBuyNow, onClick, product],
     );
 
+    /*
+     * Pas de `will-change: transform` sur la carte : elle n'anime aucune
+     * transformation, et la déclaration créait une couche de composition GPU
+     * **par carte** — deux cents couches sur un téléphone, c'est-à-dire de la
+     * mémoire vidéo prise sur le défilement. Le retour d'appui global
+     * (`button:active`) et les transitions ciblées suffisent.
+     */
     return (
-      <div
-        className={`group relative flex h-full flex-col will-change-transform ${className}`}
-      >
+      <div className={`group relative flex h-full flex-col ${className}`}>
         {/* Image + badges */}
         <div className="relative">
           <a

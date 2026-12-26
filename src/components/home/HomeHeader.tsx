@@ -111,7 +111,14 @@ export function HomeHeader({
   const activeSection = menu.find((section) => section.label === openMenu) || null;
 
   return (
-    <header className="sticky top-0 z-[900] border-b border-[#ececec] bg-white/[0.98] shadow-[0_1px_0_rgba(0,0,0,0.02)] backdrop-blur">
+    /*
+     * En-tête collant **sans** `backdrop-blur` : le fond est déjà blanc à 98 %,
+     * le flou ne se voyait pas, mais il forçait le navigateur à recalculer un
+     * flou de tout l'arrière-plan à chaque image pendant le défilement — le
+     * poste le plus coûteux sur un téléphone d'entrée de gamme. Un blanc opaque
+     * donne exactement le même rendu, sans le coût.
+     */
+    <header className="sticky top-0 z-[900] border-b border-[#ececec] bg-white shadow-[0_1px_0_rgba(0,0,0,0.02)]">
       <div className={`${HOME_CONTAINER} relative`}>
         {/* Fond décoratif discret derrière la zone de recherche. */}
         <div

@@ -5,6 +5,7 @@ import { BadgeCheck, ChevronRight, Store } from 'lucide-react';
 import type { HomepageLayout } from '@/lib/homepage-layout';
 import type { StoreData } from '@/types';
 import { HomeFloor, HomeFloorSkeleton } from './HomeFloor';
+import { DeferredRow } from './DeferredRow';
 import { HomeHero, type HeroSlide } from './HomeHero';
 import type { HomeMenuSection, HomeProduct } from './home-ui';
 import { HOME_CONTAINER } from './home-ui';
@@ -331,8 +332,11 @@ export function MarketplaceHome({
         </>
       ) : (
         <>
-          {rows.map((row) => (
-            <div key={row.id} className="bg-white">
+          {/* Les deux premières rangées partent avec la page : elles forment ce
+              que l'acheteur voit en arrivant. Les suivantes se montent à
+              l'approche de l'écran, sans changer d'un pixel leur contenu. */}
+          {rows.map((row, index) => (
+            <DeferredRow key={row.id} immediate={index < 2} className="bg-white">
               <HomeFloor
                 id={row.id}
                 title={row.title}
@@ -344,7 +348,7 @@ export function MarketplaceHome({
                 onBuyNow={onBuyNow}
                 eager={row.eager}
               />
-            </div>
+            </DeferredRow>
           ))}
 
           {layout.partners && partners.length > 0 && (

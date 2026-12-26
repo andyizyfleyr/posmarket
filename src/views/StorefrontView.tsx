@@ -1128,20 +1128,36 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const [tabsHidden, setTabsHidden] = useState(false);
   const lastScrollYRef = useRef(0);
   React.useEffect(() => {
+    /*
+     * Ces onglets n'existent que sur la vitrine d'une boutique : sur l'accueil
+     * de la place de marché, l'écouteur ne faisait que réveiller React à
+     * chaque image de défilement pour rien. On ne l'installe que là où il sert,
+     * et on regroupe les événements sur une image d'animation (un seul calcul
+     * par image, même quand le navigateur en émet plusieurs).
+     */
+    if (!selectedStoreParam) return;
+    let frame = 0;
     const onScroll = () => {
-      const y = window.scrollY;
-      const prev = lastScrollYRef.current;
-      lastScrollYRef.current = y;
-      if (y < 120) {
-        setTabsHidden(false);
-        return;
-      }
-      if (y - prev > 10) setTabsHidden(true);
-      else if (prev - y > 10) setTabsHidden(false);
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        const y = window.scrollY;
+        const prev = lastScrollYRef.current;
+        lastScrollYRef.current = y;
+        if (y < 120) {
+          setTabsHidden(false);
+          return;
+        }
+        if (y - prev > 10) setTabsHidden(true);
+        else if (prev - y > 10) setTabsHidden(false);
+      });
     };
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, [selectedStoreParam]);
 
   // 🔎 Recherches récentes (localStorage)
   const [recentSearches, setRecentSearches] = useState<string[]>([]);

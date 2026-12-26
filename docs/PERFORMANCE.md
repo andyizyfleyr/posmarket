@@ -205,6 +205,27 @@ point reste la principale limite de ce rapport.
   route ; entre deux vues déjà visitées, Next restaure un arbre préchargé. C'est
   `useTransition` qui rend l'attente visible (lot 2b).
 
+### Accueil de la place de marché — allégé (défilement mobile)
+
+Rien n'a été retiré de l'accueil : les mêmes rangées, les mêmes cartes, les mêmes
+produits. Ce qui a changé, c'est **quand** et **combien** le navigateur en peint.
+
+| Cause | Effet mesurable | Correctif |
+|---|---|---|
+| ~10 rangées × 20 cartes montées d'un coup | ~200 cartes à hydrater et autant d'images à décoder avant le premier écran utile | `DeferredRow` : les rangées sous la ligne de flottaison se montent 1 200 px avant d'entrer à l'écran, en `startTransition` (le défilement n'est jamais coupé) |
+| `content-visibility` absent | mise en page et peinture des sections invisibles à chaque rendu | classe `.defer-paint` (`content-visibility: auto` + `contain-intrinsic-size: auto 340px`) |
+| `will-change: transform` sur **chaque** carte | une couche de composition GPU par carte (≈200) | supprimé : la carte n'anime aucune transformation |
+| `transition: all` sur tous les boutons | recalcul de style complet au moindre survol (400 boutons sur l'accueil) | propriétés réellement animées listées explicitement |
+| `backdrop-blur` sur l'en-tête collant | flou de l'arrière-plan recalculé à chaque image de défilement | fond blanc opaque (le flou était invisible derrière un blanc à 98 %) |
+| Note en étoiles = 10 SVG empilés par carte | ~2 000 icônes sur une page | un seul SVG, cinq tracés, remplissage par dégradé |
+| `ProductRail` : `setState` à chaque événement `scroll` | re-rendu de la rangée à chaque pixel parcouru | un calcul par image (`requestAnimationFrame`), rendu seulement au changement de page |
+| Écouteur de défilement global des onglets boutique | React réveillé à chaque image, sur toutes les pages | installé seulement sur une vitrine, regroupé par image |
+
+Compromis assumé : le HTML initial ne contient plus que les deux premières rangées
+de produits (le reste se monte à l'approche). Les fiches restent indexables par
+`/liste/*`, `/category/*`, les vitrines et le `sitemap.xml`. Pour revenir à un
+rendu intégral, il suffit de passer `immediate` à `true` dans `MarketplaceHome`.
+
 ### Non traité
 
 - Le découpage de `StorefrontView` (5 044 lignes) : il faudrait une refonte en

@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type ReactNode } from 'react';
+import React, { useRef, useState, type ReactNode } from 'react';
 
 /** Gouttière entre deux cartes du carrousel (alignée sur `gap-2`). */
 const GAP = 8;
@@ -69,6 +69,21 @@ export function ProductRail<T>({
 }: ProductRailProps<T>) {
   const trackRef = useRef<HTMLUListElement>(null);
   const [pageIndex, setPageIndex] = useState(0);
+  /*
+   * Pagination des puces : un calcul par image d'animation, et un rendu
+   * seulement quand la page change réellement. Sans ce garde-fou, chaque
+   * événement `scroll` (il y en a un par pixel parcouru) déclenchait un rendu
+   * de la rangée entière — vingt cartes réaffichées pour déplacer une puce de
+   * six pixels.
+   */
+  const frameRef = useRef(0);
+
+  React.useEffect(
+    () => () => {
+      if (frameRef.current) window.cancelAnimationFrame(frameRef.current);
+    },
+    [],
+  );
 
   if (items.length === 0) return null;
 
@@ -86,12 +101,17 @@ export function ProductRail<T>({
   };
 
   const handleScroll = () => {
-    const track = trackRef.current;
-    if (!track) return;
-    const unit = step();
-    if (unit <= 0) return;
-    const page = Math.round(track.scrollLeft / (unit * CARDS_PER_PAGE));
-    setPageIndex(Math.max(0, Math.min(pageCount - 1, page)));
+    if (frameRef.current) return;
+    frameRef.current = window.requestAnimationFrame(() => {
+      frameRef.current = 0;
+      const track = trackRef.current;
+      if (!track) return;
+      const unit = step();
+      if (unit <= 0) return;
+      const page = Math.round(track.scrollLeft / (unit * CARDS_PER_PAGE));
+      const next = Math.max(0, Math.min(pageCount - 1, page));
+      setPageIndex((current) => (current === next ? current : next));
+    });
   };
 
   return (
