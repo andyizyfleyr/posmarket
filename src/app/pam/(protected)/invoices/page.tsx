@@ -88,7 +88,7 @@ export default function AdminInvoicesPage() {
             placeholder="Chercher par numéro, client, boutique..."
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-            className="w-full pl-12 pr-6 py-3 bg-white border border-gray-100 rounded-2xl outline-none focus:ring-2 focus:ring-orange-500/20 placeholder:text-gray-300 text-sm font-semibold text-gray-900 shadow-sm"
+            className="w-full pl-12 pr-6 py-3 bg-white border border-gray-100 rounded-2xl outline-none focus:ring-2 focus:ring-[#111111]/20 placeholder:text-gray-300 text-sm font-semibold text-gray-900 shadow-sm"
           />
         </div>
         <select
@@ -114,7 +114,7 @@ export default function AdminInvoicesPage() {
           return (
             <div key={inv.id} className="flex items-center justify-between p-5 bg-white rounded-3xl border border-gray-100 shadow-sm hover:shadow-md transition-all">
               <div className="flex items-center gap-4">
-                <div className="w-11 h-11 bg-orange-50 rounded-xl flex items-center justify-center text-brand border border-orange-100">
+                <div className="w-11 h-11 bg-[#f5f5f5] rounded-xl flex items-center justify-center text-brand border border-[#e5e5e5]">
                   <FileText size={20} />
                 </div>
                 <div>

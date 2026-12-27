@@ -13,7 +13,7 @@ import {
 
 const navItems = [
   { href: "/docs/utilisation", label: "Accueil", icon: Home, color: "text-gray-600" },
-  { href: "/docs/utilisation/acheteur", label: "Acheteur", icon: ShoppingBag, color: "text-orange-600" },
+  { href: "/docs/utilisation/acheteur", label: "Acheteur", icon: ShoppingBag, color: "text-[#111111]" },
   { href: "/docs/utilisation/vendeur", label: "Vendeur", icon: Store, color: "text-blue-600" },
   { href: "/docs/utilisation/fonctionnalites", label: "Fonctionnalités", icon: Sparkles, color: "text-indigo-600" },
   { href: "/docs/utilisation/problemes", label: "Problèmes", icon: Wrench, color: "text-red-600" },

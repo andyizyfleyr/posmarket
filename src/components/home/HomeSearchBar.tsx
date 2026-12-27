@@ -12,7 +12,7 @@ export interface SearchSuggestion {
 }
 
 interface HomeSearchBarProps {
-  /** `desktop` : pilule bordée orange ; `mobile` : pilule compacte pleine largeur. */
+  /** `desktop` : pilule bordée d'encre ; `mobile` : pilule compacte pleine largeur. */
   variant: 'desktop' | 'mobile';
   term: string;
   onTermChange: (value: string) => void;
@@ -170,8 +170,8 @@ export function HomeSearchBar({
           aria-busy={searching}
           className={
             isDesktop
-              ? 'flex h-11 items-stretch overflow-hidden rounded-full border-[1.5px] border-[#d64000] bg-white transition-shadow focus-within:shadow-[0_0_0_3px_rgba(214,64,0,0.14)]'
-              : 'flex h-11 items-stretch overflow-hidden border-y border-[#e2e5e9] bg-[#f7f7f7] transition-colors focus-within:border-[#d64000] focus-within:bg-white'
+              ? 'flex h-11 items-stretch overflow-hidden rounded-full border-[1.5px] border-[#111111] bg-white transition-shadow focus-within:shadow-[0_0_0_3px_rgba(17,17,17,0.12)]'
+              : 'flex h-11 items-stretch overflow-hidden border-y border-[#e2e5e9] bg-[#f7f7f7] transition-colors focus-within:border-[#111111] focus-within:bg-white'
           }
         >
           {/* `no-global-border` neutralise la règle de base de `globals.css` :
@@ -213,7 +213,7 @@ export function HomeSearchBar({
                 setOpen(false);
                 inputRef.current?.focus();
               }}
-              className="flex shrink-0 items-center justify-center px-1.5 text-[#767676] transition-colors hover:text-[#d64000] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000]"
+              className="flex shrink-0 items-center justify-center px-1.5 text-[#767676] transition-colors hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
               aria-label="Effacer la recherche"
             >
               <X size={isDesktop ? 16 : 15} aria-hidden="true" />
@@ -224,8 +224,8 @@ export function HomeSearchBar({
             type="submit"
             className={`flex shrink-0 items-center justify-center gap-2 font-semibold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/80 ${
               isDesktop
-                ? 'rounded-r-full bg-[#d64000] px-6 text-[14px] hover:bg-[#cc3d00]'
-                : 'bg-[#d64000] px-5 text-[12px]'
+                ? 'rounded-r-full bg-[#111111] px-6 text-[14px] hover:bg-[#000000]'
+                : 'bg-[#111111] px-5 text-[12px]'
             }`}
             aria-label="Rechercher"
           >
@@ -262,7 +262,7 @@ export function HomeSearchBar({
                   type="button"
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={onClearRecentSearches}
-                  className="rounded px-1 text-[10.5px] font-semibold text-[#8a8a8a] transition-colors hover:text-[#d64000] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000]"
+                  className="rounded px-1 text-[10.5px] font-semibold text-[#8a8a8a] transition-colors hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
                 >
                   Effacer
                 </button>
@@ -280,10 +280,10 @@ export function HomeSearchBar({
               onMouseEnter={() => setActiveIndex(index)}
               onClick={() => runSearch(entry.value)}
               className={`flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors ${
-                index === activeIndex ? 'bg-[#fff4ef]' : 'hover:bg-[#fafafa]'
+                index === activeIndex ? 'bg-[#f5f5f5]' : 'hover:bg-[#fafafa]'
               }`}
             >
-              <Search size={13} className="shrink-0 text-[#d64000]/60" aria-hidden="true" />
+              <Search size={13} className="shrink-0 text-[#111111]/60" aria-hidden="true" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[13px] leading-tight text-[#222222]">
                   {entry.kind === 'suggestion'
@@ -291,7 +291,7 @@ export function HomeSearchBar({
                         segment.highlight ? (
                           <mark
                             key={segmentIndex}
-                            className="rounded bg-[#ffe2d3] px-0.5 font-semibold text-[#d64000]"
+                            className="rounded bg-[#e5e5e5] px-0.5 font-semibold text-[#111111]"
                           >
                             {segment.text}
                           </mark>

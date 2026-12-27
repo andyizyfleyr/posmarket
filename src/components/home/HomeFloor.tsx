@@ -71,7 +71,7 @@ export function HomeFloor({
               type="button"
               onClick={onSeeAll}
               aria-label={`Voir tout : ${title}`}
-              className="-my-2 flex h-10 shrink-0 items-center gap-0.5 rounded px-2 text-[12px] font-medium text-[#666666] transition-colors hover:text-[#d64000] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000] lg:text-[14px]"
+              className="-my-2 flex h-10 shrink-0 items-center gap-0.5 rounded px-2 text-[12px] font-medium text-[#666666] transition-colors hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] lg:text-[14px]"
             >
               Voir tout
               <ChevronRight size={15} aria-hidden="true" />

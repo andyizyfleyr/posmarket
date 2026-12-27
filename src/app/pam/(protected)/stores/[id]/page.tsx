@@ -75,7 +75,7 @@ export default async function StoreDetailPage({ params }: { params: Promise<{ id
                 href={`/pam/impersonate?userId=${owner.id}&storeId=${store.id}&redirectTo=/dashboard`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-gradient-to-r from-brand to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white rounded-2xl text-xs font-bold shadow-lg shadow-orange-500/20 transition-all active:scale-95"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-gradient-to-r from-brand to-[#111111] hover:from-[#111111] hover:to-black text-white rounded-2xl text-xs font-bold shadow-lg shadow-black/20 transition-all active:scale-95"
                 title="Se connecter en tant que vendeur sur cette boutique sans mot de passe (nouvel onglet)"
               >
                 <LogIn size={15} /> Connexion Vendeur
@@ -141,7 +141,7 @@ export default async function StoreDetailPage({ params }: { params: Promise<{ id
             </p>
           </div>
         <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-5">
-          <div className="p-3 mb-3 bg-orange-50 text-orange-600 rounded-xl w-fit"><Package size={20} /></div>
+          <div className="p-3 mb-3 bg-[#f5f5f5] text-[#111111] rounded-xl w-fit"><Package size={20} /></div>
           <p className="text-2xl font-bold text-gray-900">{products.length}</p>
           <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-1">Produits</p>
         </div>
@@ -175,7 +175,7 @@ export default async function StoreDetailPage({ params }: { params: Promise<{ id
                 <p className="text-[10px] font-semibold text-gray-400 lowercase">{owner.email}</p>
               </div>
               {owner.isSuperAdmin && (
-                <span className="px-2 py-0.5 bg-orange-50 text-brand text-[8px] font-bold rounded-lg uppercase border border-orange-100 flex items-center gap-1">
+                <span className="px-2 py-0.5 bg-[#f5f5f5] text-brand text-[8px] font-bold rounded-lg uppercase border border-[#e5e5e5] flex items-center gap-1">
                   <Shield size={10} /> Super Admin
                 </span>
               )}
@@ -185,12 +185,12 @@ export default async function StoreDetailPage({ params }: { params: Promise<{ id
                 href={`/pam/impersonate?userId=${owner.id}&storeId=${store.id}&redirectTo=/dashboard`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-brand hover:bg-orange-600 text-white rounded-xl text-xs font-bold transition-all shadow-sm"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-brand hover:bg-[#111111] text-white rounded-xl text-xs font-bold transition-all shadow-sm"
                 title="Se connecter au compte du propriétaire (nouvel onglet)"
               >
                 <LogIn size={13} /> Connexion Vendeur
               </a>
-              <Link href={`/pam/users/${owner.id}`} className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest text-brand hover:text-orange-600">
+              <Link href={`/pam/users/${owner.id}`} className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest text-brand hover:text-[#111111]">
                 Voir le profil <span aria-hidden>→</span>
               </Link>
             </div>

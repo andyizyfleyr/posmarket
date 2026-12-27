@@ -163,7 +163,7 @@ if (res?.success) {
     <div className="space-y-4">
       <div className="bg-white rounded-[24px] border border-gray-100 shadow-sm p-5 space-y-5">
         <div className="flex items-center gap-4">
-<div className="w-14 h-14 bg-gradient-to-tr from-brand to-orange-400 rounded-2xl flex items-center justify-center text-white text-xl font-bold shadow-lg shadow-orange-200/50 overflow-hidden shrink-0">
+<div className="w-14 h-14 bg-gradient-to-tr from-brand to-[#444444] rounded-2xl flex items-center justify-center text-white text-xl font-bold shadow-lg shadow-black/50 overflow-hidden shrink-0">
             {avatarUrl ? (
               <img src={avatarUrl} alt="" className="w-full h-full object-cover" loading="lazy" decoding="async" />
             ) : (
@@ -180,7 +180,7 @@ if (res?.success) {
         <div className="space-y-1">
           <label className="text-[10px] font-semibold text-gray-400 px-1">Photo de profil</label>
           <div className="flex items-center gap-3 px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl">
-            <div className="w-12 h-12 rounded-full overflow-hidden bg-gradient-to-tr from-brand to-orange-400 flex items-center justify-center text-white text-base font-bold shrink-0">
+            <div className="w-12 h-12 rounded-full overflow-hidden bg-gradient-to-tr from-brand to-[#444444] flex items-center justify-center text-white text-base font-bold shrink-0">
               {avatarUrl ? (
                 <img src={avatarUrl} alt="" className="w-full h-full object-cover" loading="lazy" decoding="async" />
               ) : (
@@ -267,7 +267,7 @@ if (res?.success) {
           <button
             type="submit"
             disabled={saving || loadingProfile}
-            className="w-full flex items-center justify-center gap-2 py-3.5 bg-brand text-white rounded-2xl font-bold text-xs shadow-md shadow-orange-100 hover:bg-[#e55a1b] active:scale-[0.98] transition-all disabled:opacity-60"
+            className="w-full flex items-center justify-center gap-2 py-3.5 bg-brand text-white rounded-2xl font-bold text-xs shadow-md shadow-black/10 hover:bg-[#000000] active:scale-[0.98] transition-all disabled:opacity-60"
           >
             {saving ? <Loader2 size={16} className="animate-spin spinner-always" /> : <Save size={16} />}
             Enregistrer mes informations
@@ -281,7 +281,7 @@ if (res?.success) {
           onClick={() => navigate('/mon-compte/adresses')}
           className="flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left transition-colors hover:bg-gray-50 active:scale-[0.98]"
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-brand">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#f5f5f5] text-brand">
             <MapPin size={16} aria-hidden="true" />
           </span>
           <span className="min-w-0 flex-1">

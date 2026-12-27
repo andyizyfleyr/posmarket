@@ -221,7 +221,7 @@ export default function TransferProductsModal({
                         }`}
                       >
                         <div className={`p-2 rounded-xl ${
-                          s.businessType === 'food' ? 'bg-yellow-100 text-yellow-700' : 'bg-orange-100 text-orange-700'
+                          s.businessType === 'food' ? 'bg-yellow-100 text-yellow-700' : 'bg-[#ededed] text-[#111111]'
                         }`}>
                           <Store size={18} />
                         </div>

@@ -234,7 +234,7 @@ export default function ImportProductsModal({
     <div className="fixed inset-0 z-[120] bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 md:p-6 animate-in fade-in duration-200">
       <div className="bg-white rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl border border-gray-100 flex flex-col animate-in zoom-in-95 duration-200 max-h-[90vh]">
         {/* Header */}
-        <div className="p-6 border-b border-gray-100 flex items-center justify-between bg-gradient-to-br from-gray-50 via-white to-orange-50/20">
+        <div className="p-6 border-b border-gray-100 flex items-center justify-between bg-gradient-to-br from-gray-50 via-white to-[#fafafa]/20">
           <div className="flex items-center gap-3">
             <div className="p-3 bg-brand/10 text-brand rounded-2xl">
               <Upload size={24} />
@@ -273,7 +273,7 @@ export default function ImportProductsModal({
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={handleDrop}
                 onClick={() => fileInputRef.current?.click()}
-                className="border-2 border-dashed border-gray-300 hover:border-brand hover:bg-orange-50/20 rounded-3xl p-8 md:p-10 text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-4 bg-gray-50/50 group"
+                className="border-2 border-dashed border-gray-300 hover:border-brand hover:bg-[#f5f5f5]/20 rounded-3xl p-8 md:p-10 text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-4 bg-gray-50/50 group"
               >
                 <input
                   type="file"
@@ -296,7 +296,7 @@ export default function ImportProductsModal({
               </div>
 
               {/* Template Helpers */}
-              <div className="bg-orange-50/40 border border-orange-100 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div className="bg-[#f5f5f5]/40 border border-[#e5e5e5] rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <FileSpreadsheet size={20} className="text-brand flex-shrink-0" />
                   <div>
@@ -319,7 +319,7 @@ export default function ImportProductsModal({
                   <button
                     type="button"
                     onClick={handleDownloadExample}
-                    className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 bg-brand hover:bg-[#d55a20] rounded-xl text-xs font-bold text-white shadow-sm transition-all"
+                    className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 bg-brand hover:bg-[#000000] rounded-xl text-xs font-bold text-white shadow-sm transition-all"
                   >
                     <Sparkles size={14} /> Exemple complet
                   </button>
@@ -480,7 +480,7 @@ export default function ImportProductsModal({
                         key={opt.id}
                         className={`p-3 rounded-xl border-2 cursor-pointer transition-all flex flex-col ${
                           duplicateStrategy === opt.id
-                            ? 'border-brand bg-orange-50/20'
+                            ? 'border-brand bg-[#f5f5f5]/20'
                             : 'border-gray-100 hover:border-gray-200 bg-white'
                         }`}
                       >
@@ -552,7 +552,7 @@ export default function ImportProductsModal({
           {/* STEP 3: Importing loader */}
           {step === 'importing' && (
             <div className="py-12 flex flex-col items-center justify-center text-center gap-4">
-              <div className="p-4 bg-orange-50 text-brand rounded-full animate-bounce">
+              <div className="p-4 bg-[#f5f5f5] text-brand rounded-full animate-bounce">
                 <Loader2 size={36} className="animate-spin text-brand spinner-always" />
               </div>
               <div>
@@ -649,7 +649,7 @@ export default function ImportProductsModal({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="flex items-center gap-2 px-5 py-2.5 bg-brand hover:bg-[#d55a20] rounded-xl text-xs md:text-sm font-bold text-white shadow-md shadow-orange-100 transition-all"
+                className="flex items-center gap-2 px-5 py-2.5 bg-brand hover:bg-[#000000] rounded-xl text-xs md:text-sm font-bold text-white shadow-md shadow-black/10 transition-all"
               >
                 <Upload size={16} /> Choisir un fichier
               </button>
@@ -669,7 +669,7 @@ export default function ImportProductsModal({
                 type="button"
                 disabled={isProcessing || !parseResult || parseResult.valid.length === 0}
                 onClick={handleConfirmImport}
-                className="flex items-center gap-2 px-6 py-3 bg-brand hover:bg-[#d55a20] rounded-2xl text-xs md:text-sm font-bold text-white shadow-lg shadow-orange-100 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex items-center gap-2 px-6 py-3 bg-brand hover:bg-[#000000] rounded-2xl text-xs md:text-sm font-bold text-white shadow-lg shadow-black/10 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Upload size={16} /> Importer {parseResult?.valid.length} produit{(parseResult?.valid.length || 0) > 1 ? 's' : ''}
               </button>

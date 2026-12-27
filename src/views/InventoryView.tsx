@@ -801,7 +801,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
             <div className="flex items-center gap-1.5 md:gap-2">
               <button
                 onClick={() => setIsBulkEditModalOpen(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-brand hover:bg-[#d55a20] text-white rounded-xl text-xs font-bold transition-all shadow-sm shadow-orange-900/20"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-brand hover:bg-[#000000] text-white rounded-xl text-xs font-bold transition-all shadow-sm shadow-black/20"
                 title="Modifier le prix, le stock, la catégorie ou le canal des produits sélectionnés"
               >
                 <PencilLine size={14} />
@@ -812,7 +812,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                 onClick={() => setIsExportModalOpen(true)}
                 className="flex items-center gap-1.5 px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-bold transition-all"
               >
-                <Download size={14} className="text-orange-400" />
+                <Download size={14} className="text-[#666666]" />
                 <span>Exporter ({selectedIds.size})</span>
               </button>
 
@@ -848,13 +848,13 @@ const InventoryView: React.FC<InventoryViewProps> = ({
       <div className="mx-auto w-full max-w-[1440px] space-y-3 sm:space-y-5 pb-24">
         <header className="flex flex-col gap-3 px-3 sm:gap-5 sm:px-0 xl:flex-row xl:items-end xl:justify-between">
           <div>
-            <p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-orange-600"><span className="h-px w-5 bg-orange-400" /> Gestion du catalogue</p>
+            <p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-[#111111]"><span className="h-px w-5 bg-[#444444]" /> Gestion du catalogue</p>
             <h1 className="text-xl font-extrabold tracking-tight text-stone-900 sm:text-3xl">Inventaire</h1>
             <p className="mt-1.5 text-sm text-stone-500">Tous vos produits et vos stocks, au même endroit.</p>
           </div>
           {permissions.canManageInventory && <div className="flex flex-wrap gap-2">
-            <button onClick={() => handleOpenModal(undefined, 'pos')} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-stone-200 bg-white px-4 text-sm font-bold text-stone-700 transition hover:border-orange-200 hover:text-orange-600"><Monitor size={16} /> Ajouter à la caisse</button>
-            <button onClick={() => handleOpenModal(undefined, 'store')} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-orange-600 px-4 text-sm font-bold text-white shadow-sm transition hover:bg-orange-700"><Plus size={17} /> Ajouter un produit</button>
+            <button onClick={() => handleOpenModal(undefined, 'pos')} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-stone-200 bg-white px-4 text-sm font-bold text-stone-700 transition hover:border-[#e5e5e5] hover:text-[#111111]"><Monitor size={16} /> Ajouter à la caisse</button>
+            <button onClick={() => handleOpenModal(undefined, 'store')} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#111111] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-black"><Plus size={17} /> Ajouter un produit</button>
           </div>}
         </header>
 
@@ -869,16 +869,16 @@ const InventoryView: React.FC<InventoryViewProps> = ({
               </div>
             </div>
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-              <div className="relative min-w-0 flex-1"><Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" /><input type="search" aria-label="Rechercher un produit" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} placeholder="Rechercher un produit..." className="h-11 w-full rounded-xl border border-stone-200 bg-stone-50/70 pl-10 pr-10 text-sm text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-100" />{isLoadingMore && <Loader2 size={16} className="absolute right-3 top-3.5 animate-spin text-orange-600" />}</div>
+              <div className="relative min-w-0 flex-1"><Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" /><input type="search" aria-label="Rechercher un produit" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} placeholder="Rechercher un produit..." className="h-11 w-full rounded-xl border border-stone-200 bg-stone-50/70 pl-10 pr-10 text-sm text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-[#d4d4d4] focus:ring-2 focus:ring-black/10" />{isLoadingMore && <Loader2 size={16} className="absolute right-3 top-3.5 animate-spin text-[#111111]" />}</div>
               <div className="flex flex-wrap items-center gap-2">
-                <label className="sr-only" htmlFor="inventory-channel">Canal de vente</label><select id="inventory-channel" value={productType} onChange={e => setProductType(e.target.value as 'all' | 'pos' | 'marketplace')} className="h-11 min-w-0 flex-1 rounded-xl border border-stone-200 bg-white px-3 text-sm font-semibold text-stone-700 outline-none focus:border-orange-400 sm:flex-none"><option value="all">Tous les canaux</option><option value="pos">Caisse uniquement</option><option value="marketplace">En ligne</option></select>
-                <label className="sr-only" htmlFor="inventory-vertical">Type de catalogue</label><select id="inventory-vertical" value={selectedVertical} onChange={e => setSelectedVertical(e.target.value as 'all' | 'shopping' | 'food' | 'digital')} className="h-11 min-w-0 flex-1 rounded-xl border border-stone-200 bg-white px-3 text-sm font-semibold text-stone-700 outline-none focus:border-orange-400 sm:flex-none"><option value="all">Tous les flux</option><option value={businessType}>{businessType === 'food' ? 'Resto' : businessType === 'digital' ? 'Numérique' : 'Shop'}</option></select>
-                <div className="flex rounded-xl border border-stone-200 bg-stone-50 p-1" aria-label="Mode d’affichage"><button type="button" aria-label="Afficher en liste" aria-pressed={viewType === 'table'} onClick={() => setViewType('table')} className={`rounded-lg p-2 ${viewType === 'table' ? 'bg-white text-orange-600 shadow-sm' : 'text-stone-400 hover:text-stone-700'}`}><List size={17} /></button><button type="button" aria-label="Afficher en grille" aria-pressed={viewType === 'grid'} onClick={() => setViewType('grid')} className={`rounded-lg p-2 ${viewType === 'grid' ? 'bg-white text-orange-600 shadow-sm' : 'text-stone-400 hover:text-stone-700'}`}><LayoutGrid size={17} /></button></div>
+                <label className="sr-only" htmlFor="inventory-channel">Canal de vente</label><select id="inventory-channel" value={productType} onChange={e => setProductType(e.target.value as 'all' | 'pos' | 'marketplace')} className="h-11 min-w-0 flex-1 rounded-xl border border-stone-200 bg-white px-3 text-sm font-semibold text-stone-700 outline-none focus:border-[#d4d4d4] sm:flex-none"><option value="all">Tous les canaux</option><option value="pos">Caisse uniquement</option><option value="marketplace">En ligne</option></select>
+                <label className="sr-only" htmlFor="inventory-vertical">Type de catalogue</label><select id="inventory-vertical" value={selectedVertical} onChange={e => setSelectedVertical(e.target.value as 'all' | 'shopping' | 'food' | 'digital')} className="h-11 min-w-0 flex-1 rounded-xl border border-stone-200 bg-white px-3 text-sm font-semibold text-stone-700 outline-none focus:border-[#d4d4d4] sm:flex-none"><option value="all">Tous les flux</option><option value={businessType}>{businessType === 'food' ? 'Resto' : businessType === 'digital' ? 'Numérique' : 'Shop'}</option></select>
+                <div className="flex rounded-xl border border-stone-200 bg-stone-50 p-1" aria-label="Mode d’affichage"><button type="button" aria-label="Afficher en liste" aria-pressed={viewType === 'table'} onClick={() => setViewType('table')} className={`rounded-lg p-2 ${viewType === 'table' ? 'bg-white text-[#111111] shadow-sm' : 'text-stone-400 hover:text-stone-700'}`}><List size={17} /></button><button type="button" aria-label="Afficher en grille" aria-pressed={viewType === 'grid'} onClick={() => setViewType('grid')} className={`rounded-lg p-2 ${viewType === 'grid' ? 'bg-white text-[#111111] shadow-sm' : 'text-stone-400 hover:text-stone-700'}`}><LayoutGrid size={17} /></button></div>
               </div>
             </div>
           </div>
           <div className="flex items-center justify-between gap-3 border-b border-stone-100 px-4 py-3 sm:px-6">
-            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-stone-500"><input type="checkbox" aria-label="Sélectionner les produits affichés" checked={filteredProducts.length > 0 && filteredProducts.every(p => selectedIds.has(p.id))} onChange={toggleSelectAll} className="h-4 w-4 rounded border-stone-300 accent-orange-600" /> Sélectionner les produits affichés</label>
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-stone-500"><input type="checkbox" aria-label="Sélectionner les produits affichés" checked={filteredProducts.length > 0 && filteredProducts.every(p => selectedIds.has(p.id))} onChange={toggleSelectAll} className="h-4 w-4 rounded border-stone-300 accent-[#111111]" /> Sélectionner les produits affichés</label>
             <span className="text-xs text-stone-400">{filteredProducts.length} affiché{filteredProducts.length > 1 ? 's' : ''}</span>
           </div>
           {isLoadingMore && localProducts.length === 0 ? <div className="space-y-3 p-6">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-20 w-full rounded-xl" />)}</div> : filteredProducts.length === 0 ? <div className="flex flex-col items-center px-6 py-20 text-center"><div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-stone-100 text-stone-400"><Package size={25} /></div><p className="mt-4 text-sm font-bold text-stone-800">Aucun produit trouvé</p><p className="mt-1 text-sm text-stone-500">Essayez une autre recherche ou modifiez vos filtres.</p></div> : (
@@ -888,9 +888,9 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                 // Un fichier n'a pas de stock : aucune alerte à afficher.
                 const lowStock = businessType !== 'digital' && product.stock < lowStockOf(product);
                 return <article key={product.id} className={viewType === 'grid' ? `relative flex min-w-0 flex-col rounded-2xl border p-3 transition ${isSelected ? 'border-stone-400 bg-stone-50' : 'border-stone-200 hover:border-stone-300 hover:shadow-sm'}` : `grid grid-cols-[16px_48px_minmax(0,1fr)] items-start gap-x-2 gap-y-2 px-3 py-3 transition sm:flex sm:flex-wrap sm:items-center sm:gap-4 sm:px-6 sm:py-4 ${isSelected ? 'bg-stone-50' : 'hover:bg-stone-50/70'}`}>
-                  <label className={viewType === 'grid' ? 'absolute left-4 top-4 z-10 rounded-md bg-white/90 p-1 shadow-sm' : 'shrink-0'}><span className="sr-only">Sélectionner {product.name}</span><input type="checkbox" checked={isSelected} onChange={() => toggleSelect(product.id)} className="h-4 w-4 rounded border-stone-300 accent-orange-600" /></label>
+                  <label className={viewType === 'grid' ? 'absolute left-4 top-4 z-10 rounded-md bg-white/90 p-1 shadow-sm' : 'shrink-0'}><span className="sr-only">Sélectionner {product.name}</span><input type="checkbox" checked={isSelected} onChange={() => toggleSelect(product.id)} className="h-4 w-4 rounded border-stone-300 accent-[#111111]" /></label>
                   <div className={viewType === 'grid' ? 'relative mb-3 aspect-square w-full' : 'relative h-12 w-12 shrink-0 sm:h-20 sm:w-20'}><ProductImage src={product.image} alt={product.name} sizes={IMAGE_SIZES.inventoryGrid} containerClassName="rounded-xl border border-stone-100 bg-stone-50" /></div>
-                  <div className="min-w-0 flex-1"><h3 className="break-words text-xs font-bold text-stone-900 sm:truncate sm:text-sm" title={product.name}>{product.name}</h3><p className="mt-1 break-words text-xs text-stone-500 sm:truncate">{product.category || 'Sans catégorie'}</p><div className="mt-2 flex flex-wrap items-center gap-2"><span className={`site-badge rounded-md text-[11px] font-bold ${businessType === 'digital' ? 'bg-orange-50 text-orange-700' : product.isOnline !== false ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700'}`}>{businessType === 'digital' ? 'Téléchargement' : product.isOnline !== false ? 'En ligne et caisse' : 'Caisse uniquement'}</span>{businessType === 'digital' && !product.digitalFileName && <span className="site-badge rounded-md bg-rose-50 text-[11px] font-bold text-rose-700">Fichier manquant</span>}{!!product.rating && <span className="inline-flex items-center gap-1 text-xs text-stone-500"><Star size={12} className="fill-amber-400 text-amber-400" /> {product.rating.toFixed(1)} ({formatNumber(product.reviewCount || 0)})</span>}</div></div>
+                  <div className="min-w-0 flex-1"><h3 className="break-words text-xs font-bold text-stone-900 sm:truncate sm:text-sm" title={product.name}>{product.name}</h3><p className="mt-1 break-words text-xs text-stone-500 sm:truncate">{product.category || 'Sans catégorie'}</p><div className="mt-2 flex flex-wrap items-center gap-2"><span className={`site-badge rounded-md text-[11px] font-bold ${businessType === 'digital' ? 'bg-[#f5f5f5] text-[#111111]' : product.isOnline !== false ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700'}`}>{businessType === 'digital' ? 'Téléchargement' : product.isOnline !== false ? 'En ligne et caisse' : 'Caisse uniquement'}</span>{businessType === 'digital' && !product.digitalFileName && <span className="site-badge rounded-md bg-rose-50 text-[11px] font-bold text-rose-700">Fichier manquant</span>}{!!product.rating && <span className="inline-flex items-center gap-1 text-xs text-stone-500"><Star size={12} className="fill-amber-400 text-amber-400" /> {product.rating.toFixed(1)} ({formatNumber(product.reviewCount || 0)})</span>}</div></div>
                   <div className={viewType === 'grid' ? 'mt-3 flex flex-wrap items-end justify-between gap-2 sm:mt-4 sm:flex-nowrap' : 'col-start-3 flex w-full min-w-0 items-center justify-between gap-2 sm:ml-0 sm:w-auto sm:flex-none sm:justify-end sm:gap-4'}><div className="sm:min-w-28"><p className="text-sm font-extrabold text-stone-900">{formatCurrency(product.price)}{product.unit && product.unit !== 'pièce' && <span className="text-xs font-normal text-stone-500"> / {product.unit}</span>}</p>{!!product.wholesalePrice && <p className="mt-1 text-[11px] text-stone-500">Gros : {formatCurrency(product.wholesalePrice)}</p>}<p className={`mt-1 flex flex-wrap items-center gap-x-2 text-xs font-semibold ${lowStock ? 'text-red-600' : 'text-stone-500'}`}>{businessType === 'digital' ? (
                           <>
                             <span className="inline-flex items-center gap-1"><Download size={12} />{formatNumber(digitalStats?.[product.id]?.downloads || 0)} téléchargement{(digitalStats?.[product.id]?.downloads || 0) > 1 ? 's' : ''}</span>
@@ -903,7 +903,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
               })}
             </div>
           )}
-          {hasMore && <div className="flex justify-center border-t border-stone-100 p-5"><button onClick={handleLoadMore} disabled={isLoadingMore} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-200 bg-white px-5 text-sm font-bold text-stone-700 hover:border-orange-300 hover:text-orange-600 disabled:opacity-50">{isLoadingMore ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}{isLoadingMore ? 'Chargement...' : 'Voir plus de produits'}</button></div>}
+          {hasMore && <div className="flex justify-center border-t border-stone-100 p-5"><button onClick={handleLoadMore} disabled={isLoadingMore} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-200 bg-white px-5 text-sm font-bold text-stone-700 hover:border-[#d4d4d4] hover:text-[#111111] disabled:opacity-50">{isLoadingMore ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}{isLoadingMore ? 'Chargement...' : 'Voir plus de produits'}</button></div>}
         </section>
       </div>
       </>}
@@ -927,8 +927,8 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                           setCurrentStep(step.s); setSubmitError(null);
                         }
                       }}
-                      className={`flex min-w-0 flex-col items-center gap-1 rounded-xl p-1.5 text-center sm:flex-row sm:text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 sm:gap-3 sm:p-2 ${isActive ? 'bg-stone-100' : 'hover:bg-stone-50'}`}>
-                      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold sm:h-9 sm:w-9 ${isActive ? 'bg-orange-600 text-white' : isCompleted ? 'bg-emerald-100 text-emerald-700' : 'bg-stone-100 text-stone-400'}`}>{isCompleted ? <Check size={15} /> : String(step.s).padStart(2, '0')}</span>
+                      className={`flex min-w-0 flex-col items-center gap-1 rounded-xl p-1.5 text-center sm:flex-row sm:text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] sm:gap-3 sm:p-2 ${isActive ? 'bg-stone-100' : 'hover:bg-stone-50'}`}>
+                      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold sm:h-9 sm:w-9 ${isActive ? 'bg-[#111111] text-white' : isCompleted ? 'bg-emerald-100 text-emerald-700' : 'bg-stone-100 text-stone-400'}`}>{isCompleted ? <Check size={15} /> : String(step.s).padStart(2, '0')}</span>
                       <span className="min-w-0"><span className={`block break-words text-[10px] leading-tight font-bold sm:truncate sm:text-sm ${isActive ? 'text-stone-900' : 'text-stone-500'}`}>{step.label}</span><span className="hidden truncate text-[11px] text-stone-400 sm:block">{step.detail}</span></span>
                     </button>;
                   })}
@@ -936,7 +936,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
               </nav>
               <div className="p-4 sm:p-7 md:p-8">
                 <div className="mb-4 border-b border-stone-100 pb-3 sm:mb-7 sm:pb-5">
-                  <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-orange-600">Étape {currentStep} sur {lastStep}</p>
+                  <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#111111]">Étape {currentStep} sur {lastStep}</p>
                   <h2 className="mt-1.5 text-lg font-extrabold tracking-tight text-stone-900 sm:text-xl">{currentStep === 1 ? 'Présentez votre produit' : currentStep === 2 ? 'Définissez vos conditions de vente' : 'Personnalisez vos variantes'}</h2>
                   <p className="mt-1.5 text-sm leading-relaxed text-stone-500">{currentStep === 1 ? 'Les informations essentielles qui permettront de le reconnaître.' : currentStep === 2 ? (digitalForm ? 'Le prix, puis le fichier que l’acheteur téléchargera après paiement.' : 'Renseignez le prix, le stock et les options de vente.') : 'Ajoutez des options si votre produit existe en plusieurs versions.'}</p>
                 </div>
@@ -952,7 +952,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                         <Package size={14} className="text-brand" />
                         Nom du Produit <span className="text-brand">*</span>
                       </label>
-                      <span className="text-[10px] text-orange-600 font-bold bg-orange-50 px-2 py-0.5 rounded-full">Requis</span>
+                      <span className="text-[10px] text-[#111111] font-bold bg-[#f5f5f5] px-2 py-0.5 rounded-full">Requis</span>
                     </div>
                     <input
                       required
@@ -963,7 +963,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                         if (submitError) setSubmitError(null);
                       }}
                       placeholder="Ex : T-shirt Oversize Bio, Burger Double Fromage, Robe d'été…"
-                      className="w-full px-4 md:px-5 py-3 md:py-3.5 bg-stone-50/60 border border-stone-200 rounded-xl text-sm md:text-base font-semibold text-gray-900 focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none placeholder:text-gray-400"
+                      className="w-full px-4 md:px-5 py-3 md:py-3.5 bg-stone-50/60 border border-stone-200 rounded-xl text-sm md:text-base font-semibold text-gray-900 focus:bg-white focus:ring-4 focus:ring-black/10 focus:border-brand transition-all outline-none placeholder:text-gray-400"
                     />
                   </div>
 
@@ -983,7 +983,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                           mainCategory: filteredCategoryMapping[newSub] || filteredMainCategories[0] || 'Divers'
                         });
                       }}
-                      className="w-full px-4 md:px-5 py-3 md:py-3.5 bg-stone-50/60 border border-stone-200 rounded-xl text-sm font-semibold text-gray-900 focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none cursor-pointer"
+                      className="w-full px-4 md:px-5 py-3 md:py-3.5 bg-stone-50/60 border border-stone-200 rounded-xl text-sm font-semibold text-gray-900 focus:bg-white focus:ring-4 focus:ring-black/10 focus:border-brand transition-all outline-none cursor-pointer"
                     >
                       {filteredMainCategories.map(mainCat => {
                         const subCats = Object.keys(filteredCategoryMapping).filter(sub => filteredCategoryMapping[sub] === mainCat);
@@ -1006,7 +1006,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                         <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-stone-100 text-stone-600"><PencilLine size={16} /></span>
                         <span className="text-sm font-bold text-gray-800">Description détaillée</span>
                       </div>
-                      <span className="site-badge rounded-full bg-orange-50 text-[11px] font-bold text-orange-700">Recommandé pour la boutique</span>
+                      <span className="site-badge rounded-full bg-[#f5f5f5] text-[11px] font-bold text-[#111111]">Recommandé pour la boutique</span>
                     </div>
                     {descriptionBlocks === null ? <>
                       <textarea
@@ -1014,9 +1014,9 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                         onChange={e => setFormData({ ...formData, description: e.target.value })}
                         placeholder="Décrivez votre produit : matière, caractéristiques, ingrédients, conseils d'utilisation…"
                         rows={3}
-                        className="w-full px-4 md:px-5 py-3 bg-stone-50/60 border border-stone-200 rounded-xl text-sm text-gray-800 focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none resize-none placeholder:text-gray-400 leading-relaxed"
+                        className="w-full px-4 md:px-5 py-3 bg-stone-50/60 border border-stone-200 rounded-xl text-sm text-gray-800 focus:bg-white focus:ring-4 focus:ring-black/10 focus:border-brand transition-all outline-none resize-none placeholder:text-gray-400 leading-relaxed"
                       />
-                      <button type="button" className="mt-3 inline-flex items-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-orange-700" onClick={() => {
+                      <button type="button" className="mt-3 inline-flex items-center gap-2 rounded-xl bg-[#111111] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-black" onClick={() => {
                         const legacy = parseDescription(formData.description || '');
                         setDescriptionBlocks(legacy.map(block => block.type === 'label' ? { type: 'paragraph', text: `${block.label} : ${block.value}` } : block.type === 'list' ? { type: 'list', items: block.items } : block));
                       }}><Sparkles size={16} />Créer une présentation avec images</button>
@@ -1067,7 +1067,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                           <div className="p-2 bg-white rounded-xl shadow-xs text-brand group-hover:scale-110 transition-transform">
                             <Plus size={18} strokeWidth={2.5} />
                           </div>
-                          <span className="text-[9px] font-bold text-orange-950 mt-1.5 uppercase tracking-tight">Ajouter</span>
+                          <span className="text-[9px] font-bold text-[#111111] mt-1.5 uppercase tracking-tight">Ajouter</span>
 <input
     type="file"
     multiple
@@ -1129,7 +1129,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                       <div className="space-y-3 rounded-2xl border border-dashed border-stone-300 bg-stone-50/60 p-4">
                         {(pendingDigitalFile || digitalFileMeta) && (
                           <div className="flex items-center gap-3 rounded-xl border border-stone-200 bg-white p-3">
-                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-brand">
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#f5f5f5] text-brand">
                               <Download size={18} />
                             </span>
                             <span className="min-w-0 flex-1">
@@ -1160,7 +1160,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                                     className="mt-1 block h-2 w-full overflow-hidden rounded-full bg-stone-200"
                                   >
                                     <span
-                                      className={`block h-full rounded-full bg-gradient-to-r from-orange-500 to-brand transition-[width] duration-300 ease-out ${digitalUploadProgress === 0 ? 'animate-pulse' : ''}`}
+                                      className={`block h-full rounded-full bg-gradient-to-r from-[#111111] to-brand transition-[width] duration-300 ease-out ${digitalUploadProgress === 0 ? 'animate-pulse' : ''}`}
                                       style={{ width: `${Math.max(digitalUploadProgress, 4)}%` }}
                                     />
                                   </span>
@@ -1190,7 +1190,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                             </button>
                           </div>
                         )}
-                        <label className={`flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-stone-300 bg-stone-50 px-4 py-4 text-xs font-bold text-orange-950 transition-all ${digitalFileBusy ? 'opacity-60' : 'cursor-pointer hover:border-brand hover:bg-stone-100'}`}>
+                        <label className={`flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-stone-300 bg-stone-50 px-4 py-4 text-xs font-bold text-[#111111] transition-all ${digitalFileBusy ? 'opacity-60' : 'cursor-pointer hover:border-brand hover:bg-stone-100'}`}>
                           <Upload size={15} />
                           {pendingDigitalFile || digitalFileMeta ? 'Remplacer le fichier' : 'Déposer le fichier'}
                           <input
@@ -1230,7 +1230,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                   {!digitalForm && (
                   <div className="flex items-center justify-between p-4 bg-stone-50 rounded-2xl border border-stone-200">
                     <div className="flex items-center gap-3">
-                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-white transition-colors ${formData.isOnline ? 'bg-brand shadow-md shadow-orange-200' : 'bg-gray-400'}`}>
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-white transition-colors ${formData.isOnline ? 'bg-brand shadow-md shadow-black/10' : 'bg-gray-400'}`}>
                         {formData.isOnline ? <Globe size={20} /> : <Monitor size={20} />}
                       </div>
                       <div>
@@ -1277,7 +1277,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                           }}
                           min={0}
                           placeholder="0"
-                          className="w-full pl-4 md:pl-5 pr-14 py-3 md:py-3.5 bg-stone-50/60 border border-stone-200 rounded-xl text-base md:text-lg font-black text-brand focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none"
+                          className="w-full pl-4 md:pl-5 pr-14 py-3 md:py-3.5 bg-stone-50/60 border border-stone-200 rounded-xl text-base md:text-lg font-black text-brand focus:bg-white focus:ring-4 focus:ring-black/10 focus:border-brand transition-all outline-none"
                         />
                         <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 font-bold text-xs md:text-sm">XOF</span>
                       </div>
@@ -1312,7 +1312,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                         value={formData.stock ?? ''}
                         onChange={e => setFormData({ ...formData, stock: e.target.value ? parseInt(e.target.value) || 0 : undefined })}
                         placeholder="0"
-                        className="w-full px-4 md:px-5 py-3 md:py-3.5 bg-stone-50/60 border border-stone-200 rounded-xl text-base md:text-lg font-bold text-gray-800 focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none"
+                        className="w-full px-4 md:px-5 py-3 md:py-3.5 bg-stone-50/60 border border-stone-200 rounded-xl text-base md:text-lg font-bold text-gray-800 focus:bg-white focus:ring-4 focus:ring-black/10 focus:border-brand transition-all outline-none"
                       />
                       <p className="text-xs text-gray-500 mt-1.5 font-medium">
                         {(formData.variants || []).length > 0
@@ -1337,7 +1337,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                         value={formData.barcode ?? ''}
                         onChange={e => setFormData({ ...formData, barcode: e.target.value })}
                         placeholder="Ex : 6001234567890"
-                        className="w-full px-4 md:px-5 py-3 bg-stone-50/60 border border-stone-200 rounded-xl text-sm md:text-base font-semibold text-gray-800 focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none"
+                        className="w-full px-4 md:px-5 py-3 bg-stone-50/60 border border-stone-200 rounded-xl text-sm md:text-base font-semibold text-gray-800 focus:bg-white focus:ring-4 focus:ring-black/10 focus:border-brand transition-all outline-none"
                       />
                       <p className="text-[10px] text-gray-400 mt-1 font-medium">Scannez avec une douchette sur ce champ. Facultatif.</p>
                     </div>
@@ -1351,7 +1351,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                         value={formData.lowStockThreshold ?? ''}
                         onChange={e => setFormData({ ...formData, lowStockThreshold: e.target.value === '' ? undefined : Math.max(0, Math.floor(Number(e.target.value) || 0)) })}
                         placeholder="Défaut boutique"
-                        className="w-full px-4 md:px-5 py-3 bg-stone-50/60 border border-stone-200 rounded-xl text-sm md:text-base font-semibold text-gray-800 focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none"
+                        className="w-full px-4 md:px-5 py-3 bg-stone-50/60 border border-stone-200 rounded-xl text-sm md:text-base font-semibold text-gray-800 focus:bg-white focus:ring-4 focus:ring-black/10 focus:border-brand transition-all outline-none"
                       />
                       <p className="text-[10px] text-gray-400 mt-1 font-medium">Sous ce nombre d’unités, le produit est signalé « stock bas ». Vide = seuil de la boutique.</p>
                     </div>
@@ -1374,7 +1374,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                               setFormData({ ...formData, unit: e.target.value });
                             }
                           }}
-                          className="w-full px-4 md:px-5 py-3 md:py-3.5 bg-stone-50/60 border border-stone-200 rounded-xl text-sm font-semibold focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none cursor-pointer"
+                          className="w-full px-4 md:px-5 py-3 md:py-3.5 bg-stone-50/60 border border-stone-200 rounded-xl text-sm font-semibold focus:bg-white focus:ring-4 focus:ring-black/10 focus:border-brand transition-all outline-none cursor-pointer"
                         >
                           <optgroup label="Standard">
                             <option value="pièce">Pièce</option>
@@ -1410,7 +1410,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                               placeholder="Ex: Pack de 100, Fagot, Palette, Flacon..."
                               value={formData.unit}
                               onChange={e => setFormData({ ...formData, unit: e.target.value })}
-                              className="w-full px-4 md:px-5 py-3 bg-white border-2 border-orange-200 rounded-2xl text-sm font-semibold focus:border-brand outline-none shadow-xs"
+                              className="w-full px-4 md:px-5 py-3 bg-white border-2 border-[#e5e5e5] rounded-2xl text-sm font-semibold focus:border-brand outline-none shadow-xs"
                             />
                             <p className="text-[10px] text-brand mt-1 font-bold">Tapez l&apos;unité personnalisée de votre choix</p>
                           </div>
@@ -1440,7 +1440,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                             onChange={e => setFormData({ ...formData, digitalVersion: e.target.value })}
                             placeholder="Ex : 1.0, édition 2026"
                             maxLength={40}
-                            className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition focus:border-brand focus:ring-4 focus:ring-orange-100"
+                            className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition focus:border-brand focus:ring-4 focus:ring-black/10"
                           />
                         </div>
                         <div>
@@ -1457,7 +1457,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                               setFormData({ ...formData, digitalMaxDownloads: raw === '' ? undefined : Number(raw) });
                             }}
                             placeholder="Illimité"
-                            className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition focus:border-brand focus:ring-4 focus:ring-orange-100"
+                            className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition focus:border-brand focus:ring-4 focus:ring-black/10"
                           />
                           <p className="mt-1 text-[11px] text-stone-500">Vide ou 0 = sans limite.</p>
                         </div>
@@ -1472,7 +1472,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                           rows={2}
                           maxLength={400}
                           placeholder="Ex : usage personnel et professionnel, modification autorisée, revente interdite."
-                          className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm font-medium text-gray-900 outline-none transition focus:border-brand focus:ring-4 focus:ring-orange-100"
+                          className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm font-medium text-gray-900 outline-none transition focus:border-brand focus:ring-4 focus:ring-black/10"
                         />
                         <p className="mt-1 text-[11px] text-stone-500">Affichée sur la fiche produit et rappelée à l’acheteur.</p>
                       </div>
@@ -1489,7 +1489,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                     <select
                       value={formData.deliveryTime}
                       onChange={e => setFormData({ ...formData, deliveryTime: e.target.value })}
-                      className="w-full px-4 md:px-5 py-3 md:py-3.5 bg-stone-50/60 border border-stone-200 rounded-xl text-sm font-semibold focus:bg-white focus:ring-4 focus:ring-orange-100 focus:border-brand transition-all outline-none cursor-pointer"
+                      className="w-full px-4 md:px-5 py-3 md:py-3.5 bg-stone-50/60 border border-stone-200 rounded-xl text-sm font-semibold focus:bg-white focus:ring-4 focus:ring-black/10 focus:border-brand transition-all outline-none cursor-pointer"
                     >
                       <option value="">Sélectionnez une durée indicative...</option>
                       <optgroup label="Restauration & Immédiat">
@@ -1518,7 +1518,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                     <div className="pt-4 border-t border-gray-100">
                       <div className="flex items-center justify-between p-4 bg-stone-50 rounded-2xl border border-stone-200 mb-3">
                         <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-xl bg-orange-500 text-white flex items-center justify-center font-bold text-xs shadow-xs">
+                          <div className="w-9 h-9 rounded-xl bg-[#111111] text-white flex items-center justify-center font-bold text-xs shadow-xs">
                             B2B
                           </div>
                           <div>
@@ -1587,7 +1587,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                                   wholesalePrice: sorted[0]?.price
                                 });
                               }}
-                              className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-orange-50 text-brand border border-orange-200 text-[11px] font-bold hover:bg-orange-100 transition-all"
+                              className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#f5f5f5] text-brand border border-[#e5e5e5] text-[11px] font-bold hover:bg-[#ededed] transition-all"
                             >
                               <Plus size={12} strokeWidth={3} /> Ajouter un palier
                             </button>
@@ -1610,7 +1610,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                               return (
                                 <div key={idx} className="bg-white border border-gray-200 rounded-xl p-3 space-y-2 shadow-xs">
                                   <div className="flex items-center gap-2 md:gap-3">
-                                    <div className="w-6 h-6 rounded-lg bg-orange-100 text-orange-700 font-bold text-xs flex items-center justify-center shrink-0">
+                                    <div className="w-6 h-6 rounded-lg bg-[#ededed] text-[#111111] font-bold text-xs flex items-center justify-center shrink-0">
                                       #{idx + 1}
                                     </div>
                                     <div className="w-28 md:w-36 shrink-0">
@@ -1832,7 +1832,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                       loadingText="Enregistrement..."
                       variant="primary"
                       size="md"
-                      className="font-bold text-xs md:text-sm shadow-md shadow-orange-200"
+                      className="font-bold text-xs md:text-sm shadow-md shadow-black/10"
                     >
                       Enregistrer le produit
                     </Button>
@@ -1852,13 +1852,13 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                 </div>
                 <p className="mt-4 break-words text-sm font-bold text-stone-900">{formData.name?.trim() || 'Nom du produit'}</p>
                 <p className="mt-1 text-xs text-stone-500">{formData.category || 'Catégorie à choisir'}</p>
-                <p className="mt-3 text-base font-extrabold text-orange-600">{formData.price === undefined ? 'Prix à renseigner' : Number(formData.price) === 0 ? 'Gratuit' : formatCurrency(formData.price)}</p>
+                <p className="mt-3 text-base font-extrabold text-[#111111]">{formData.price === undefined ? 'Prix à renseigner' : Number(formData.price) === 0 ? 'Gratuit' : formatCurrency(formData.price)}</p>
                 <div className="mt-4 space-y-2 border-t border-stone-100 pt-4 text-xs text-stone-500">
                   <div className="flex justify-between gap-2"><span>Visibilité</span><span className="font-semibold text-stone-700">{formData.isOnline ? 'Boutique et caisse' : 'Caisse uniquement'}</span></div>
                   <div className="flex justify-between gap-2"><span>Stock</span><span className="font-semibold text-stone-700">{(formData.variants || []).length ? 'Selon les variantes' : formData.stock ?? 'Non renseigné'}</span></div>
                 </div>
               </div>
-              <div className="rounded-2xl border border-stone-200 bg-stone-50 p-4"><div className="flex items-center gap-2 text-sm font-bold text-stone-800"><Sparkles size={16} className="text-orange-600" /> Un conseil</div><p className="mt-2 text-xs leading-relaxed text-stone-600">Une description précise et de belles photos aident vos clients à mieux découvrir votre produit.</p></div>
+              <div className="rounded-2xl border border-stone-200 bg-stone-50 p-4"><div className="flex items-center gap-2 text-sm font-bold text-stone-800"><Sparkles size={16} className="text-[#111111]" /> Un conseil</div><p className="mt-2 text-xs leading-relaxed text-stone-600">Une description précise et de belles photos aident vos clients à mieux découvrir votre produit.</p></div>
             </aside>
           </div>
         </div>
@@ -1869,7 +1869,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
         <div className="pointer-events-none fixed inset-x-0 bottom-4 z-[260] flex justify-center px-3 sm:bottom-6">
           <div className="pointer-events-auto w-full max-w-sm rounded-2xl border border-stone-200 bg-white/95 p-4 shadow-[0_18px_45px_rgba(41,37,36,0.18)] backdrop-blur">
             <div className="flex items-start gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-brand">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#f5f5f5] text-brand">
                 <Upload size={16} />
               </span>
               <div className="min-w-0 flex-1">
@@ -1891,7 +1891,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
               className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-stone-200"
             >
               <div
-                className={`h-full rounded-full bg-gradient-to-r from-orange-500 to-brand transition-[width] duration-300 ease-out ${digitalUploadProgress === 0 ? 'animate-pulse' : ''}`}
+                className={`h-full rounded-full bg-gradient-to-r from-[#111111] to-brand transition-[width] duration-300 ease-out ${digitalUploadProgress === 0 ? 'animate-pulse' : ''}`}
                 style={{ width: `${Math.max(digitalUploadProgress, 3)}%` }}
               />
             </div>
@@ -1904,7 +1904,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
         <div className="fixed inset-0 z-[300] flex items-center justify-center p-4 md:p-6 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-300">
           <div className="bg-white rounded-[32px] w-full max-w-md overflow-hidden shadow-2xl animate-in zoom-in-95 slide-in-from-bottom-8 duration-500 ring-1 ring-black/5">
             <div className="p-8 md:p-10 flex flex-col items-center text-center">
-              <div className="w-20 h-20 bg-orange-50 rounded-3xl flex items-center justify-center text-brand mb-6 shadow-sm border border-orange-100 rotate-3">
+              <div className="w-20 h-20 bg-[#f5f5f5] rounded-3xl flex items-center justify-center text-brand mb-6 shadow-sm border border-[#e5e5e5] rotate-3">
                 <Award size={40} className="-rotate-3" />
               </div>
 
@@ -1927,7 +1927,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                     else window.location.href = '/dashboard?view=subscription';
                     setShowLimitModal(false);
                   }}
-                  className="w-full py-4 bg-brand text-white rounded-2xl font-bold text-sm md:text-base hover:bg-[#d55a20] transition-all shadow-xl shadow-orange-100 active:scale-95 flex items-center justify-center gap-2"
+                  className="w-full py-4 bg-brand text-white rounded-2xl font-bold text-sm md:text-base hover:bg-[#000000] transition-all shadow-xl shadow-black/10 active:scale-95 flex items-center justify-center gap-2"
                 >
                   Découvrir les Tarifs <ChevronRight size={18} />
                 </button>
@@ -1941,7 +1941,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
             </div>
 
             {/* Minimal Background Decoration */}
-            <div className="absolute top-0 right-0 -translate-y-1/2 translate-x-1/2 w-48 h-48 bg-orange-50 rounded-full blur-3xl opacity-50 -z-10" />
+            <div className="absolute top-0 right-0 -translate-y-1/2 translate-x-1/2 w-48 h-48 bg-[#f5f5f5] rounded-full blur-3xl opacity-50 -z-10" />
             <div className="absolute bottom-0 left-0 translate-y-1/2 -translate-x-1/2 w-48 h-48 bg-purple-50 rounded-full blur-3xl opacity-50 -z-10" />
           </div>
         </div>

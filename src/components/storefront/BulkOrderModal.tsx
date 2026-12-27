@@ -153,7 +153,7 @@ export function BulkOrderModal({
         <div className="px-4 pt-4 pb-3 border-b border-gray-100 flex-shrink-0">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-brand to-orange-500 flex items-center justify-center text-white shadow-md shadow-orange-500/20">
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-brand to-[#222222] flex items-center justify-center text-white shadow-md shadow-black/20">
                 <Package size={18} />
               </div>
               <div>
@@ -212,7 +212,7 @@ export function BulkOrderModal({
                   key={product.id}
                   className={`rounded-2xl border p-3 transition-all ${
                     qty > 0
-                      ? 'border-brand/30 bg-orange-50/30 shadow-sm'
+                      ? 'border-brand/30 bg-[#f5f5f5]/30 shadow-sm'
                       : 'border-gray-100 bg-white hover:border-gray-200'
                   }`}
                 >
@@ -322,7 +322,7 @@ export function BulkOrderModal({
                         )}
 
                         {qty > 0 && nextTier && (
-                          <div className="hidden md:block text-[8px] font-semibold text-brand bg-orange-50 px-2 py-0.5 rounded-full border border-orange-100">
+                          <div className="hidden md:block text-[8px] font-semibold text-brand bg-[#f5f5f5] px-2 py-0.5 rounded-full border border-[#e5e5e5]">
                             +{nextTier.minQty - qty} pour {formatCurrency(nextTier.unitPrice)}/u
                           </div>
                         )}

@@ -168,7 +168,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ notify }) => {
                     {[
                         { color: '#E7D6F3', icon: <Store className="w-12 h-12 text-[#9B69B9]" />, delay: '0ms' },
                         { color: '#D1F5F5', icon: <ShoppingCart className="w-12 h-12 text-[#3D9191]" />, delay: '100ms' },
-                        { color: '#FCE6D6', icon: <Zap className="w-12 h-12 text-[#E67E22]" />, delay: '200ms' },
+                        { color: '#F1F1F1', icon: <Zap className="w-12 h-12 text-[#111111]" />, delay: '200ms' },
                         { color: '#FDE2E4', icon: <Car className="w-12 h-12 text-[#E74C3C]" />, delay: '150ms' },
                         { color: '#FFF9E1', icon: <div className="w-16 h-12 bg-[#F1C40F] rounded-lg relative"><div className="absolute -top-2 left-1/2 -translate-x-1/2 w-8 h-2 bg-[#F1C40F] opacity-50"></div></div>, delay: '250ms' },
                         { color: '#E2E8F0', icon: <Shirt className="w-12 h-12 text-[#34495E]" />, delay: '350ms' },

@@ -57,7 +57,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
               )}
             </div>
             <div className="flex flex-wrap items-center gap-4 mt-3 text-xs font-semibold text-gray-400">
-              {date && <span className="flex items-center gap-1.5"><Calendar size={14} className="text-orange-500" /> {new Date(date).toLocaleString('fr-FR')}</span>}
+              {date && <span className="flex items-center gap-1.5"><Calendar size={14} className="text-[#333333]" /> {new Date(date).toLocaleString('fr-FR')}</span>}
               {order.type && <span>Type : {order.type === 'IN_STORE' ? 'En boutique' : 'À emporter'}</span>}
             </div>
           </div>
@@ -72,7 +72,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
         <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6">
           <h3 className="text-sm font-bold text-gray-900 uppercase tracking-tight mb-4 flex items-center gap-2"><Store size={16} className="text-brand" /> Boutique</h3>
           {store ? (
-            <Link href={`/pam/stores/${store.id}`} className="flex items-center gap-4 p-4 bg-gray-50/50 rounded-2xl border border-gray-100 hover:bg-orange-50/30 transition-all">
+            <Link href={`/pam/stores/${store.id}`} className="flex items-center gap-4 p-4 bg-gray-50/50 rounded-2xl border border-gray-100 hover:bg-[#f5f5f5]/30 transition-all">
               <div className="w-11 h-11 bg-white rounded-xl shadow-sm border border-gray-100 flex items-center justify-center text-brand font-bold">
                 <Store size={20} />
               </div>

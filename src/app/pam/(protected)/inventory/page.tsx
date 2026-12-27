@@ -95,7 +95,7 @@ export default function AdminInventoryPage() {
             placeholder="Chercher un produit ou une boutique..."
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-            className="w-full pl-12 pr-6 py-3 bg-white border border-gray-100 rounded-2xl outline-none focus:ring-2 focus:ring-orange-500/20 placeholder:text-gray-300 text-sm font-semibold text-gray-900 shadow-sm"
+            className="w-full pl-12 pr-6 py-3 bg-white border border-gray-100 rounded-2xl outline-none focus:ring-2 focus:ring-[#111111]/20 placeholder:text-gray-300 text-sm font-semibold text-gray-900 shadow-sm"
           />
         </div>
       </div>
@@ -117,7 +117,7 @@ export default function AdminInventoryPage() {
                 const store = p.store_id ? storeMap.get(p.store_id) : undefined;
                 const lowStock = (p.stock ?? 0) <= 5;
                 return (
-                  <tr key={p.id} className="hover:bg-orange-50/20 group transition-colors">
+                  <tr key={p.id} className="hover:bg-[#f5f5f5]/20 group transition-colors">
                     <td className="px-6 py-5">
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 bg-gray-50 rounded-xl border border-gray-100 flex items-center justify-center text-brand">

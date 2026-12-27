@@ -66,7 +66,7 @@ const FieldCard: React.FC<{
 }> = ({ enabled, onToggle, icon, title, hint, children }) => (
   <div
     className={`rounded-2xl border-2 transition-all ${
-      enabled ? 'border-brand/40 bg-orange-50/20' : 'border-gray-100 bg-white'
+      enabled ? 'border-brand/40 bg-[#f5f5f5]/20' : 'border-gray-100 bg-white'
     }`}
   >
     <label className="flex items-start gap-3 p-4 cursor-pointer select-none">
@@ -246,7 +246,7 @@ export default function BulkEditProductsModal({
     <div className="fixed inset-0 z-[120] bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 md:p-6 animate-in fade-in duration-200">
       <div className="bg-white rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl border border-gray-100 flex flex-col animate-in zoom-in-95 duration-200 max-h-[92vh]">
         {/* Header */}
-        <div className="p-5 md:p-6 border-b border-gray-100 flex items-center justify-between bg-gradient-to-br from-gray-50 via-white to-orange-50/40">
+        <div className="p-5 md:p-6 border-b border-gray-100 flex items-center justify-between bg-gradient-to-br from-gray-50 via-white to-[#fafafa]/40">
           <div className="flex items-center gap-3">
             <div className="p-3 bg-brand/10 text-brand rounded-2xl">
               <PencilLine size={22} />
@@ -493,7 +493,7 @@ export default function BulkEditProductsModal({
                     onClick={() => setChannel('online')}
                     className={`flex items-center gap-2 p-3 rounded-xl border-2 text-left transition-all ${
                       channel === 'online'
-                        ? 'border-brand bg-orange-50/40'
+                        ? 'border-brand bg-[#f5f5f5]/40'
                         : 'border-gray-200 bg-white hover:border-gray-300'
                     }`}
                   >
@@ -587,7 +587,7 @@ export default function BulkEditProductsModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-6 py-2.5 bg-brand hover:bg-[#d55a20] text-white rounded-xl text-sm font-bold transition-all active:scale-95"
+              className="px-6 py-2.5 bg-brand hover:bg-[#000000] text-white rounded-xl text-sm font-bold transition-all active:scale-95"
             >
               Fermer
             </button>
@@ -606,7 +606,7 @@ export default function BulkEditProductsModal({
                 onClick={handleSubmit}
                 disabled={isSubmitting || !!validationError}
                 title={validationError ?? undefined}
-                className="flex items-center gap-2 px-6 py-2.5 bg-brand hover:bg-[#d55a20] text-white rounded-xl text-sm font-bold transition-all shadow-md shadow-orange-100 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+                className="flex items-center gap-2 px-6 py-2.5 bg-brand hover:bg-[#000000] text-white rounded-xl text-sm font-bold transition-all shadow-md shadow-black/10 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 {isSubmitting ? (
                   <Loader2 size={16} className="animate-spin spinner-always" />

@@ -262,7 +262,7 @@ export function StorePaymentsSettings({ storeId, notify }: Props) {
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0 pl-11 sm:pl-0">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-orange-50 border border-orange-100 text-[9px] md:text-[10px] font-bold text-brand uppercase tracking-wider">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#f5f5f5] border border-[#e5e5e5] text-[9px] md:text-[10px] font-bold text-brand uppercase tracking-wider">
             <ShieldCheck size={12} />
             Production par défaut
           </span>
@@ -286,14 +286,14 @@ export function StorePaymentsSettings({ storeId, notify }: Props) {
               onClick={() => openEditor(method.provider)}
               className={`group flex items-center gap-3 md:gap-4 p-3 md:p-4 rounded-2xl border text-left transition-all active:scale-[0.99] ${
                 isActive
-                  ? 'border-brand/30 bg-orange-50/40 hover:border-brand/50 hover:shadow-md hover:shadow-orange-50'
+                  ? 'border-brand/30 bg-[#f5f5f5]/40 hover:border-brand/50 hover:shadow-md hover:shadow-black/5'
                   : 'border-gray-100 bg-gray-50/50 hover:border-gray-200 hover:bg-white hover:shadow-md hover:shadow-gray-100'
               }`}
             >
               <div
                 className={`w-11 h-11 md:w-12 md:h-12 rounded-xl md:rounded-2xl flex items-center justify-center shrink-0 transition-colors ${
                   isActive
-                    ? 'bg-brand text-white shadow-lg shadow-orange-100'
+                    ? 'bg-brand text-white shadow-lg shadow-black/10'
                     : 'bg-white border border-gray-100 text-gray-400 group-hover:text-brand'
                 }`}
               >
@@ -334,7 +334,7 @@ export function StorePaymentsSettings({ storeId, notify }: Props) {
       </div>
 
       {/* Note de bas de page */}
-      <div className="p-4 bg-orange-50/50 rounded-2xl border border-orange-100/50 flex gap-3">
+      <div className="p-4 bg-[#f5f5f5]/50 rounded-2xl border border-[#e5e5e5]/50 flex gap-3">
         <Info size={18} className="text-brand flex-shrink-0" />
         <p className="text-brand text-[10px] md:text-xs font-normal leading-relaxed">
           <strong>Conseil :</strong> activez au moins le paiement à la livraison.
@@ -542,7 +542,7 @@ export function StorePaymentsSettings({ storeId, notify }: Props) {
                   type="button"
                   onClick={() => void save()}
                   disabled={saving === openProvider}
-                  className="flex items-center gap-1.5 px-4 py-2.5 md:px-5 md:py-3 bg-brand text-white rounded-xl text-[10px] md:text-xs font-bold shadow-lg shadow-orange-100 hover:bg-[#d55a20] disabled:opacity-50 transition-all active:scale-95"
+                  className="flex items-center gap-1.5 px-4 py-2.5 md:px-5 md:py-3 bg-brand text-white rounded-xl text-[10px] md:text-xs font-bold shadow-lg shadow-black/10 hover:bg-[#000000] disabled:opacity-50 transition-all active:scale-95"
                 >
                   {saving === openProvider ? <Loader2 size={14} className="animate-spin spinner-always" /> : <Save size={14} />}
                   Enregistrer

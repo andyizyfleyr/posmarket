@@ -276,7 +276,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                       : "Commande Validée"}
             </span>
             {checkoutStage === "cart" && cartItemsCount > 0 && (
-              <span className="shrink-0 px-2 py-0.5 rounded-full bg-orange-50 text-brand text-[10px] font-bold tabular-nums">
+              <span className="shrink-0 px-2 py-0.5 rounded-full bg-[#f5f5f5] text-brand text-[10px] font-bold tabular-nums">
                 {cartItemsCount}
               </span>
             )}
@@ -323,7 +323,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                   <React.Fragment key={stage.id}>
                     <div className="flex flex-col items-center gap-1 shrink-0">
                       <div
-                        className={`w-6 h-6 md:w-7 md:h-7 rounded-full flex items-center justify-center transition-all ${isActive ? "bg-brand text-white shadow-lg shadow-orange-100 scale-110" : isPast ? "bg-green-100 text-green-600" : "bg-white border-2 border-gray-100 text-gray-500"}`}
+                        className={`w-6 h-6 md:w-7 md:h-7 rounded-full flex items-center justify-center transition-all ${isActive ? "bg-brand text-white shadow-lg shadow-black/10 scale-110" : isPast ? "bg-green-100 text-green-600" : "bg-white border-2 border-gray-100 text-gray-500"}`}
                       >
                         {isPast ? (
                           <CheckCircle2 size={15} />
@@ -536,7 +536,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                                       )
                                     }
                                     aria-label="Augmenter la quantité"
-                                    className="w-6 h-6 grid place-items-center rounded-full font-bold text-[13px] leading-none text-brand hover:bg-orange-50 active:bg-orange-100 transition-all"
+                                    className="w-6 h-6 grid place-items-center rounded-full font-bold text-[13px] leading-none text-brand hover:bg-[#f5f5f5] active:bg-[#ededed] transition-all"
                                   >
                                     +
                                   </button>
@@ -599,7 +599,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                           })
                         }
                         aria-expanded={isStoreExpanded}
-                        className="w-full flex items-center justify-center gap-1 py-1.5 border-t border-gray-50 text-[9px] font-bold uppercase tracking-widest text-brand hover:bg-orange-50/50 active:bg-orange-100/60 transition-colors"
+                        className="w-full flex items-center justify-center gap-1 py-1.5 border-t border-gray-50 text-[9px] font-bold uppercase tracking-widest text-brand hover:bg-[#f5f5f5]/50 active:bg-[#ededed]/60 transition-colors"
                       >
                         {isStoreExpanded ? (
                           <>
@@ -635,7 +635,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
           {(checkoutStage === "cart" && cart.length === 0) && (
             <div className="h-full flex flex-col items-center justify-center py-8 px-4 text-center">
               <div className="relative mb-5">
-                <div className="absolute inset-0 bg-orange-100 rounded-full blur-2xl opacity-60 scale-125" />
+                <div className="absolute inset-0 bg-[#ededed] rounded-full blur-2xl opacity-60 scale-125" />
                 <div className="relative w-16 h-16 bg-white border border-gray-100 rounded-2xl grid place-items-center shadow-sm">
                   <ShoppingCart size={26} className="text-brand/60" />
                 </div>
@@ -712,7 +712,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                   {/* Section 1: Informations Personnelles */}
                   <div className="bg-white rounded-2xl p-3 md:p-4 shadow-sm border border-gray-100">
                     <div className="flex items-center gap-1.5 mb-2">
-                      <div className="w-6 h-6 rounded-md bg-orange-50 text-brand flex items-center justify-center font-bold text-[10px]">
+                      <div className="w-6 h-6 rounded-md bg-[#f5f5f5] text-brand flex items-center justify-center font-bold text-[10px]">
                         1
                       </div>
                       <h3 className="text-[11px] md:text-xs font-bold text-gray-900 uppercase tracking-widest">
@@ -849,7 +849,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                                     setStorePaymentSelection(storeId, method.provider);
                                   }
                                 }}
-                                className={`p-2.5 rounded-xl border-2 cursor-pointer transition-all ${isSelected ? "border-brand bg-orange-50 shadow-sm" : "border-gray-100 bg-white hover:border-gray-200"}`}
+                                className={`p-2.5 rounded-xl border-2 cursor-pointer transition-all ${isSelected ? "border-brand bg-[#f5f5f5] shadow-sm" : "border-gray-100 bg-white hover:border-gray-200"}`}
                               >
                                 <div className="flex items-center gap-3">
                                   {logo ? (
@@ -865,7 +865,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                                     </span>
                                   ) : (
                                     <span
-                                      className={`flex h-8 w-14 shrink-0 items-center justify-center rounded-lg border transition-colors ${isSelected ? "border-orange-200 bg-orange-100 text-brand" : "border-gray-100 bg-gray-50 text-gray-500"}`}
+                                      className={`flex h-8 w-14 shrink-0 items-center justify-center rounded-lg border transition-colors ${isSelected ? "border-[#e5e5e5] bg-[#ededed] text-brand" : "border-gray-100 bg-gray-50 text-gray-500"}`}
                                     >
                                       <Truck size={17} strokeWidth={2} />
                                     </span>
@@ -947,7 +947,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                       <a
                         key={download.token}
                         href={digitalDownloadPath(download.token)}
-                        className="flex items-center gap-2 rounded-xl border border-gray-100 bg-gray-50/70 px-2.5 py-2 transition-colors hover:border-brand/40 hover:bg-orange-50/40"
+                        className="flex items-center gap-2 rounded-xl border border-gray-100 bg-gray-50/70 px-2.5 py-2 transition-colors hover:border-brand/40 hover:bg-[#f5f5f5]/40"
                       >
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[12px] font-bold text-gray-900">
@@ -1101,7 +1101,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                         <button
                           onClick={handlePromoApply}
                           disabled={!promoCodeInput.trim() || isApplyingPromo}
-                          className="m-1.5 flex items-center justify-center w-9 h-9 shrink-0 rounded-lg bg-brand text-white shadow-sm hover:bg-[#e55a1d] active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                          className="m-1.5 flex items-center justify-center w-9 h-9 shrink-0 rounded-lg bg-brand text-white shadow-sm hover:bg-[#000000] active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                           aria-label="Appliquer le code promo"
                         >
                           {isApplyingPromo ? <Loader2 size={15} className="animate-spin spinner-always" /> : <Check size={15} />}
@@ -1119,7 +1119,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                   ) : (
                     <button
                       onClick={() => setIsPromoOpen(true)}
-                      className="w-full flex items-center justify-center gap-2 py-2 rounded-xl border border-dashed border-gray-300/80 bg-gray-50/50 text-[10px] font-bold uppercase tracking-widest text-gray-500 hover:text-brand hover:border-brand/40 hover:bg-orange-50/30 transition-colors"
+                      className="w-full flex items-center justify-center gap-2 py-2 rounded-xl border border-dashed border-gray-300/80 bg-gray-50/50 text-[10px] font-bold uppercase tracking-widest text-gray-500 hover:text-brand hover:border-brand/40 hover:bg-[#f5f5f5]/30 transition-colors"
                     >
                       <Tag size={11} /> Ajouter un code promo
                     </button>

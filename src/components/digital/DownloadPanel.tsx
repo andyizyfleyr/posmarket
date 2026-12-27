@@ -229,7 +229,7 @@ export default function DownloadPanel({
     <section className="mt-5 rounded-2xl border border-line-strong bg-white p-4" aria-labelledby="fichier">
       {/* Le fichier */}
       <div className="flex items-center gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#fff4ef] text-market">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#f5f5f5] text-market">
           <FileText size={18} aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">

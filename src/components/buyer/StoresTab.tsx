@@ -131,7 +131,7 @@ export const StoresTab: React.FC<StoresTabProps> = ({ orders, loading }) => {
             aria-label={`Voir la boutique ${store.name}`}
           >
             <div className="flex items-center gap-3">
-              <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-[14px] bg-orange-50">
+              <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-[14px] bg-[#f5f5f5]">
                 {logo ? (
                   <Image
                     src={logo}

@@ -11,8 +11,8 @@ const cards = [
   {
     href: "/docs/utilisation/acheteur",
     icon: ShoppingBag,
-    color: "bg-orange-50 text-brand border-orange-100",
-    hoverBorder: "hover:border-orange-300",
+    color: "bg-[#f5f5f5] text-brand border-[#e5e5e5]",
+    hoverBorder: "hover:border-[#d4d4d4]",
     title: "Espace Acheteur",
     desc: "Rechercher, ajouter au panier, passer commande, gérer votre compte et vos adresses.",
   },
@@ -50,7 +50,7 @@ export default function DocsHubPage() {
         <div className="absolute inset-0 opacity-20" style={{ backgroundImage: "radial-gradient(circle at 80% 20%, #fff 0, transparent 40%)" }} />
         <div className="relative flex items-center gap-5">
           <div className="w-14 h-14 rounded-2xl bg-white/10 backdrop-blur border border-white/20 flex items-center justify-center shrink-0">
-            <Rocket size={26} className="text-orange-300" />
+            <Rocket size={26} className="text-[#8a8a8a]" />
           </div>
           <div>
             <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Guide d&apos;utilisation</h1>

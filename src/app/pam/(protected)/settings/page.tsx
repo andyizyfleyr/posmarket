@@ -220,7 +220,7 @@ export default function AdminSettingsPage() {
       {/* Protocoles */}
       <div className="bg-white rounded-[32px] border border-gray-100 p-6 md:p-8 shadow-sm">
         <div className="flex items-center gap-6 mb-8">
-          <div className="w-14 h-14 bg-orange-50 rounded-2xl flex items-center justify-center text-brand shadow-inner border border-orange-100">
+          <div className="w-14 h-14 bg-[#f5f5f5] rounded-2xl flex items-center justify-center text-brand shadow-inner border border-[#e5e5e5]">
             <Shield size={28} />
           </div>
           <div>
@@ -231,7 +231,7 @@ export default function AdminSettingsPage() {
 
         <div className="space-y-3">
           {SETTINGS_DEFS.map((item) => (
-            <div key={item.key} className="flex items-center justify-between p-5 rounded-2xl bg-gray-50 border border-gray-100 group cursor-pointer hover:bg-orange-50/20 transition-all">
+            <div key={item.key} className="flex items-center justify-between p-5 rounded-2xl bg-gray-50 border border-gray-100 group cursor-pointer hover:bg-[#f5f5f5]/20 transition-all">
               <div className="flex-1 mr-4">
                 <p className="text-xs font-bold text-gray-900 uppercase tracking-tight group-hover:text-brand transition-colors">{item.title}</p>
                 <p className="text-[10px] text-gray-400 font-normal mt-0.5">{item.description}</p>
@@ -240,7 +240,7 @@ export default function AdminSettingsPage() {
                 role="switch"
                 aria-checked={!!settings[item.key]}
                 onClick={() => toggle(item.key)}
-                className={`w-12 h-7 rounded-full relative p-1 transition-all ${settings[item.key] ? 'bg-brand shadow-lg shadow-orange-100' : 'bg-gray-200'}`}
+                className={`w-12 h-7 rounded-full relative p-1 transition-all ${settings[item.key] ? 'bg-brand shadow-lg shadow-black/10' : 'bg-gray-200'}`}
               >
                 <div className={`absolute top-1 w-5 h-5 bg-white rounded-full shadow-sm transition-all ${settings[item.key] ? 'right-1' : 'left-1'}`} />
               </button>
@@ -312,7 +312,7 @@ export default function AdminSettingsPage() {
           </div>
 
           {/* Kkiapay config */}
-          <div className={`rounded-2xl border p-5 transition-colors ${settings.payment_provider === 'kkiapay' ? 'bg-orange-50/30 border-orange-200' : 'bg-gray-50/50 border-gray-100'}`}>
+          <div className={`rounded-2xl border p-5 transition-colors ${settings.payment_provider === 'kkiapay' ? 'bg-[#f5f5f5]/30 border-[#e5e5e5]' : 'bg-gray-50/50 border-gray-100'}`}>
             <h4 className="text-xs font-bold text-gray-900 uppercase tracking-tight mb-4 flex items-center gap-2">Kkiapay</h4>
             <div className="grid md:grid-cols-2 gap-3">
               <div>
@@ -724,7 +724,7 @@ export default function AdminSettingsPage() {
           <button
             onClick={handleSendTest}
             disabled={sendingTest || !selectedEvent || !testEmail}
-            className="flex-1 py-3.5 text-white font-bold text-[10px] uppercase tracking-[0.18em] rounded-2xl transition-all bg-brand hover:bg-[#d55a20] shadow-xl shadow-orange-100 disabled:opacity-50 flex items-center justify-center gap-2"
+            className="flex-1 py-3.5 text-white font-bold text-[10px] uppercase tracking-[0.18em] rounded-2xl transition-all bg-brand hover:bg-[#000000] shadow-xl shadow-black/10 disabled:opacity-50 flex items-center justify-center gap-2"
           >
             {sendingTest ? <RefreshCcw size={15} className="animate-spin spinner-always" /> : <Send size={15} />}
             {sendingTest ? 'Envoi en cours...' : 'Envoyer ce test'}
@@ -765,7 +765,7 @@ export default function AdminSettingsPage() {
         onClick={handleSave}
         disabled={saving || !dirty}
         className={`w-full max-w-md mx-auto block py-4 text-white font-bold text-[10px] uppercase tracking-[0.2em] rounded-2xl transition-all flex items-center justify-center gap-3 disabled:opacity-50 ${
-          saved ? 'bg-emerald-500 shadow-lg shadow-emerald-100' : 'bg-brand hover:bg-[#d55a20] shadow-xl shadow-orange-100'
+          saved ? 'bg-emerald-500 shadow-lg shadow-emerald-100' : 'bg-brand hover:bg-[#000000] shadow-xl shadow-black/10'
         }`}
       >
         {saving ? <RefreshCcw size={16} className="animate-spin spinner-always" /> : saved ? <CheckCircle2 size={16} /> : null}

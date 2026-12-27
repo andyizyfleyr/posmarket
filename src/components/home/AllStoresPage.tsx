@@ -106,7 +106,7 @@ export function AllStoresPage({ stores, loading = false, onOpenStore, onBack }: 
           <button
             type="button"
             onClick={onBack}
-            className="-ml-1 mb-2 flex items-center gap-1 rounded px-1 py-1 text-[12px] font-medium text-[#666666] transition-colors hover:text-[#d64000] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000] lg:text-[13px]"
+            className="-ml-1 mb-2 flex items-center gap-1 rounded px-1 py-1 text-[12px] font-medium text-[#666666] transition-colors hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] lg:text-[13px]"
           >
             <ArrowLeft size={14} aria-hidden="true" />
             Accueil
@@ -144,7 +144,7 @@ export function AllStoresPage({ stores, loading = false, onOpenStore, onBack }: 
               onChange={(event) => setTerm(event.target.value)}
               placeholder="Rechercher une boutique, une ville…"
               autoComplete="off"
-              className="no-global-border h-11 w-full appearance-none rounded-full border border-[#e2e5e9] bg-[#f7f7f7] pl-10 pr-4 text-[13px] text-[#222222] outline-none placeholder:text-[#767676] focus:border-[#d64000] focus:bg-white [&::-webkit-search-cancel-button]:hidden"
+              className="no-global-border h-11 w-full appearance-none rounded-full border border-[#e2e5e9] bg-[#f7f7f7] pl-10 pr-4 text-[13px] text-[#222222] outline-none placeholder:text-[#767676] focus:border-[#111111] focus:bg-white [&::-webkit-search-cancel-button]:hidden"
             />
           </div>
         </div>
@@ -168,7 +168,7 @@ export function AllStoresPage({ stores, loading = false, onOpenStore, onBack }: 
           </ul>
         ) : filtered.length === 0 ? (
           <div className="rounded-xl border border-[#efefef] bg-white px-5 py-10 text-center">
-            <Store size={22} className="mx-auto text-[#d64000]" aria-hidden="true" />
+            <Store size={22} className="mx-auto text-[#111111]" aria-hidden="true" />
             <p className="mt-2 text-[14px] font-semibold text-[#222222]">
               {entries.length === 0 ? 'Aucune boutique pour le moment' : 'Aucune boutique ne correspond'}
             </p>
@@ -181,7 +181,7 @@ export function AllStoresPage({ stores, loading = false, onOpenStore, onBack }: 
               <button
                 type="button"
                 onClick={() => setTerm('')}
-                className="mt-3 rounded-full border border-[#e2e5e9] px-4 py-1.5 text-[12px] font-semibold text-[#d64000] transition-colors hover:border-[#d64000] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000]"
+                className="mt-3 rounded-full border border-[#e2e5e9] px-4 py-1.5 text-[12px] font-semibold text-[#111111] transition-colors hover:border-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
               >
                 Effacer la recherche
               </button>
@@ -194,7 +194,7 @@ export function AllStoresPage({ stores, loading = false, onOpenStore, onBack }: 
                 <button
                   type="button"
                   onClick={() => onOpenStore(store.slug)}
-                  className="flex h-full w-full items-center gap-2.5 rounded-lg border border-[#efefef] bg-white p-2.5 text-left transition-shadow hover:border-[#e4e4e4] hover:shadow-[0_10px_24px_-16px_rgba(0,0,0,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000]"
+                  className="flex h-full w-full items-center gap-2.5 rounded-lg border border-[#efefef] bg-white p-2.5 text-left transition-shadow hover:border-[#e4e4e4] hover:shadow-[0_10px_24px_-16px_rgba(0,0,0,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
                 >
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-md bg-[#f7f7f7]">
                     {store.logo ? (
@@ -207,7 +207,7 @@ export function AllStoresPage({ stores, loading = false, onOpenStore, onBack }: 
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      <Store size={18} className="text-[#d64000]" aria-hidden="true" />
+                      <Store size={18} className="text-[#111111]" aria-hidden="true" />
                     )}
                   </span>
                   <span className="min-w-0 flex-1">
@@ -218,7 +218,7 @@ export function AllStoresPage({ stores, loading = false, onOpenStore, onBack }: 
                       {store.verified && (
                         <BadgeCheck
                           size={13}
-                          className="mt-0.5 shrink-0 text-[#d64000]"
+                          className="mt-0.5 shrink-0 text-[#111111]"
                           aria-label="Boutique vérifiée"
                         />
                       )}

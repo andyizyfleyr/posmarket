@@ -141,10 +141,10 @@ export default function OfflineView() {
       : 'Pas de connexion Internet';
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#fffaf7] via-white to-[#f8fafc] flex flex-col justify-between selection:bg-brand/20 selection:text-brand">
+    <div className="min-h-screen bg-gradient-to-b from-[#f5f5f5] via-white to-[#f8fafc] flex flex-col justify-between selection:bg-brand/20 selection:text-brand">
       <header className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex items-center justify-between">
         <Link href="/" className="flex items-center gap-2.5 group">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-brand to-[#ff8c42] flex items-center justify-center text-white shadow-lg shadow-brand/25 group-hover:scale-105 transition-transform duration-300">
+          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-brand to-[#444444] flex items-center justify-center text-white shadow-lg shadow-brand/25 group-hover:scale-105 transition-transform duration-300">
             <ShieldCheck className="w-5 h-5" />
           </div>
           <div className="flex flex-col">
@@ -169,10 +169,10 @@ export default function OfflineView() {
       <main className="flex-grow flex items-center justify-center px-4 sm:px-6 py-10">
         <div className="w-full max-w-xl mx-auto">
           <div
-            className="relative bg-white rounded-3xl border border-orange-100/90 shadow-xl shadow-orange-900/5 p-6 sm:p-10 text-center overflow-hidden"
+            className="relative bg-white rounded-3xl border border-[#e5e5e5]/90 shadow-xl shadow-black/5 p-6 sm:p-10 text-center overflow-hidden"
             aria-live="polite"
           >
-            <div className="absolute -top-24 -right-24 w-52 h-52 bg-orange-200/25 rounded-full blur-3xl pointer-events-none" />
+            <div className="absolute -top-24 -right-24 w-52 h-52 bg-[#e5e5e5]/25 rounded-full blur-3xl pointer-events-none" />
             <div className="absolute -bottom-24 -left-24 w-52 h-52 bg-amber-200/25 rounded-full blur-3xl pointer-events-none" />
 
             <div className="relative mx-auto w-20 h-20 mb-6 flex items-center justify-center">
@@ -183,9 +183,9 @@ export default function OfflineView() {
               ) : (
                 <>
                   {!isChecking && (
-                    <div className="absolute inset-0 rounded-full bg-orange-100/70 animate-ping opacity-40" />
+                    <div className="absolute inset-0 rounded-full bg-[#ededed]/70 animate-ping opacity-40" />
                   )}
-                  <div className="relative w-20 h-20 rounded-full bg-gradient-to-tr from-orange-50 to-orange-100/80 border-2 border-orange-200/60 flex items-center justify-center shadow-inner">
+                  <div className="relative w-20 h-20 rounded-full bg-gradient-to-tr from-[#fafafa] to-[#f0f0f0]/80 border-2 border-[#e5e5e5]/60 flex items-center justify-center shadow-inner">
                     {isChecking ? (
                       <Wifi className="w-9 h-9 text-brand animate-pulse" />
                     ) : (
@@ -201,7 +201,7 @@ export default function OfflineView() {
                 isOnline
                   ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
                   : isChecking
-                    ? 'bg-orange-50 text-brand border-orange-100'
+                    ? 'bg-[#f5f5f5] text-brand border-[#e5e5e5]'
                     : 'bg-rose-50 text-rose-600 border-rose-100'
               }`}
             >
@@ -237,7 +237,7 @@ export default function OfflineView() {
                 type="button"
                 onClick={() => void verifyConnection(true)}
                 disabled={isChecking}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 py-3.5 bg-gradient-to-r from-brand to-[#ff7d3b] hover:from-[#e45a19] hover:to-brand text-white text-sm font-bold rounded-2xl shadow-lg shadow-brand/30 hover:shadow-xl hover:shadow-brand/40 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-all disabled:opacity-70 disabled:cursor-wait cursor-pointer"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 py-3.5 bg-gradient-to-r from-brand to-[#333333] hover:from-[#e45a19] hover:to-brand text-white text-sm font-bold rounded-2xl shadow-lg shadow-brand/30 hover:shadow-xl hover:shadow-brand/40 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-all disabled:opacity-70 disabled:cursor-wait cursor-pointer"
               >
                 <RefreshCw
                   className={`w-4 h-4 ${isChecking ? 'animate-spin spinner-always' : ''}`}

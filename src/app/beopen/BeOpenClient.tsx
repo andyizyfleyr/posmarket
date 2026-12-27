@@ -63,14 +63,14 @@ export default function BeOpenClient() {
       <header className="bg-white/95 backdrop-blur-md border-b border-slate-200 sticky top-0 z-40">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 sm:h-20 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-brand flex items-center justify-center shadow-md shadow-orange-500/20 text-white font-bold shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-brand flex items-center justify-center shadow-md shadow-black/20 text-white font-bold shrink-0">
               <Store size={22} />
             </div>
             <div className="flex flex-col">
               <span className="font-bold text-xl tracking-tight text-slate-900 leading-none">
                 Pos<span className="text-brand">Market</span>
               </span>
-              <span className="text-[10px] font-semibold text-orange-600 mt-0.5">
+              <span className="text-[10px] font-semibold text-[#111111] mt-0.5">
                 Espace commerçant
               </span>
             </div>
@@ -87,7 +87,7 @@ export default function BeOpenClient() {
           <div className="flex items-center gap-2 sm:gap-3">
             <Link
               href="/subscription"
-              className="px-4 py-2.5 rounded-xl bg-brand hover:bg-[#e05a1d] active:scale-[0.98] text-white text-xs sm:text-sm font-semibold shadow-md shadow-orange-500/25 flex items-center gap-1.5 transition-all"
+              className="px-4 py-2.5 rounded-xl bg-brand hover:bg-[#000000] active:scale-[0.98] text-white text-xs sm:text-sm font-semibold shadow-md shadow-black/25 flex items-center gap-1.5 transition-all"
             >
               <span>Démarrer</span>
               <ArrowRight size={14} />
@@ -97,13 +97,13 @@ export default function BeOpenClient() {
       </header>
 
       {/* 2. Hero Section */}
-      <section className="pt-6 pb-10 sm:pt-14 sm:pb-18 bg-gradient-to-b from-orange-50/70 via-white to-slate-50 border-b border-slate-200/60">
+      <section className="pt-6 pb-10 sm:pt-14 sm:pb-18 bg-gradient-to-b from-[#fafafa]/70 via-white to-slate-50 border-b border-slate-200/60">
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             
             {/* Left Copywriting */}
             <div className="lg:col-span-7 text-center lg:text-left">
-              <div className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 rounded-full bg-orange-100 border border-orange-200 text-orange-800 text-[11px] sm:text-xs font-semibold mb-4">
+              <div className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 rounded-full bg-[#ededed] border border-[#e5e5e5] text-[#111111] text-[11px] sm:text-xs font-semibold mb-4">
                 <Flame size={14} className="text-brand shrink-0" />
                 <span>Pour les commerçants qui veulent avoir l&apos;esprit tranquille</span>
               </div>
@@ -123,7 +123,7 @@ export default function BeOpenClient() {
               <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 mb-6 sm:mb-8">
                 <Link
                   href="/subscription"
-                  className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-brand hover:bg-[#e05a1d] active:scale-[0.98] text-white font-semibold text-sm shadow-lg shadow-orange-500/25 flex items-center justify-center gap-2 transition-all hover:scale-[1.02]"
+                  className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-brand hover:bg-[#000000] active:scale-[0.98] text-white font-semibold text-sm shadow-lg shadow-black/25 flex items-center justify-center gap-2 transition-all hover:scale-[1.02]"
                 >
                   <span>Démarrer avec ma boutique</span>
                   <ArrowRight size={16} />
@@ -196,7 +196,7 @@ export default function BeOpenClient() {
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
           
           <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-16">
-            <span className="text-xs font-semibold text-brand bg-orange-50 border border-orange-200 px-3.5 py-1.5 rounded-full">
+            <span className="text-xs font-semibold text-brand bg-[#f5f5f5] border border-[#e5e5e5] px-3.5 py-1.5 rounded-full">
               Ce que PosMarket fait pour votre quotidien
             </span>
             <h2 className="text-2xl sm:text-4xl font-bold text-slate-900 mt-4 mb-2 tracking-tight">
@@ -212,7 +212,7 @@ export default function BeOpenClient() {
             {/* Feature 1 : Caisse Tactile & Reçus WhatsApp */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-center">
               <div className="lg:col-span-6 order-2 lg:order-1">
-                <div className="w-10 h-10 rounded-xl bg-orange-100 text-brand flex items-center justify-center mb-3 sm:mb-4 font-semibold">
+                <div className="w-10 h-10 rounded-xl bg-[#ededed] text-brand flex items-center justify-center mb-3 sm:mb-4 font-semibold">
                   <Zap size={20} />
                 </div>
                 <h3 className="text-lg sm:text-2xl font-bold text-slate-900 mb-2 sm:mb-3">
@@ -344,7 +344,7 @@ export default function BeOpenClient() {
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
           
           <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-14">
-            <span className="text-xs font-semibold text-brand bg-orange-100 border border-orange-200 px-3.5 py-1.5 rounded-full">
+            <span className="text-xs font-semibold text-brand bg-[#ededed] border border-[#e5e5e5] px-3.5 py-1.5 rounded-full">
               Toutes les fonctionnalités expliquées simplement
             </span>
             <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-slate-900 mt-4 mb-2 tracking-tight">
@@ -358,8 +358,8 @@ export default function BeOpenClient() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-6">
             
             {/* 1. Caisse tactile */}
-            <div className="bg-white p-5 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200 shadow-xs hover:border-orange-200 hover:shadow-md transition-all">
-              <div className="w-10 h-10 rounded-xl bg-orange-100 text-brand flex items-center justify-center mb-3 sm:mb-4">
+            <div className="bg-white p-5 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200 shadow-xs hover:border-[#e5e5e5] hover:shadow-md transition-all">
+              <div className="w-10 h-10 rounded-xl bg-[#ededed] text-brand flex items-center justify-center mb-3 sm:mb-4">
                 <Zap size={20} />
               </div>
               <h4 className="font-semibold text-sm sm:text-base text-slate-900 mb-1.5 sm:mb-2">
@@ -371,7 +371,7 @@ export default function BeOpenClient() {
             </div>
 
             {/* 2. Boutique en ligne */}
-            <div className="bg-white p-5 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200 shadow-xs hover:border-orange-200 hover:shadow-md transition-all">
+            <div className="bg-white p-5 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200 shadow-xs hover:border-[#e5e5e5] hover:shadow-md transition-all">
               <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center mb-3 sm:mb-4">
                 <ShoppingBag size={20} />
               </div>
@@ -384,7 +384,7 @@ export default function BeOpenClient() {
             </div>
 
             {/* 3. Reçus WhatsApp */}
-            <div className="bg-white p-5 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200 shadow-xs hover:border-orange-200 hover:shadow-md transition-all">
+            <div className="bg-white p-5 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200 shadow-xs hover:border-[#e5e5e5] hover:shadow-md transition-all">
               <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center mb-3 sm:mb-4">
                 <Receipt size={20} />
               </div>
@@ -397,7 +397,7 @@ export default function BeOpenClient() {
             </div>
 
             {/* 4. Alertes de stock */}
-            <div className="bg-white p-5 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200 shadow-xs hover:border-orange-200 hover:shadow-md transition-all">
+            <div className="bg-white p-5 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200 shadow-xs hover:border-[#e5e5e5] hover:shadow-md transition-all">
               <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center mb-3 sm:mb-4">
                 <BellRing size={20} />
               </div>
@@ -410,7 +410,7 @@ export default function BeOpenClient() {
             </div>
 
             {/* 5. Tarifs de gros */}
-            <div className="bg-white p-5 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200 shadow-xs hover:border-orange-200 hover:shadow-md transition-all">
+            <div className="bg-white p-5 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200 shadow-xs hover:border-[#e5e5e5] hover:shadow-md transition-all">
               <div className="w-10 h-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center mb-3 sm:mb-4">
                 <PackageCheck size={20} />
               </div>
@@ -423,7 +423,7 @@ export default function BeOpenClient() {
             </div>
 
             {/* 6. Fichier clients */}
-            <div className="bg-white p-5 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200 shadow-xs hover:border-orange-200 hover:shadow-md transition-all">
+            <div className="bg-white p-5 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200 shadow-xs hover:border-[#e5e5e5] hover:shadow-md transition-all">
               <div className="w-10 h-10 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center mb-3 sm:mb-4">
                 <Users size={20} />
               </div>
@@ -436,7 +436,7 @@ export default function BeOpenClient() {
             </div>
 
             {/* 7. Factures PDF */}
-            <div className="bg-white p-5 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200 shadow-xs hover:border-orange-200 hover:shadow-md transition-all">
+            <div className="bg-white p-5 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200 shadow-xs hover:border-[#e5e5e5] hover:shadow-md transition-all">
               <div className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center mb-3 sm:mb-4">
                 <FileText size={20} />
               </div>
@@ -449,7 +449,7 @@ export default function BeOpenClient() {
             </div>
 
             {/* 8. Tableau de bord */}
-            <div className="bg-white p-5 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200 shadow-xs hover:border-orange-200 hover:shadow-md transition-all">
+            <div className="bg-white p-5 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200 shadow-xs hover:border-[#e5e5e5] hover:shadow-md transition-all">
               <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center mb-3 sm:mb-4">
                 <BarChart3 size={20} />
               </div>
@@ -462,7 +462,7 @@ export default function BeOpenClient() {
             </div>
 
             {/* 9. Comptes vendeurs */}
-            <div className="bg-white p-5 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200 shadow-xs hover:border-orange-200 hover:shadow-md transition-all">
+            <div className="bg-white p-5 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200 shadow-xs hover:border-[#e5e5e5] hover:shadow-md transition-all">
               <div className="w-10 h-10 rounded-xl bg-cyan-100 text-cyan-700 flex items-center justify-center mb-3 sm:mb-4">
                 <UserCheck size={20} />
               </div>
@@ -483,7 +483,7 @@ export default function BeOpenClient() {
         <div className="max-w-4xl mx-auto px-4 sm:px-6">
           
           <div className="text-center max-w-2xl mx-auto mb-8 sm:mb-12">
-            <span className="text-xs font-semibold text-brand bg-orange-50 border border-orange-200 px-3.5 py-1.5 rounded-full">
+            <span className="text-xs font-semibold text-brand bg-[#f5f5f5] border border-[#e5e5e5] px-3.5 py-1.5 rounded-full">
               Cas d&apos;étude en conditions réelles
             </span>
             <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-slate-900 mt-4 mb-2 tracking-tight">
@@ -500,7 +500,7 @@ export default function BeOpenClient() {
                 onClick={() => setTimelineTab('seller')}
                 className={`py-2.5 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 sm:gap-2 transition-all cursor-pointer ${
                   timelineTab === 'seller'
-                    ? 'bg-brand text-white shadow-md shadow-orange-500/20'
+                    ? 'bg-brand text-white shadow-md shadow-black/20'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
                 }`}
               >
@@ -512,7 +512,7 @@ export default function BeOpenClient() {
                 onClick={() => setTimelineTab('customer')}
                 className={`py-2.5 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 sm:gap-2 transition-all cursor-pointer ${
                   timelineTab === 'customer'
-                    ? 'bg-brand text-white shadow-md shadow-orange-500/20'
+                    ? 'bg-brand text-white shadow-md shadow-black/20'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
                 }`}
               >
@@ -524,7 +524,7 @@ export default function BeOpenClient() {
 
           {/* Tab 1 : En tant que Vendeur */}
           {timelineTab === 'seller' && (
-            <div className="relative border-l-2 border-orange-200 pl-5 sm:pl-8 ml-3 sm:ml-5 space-y-6 sm:space-y-8">
+            <div className="relative border-l-2 border-[#e5e5e5] pl-5 sm:pl-8 ml-3 sm:ml-5 space-y-6 sm:space-y-8">
               
               {/* Étape 1 : 07h30 */}
               <div className="relative">
@@ -781,7 +781,7 @@ export default function BeOpenClient() {
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
           
           <div className="text-center max-w-2xl mx-auto mb-8 sm:mb-10">
-            <span className="text-xs font-semibold text-brand bg-orange-50 border border-orange-200 px-3 py-1 rounded-full">
+            <span className="text-xs font-semibold text-brand bg-[#f5f5f5] border border-[#e5e5e5] px-3 py-1 rounded-full">
               Tarification simple
             </span>
             <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 mt-3 mb-2 tracking-tight">
@@ -829,7 +829,7 @@ export default function BeOpenClient() {
                     <span className="text-xs font-medium text-slate-500">FCFA par mois</span>
                   </div>
                   {duration !== 'monthly' && (
-                    <span className="text-[10px] text-orange-600 font-medium block mt-0.5">
+                    <span className="text-[10px] text-[#111111] font-medium block mt-0.5">
                       Total : {formatCurrency(getTotalPrice(SUBSCRIPTION_PLANS.STARTER))}
                     </span>
                   )}
@@ -853,14 +853,14 @@ export default function BeOpenClient() {
             </div>
 
             {/* PRO (Populaire) */}
-            <div className="bg-white rounded-2xl sm:rounded-3xl p-5 sm:p-8 border-2 border-brand flex flex-col justify-between relative shadow-xl shadow-orange-500/10 md:scale-[1.02]">
+            <div className="bg-white rounded-2xl sm:rounded-3xl p-5 sm:p-8 border-2 border-brand flex flex-col justify-between relative shadow-xl shadow-black/10 md:scale-[1.02]">
               <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-brand text-white text-[10px] font-semibold px-3 py-0.5 rounded-full shadow-xs">
                 Le plus choisi
               </div>
 
               <div>
                 <div className="flex items-center justify-between mb-3">
-                  <span className="text-xs font-semibold text-orange-700 bg-orange-50 px-3 py-1 rounded-full border border-orange-200">
+                  <span className="text-xs font-semibold text-[#111111] bg-[#f5f5f5] px-3 py-1 rounded-full border border-[#e5e5e5]">
                     Pro
                   </span>
                   <span className="text-[11px] font-medium text-emerald-600">Caisse & web</span>
@@ -874,14 +874,14 @@ export default function BeOpenClient() {
                     <span className="text-xs font-medium text-slate-500">FCFA par mois</span>
                   </div>
                   {duration !== 'monthly' && (
-                    <span className="text-[10px] text-orange-600 font-medium block mt-0.5">
+                    <span className="text-[10px] text-[#111111] font-medium block mt-0.5">
                       Total : {formatCurrency(getTotalPrice(SUBSCRIPTION_PLANS.PRO))}
                     </span>
                   )}
                 </div>
 
                 <ul className="space-y-2.5 text-xs text-slate-800 mb-6 border-t border-slate-100 pt-4 font-medium">
-                  <li className="flex items-center gap-2 text-orange-600"><Check size={15} className="text-brand shrink-0" /> Boutique en ligne ouverte 24h sur 24</li>
+                  <li className="flex items-center gap-2 text-[#111111]"><Check size={15} className="text-brand shrink-0" /> Boutique en ligne ouverte 24h sur 24</li>
                   <li className="flex items-center gap-2"><Check size={15} className="text-emerald-600 shrink-0" /> Jusqu&apos;à 3 boutiques connectées</li>
                   <li className="flex items-center gap-2"><Check size={15} className="text-emerald-600 shrink-0" /> Jusqu&apos;à 500 articles</li>
                   <li className="flex items-center gap-2"><Check size={15} className="text-emerald-600 shrink-0" /> Paiements Mobile Money et à la livraison</li>
@@ -892,7 +892,7 @@ export default function BeOpenClient() {
 
               <Link
                 href={duration === 'monthly' ? '/subscription' : whatsappLink('PRO')}
-                className="w-full py-3.5 px-4 rounded-xl bg-brand hover:bg-[#e05a1d] active:scale-[0.98] text-white font-semibold text-xs text-center shadow-md shadow-orange-500/25 transition-all flex items-center justify-center gap-1.5 min-h-[44px]"
+                className="w-full py-3.5 px-4 rounded-xl bg-brand hover:bg-[#000000] active:scale-[0.98] text-white font-semibold text-xs text-center shadow-md shadow-black/25 transition-all flex items-center justify-center gap-1.5 min-h-[44px]"
               >
                 <span>{duration === 'monthly' ? 'Passer à Pro' : 'Contacter sur WhatsApp'}</span>
                 <ArrowRight size={14} />
@@ -917,7 +917,7 @@ export default function BeOpenClient() {
                     <span className="text-xs font-medium text-slate-500">FCFA par mois</span>
                   </div>
                   {duration !== 'monthly' && (
-                    <span className="text-[10px] text-orange-600 font-medium block mt-0.5">
+                    <span className="text-[10px] text-[#111111] font-medium block mt-0.5">
                       Total : {formatCurrency(getTotalPrice(SUBSCRIPTION_PLANS.ENTERPRISE))}
                     </span>
                   )}
@@ -948,7 +948,7 @@ export default function BeOpenClient() {
       <section id="faq" className="py-12 sm:py-18 bg-white">
         <div className="max-w-3xl mx-auto px-4 sm:px-6">
           <div className="text-center mb-8 sm:mb-10">
-            <span className="text-xs font-semibold text-brand bg-orange-50 border border-orange-200 px-3 py-1 rounded-full">
+            <span className="text-xs font-semibold text-brand bg-[#f5f5f5] border border-[#e5e5e5] px-3 py-1 rounded-full">
               Foire aux questions
             </span>
             <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 mt-3 mb-2">
@@ -1027,7 +1027,7 @@ export default function BeOpenClient() {
         </div>
         <Link
           href="/subscription"
-          className="flex-1 max-w-[190px] py-2.5 px-4 rounded-xl bg-brand active:scale-[0.98] text-white font-semibold text-xs text-center shadow-md shadow-orange-500/25 flex items-center justify-center gap-1.5 min-h-[42px]"
+          className="flex-1 max-w-[190px] py-2.5 px-4 rounded-xl bg-brand active:scale-[0.98] text-white font-semibold text-xs text-center shadow-md shadow-black/25 flex items-center justify-center gap-1.5 min-h-[42px]"
         >
           <span>Démarrer</span>
           <ArrowRight size={14} />

@@ -116,7 +116,7 @@ export const OrderCard: React.FC<OrderCardProps> = ({
                 <button
                   type="button"
                   onClick={() => onReviewProduct(product, order.store_id || '')}
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-brand transition-colors hover:bg-brand hover:text-white active:scale-90"
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#f5f5f5] text-brand transition-colors hover:bg-brand hover:text-white active:scale-90"
                   aria-label={`Laisser un avis sur ${product.name}`}
                   title={`Laisser un avis sur ${product.name}`}
                 >

@@ -55,7 +55,7 @@ const SettingItem = React.memo<SettingItemProps>(({ icon, title, description, ba
             </div>
         </div>
         <div className="flex items-center gap-2 md:gap-3 flex-shrink-0">
-            {badge && <span className="bg-orange-100 text-brand text-[8px] md:text-[10px] font-bold px-1.5 md:px-2 py-0.5 rounded-full">{badge}</span>}
+            {badge && <span className="bg-[#ededed] text-brand text-[8px] md:text-[10px] font-bold px-1.5 md:px-2 py-0.5 rounded-full">{badge}</span>}
             <ChevronRight size={14} className="text-gray-300 md:size-4 group-hover:text-brand" />
         </div>
     </div>
@@ -358,8 +358,8 @@ const SettingsView: React.FC<SettingsViewProps> = ({
         <div className="seller-settings flex min-h-0 flex-grow flex-col overflow-y-auto bg-[#f8f7f4] px-1 py-2 sm:p-6 xl:p-8">
             <div className="mx-auto w-full max-w-[1440px] pb-16">
                 <header className="mb-3 flex flex-wrap items-end justify-between gap-2 px-2 sm:mb-6 sm:gap-4 sm:px-0">
-                    <div><p className="mb-1 flex items-center gap-2 text-[10px] sm:mb-2 sm:text-[11px] font-bold uppercase tracking-[0.16em] text-orange-600"><span className="h-px w-5 bg-orange-400" /> Votre espace</p><h1 className="text-lg font-extrabold tracking-tight text-stone-900 sm:text-3xl">Réglages</h1><p className="mt-1 text-xs text-stone-500 sm:mt-1.5 sm:text-sm">Gérez votre boutique, votre compte et vos préférences.</p></div>
-                    {(activeTab === 'store' || activeTab === 'digital') && <button onClick={handleSave} disabled={isSaving} className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-xs sm:min-h-11 sm:gap-2 sm:rounded-xl sm:px-5 sm:text-sm font-bold text-white shadow-sm transition disabled:opacity-60 ${saveFeedback ? 'bg-emerald-600' : 'bg-orange-600 hover:bg-orange-700'}`}>{isSaving ? <Loader2 size={17} className="animate-spin spinner-always" /> : saveFeedback ? <ShieldCheck size={17} /> : <Save size={17} />}{isSaving ? 'Enregistrement...' : saveFeedback ? 'Enregistré' : 'Enregistrer'}</button>}
+                    <div><p className="mb-1 flex items-center gap-2 text-[10px] sm:mb-2 sm:text-[11px] font-bold uppercase tracking-[0.16em] text-[#111111]"><span className="h-px w-5 bg-[#444444]" /> Votre espace</p><h1 className="text-lg font-extrabold tracking-tight text-stone-900 sm:text-3xl">Réglages</h1><p className="mt-1 text-xs text-stone-500 sm:mt-1.5 sm:text-sm">Gérez votre boutique, votre compte et vos préférences.</p></div>
+                    {(activeTab === 'store' || activeTab === 'digital') && <button onClick={handleSave} disabled={isSaving} className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-xs sm:min-h-11 sm:gap-2 sm:rounded-xl sm:px-5 sm:text-sm font-bold text-white shadow-sm transition disabled:opacity-60 ${saveFeedback ? 'bg-emerald-600' : 'bg-[#111111] hover:bg-black'}`}>{isSaving ? <Loader2 size={17} className="animate-spin spinner-always" /> : saveFeedback ? <ShieldCheck size={17} /> : <Save size={17} />}{isSaving ? 'Enregistrement...' : saveFeedback ? 'Enregistré' : 'Enregistrer'}</button>}
                 </header>
                 <div className="grid items-start gap-2 sm:gap-4 lg:grid-cols-[230px_minmax(0,1fr)] lg:gap-6">
                     <nav aria-label="Sections des réglages" className="flex gap-1 overflow-x-auto rounded-xl border border-stone-200/80 bg-white p-1 shadow-sm sm:gap-1.5 sm:rounded-2xl sm:p-2 lg:sticky lg:top-0 lg:flex-col">
@@ -370,7 +370,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                             { id: 'promos', label: 'Promotions', detail: 'Codes promotionnels', icon: <Tag size={18} /> },
                             { id: 'payments', label: 'Paiements', detail: 'Moyens de paiement', icon: <CreditCard size={18} /> },
                             { id: 'digital', label: 'Fichiers', detail: 'Livraison numérique', icon: <FileText size={18} />, hidden: currentStoreData?.business_type !== 'digital' },
-                        ].filter(tab => !tab.hidden).map(tab => <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} aria-current={activeTab === tab.id ? 'page' : undefined} className={`flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-left sm:min-h-11 sm:gap-3 sm:rounded-xl sm:px-3 sm:py-2.5 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 lg:w-full ${activeTab === tab.id ? 'bg-stone-100 text-stone-900' : 'text-stone-500 hover:bg-stone-50 hover:text-stone-900'}`}><span className="shrink-0">{tab.icon}</span><span><span className="block whitespace-nowrap text-xs font-bold sm:text-sm">{tab.label}</span><span className="mt-0.5 hidden text-[11px] font-medium text-stone-400 lg:block">{tab.detail}</span></span></button>)}
+                        ].filter(tab => !tab.hidden).map(tab => <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} aria-current={activeTab === tab.id ? 'page' : undefined} className={`flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-left sm:min-h-11 sm:gap-3 sm:rounded-xl sm:px-3 sm:py-2.5 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] lg:w-full ${activeTab === tab.id ? 'bg-stone-100 text-stone-900' : 'text-stone-500 hover:bg-stone-50 hover:text-stone-900'}`}><span className="shrink-0">{tab.icon}</span><span><span className="block whitespace-nowrap text-xs font-bold sm:text-sm">{tab.label}</span><span className="mt-0.5 hidden text-[11px] font-medium text-stone-400 lg:block">{tab.detail}</span></span></button>)}
                     </nav>
                     <main className="min-w-0 rounded-xl border border-stone-200/80 bg-white p-2 shadow-[0_8px_28px_rgba(41,37,36,0.04)] sm:rounded-3xl sm:p-6 lg:p-8">
                     {activeTab === 'store' && (
@@ -658,7 +658,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                         <button
                                             onClick={handleUpdateProfileLocal}
                                             disabled={isUpdatingProfile}
-                                            className="w-full py-4.5 bg-brand text-white rounded-2xl text-sm font-bold shadow-xl shadow-orange-100/50 hover:bg-[#d55a20] transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
+                                            className="w-full py-4.5 bg-brand text-white rounded-2xl text-sm font-bold shadow-xl shadow-black/50 hover:bg-[#000000] transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
                                         >
                                             {isUpdatingProfile ? <Loader2 size={18} className="animate-spin spinner-always" /> : <Save size={18} />}
                                             {isUpdatingProfile ? 'Mise à jour...' : 'Sauvegarder les modifications'}
@@ -675,7 +675,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                 <SectionHeader title="Gestion de l'Équipe" icon={<Users />} />
                                 <button
                                     onClick={() => setIsStaffModalOpen(true)}
-                                    className="flex items-center gap-1.5 px-3 py-2 bg-brand text-white rounded-lg md:rounded-xl text-[10px] md:text-xs font-bold shadow-lg shadow-orange-100 hover:bg-[#d55a20] transition-all active:scale-95 whitespace-nowrap"
+                                    className="flex items-center gap-1.5 px-3 py-2 bg-brand text-white rounded-lg md:rounded-xl text-[10px] md:text-xs font-bold shadow-lg shadow-black/10 hover:bg-[#000000] transition-all active:scale-95 whitespace-nowrap"
                                 >
                                     <Plus size={14} /> Ajouter un membre
                                 </button>
@@ -688,7 +688,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                     </div>
                                 ) : (
                                     staff.map(member => (
-                                        <div key={member.id} className="p-3.5 md:p-5 bg-gray-50 border border-gray-100 rounded-xl md:rounded-3xl group relative hover:bg-white hover:shadow-xl hover:shadow-orange-100/20 transition-all">
+                                        <div key={member.id} className="p-3.5 md:p-5 bg-gray-50 border border-gray-100 rounded-xl md:rounded-3xl group relative hover:bg-white hover:shadow-xl hover:shadow-black/20 transition-all">
                                             <button
                                                 onClick={() => handleDeleteStaffLocal(member.id)}
                                                 className="absolute top-2.5 right-2.5 md:top-4 md:right-4 p-1.5 text-red-400 opacity-60 md:opacity-0 group-hover:opacity-100 transition-opacity hover:text-red-600 hover:bg-red-50 rounded-lg"
@@ -702,7 +702,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                                 <div className="min-w-0">
                                                      <h4 className="font-bold text-gray-900 text-xs md:text-sm tracking-tight break-words sm:truncate pr-6">{(member as unknown as { fullName?: string; email?: string }).fullName || (member as unknown as { fullName?: string; email?: string }).email || member.userId?.slice(0, 8)}</h4>
                                                     <div className="flex items-center gap-2 mt-0.5">
-                                                        <span className={`text-[8px] md:text-[9px] font-bold px-1.5 md:px-2 py-0.5 rounded-full ${member.role === 'OWNER' ? 'bg-purple-100 text-purple-600' : 'bg-orange-100 text-brand'}`}>
+                                                        <span className={`text-[8px] md:text-[9px] font-bold px-1.5 md:px-2 py-0.5 rounded-full ${member.role === 'OWNER' ? 'bg-purple-100 text-purple-600' : 'bg-[#ededed] text-brand'}`}>
                                                             {member.role}
                                                         </span>
                                                         <span className="text-[9px] md:text-[10px] text-gray-400 font-semibold flex items-center gap-1 break-all sm:truncate">
@@ -755,7 +755,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                         <button
                                             onClick={handleAddCoupon}
                                             disabled={!newCouponCode.trim() || loadingCoupons}
-                                            className="px-6 py-2.5 bg-brand text-white rounded-xl md:rounded-2xl font-bold text-xs md:text-sm shadow-xl shadow-orange-100 hover:bg-[#d55a20] disabled:opacity-50 whitespace-nowrap flex items-center justify-center gap-2 active:scale-95 transition-all"
+                                            className="px-6 py-2.5 bg-brand text-white rounded-xl md:rounded-2xl font-bold text-xs md:text-sm shadow-xl shadow-black/10 hover:bg-[#000000] disabled:opacity-50 whitespace-nowrap flex items-center justify-center gap-2 active:scale-95 transition-all"
                                         >
                                             {loadingCoupons ? <Loader2 size={16} className="animate-spin spinner-always" /> : <Save size={16} />}
                                             {loadingCoupons ? 'Action...' : 'Ajouter'}
@@ -771,7 +771,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                         </div>
                                     ) : (
                                         localCoupons.map(coupon => (
-                                            <div key={coupon.id || coupon.code} className="flex items-center justify-between p-3.5 md:p-5 bg-white rounded-xl md:rounded-[28px] border border-gray-100 shadow-sm hover:shadow-lg hover:border-orange-50 transition-all">
+                                            <div key={coupon.id || coupon.code} className="flex items-center justify-between p-3.5 md:p-5 bg-white rounded-xl md:rounded-[28px] border border-gray-100 shadow-sm hover:shadow-lg hover:border-[#f0f0f0] transition-all">
                                                 <div className="flex items-center gap-4">
                                                     <button 
                                                         onClick={() => coupon.id && handleToggleCoupon(coupon.id)}
@@ -786,7 +786,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                                     <div>
                                                         <span className="font-bold text-xs md:text-sm uppercase tracking-tighter text-gray-900">{coupon.code}</span>
                                                         <div className="flex items-center gap-2 mt-0.5">
-                                                            <span className="bg-orange-50 text-brand text-[9px] md:text-[10px] font-bold px-1.5 py-0.5 rounded-lg">-{coupon.discount_pct}%</span>
+                                                            <span className="bg-[#f5f5f5] text-brand text-[9px] md:text-[10px] font-bold px-1.5 py-0.5 rounded-lg">-{coupon.discount_pct}%</span>
                                                             <span className="text-gray-400 text-[10px] md:text-xs">Valide en ligne</span>
                                                         </div>
                                                     </div>
@@ -823,7 +823,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                             id="digital-expiry"
                                             value={String(localSettings.digitalLinkExpiryDays ?? 0)}
                                             onChange={(e) => setLocalSettings({ ...localSettings, digitalLinkExpiryDays: Number(e.target.value) })}
-                                            className="w-full rounded-xl border border-stone-200 bg-white px-3 py-3 text-sm font-semibold text-gray-900 outline-none transition focus:border-brand focus:ring-4 focus:ring-orange-100"
+                                            className="w-full rounded-xl border border-stone-200 bg-white px-3 py-3 text-sm font-semibold text-gray-900 outline-none transition focus:border-brand focus:ring-4 focus:ring-black/10"
                                         >
                                             <option value="0">Sans expiration (recommandé)</option>
                                             <option value="7">7 jours</option>
@@ -846,7 +846,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                                 max={1000}
                                                 value={localSettings.digitalMaxDownloads ?? 0}
                                                 onChange={(e) => setLocalSettings({ ...localSettings, digitalMaxDownloads: Number(e.target.value) })}
-                                                className="w-full rounded-xl border border-stone-200 bg-white px-3 py-3 text-sm font-semibold text-gray-900 outline-none transition focus:border-brand focus:ring-4 focus:ring-orange-100"
+                                                className="w-full rounded-xl border border-stone-200 bg-white px-3 py-3 text-sm font-semibold text-gray-900 outline-none transition focus:border-brand focus:ring-4 focus:ring-black/10"
                                             />
                                             <p className="mt-1.5 text-xs text-stone-500">0 = illimité. S’applique aux nouveaux produits.</p>
                                         </div>
@@ -856,7 +856,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                                 id="digital-upload"
                                                 value={String(localSettings.digitalMaxUploadMb ?? 200)}
                                                 onChange={(e) => setLocalSettings({ ...localSettings, digitalMaxUploadMb: Number(e.target.value) })}
-                                                className="w-full rounded-xl border border-stone-200 bg-white px-3 py-3 text-sm font-semibold text-gray-900 outline-none transition focus:border-brand focus:ring-4 focus:ring-orange-100"
+                                                className="w-full rounded-xl border border-stone-200 bg-white px-3 py-3 text-sm font-semibold text-gray-900 outline-none transition focus:border-brand focus:ring-4 focus:ring-black/10"
                                             >
                                                 <option value="25">25 Mo</option>
                                                 <option value="50">50 Mo</option>
@@ -875,7 +875,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                             value={localSettings.digitalDefaultLicense || ''}
                                             onChange={(e) => setLocalSettings({ ...localSettings, digitalDefaultLicense: e.target.value })}
                                             placeholder="Ex : usage personnel et professionnel, revente interdite."
-                                            className="w-full rounded-xl border border-stone-200 bg-white px-3 py-3 text-sm font-medium text-gray-900 outline-none transition focus:border-brand focus:ring-4 focus:ring-orange-100"
+                                            className="w-full rounded-xl border border-stone-200 bg-white px-3 py-3 text-sm font-medium text-gray-900 outline-none transition focus:border-brand focus:ring-4 focus:ring-black/10"
                                         />
                                         <p className="mt-1.5 text-xs text-stone-500">Pré-remplit les nouvelles fiches. Chaque produit peut avoir sa propre licence.</p>
                                     </div>
@@ -939,7 +939,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 
                             <div>
                                  <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-3 px-1">Niveau d&apos;accès (Rôle)</label>
-                                <div className="p-4 bg-orange-50 border-2 border-brand rounded-2xl flex items-center justify-between shadow-lg shadow-orange-100/50">
+                                <div className="p-4 bg-[#f5f5f5] border-2 border-brand rounded-2xl flex items-center justify-between shadow-lg shadow-black/50">
                                     <div>
                                         <span className="font-bold text-sm text-brand">VENDEUR (SELLER)</span>
                                         <p className="text-[10px] text-brand/70 font-semibold mt-0.5">Accès au POS, commandes et inventaire.</p>
@@ -957,7 +957,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                 </button>
                                 <button
                                     type="submit" disabled={isSubmittingStaff}
-                                    className="flex-grow py-4 bg-brand text-white font-bold rounded-2xl shadow-2xl shadow-orange-100 hover:bg-[#d55a20] disabled:opacity-50 transition-all active:scale-95 flex items-center justify-center gap-2"
+                                    className="flex-grow py-4 bg-brand text-white font-bold rounded-2xl shadow-2xl shadow-black/10 hover:bg-[#000000] disabled:opacity-50 transition-all active:scale-95 flex items-center justify-center gap-2"
                                 >
                                     {isSubmittingStaff ? <Loader2 size={20} className="animate-spin spinner-always" /> : <Save size={20} />}
                                     {isSubmittingStaff ? 'Création...' : 'Valider'}

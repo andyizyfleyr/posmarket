@@ -121,7 +121,7 @@ export default function AdminReviewsPage() {
             placeholder="Chercher par auteur, commentaire, boutique, produit..."
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-            className="w-full pl-12 pr-6 py-3 bg-white border border-gray-100 rounded-2xl outline-none focus:ring-2 focus:ring-orange-500/20 placeholder:text-gray-300 text-sm font-semibold text-gray-900 shadow-sm"
+            className="w-full pl-12 pr-6 py-3 bg-white border border-gray-100 rounded-2xl outline-none focus:ring-2 focus:ring-[#111111]/20 placeholder:text-gray-300 text-sm font-semibold text-gray-900 shadow-sm"
           />
         </div>
         <select
@@ -172,7 +172,7 @@ export default function AdminReviewsPage() {
                     <p className="text-sm text-gray-600 font-normal leading-relaxed bg-gray-50/50 rounded-2xl border border-gray-100 p-4">{r.comment}</p>
                   )}
                   {r.seller_reply && (
-                    <div className="mt-2 ml-4 pl-3 border-l-2 border-brand/40 bg-orange-50/40 rounded-r-xl px-3 py-2">
+                    <div className="mt-2 ml-4 pl-3 border-l-2 border-brand/40 bg-[#f5f5f5]/40 rounded-r-xl px-3 py-2">
                       <p className="text-[9px] font-bold uppercase tracking-widest text-brand mb-0.5">Réponse du vendeur</p>
                       <p className="text-xs text-gray-600 font-normal leading-relaxed">{r.seller_reply}</p>
                     </div>

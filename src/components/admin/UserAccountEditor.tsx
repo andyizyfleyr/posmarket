@@ -73,7 +73,7 @@ export default function UserAccountEditor(user: UserAccountEditorProps) {
           accountType: user.accountType === 'seller' ? 'seller' : 'buyer',
           isSuperAdmin: user.isSuperAdmin,
         }); setError(null); setOpen(true); }}
-        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand hover:bg-[#d55a20] text-white text-xs font-bold transition-all active:scale-95 shadow-lg shadow-orange-100"
+        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand hover:bg-[#000000] text-white text-xs font-bold transition-all active:scale-95 shadow-lg shadow-black/10"
       >
         <Pencil size={14} /> Modifier le compte
       </button>
@@ -168,7 +168,7 @@ export default function UserAccountEditor(user: UserAccountEditorProps) {
                     onClick={() => set('isSuperAdmin', !form.isSuperAdmin)}
                     className={`w-full flex items-center justify-between px-4 py-3 rounded-2xl border text-sm font-bold transition-all ${
                       form.isSuperAdmin
-                        ? 'bg-orange-50 border-orange-200 text-brand'
+                        ? 'bg-[#f5f5f5] border-[#e5e5e5] text-brand'
                         : 'bg-gray-50 border-gray-100 text-gray-400'
                     }`}
                   >
@@ -195,7 +195,7 @@ export default function UserAccountEditor(user: UserAccountEditorProps) {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="flex-1 py-3.5 rounded-2xl font-bold text-sm text-white bg-brand hover:bg-[#d55a20] transition-all active:scale-95 shadow-lg shadow-orange-100 disabled:opacity-60 inline-flex items-center justify-center gap-2"
+                  className="flex-1 py-3.5 rounded-2xl font-bold text-sm text-white bg-brand hover:bg-[#000000] transition-all active:scale-95 shadow-lg shadow-black/10 disabled:opacity-60 inline-flex items-center justify-center gap-2"
                 >
                   {saving ? <Loader2 size={16} className="animate-spin spinner-always" /> : <IdCard size={16} />}
                   {saving ? 'Enregistrement…' : 'Enregistrer'}

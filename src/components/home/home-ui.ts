@@ -3,7 +3,7 @@
  *
  * Tout ce qui est ici est partagé par les composants de `src/components/home` :
  * l'échelle typographique (12 / 14 / 16 / 20 / 28 / 32), les gris de texte, les
- * accents orange du marché, et le conteneur fluide plafonné à 1440 px avec ses
+ * accents d'encre du marché, et le conteneur fluide plafonné à 1440 px avec ses
  * paddings (60 px en grand écran, 40 px sous 1280 px, 16 px en mobile).
  */
 

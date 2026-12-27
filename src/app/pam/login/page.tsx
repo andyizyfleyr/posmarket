@@ -30,20 +30,20 @@ export default function AdminLoginPage() {
 
   return (
     <div className="min-h-screen bg-[#0c1222] flex items-center justify-center px-4 relative overflow-hidden">
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,rgba(245,107,42,0.12)_1px,transparent_0)] [background-size:28px_28px]" />
-      <div className="absolute top-24 right-20 w-72 h-72 bg-brand/10 rounded-full blur-3xl" />
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,rgba(255,255,255,0.10)_1px,transparent_0)] [background-size:28px_28px]" />
+      <div className="absolute top-24 right-20 w-72 h-72 bg-white/10 rounded-full blur-3xl" />
       <div className="absolute bottom-24 left-20 w-80 h-80 bg-indigo-600/10 rounded-full blur-3xl" />
 
       <div className="relative w-full max-w-md">
-        <Link href="/" className="inline-flex items-center gap-2 text-sm text-gray-400 hover:text-brand transition-colors mb-6">
+        <Link href="/" className="inline-flex items-center gap-2 text-sm text-gray-400 hover:text-white transition-colors mb-6">
           <ArrowLeft size={16} />
           Retour au site
         </Link>
 
         <div className="bg-[#141b2e]/90 backdrop-blur rounded-3xl border border-white/10 p-8 shadow-2xl">
           <div className="flex flex-col items-center text-center mb-8">
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-brand to-orange-600 flex items-center justify-center mb-4 shadow-lg shadow-brand/30">
-              <ShieldCheck size={28} className="text-white" />
+            <div className="w-14 h-14 rounded-2xl bg-white flex items-center justify-center mb-4 shadow-lg shadow-black/30">
+              <ShieldCheck size={28} className="text-[#0c1222]" />
             </div>
             <h1 className="text-xl font-bold text-white tracking-tight">Portail Administrateur</h1>
             <p className="text-sm text-gray-400 mt-1">Espace réservé — accès restreint</p>
@@ -63,7 +63,7 @@ export default function AdminLoginPage() {
                   placeholder="Nom d'utilisateur ou email"
                   required
                   autoComplete="username"
-                  className="w-full rounded-xl bg-[#0c1222] border border-white/10 py-3 pl-11 pr-4 text-white text-sm placeholder-gray-500 outline-none focus:border-brand focus:ring-1 focus:ring-brand/50 transition-all"
+                  className="w-full rounded-xl bg-[#0c1222] border border-white/10 py-3 pl-11 pr-4 text-white text-sm placeholder-gray-500 outline-none focus:border-white/40 focus:ring-1 focus:ring-white/20 transition-all"
                 />
               </div>
             </div>
@@ -81,7 +81,7 @@ export default function AdminLoginPage() {
                   placeholder="••••••••"
                   required
                   autoComplete="current-password"
-                  className="w-full rounded-xl bg-[#0c1222] border border-white/10 py-3 pl-11 pr-4 text-white text-sm placeholder-gray-500 outline-none focus:border-brand focus:ring-1 focus:ring-brand/50 transition-all"
+                  className="w-full rounded-xl bg-[#0c1222] border border-white/10 py-3 pl-11 pr-4 text-white text-sm placeholder-gray-500 outline-none focus:border-white/40 focus:ring-1 focus:ring-white/20 transition-all"
                 />
               </div>
             </div>
@@ -95,7 +95,7 @@ export default function AdminLoginPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-xl bg-gradient-to-r from-brand to-orange-600 py-3 text-white font-bold text-sm tracking-wide shadow-lg shadow-brand/25 hover:shadow-brand/40 hover:brightness-110 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
+              className="w-full rounded-xl bg-white py-3 text-[#0c1222] font-bold text-sm tracking-wide shadow-lg shadow-black/30 hover:bg-gray-100 hover:shadow-black/40 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {submitting ? 'Connexion en cours…' : 'Se connecter'}
             </button>

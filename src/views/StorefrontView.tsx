@@ -4001,7 +4001,7 @@ const WHOLESALE_FILTER = "wholesale";
       {/* Account Loading Skeleton if loading account page without cached session */}
       {isAccountViewUrl && !user && isSessionChecking && (
         <div className="fixed inset-0 z-[900] bg-[#fafafa] flex flex-col items-center justify-center p-6">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-brand to-orange-400 flex items-center justify-center shadow-lg shadow-brand/20 mb-4 animate-pulse">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-brand to-[#444444] flex items-center justify-center shadow-lg shadow-brand/20 mb-4 animate-pulse">
             <User className="text-white w-6 h-6" />
           </div>
           <div className="h-4 w-32 bg-gray-200 rounded-full animate-pulse mb-2" />
@@ -4239,7 +4239,7 @@ const WHOLESALE_FILTER = "wholesale";
                         <button
                           type="button"
                           onClick={() => safeNavigate("/boutiques")}
-                          className="flex shrink-0 items-center gap-0.5 rounded px-1 py-1 text-[12px] font-medium text-[#666666] transition-colors hover:text-[#d64000] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000]"
+                          className="flex shrink-0 items-center gap-0.5 rounded px-1 py-1 text-[12px] font-medium text-[#666666] transition-colors hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
                         >
                           Voir tout
                           <ChevronRight size={15} aria-hidden="true" />
@@ -4276,7 +4276,7 @@ const WHOLESALE_FILTER = "wholesale";
                           }
                           className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col items-center text-center group active:scale-[0.98]"
                         >
-                          <div className="w-14 h-14 rounded-full bg-gray-50 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform shadow-inner overflow-hidden border-2 border-orange-50 relative">
+                          <div className="w-14 h-14 rounded-full bg-gray-50 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform shadow-inner overflow-hidden border-2 border-[#f0f0f0] relative">
                             {store.settings?.logo ? (
                               <Image
                                 src={store.settings.logo ?? ""}
@@ -4395,19 +4395,19 @@ const WHOLESALE_FILTER = "wholesale";
 
                     <div className="relative space-y-7 md:space-y-12">
                       {selectedCategory === WHOLESALE_FILTER && (
-                        <div className="bg-gradient-to-r from-orange-500 via-brand to-amber-600 rounded-3xl p-5 md:p-6 text-white shadow-xl shadow-orange-500/15 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                        <div className="bg-gradient-to-r from-[#111111] via-[#222222] to-[#3a3a3a] rounded-3xl p-5 md:p-6 text-white shadow-xl shadow-black/15 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                           <div className="flex items-center gap-4">
                             <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center shrink-0">
                               <Zap size={24} className="text-white fill-white" />
                             </div>
                             <div>
                               <h3 className="text-base md:text-lg font-bold tracking-tight">Espace Vente en Gros & Dégressif</h3>
-                              <p className="text-xs text-orange-100 font-normal">Tarifs dégressifs automatiques dès les quantités minimales atteintes</p>
+                              <p className="text-xs text-[#f5f5f5] font-normal">Tarifs dégressifs automatiques dès les quantités minimales atteintes</p>
                             </div>
                           </div>
                           <button
                             onClick={() => setIsBulkOrderOpen(true)}
-                            className="px-4 py-2.5 bg-white text-orange-600 hover:bg-orange-50 rounded-xl text-xs font-bold uppercase tracking-wider shadow-md active:scale-95 transition-all flex items-center gap-2 shrink-0"
+                            className="px-4 py-2.5 bg-white text-[#111111] hover:bg-[#f5f5f5] rounded-xl text-xs font-bold uppercase tracking-wider shadow-md active:scale-95 transition-all flex items-center gap-2 shrink-0"
                           >
                             <Zap size={14} fill="currentColor" />
                             Tableau Commande Rapide
@@ -4714,8 +4714,8 @@ const WHOLESALE_FILTER = "wholesale";
                 {storeTab === "products" ? (
                   <>
                     {/* Recherche dans la boutique : même habillage que la
-                        barre de l'accueil — une capsule bordée orange, la croix
-                        pour vider et le bouton orange à droite. Le filtrage
+                        barre de l'accueil — une capsule bordée d'encre, la croix
+                        pour vider et le bouton d'encre à droite. Le filtrage
                         reste instantané ; valider referme seulement le clavier
                         du téléphone. */}
                     <form
@@ -4728,7 +4728,7 @@ const WHOLESALE_FILTER = "wholesale";
                         input?.blur();
                       }}
                     >
-                      <div className="flex h-11 items-stretch overflow-hidden rounded-full border-[1.5px] border-[#d64000] bg-white transition-shadow focus-within:shadow-[0_0_0_3px_rgba(214,64,0,0.14)]">
+                      <div className="flex h-11 items-stretch overflow-hidden rounded-full border-[1.5px] border-[#111111] bg-white transition-shadow focus-within:shadow-[0_0_0_3px_rgba(17,17,17,0.12)]">
                         <label
                           htmlFor="store-search-input"
                           className="sr-only"
@@ -4751,7 +4751,7 @@ const WHOLESALE_FILTER = "wholesale";
                           <button
                             type="button"
                             onClick={() => setStoreSearchTerm("")}
-                            className="flex shrink-0 items-center justify-center px-1.5 text-[#767676] transition-colors hover:text-[#d64000] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d64000]"
+                            className="flex shrink-0 items-center justify-center px-1.5 text-[#767676] transition-colors hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
                             aria-label="Effacer la recherche dans la boutique"
                           >
                             <X size={16} aria-hidden="true" />
@@ -4759,7 +4759,7 @@ const WHOLESALE_FILTER = "wholesale";
                         )}
                         <button
                           type="submit"
-                          className="flex shrink-0 items-center justify-center gap-2 rounded-r-full bg-[#d64000] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#cc3d00] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/80 sm:px-6 sm:text-[14px]"
+                          className="flex shrink-0 items-center justify-center gap-2 rounded-r-full bg-[#111111] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#000000] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/80 sm:px-6 sm:text-[14px]"
                           aria-label="Rechercher dans cette boutique"
                         >
                           <Search
@@ -5119,7 +5119,7 @@ const WHOLESALE_FILTER = "wholesale";
                                 {review.comment}
                               </p>
                               {review.sellerReply && (
-                                <div className="mb-3 ml-3 pl-2.5 border-l-2 border-brand/40 bg-orange-50/40 rounded-r-lg px-2.5 py-1.5">
+                                <div className="mb-3 ml-3 pl-2.5 border-l-2 border-brand/40 bg-[#f5f5f5]/40 rounded-r-lg px-2.5 py-1.5">
                                   <p className="text-[9px] font-bold uppercase tracking-widest text-brand mb-0.5">
                                     Réponse du vendeur
                                   </p>
@@ -5244,7 +5244,7 @@ const WHOLESALE_FILTER = "wholesale";
           d'espace en bas de page ne puissent jamais diverger.
 
           Même habillage que la barre de la fiche produit : bandeau blanc,
-          filet superieur, ombre discrete, bouton orange en pilule de 48px.
+          filet superieur, ombre discrete, bouton d'encre en pilule de 48px.
           Le decalage au clavier est conserve (la barre reste au-dessus des
           champs de la page panier). */}
       {showStickyCartBar && (
@@ -5262,7 +5262,7 @@ const WHOLESALE_FILTER = "wholesale";
               safeNavigate("/cart");
             }}
             disabled={isCartButtonLoading}
-            className="pointer-events-auto w-full h-12 px-4 rounded-full bg-brand active:bg-[#e04e0f] text-white font-bold text-[13px] shadow-sm shadow-orange-500/25 flex items-center justify-center gap-1.5 transition-colors disabled:opacity-70 disabled:active:bg-brand"
+            className="pointer-events-auto w-full h-12 px-4 rounded-full bg-brand active:bg-[#000000] text-white font-bold text-[13px] shadow-sm shadow-black/25 flex items-center justify-center gap-1.5 transition-colors disabled:opacity-70 disabled:active:bg-brand"
           >
             {isCartButtonLoading ? (
               <>
@@ -5692,7 +5692,7 @@ const WHOLESALE_FILTER = "wholesale";
                     <a
                       key={download.token}
                       href={digitalDownloadPath(download.token)}
-                      className="flex items-center gap-2 rounded-xl border border-gray-100 bg-gray-50/70 px-2.5 py-2 transition-colors hover:border-brand/40 hover:bg-orange-50/40"
+                      className="flex items-center gap-2 rounded-xl border border-gray-100 bg-gray-50/70 px-2.5 py-2 transition-colors hover:border-brand/40 hover:bg-[#f5f5f5]/40"
                     >
                       <Download size={14} className="shrink-0 text-brand" />
                       <span className="min-w-0 flex-1">
@@ -5775,7 +5775,7 @@ const WHOLESALE_FILTER = "wholesale";
                               onClick={() => setDigitalBuySelection(method.provider)}
                               aria-pressed={selected}
                               className={`flex items-center gap-3 rounded-xl border-2 p-2.5 text-left transition-colors ${
-                                selected ? "border-brand bg-orange-50" : "border-gray-100 bg-white"
+                                selected ? "border-brand bg-[#f5f5f5]" : "border-gray-100 bg-white"
                               }`}
                             >
                               <span className="min-w-0 flex-1">
@@ -5847,7 +5847,7 @@ const WHOLESALE_FILTER = "wholesale";
           <div className="relative w-full rounded-t-3xl bg-white px-5 pb-[calc(16px+env(safe-area-inset-bottom))] pt-4 shadow-2xl md:max-w-sm md:rounded-3xl md:pb-5">
             <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-gray-200 md:hidden" aria-hidden="true" />
             <div className="flex flex-col items-center text-center">
-              <div className="mb-2 grid h-12 w-12 place-items-center rounded-full bg-orange-50 text-brand">
+              <div className="mb-2 grid h-12 w-12 place-items-center rounded-full bg-[#f5f5f5] text-brand">
                 <Store size={22} />
               </div>
               <h3 id="store-switch-title" className="text-base font-extrabold text-gray-900">
@@ -5868,7 +5868,7 @@ const WHOLESALE_FILTER = "wholesale";
                   setPendingStoreSwitch(null);
                   apply();
                 }}
-                className="h-11 w-full rounded-2xl bg-brand text-[13px] font-extrabold uppercase tracking-wide text-white transition-all hover:bg-[#e55a1d] active:scale-[0.98]"
+                className="h-11 w-full rounded-2xl bg-brand text-[13px] font-extrabold uppercase tracking-wide text-white transition-all hover:bg-[#000000] active:scale-[0.98]"
               >
                 Vider et ajouter
               </button>

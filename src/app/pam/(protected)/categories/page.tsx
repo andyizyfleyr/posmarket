@@ -461,7 +461,7 @@ export default function AdminCategoriesPage() {
         </div>
         <button
           onClick={openCreate}
-          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-brand to-orange-600 text-white text-sm font-bold hover:from-orange-600 hover:to-orange-700 transition-all shadow-md active:scale-95 self-start"
+          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-brand to-[#111111] text-white text-sm font-bold hover:from-[#111111] hover:to-black transition-all shadow-md active:scale-95 self-start"
         >
           <Plus size={16} /> Nouvelle catégorie
         </button>
@@ -477,7 +477,7 @@ export default function AdminCategoriesPage() {
             placeholder="Rechercher une catégorie ou une sous-catégorie…  ( / )"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-11 pr-4 py-3 bg-white border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-brand placeholder:text-gray-400 text-sm font-normal text-gray-900 shadow-sm transition-all"
+            className="w-full pl-11 pr-4 py-3 bg-white border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-[#111111]/20 focus:border-brand placeholder:text-gray-400 text-sm font-normal text-gray-900 shadow-sm transition-all"
           />
         </div>
         <select
@@ -537,7 +537,7 @@ export default function AdminCategoriesPage() {
           </p>
           <button
             onClick={openCreate}
-            className="mt-6 inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-brand hover:bg-[#d55a20] text-white text-sm font-bold transition-all active:scale-95"
+            className="mt-6 inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-brand hover:bg-[#000000] text-white text-sm font-bold transition-all active:scale-95"
           >
             <Plus size={16} /> Créer une catégorie
           </button>
@@ -571,7 +571,7 @@ export default function AdminCategoriesPage() {
                         setInline(null);
                       }}
                       className={`w-full text-left px-4 py-3 border-b border-gray-50 transition-colors ${
-                        isSelected ? 'bg-orange-50/70' : 'hover:bg-gray-50/70'
+                        isSelected ? 'bg-[#f5f5f5]/70' : 'hover:bg-gray-50/70'
                       }`}
                     >
                       <div className="flex items-center gap-2.5">
@@ -645,7 +645,7 @@ export default function AdminCategoriesPage() {
                 <div className="flex items-start gap-4 flex-1 min-w-0">
                   <div
                     className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
-                      selected.isActive ? 'bg-orange-50' : 'bg-gray-100'
+                      selected.isActive ? 'bg-[#f5f5f5]' : 'bg-gray-100'
                     }`}
                   >
                     {selected.isActive ? (
@@ -698,7 +698,7 @@ export default function AdminCategoriesPage() {
                             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
                               selected.businessType === 'food'
                                 ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
-                                : 'bg-orange-50 text-brand ring-1 ring-orange-200'
+                                : 'bg-[#f5f5f5] text-brand ring-1 ring-black/10'
                             }`}
                           >
                             <CategoryIcon businessType={selected.businessType} size={11} />
@@ -898,7 +898,7 @@ export default function AdminCategoriesPage() {
                                 <span
                                   className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold ${
                                     child.productCount > 0
-                                      ? 'bg-orange-50 text-brand ring-1 ring-orange-200'
+                                      ? 'bg-[#f5f5f5] text-brand ring-1 ring-black/10'
                                       : 'bg-gray-50 text-gray-400 ring-1 ring-gray-200'
                                   }`}
                                 >
@@ -970,7 +970,7 @@ export default function AdminCategoriesPage() {
                       <button
                         onClick={submitNewChild}
                         disabled={newChild.saving}
-                        className="p-2.5 rounded-xl bg-brand text-white hover:bg-[#d55a20] transition-colors disabled:opacity-60"
+                        className="p-2.5 rounded-xl bg-brand text-white hover:bg-[#000000] transition-colors disabled:opacity-60"
                         title="Valider (Entrée)"
                       >
                         {newChild.saving ? <Loader2 size={16} className="animate-spin spinner-always" /> : <CornerDownLeft size={16} />}
@@ -985,7 +985,7 @@ export default function AdminCategoriesPage() {
                   ) : (
                     <button
                       onClick={() => setNewChild({ value: '', saving: false })}
-                      className="inline-flex items-center gap-1.5 text-sm font-bold text-brand hover:text-[#d55a20] transition-colors"
+                      className="inline-flex items-center gap-1.5 text-sm font-bold text-brand hover:text-[#000000] transition-colors"
                     >
                       <Plus size={15} /> Ajouter une sous-catégorie
                     </button>
@@ -1011,7 +1011,7 @@ export default function AdminCategoriesPage() {
           <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto custom-scrollbar animate-in zoom-in-95 duration-200">
             <div className="p-6 md:p-8 border-b border-gray-100 flex items-center justify-between">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-orange-50 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-[#f5f5f5] flex items-center justify-center shrink-0">
                   {draft.parentId ? <Layers size={19} className="text-brand" /> : <Tags size={19} className="text-brand" />}
                 </div>
                 <div className="min-w-0">
@@ -1051,7 +1051,7 @@ export default function AdminCategoriesPage() {
                     maxLength={80}
                     value={draft.name}
                     onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-orange-500/20 focus:border-brand focus:bg-white outline-none transition-all"
+                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-[#111111]/20 focus:border-brand focus:bg-white outline-none transition-all"
                     placeholder="Ex. Électronique & High-Tech"
                   />
                 </div>
@@ -1064,7 +1064,7 @@ export default function AdminCategoriesPage() {
                     value={draft.parentId ?? ''}
                     onChange={(e) => setDraft({ ...draft, parentId: e.target.value || null })}
                     disabled={!!draft.id}
-                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-orange-500/20 focus:bg-white outline-none appearance-none cursor-pointer transition-all disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-[#111111]/20 focus:bg-white outline-none appearance-none cursor-pointer transition-all disabled:opacity-60 disabled:cursor-not-allowed"
                   >
                     <option value="">Aucune (racine)</option>
                     {tree
@@ -1087,7 +1087,7 @@ export default function AdminCategoriesPage() {
                   <select
                     value={draft.businessType}
                     onChange={(e) => setDraft({ ...draft, businessType: e.target.value as 'shopping' | 'food' | 'digital' })}
-                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-orange-500/20 focus:bg-white outline-none appearance-none cursor-pointer transition-all"
+                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-[#111111]/20 focus:bg-white outline-none appearance-none cursor-pointer transition-all"
                   >
                     <option value="shopping">Commerce</option>
                     <option value="food">Restauration</option>
@@ -1102,7 +1102,7 @@ export default function AdminCategoriesPage() {
                   maxLength={40}
                   value={draft.icon}
                   onChange={(e) => setDraft({ ...draft, icon: e.target.value })}
-                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-orange-500/20 focus:border-brand focus:bg-white outline-none transition-all"
+                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-[#111111]/20 focus:border-brand focus:bg-white outline-none transition-all"
                   placeholder="Nom d'icône lucide, ex. Smartphone"
                 />
               </div>
@@ -1139,7 +1139,7 @@ export default function AdminCategoriesPage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="flex-1 py-3 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-brand to-orange-600 hover:from-orange-600 hover:to-orange-700 transition-all active:scale-95 shadow-md disabled:opacity-60 inline-flex items-center justify-center gap-2"
+                  className="flex-1 py-3 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-brand to-[#111111] hover:from-[#111111] hover:to-black transition-all active:scale-95 shadow-md disabled:opacity-60 inline-flex items-center justify-center gap-2"
                 >
                   {saving ? <Loader2 size={16} className="animate-spin spinner-always" /> : <CheckCircle2 size={16} />}
                   {saving ? 'Enregistrement…' : 'Enregistrer'}
@@ -1310,7 +1310,7 @@ function IconAction({
       className={`p-2 rounded-lg transition-all disabled:opacity-25 ${
         danger
           ? 'text-gray-400 hover:text-rose-500 hover:bg-rose-50'
-          : 'text-gray-400 hover:text-brand hover:bg-orange-50'
+          : 'text-gray-400 hover:text-brand hover:bg-[#f5f5f5]'
       }`}
     >
       {children}

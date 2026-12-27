@@ -59,7 +59,7 @@ const OverflowMenu: React.FC<OverflowMenuProps> = ({ items, isActive, onSelect, 
           onClick={() => { onSelect(item); onClose(); }}
           className={`w-full flex items-center gap-3 px-4 py-3.5 text-left transition-colors ${
             isActive(item)
-              ? 'bg-orange-50 text-brand'
+              ? 'bg-[#f5f5f5] text-brand'
               : 'text-gray-600 active:bg-gray-50'
           }`}
         >
@@ -144,7 +144,7 @@ const BottomNav: React.FC<BottomNavProps> = ({ currentView, onViewChange, curren
             }`}
           >
             <div className={`flex items-center justify-center w-8 h-8 rounded-xl transition-all duration-200 active:scale-95 ${
-              showOverflow ? 'bg-orange-50 scale-110' : ''
+              showOverflow ? 'bg-[#f5f5f5] scale-110' : ''
             }`}>
               <MoreHorizontal size={20} strokeWidth={isOverflowActive ? 2.5 : 1.8} />
             </div>

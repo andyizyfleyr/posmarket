@@ -5,26 +5,28 @@
    auto-reference rendrait invalides les utilitaires .text-brand, .bg-brand et
    .border-brand, qui se compilaient alors en var(--color-brand) et retombaient
    sur transparent/inherit : d'ou des icones et des elements sans couleur.
-   Couleur de marque historique du projet : #f56b2a. */
+   Identite : encre et graphite. L'orange historique (#f56b2a) a ete retire de
+   toute l'interface le 2026-12-16 — voir docs/COULEURS.md. Les couleurs
+   d'etat (rouge d'echec, vert de succes, ambre d'avertissement) restent. */
 @theme inline {
   --color-background: #f3f4f6;
   --color-foreground: #171717;
   --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 
-  /* Marque */
-  --color-brand: #f56b2a;
-  --color-brand-hover: #e55a1b;
-  --color-brand-soft: #fff3ed;
-  --color-brand-tint: #fde4d7;
+  /* Marque : encre. Toute action primaire, tout accent, tout etat actif. */
+  --color-brand: #111111;
+  --color-brand-hover: #000000;
+  --color-brand-soft: #f5f5f5;
+  --color-brand-tint: #ececec;
 
-  /* Accents « place de marché » de l'accueil : un orange plus profond que le
-     orange de marque, réservé aux prix, CTA et onglet actif de la home. */
-  --color-market: #d64000;
-  --color-market-hover: #cc3d00;
-  --color-market-mid: #d04a0a;
-  --color-market-soft: #fff4ef;
-  --color-market-tint: #ffe2d3;
+  /* Accents « place de marché » de l'accueil : meme encre, reservee aux prix,
+     CTA et onglet actif de la home. */
+  --color-market: #111111;
+  --color-market-hover: #000000;
+  --color-market-mid: #111111;
+  --color-market-soft: #f5f5f5;
+  --color-market-tint: #ececec;
 
   /* Encre et gris de l'accueil (échelle de texte 12 / 14 / 16 / 20 / 28 / 32) */
   --color-market-ink: #222222;
@@ -186,6 +188,8 @@ button, a, [role="button"], input, select, textarea {
     animation: bounce-subtle 2s infinite ease-in-out;
 }
 
+/* Halo de respiration d'un element en attente. Nom historique conserve pour ne
+   pas casser les usages ; la couleur vient de --color-brand (encre). */
 @keyframes pulse-orange {
     0% { box-shadow: 0 0 0 0 rgb(from var(--color-brand) r g b / 0.4); }
     70% { box-shadow: 0 0 0 15px rgb(from var(--color-brand) r g b / 0); }

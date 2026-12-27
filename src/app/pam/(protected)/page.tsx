@@ -30,7 +30,7 @@ function StatCard({ title, value, icon, color, link, note }: StatCardProps) {
         {note && <span className="text-[10px] font-bold text-purple-500 mt-1">{note}</span>}
       </div>
       {link && (
-        <Link href={link} className="mt-4 inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest text-brand hover:text-orange-600">
+        <Link href={link} className="mt-4 inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest text-brand hover:text-[#111111]">
           Voir <ArrowRight size={12} />
         </Link>
       )}
@@ -61,7 +61,7 @@ export default async function AdminDashboardPage() {
           link="/pam/orders"
           note={stats.boostedSales > 0 ? `hors ${formatCurrency(stats.boostedSales)} de boosts` : undefined}
         />
-        <StatCard title="Produits" value={stats.totalProducts} icon={<Package size={20} />} color="bg-orange-600" link="/pam/inventory" />
+        <StatCard title="Produits" value={stats.totalProducts} icon={<Package size={20} />} color="bg-[#111111]" link="/pam/inventory" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -70,7 +70,7 @@ export default async function AdminDashboardPage() {
             <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
               <TrendingUp className="text-brand" size={20} /> Dernières Boutiques
             </h3>
-            <Link href="/pam/stores" className="text-[10px] font-bold uppercase tracking-widest text-brand hover:text-orange-600">
+            <Link href="/pam/stores" className="text-[10px] font-bold uppercase tracking-widest text-brand hover:text-[#111111]">
               Tout voir
             </Link>
           </div>
@@ -79,7 +79,7 @@ export default async function AdminDashboardPage() {
               <Link
                 key={s.id}
                 href={`/pam/stores/${s.id}`}
-                className="flex items-center justify-between p-4 bg-gray-50/50 rounded-2xl border border-gray-100 hover:bg-orange-50/30 transition-all group"
+                className="flex items-center justify-between p-4 bg-gray-50/50 rounded-2xl border border-gray-100 hover:bg-[#f5f5f5]/30 transition-all group"
               >
                 <div className="flex items-center gap-4">
                   <div className="w-10 h-10 bg-white rounded-xl shadow-sm border border-gray-100 flex items-center justify-center text-brand font-bold">
@@ -108,7 +108,7 @@ export default async function AdminDashboardPage() {
 
         <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 relative overflow-hidden h-fit">
           <div className="flex items-center gap-3 mb-6">
-            <div className="p-2.5 bg-orange-50 text-brand rounded-xl"><Shield size={20} /></div>
+            <div className="p-2.5 bg-[#f5f5f5] text-brand rounded-xl"><Shield size={20} /></div>
             <h3 className="text-lg font-bold text-gray-900">Sentinel Système</h3>
           </div>
           {stats.pendingStores > 0 && (

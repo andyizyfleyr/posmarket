@@ -87,7 +87,7 @@ export default function RootLayout({
             (import abandonné, retour arrière), et se cumulait avec les
             indicateurs de chargement des pages. La barre seule suffit. */}
         <NextTopLoader
-          color="#f56b2a"
+          color="#111111"
           initialPosition={0.08}
           crawlSpeed={200}
           height={4}
@@ -95,7 +95,7 @@ export default function RootLayout({
           showSpinner={false}
           easing="ease-in-out"
           speed={400}
-          shadow="0 0 15px #f56b2a, 0 0 5px #f56b2a"
+          shadow="0 0 15px #111111, 0 0 5px #111111"
         />
         <ImpersonationBanner />
         <Providers>

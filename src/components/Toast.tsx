@@ -27,7 +27,7 @@ const Toast: React.FC<ToastProps> = memo(({ notification, onRemove }) => {
         success: 'bg-emerald-50 border-emerald-100',
         error: 'bg-rose-50 border-rose-100',
         warning: 'bg-amber-50 border-amber-100',
-        info: 'bg-orange-50 border-orange-100',
+        info: 'bg-[#f5f5f5] border-[#e5e5e5]',
     };
 
     return (

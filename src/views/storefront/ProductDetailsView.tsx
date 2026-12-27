@@ -225,7 +225,7 @@ function ProductSeller({
 /**
  * Titre du produit.
  *
- * L'unité n'apparaît volontairement pas ici : le badge orange collé au `h1`
+ * L'unité n'apparaît volontairement pas ici : le badge d'encre collé au `h1`
  * faisait doublon avec le `/ {unit}` du bloc prix et décalait la ligne de base
  * du titre.
  */
@@ -504,7 +504,7 @@ function OptionsPicker({
                         title={isDisabled ? `Indisponible : ${val}` : val}
                         className={`relative w-10 h-10 rounded-full transition-all active:scale-90 border-2 ${
                           isSelected
-                            ? "border-brand ring-2 ring-orange-100 scale-110"
+                            ? "border-brand ring-2 ring-black/10 scale-110"
                             : isDisabled
                               ? "border-gray-200 opacity-35 cursor-not-allowed"
                               : "border-gray-200 hover:border-gray-300"
@@ -536,7 +536,7 @@ function OptionsPicker({
                         isDisabled
                           ? "bg-gray-50 text-gray-300 border-gray-100 line-through cursor-not-allowed"
                           : isSelected
-                            ? "bg-brand text-white border-brand shadow-md shadow-orange-100"
+                            ? "bg-brand text-white border-brand shadow-md shadow-black/10"
                             : "bg-white text-gray-600 border-gray-200 active:border-brand"
                       }`}
                     >
@@ -723,7 +723,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
             {review.comment}
           </p>
           {review.sellerReply && (
-            <div className="mt-2 ml-3 pl-2.5 border-l-2 border-brand/40 bg-orange-50/40 rounded-r-lg px-2.5 py-1.5">
+            <div className="mt-2 ml-3 pl-2.5 border-l-2 border-brand/40 bg-[#f5f5f5]/40 rounded-r-lg px-2.5 py-1.5">
               <p className="text-[9px] font-bold uppercase tracking-widest text-brand mb-0.5">
                 Réponse du vendeur
               </p>
@@ -1340,7 +1340,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                           aria-label={`Voir l'image ${idx + 1}`}
                           className={`aspect-square rounded-xl overflow-hidden border bg-white transition-all duration-200 cursor-pointer ${
                             isActive
-                              ? "border-brand ring-2 ring-orange-100 shadow-xs scale-[1.02]"
+                              ? "border-brand ring-2 ring-black/10 shadow-xs scale-[1.02]"
                               : "border-gray-200/70 opacity-60 hover:opacity-100 hover:border-gray-300"
                           }`}
                         >
@@ -1523,7 +1523,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                               type="button"
                               onClick={() => handleWholesaleAdd(idx, tier.minQty)}
                               className={`min-w-[86px] justify-center px-2 py-1 rounded-md text-white text-[10px] font-semibold flex items-center gap-1 transition-colors ${
-                                isAdded ? "bg-emerald-600" : "bg-brand hover:bg-[#e04e0f]"
+                                isAdded ? "bg-emerald-600" : "bg-brand hover:bg-[#000000]"
                               }`}
                             >
                               {isAdding ? (
@@ -1584,7 +1584,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                         type="button"
                         onClick={handleBuyNow}
                         disabled={isBuyDisabled}
-                        className="h-11 w-full rounded-xl bg-brand hover:bg-[#e04e0f] text-white font-semibold text-xs flex items-center justify-center gap-2 shadow-sm shadow-orange-500/20 active:brightness-95 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="h-11 w-full rounded-xl bg-brand hover:bg-[#000000] text-white font-semibold text-xs flex items-center justify-center gap-2 shadow-sm shadow-black/20 active:brightness-95 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <Zap size={15} fill="currentColor" className="flex-shrink-0" />
                         <span className="truncate">{primaryActionLabel}</span>
@@ -1608,7 +1608,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                     type="button"
                     onClick={handleBuyNow}
                     disabled={isBuyDisabled}
-                    className="h-11 px-3 rounded-xl bg-brand hover:bg-[#e04e0f] text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-sm shadow-orange-500/20 active:brightness-95 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    className="h-11 px-3 rounded-xl bg-brand hover:bg-[#000000] text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-sm shadow-black/20 active:brightness-95 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                   >
                     <Zap size={14} fill="currentColor" className="flex-shrink-0" />
                     <span className="truncate">{isOutOfStock || isSelectedOutOfStock ? "Rupture" : isFood ? "Commander direct" : isDigital ? "Acheter maintenant" : "Acheter direct"}</span>
@@ -1737,7 +1737,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                             PRIX DE GROS
                         </span>
                         <span className="flex items-center gap-1.5">
-                            <span className="text-[9px] font-semibold text-[#e04e0f] uppercase">Dégressif</span>
+                            <span className="text-[9px] font-semibold text-[#000000] uppercase">Dégressif</span>
                             <ChevronDown size={14} className={`transition-transform duration-300 text-amber-700 ${isWholesaleExpanded ? "rotate-180" : ""}`} />
                         </span>
                     </button>
@@ -2096,7 +2096,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                       canDownload ? openDownload : isDigital ? handleBuyNow : handleAddToCart
                     }
                     disabled={!canDownload && isBuyDisabled}
-                    className={`h-12 min-w-0 px-4 rounded-full ${canDownload ? 'bg-emerald-600 active:bg-emerald-700 shadow-emerald-600/25' : 'bg-brand active:bg-[#e04e0f] shadow-orange-500/25'} text-white font-bold text-[13px] shadow-sm flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex-1`}
+                    className={`h-12 min-w-0 px-4 rounded-full ${canDownload ? 'bg-emerald-600 active:bg-emerald-700 shadow-emerald-600/25' : 'bg-brand active:bg-[#000000] shadow-black/25'} text-white font-bold text-[13px] shadow-sm flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex-1`}
                   >
                     {canDownload ? (
                       <Download size={15} className="flex-shrink-0" />
@@ -2231,7 +2231,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                     setIsOptionsSheetOpen(false);
                   }}
                   disabled={isBuyDisabled || pendingWholesaleStockMissing}
-                  className="w-full h-12 rounded-full bg-brand active:bg-[#e04e0f] text-white font-bold text-[13px] shadow-sm shadow-orange-500/25 flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full h-12 rounded-full bg-brand active:bg-[#000000] text-white font-bold text-[13px] shadow-sm shadow-black/25 flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <ShoppingCart size={15} strokeWidth={2.5} className="flex-shrink-0" />
                   <span className="truncate">

@@ -132,7 +132,7 @@ export default async function AuthErrorPage({ searchParams }: AuthErrorPageProps
           lebon<span className="text-brand">coin</span>
         </h1>
 
-        <div className="bg-orange-50 rounded-3xl p-8 space-y-4">
+        <div className="bg-[#f5f5f5] rounded-3xl p-8 space-y-4">
           <div className="mx-auto w-14 h-14 rounded-full bg-brand/10 flex items-center justify-center">
             <Icon className="w-7 h-7 text-brand" />
           </div>
@@ -144,7 +144,7 @@ export default async function AuthErrorPage({ searchParams }: AuthErrorPageProps
           {toPam && (
             <Link
               href="/pam/login"
-              className="flex-1 inline-flex items-center justify-center px-6 py-3.5 text-sm font-bold bg-brand text-white rounded-full hover:bg-[#e55a1b] transition-all shadow-md shadow-orange-100"
+              className="flex-1 inline-flex items-center justify-center px-6 py-3.5 text-sm font-bold bg-brand text-white rounded-full hover:bg-[#000000] transition-all shadow-md shadow-black/10"
             >
               Espace admin
             </Link>
@@ -152,7 +152,7 @@ export default async function AuthErrorPage({ searchParams }: AuthErrorPageProps
           {showLogin && (
             <Link
               href="/login"
-              className="flex-1 inline-flex items-center justify-center px-6 py-3.5 text-sm font-bold bg-brand text-white rounded-full hover:bg-[#e55a1b] transition-all shadow-md shadow-orange-100"
+              className="flex-1 inline-flex items-center justify-center px-6 py-3.5 text-sm font-bold bg-brand text-white rounded-full hover:bg-[#000000] transition-all shadow-md shadow-black/10"
             >
               Se connecter à nouveau
             </Link>

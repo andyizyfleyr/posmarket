@@ -84,7 +84,7 @@ export function FilesTab() {
   if (error) {
     return (
       <div className="flex flex-col items-center justify-center rounded-2xl border border-line bg-white px-6 py-16 text-center">
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50 text-brand">
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f5f5f5] text-brand">
           <AlertTriangle size={22} aria-hidden="true" />
         </div>
         <p className="mt-3 text-sm font-bold text-ink">{error}</p>
@@ -96,7 +96,7 @@ export function FilesTab() {
   if (files.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center rounded-2xl border border-line bg-white px-6 py-16 text-center">
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50 text-brand">
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f5f5f5] text-brand">
           <FileText size={22} aria-hidden="true" />
         </div>
         <p className="mt-3 text-sm font-bold text-ink">Aucun fichier pour le moment</p>
@@ -105,7 +105,7 @@ export function FilesTab() {
         </p>
         <Link
           href="/"
-          className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-xl bg-brand px-4 text-xs font-bold text-white hover:bg-orange-600"
+          className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-xl bg-brand px-4 text-xs font-bold text-white hover:bg-[#111111]"
         >
           Découvrir les boutiques
         </Link>
@@ -140,7 +140,7 @@ export function FilesTab() {
               className="flex flex-col gap-3 rounded-2xl border border-line bg-white p-4 shadow-sm sm:flex-row sm:items-center"
             >
               <div className="flex min-w-0 flex-1 items-start gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-brand">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#f5f5f5] text-brand">
                   <FileText size={18} aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
@@ -175,7 +175,7 @@ export function FilesTab() {
                 ) : (
                   <a
                     href={digitalDownloadPath(file.token)}
-                    className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-brand px-4 text-xs font-bold text-white hover:bg-orange-600"
+                    className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-brand px-4 text-xs font-bold text-white hover:bg-[#111111]"
                   >
                     <Download size={14} aria-hidden="true" /> Télécharger
                   </a>

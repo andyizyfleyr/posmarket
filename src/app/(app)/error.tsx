@@ -49,8 +49,8 @@ export default function SellerSpaceError({
   return (
     <div className="flex min-h-[60vh] items-center justify-center px-4 py-10">
       <div className="w-full max-w-sm rounded-2xl border border-[#eef0f2] bg-white p-6 text-center shadow-sm">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#fff4ef]">
-          <AlertCircle size={22} className="text-[#d64000]" />
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#f5f5f5]">
+          <AlertCircle size={22} className="text-[#111111]" />
         </div>
 
         <h1 className="mt-4 text-base font-extrabold tracking-tight text-[#002f34]">
@@ -73,7 +73,7 @@ export default function SellerSpaceError({
               }
               window.setTimeout(() => setRetrying(false), 1200);
             }}
-            className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#f56b2a] text-sm font-bold text-white transition-colors hover:bg-[#e04e0f] active:brightness-95"
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#111111] text-sm font-bold text-white transition-colors hover:bg-[#000000] active:brightness-95"
           >
             <RotateCcw size={15} strokeWidth={2.4} className={retrying ? 'animate-spin' : ''} />
             Réessayer

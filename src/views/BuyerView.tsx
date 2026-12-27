@@ -160,7 +160,7 @@ const TAB_FROM_PATH: Record<string, BuyerTabId> = {
   profil: 'profile',
 };
 
-const AVATAR_GRADIENT = 'from-brand to-orange-400';
+const AVATAR_GRADIENT = 'from-brand to-[#444444]';
 
 const avatarInitial = (name: string) => (name || 'U')[0].toUpperCase();
 
@@ -373,7 +373,7 @@ export const BuyerView: React.FC<BuyerViewProps> = ({
                     onClick={() => handleTabChange(tile.id)}
                     className="flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl border border-gray-100 bg-white p-3.5 text-center shadow-sm transition-all hover:border-brand/40 hover:shadow-md active:scale-[0.98]"
                   >
-                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-50 text-brand">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#f5f5f5] text-brand">
                       <Icon size={15} aria-hidden="true" />
                     </span>
                     <span className="text-[11px] font-bold text-gray-900">{tile.label}</span>
@@ -403,7 +403,7 @@ export const BuyerView: React.FC<BuyerViewProps> = ({
                 <PanelSkeleton rows={2} />
               ) : recentOrders.length === 0 ? (
                 <div className="flex flex-col items-center rounded-2xl border border-dashed border-gray-200 bg-white px-6 py-10 text-center">
-                  <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-orange-50 text-brand">
+                  <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-[#f5f5f5] text-brand">
                     <Package size={20} aria-hidden="true" />
                   </span>
                   <p className="text-xs font-semibold text-gray-500">
@@ -525,7 +525,7 @@ export const BuyerView: React.FC<BuyerViewProps> = ({
             <div className="bg-white rounded-panel p-5 md:p-6 border border-line shadow-sm relative overflow-hidden">
               <div className="relative z-10 flex items-center gap-4 lg:flex-col lg:gap-4 lg:text-center">
                 <div
-                  className={`w-14 h-14 lg:w-20 lg:h-20 bg-gradient-to-tr ${AVATAR_GRADIENT} rounded-2xl lg:rounded-full flex items-center justify-center text-white text-xl lg:text-3xl font-bold shadow-md shadow-orange-100 ring-2 ring-white`}
+                  className={`w-14 h-14 lg:w-20 lg:h-20 bg-gradient-to-tr ${AVATAR_GRADIENT} rounded-2xl lg:rounded-full flex items-center justify-center text-white text-xl lg:text-3xl font-bold shadow-md shadow-black/10 ring-2 ring-white`}
                 >
                   {user.avatarUrl ? (
                     <img
@@ -619,7 +619,7 @@ export const BuyerView: React.FC<BuyerViewProps> = ({
             {/* En-tête de section (mobile) : on revient à l'aperçu */}
             {activeTab !== 'overview' && (
               <div className="mb-4 flex items-start gap-3 lg:hidden">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-brand">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#f5f5f5] text-brand">
                   {React.createElement(activeTabDef.icon, { size: 16, 'aria-hidden': true })}
                 </span>
                 <div className="min-w-0 flex-1">

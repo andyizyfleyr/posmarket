@@ -90,7 +90,7 @@ export function HomeTopBar() {
           <CurrentIcon
             size={17}
             strokeWidth={2}
-            className="shrink-0 text-[#f56b2a]"
+            className="shrink-0 text-[#111111]"
             aria-hidden="true"
           />
           <span

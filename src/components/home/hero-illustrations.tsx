@@ -5,8 +5,8 @@
  * tracés, donc nets à toutes les tailles et à tous les zooms, et légers
  * (quelques centaines d'octets au lieu de 137 Ko de WebP).
  *
- * Palette : orange de marque (#f56b2a), orange profond (#d64000), crème
- * (#fff4ef), sable (#ffe2d3) et encre (#002f34).
+ * Palette : encre (#111111) pour les masses, graphite (#3a3a3a) pour les
+ * volumes secondaires, gris clair (#f5f5f5) et (#e5e5e5) pour les fonds.
  */
 
 /** Livraison : colis scellé, repère de géolocalisation validé, traits de vitesse. */
@@ -19,20 +19,20 @@ export function DeliveryArt({ className }: { className?: string }) {
       className={className}
       preserveAspectRatio="xMidYMid meet"
     >
-      <circle cx="104" cy="86" r="60" fill="#ffe2d3" />
-      <circle cx="104" cy="86" r="43" fill="#fff4ef" />
+      <circle cx="104" cy="86" r="60" fill="#e5e5e5" />
+      <circle cx="104" cy="86" r="43" fill="#f5f5f5" />
 
       {/* Traits de vitesse : le colis est en mouvement */}
-      <path d="M44 70h24" stroke="#f56b2a" strokeWidth="4" strokeLinecap="round" opacity=".55" />
-      <path d="M36 86h18" stroke="#f56b2a" strokeWidth="4" strokeLinecap="round" opacity=".4" />
-      <path d="M46 102h20" stroke="#f56b2a" strokeWidth="4" strokeLinecap="round" opacity=".28" />
+      <path d="M44 70h24" stroke="#3a3a3a" strokeWidth="4" strokeLinecap="round" opacity=".55" />
+      <path d="M36 86h18" stroke="#3a3a3a" strokeWidth="4" strokeLinecap="round" opacity=".4" />
+      <path d="M46 102h20" stroke="#3a3a3a" strokeWidth="4" strokeLinecap="round" opacity=".28" />
 
       {/* Colis */}
-      <rect x="76" y="74" width="56" height="46" rx="8" fill="#d64000" />
-      <rect x="76" y="74" width="56" height="15" rx="7.5" fill="#f56b2a" />
-      <path d="M104 89v31" stroke="#fff4ef" strokeWidth="3" strokeLinecap="round" opacity=".65" />
-      <rect x="88" y="96" width="18" height="13" rx="3.5" fill="#fff4ef" />
-      <path d="M93 102.5h8" stroke="#d64000" strokeWidth="2.5" strokeLinecap="round" />
+      <rect x="76" y="74" width="56" height="46" rx="8" fill="#111111" />
+      <rect x="76" y="74" width="56" height="15" rx="7.5" fill="#3a3a3a" />
+      <path d="M104 89v31" stroke="#f5f5f5" strokeWidth="3" strokeLinecap="round" opacity=".65" />
+      <rect x="88" y="96" width="18" height="13" rx="3.5" fill="#f5f5f5" />
+      <path d="M93 102.5h8" stroke="#111111" strokeWidth="2.5" strokeLinecap="round" />
 
       {/* Repère de livraison validé */}
       <path
@@ -60,25 +60,25 @@ export function WholesaleArt({ className }: { className?: string }) {
       className={className}
       preserveAspectRatio="xMidYMid meet"
     >
-      <circle cx="100" cy="86" r="60" fill="#ffe2d3" />
-      <circle cx="100" cy="86" r="43" fill="#fff4ef" />
+      <circle cx="100" cy="86" r="60" fill="#e5e5e5" />
+      <circle cx="100" cy="86" r="43" fill="#f5f5f5" />
 
       {/* Cartons empilés */}
-      <rect x="58" y="98" width="84" height="34" rx="7" fill="#d64000" />
-      <path d="M100 98v34" stroke="#fff4ef" strokeWidth="3" opacity=".5" />
-      <rect x="68" y="66" width="64" height="32" rx="7" fill="#f56b2a" />
-      <path d="M100 66v32" stroke="#fff4ef" strokeWidth="3" opacity=".5" />
+      <rect x="58" y="98" width="84" height="34" rx="7" fill="#111111" />
+      <path d="M100 98v34" stroke="#f5f5f5" strokeWidth="3" opacity=".5" />
+      <rect x="68" y="66" width="64" height="32" rx="7" fill="#3a3a3a" />
+      <path d="M100 66v32" stroke="#f5f5f5" strokeWidth="3" opacity=".5" />
       <rect
         x="82"
         y="38"
         width="36"
         height="28"
         rx="6"
-        fill="#fff4ef"
-        stroke="#d64000"
+        fill="#f5f5f5"
+        stroke="#111111"
         strokeWidth="2.5"
       />
-      <path d="M100 38v28" stroke="#d64000" strokeWidth="2.5" opacity=".45" />
+      <path d="M100 38v28" stroke="#111111" strokeWidth="2.5" opacity=".45" />
 
       {/* Pastille ×12 */}
       <circle cx="150" cy="46" r="19" fill="#002f34" />
@@ -107,16 +107,16 @@ export function PaymentArt({ className }: { className?: string }) {
       className={className}
       preserveAspectRatio="xMidYMid meet"
     >
-      <circle cx="100" cy="86" r="60" fill="#ffe2d3" />
-      <circle cx="100" cy="86" r="43" fill="#fff4ef" />
+      <circle cx="100" cy="86" r="60" fill="#e5e5e5" />
+      <circle cx="100" cy="86" r="43" fill="#f5f5f5" />
 
       {/* Billet */}
       <g transform="rotate(-8 102 96)">
-        <rect x="62" y="74" width="82" height="48" rx="9" fill="#d64000" />
-        <rect x="62" y="74" width="82" height="13" rx="6.5" fill="#f56b2a" />
-        <circle cx="103" cy="102" r="11" fill="#fff4ef" />
-        <path d="M99 102h8" stroke="#d64000" strokeWidth="2.6" strokeLinecap="round" />
-        <path d="M72 96h10M72 103h6" stroke="#fff4ef" strokeWidth="2.4" strokeLinecap="round" opacity=".7" />
+        <rect x="62" y="74" width="82" height="48" rx="9" fill="#111111" />
+        <rect x="62" y="74" width="82" height="13" rx="6.5" fill="#3a3a3a" />
+        <circle cx="103" cy="102" r="11" fill="#f5f5f5" />
+        <path d="M99 102h8" stroke="#111111" strokeWidth="2.6" strokeLinecap="round" />
+        <path d="M72 96h10M72 103h6" stroke="#f5f5f5" strokeWidth="2.4" strokeLinecap="round" opacity=".7" />
       </g>
 
       {/* Pièce validée */}
@@ -142,18 +142,18 @@ export function TrackingArt({ className }: { className?: string }) {
       className={className}
       preserveAspectRatio="xMidYMid meet"
     >
-      <circle cx="100" cy="86" r="60" fill="#ffe2d3" />
-      <circle cx="100" cy="86" r="43" fill="#fff4ef" />
+      <circle cx="100" cy="86" r="60" fill="#e5e5e5" />
+      <circle cx="100" cy="86" r="43" fill="#f5f5f5" />
 
       {/* Carton au départ */}
-      <rect x="54" y="88" width="48" height="40" rx="7" fill="#d64000" />
-      <rect x="54" y="88" width="48" height="12" rx="6" fill="#f56b2a" />
-      <path d="M78 100v28" stroke="#fff4ef" strokeWidth="2.6" opacity=".55" />
+      <rect x="54" y="88" width="48" height="40" rx="7" fill="#111111" />
+      <rect x="54" y="88" width="48" height="12" rx="6" fill="#3a3a3a" />
+      <path d="M78 100v28" stroke="#f5f5f5" strokeWidth="2.6" opacity=".55" />
 
       {/* Trajet */}
       <path
         d="M108 100c14 0 20-10 28-16"
-        stroke="#f56b2a"
+        stroke="#3a3a3a"
         strokeWidth="3"
         strokeLinecap="round"
         strokeDasharray="6 6"
@@ -185,25 +185,25 @@ export function SupportArt({ className }: { className?: string }) {
       className={className}
       preserveAspectRatio="xMidYMid meet"
     >
-      <circle cx="100" cy="86" r="60" fill="#ffe2d3" />
-      <circle cx="100" cy="86" r="43" fill="#fff4ef" />
+      <circle cx="100" cy="86" r="60" fill="#e5e5e5" />
+      <circle cx="100" cy="86" r="43" fill="#f5f5f5" />
 
       {/* Arceau et oreillettes */}
       <path
         d="M76 96V88a24 24 0 0 1 48 0v8"
-        stroke="#d64000"
+        stroke="#111111"
         strokeWidth="8"
         strokeLinecap="round"
       />
-      <rect x="66" y="90" width="16" height="26" rx="8" fill="#f56b2a" />
-      <rect x="118" y="90" width="16" height="26" rx="8" fill="#f56b2a" />
+      <rect x="66" y="90" width="16" height="26" rx="8" fill="#3a3a3a" />
+      <rect x="118" y="90" width="16" height="26" rx="8" fill="#3a3a3a" />
       <path
         d="M126 116c-4 8-12 10-20 10"
-        stroke="#f56b2a"
+        stroke="#3a3a3a"
         strokeWidth="6"
         strokeLinecap="round"
       />
-      <circle cx="104" cy="126" r="5.5" fill="#d64000" />
+      <circle cx="104" cy="126" r="5.5" fill="#111111" />
 
       {/* Bulle */}
       <path

@@ -254,7 +254,7 @@ export default function AdminHomepagePage() {
             type="button"
             onClick={handleSave}
             disabled={!dirty || saving}
-            className="px-5 py-2.5 rounded-xl bg-brand text-white text-[11px] font-bold uppercase tracking-widest shadow-lg shadow-orange-500/20 hover:bg-[#e04e0f] disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
+            className="px-5 py-2.5 rounded-xl bg-brand text-white text-[11px] font-bold uppercase tracking-widest shadow-lg shadow-black/20 hover:bg-[#000000] disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
           >
             {saving ? <Loader size="sm" /> : <Save size={14} />}
             {saving ? 'Enregistrement…' : 'Enregistrer'}
@@ -279,7 +279,7 @@ export default function AdminHomepagePage() {
       {/* ── Blocs de l'accueil ── */}
       <div className="bg-white rounded-[32px] border border-gray-100 p-6 md:p-8 shadow-sm">
         <div className="flex items-center gap-6 mb-6">
-          <div className="w-14 h-14 bg-orange-50 rounded-2xl flex items-center justify-center text-brand shadow-inner border border-orange-100">
+          <div className="w-14 h-14 bg-[#f5f5f5] rounded-2xl flex items-center justify-center text-brand shadow-inner border border-[#e5e5e5]">
             <LayoutGrid size={26} />
           </div>
           <div>
@@ -294,7 +294,7 @@ export default function AdminHomepagePage() {
           {BLOCK_DEFS.map((item) => (
             <div
               key={item.key}
-              className="flex items-center justify-between gap-4 p-4 md:p-5 rounded-2xl bg-gray-50 border border-gray-100 hover:bg-orange-50/20 transition-all"
+              className="flex items-center justify-between gap-4 p-4 md:p-5 rounded-2xl bg-gray-50 border border-gray-100 hover:bg-[#f5f5f5]/20 transition-all"
             >
               <div className="flex items-center gap-4 min-w-0">
                 <div className="w-10 h-10 flex-shrink-0 rounded-xl bg-white border border-gray-100 flex items-center justify-center text-gray-500">
@@ -316,7 +316,7 @@ export default function AdminHomepagePage() {
                 aria-label={`${layout[item.key] ? 'Masquer' : 'Afficher'} ${item.title}`}
                 onClick={() => toggleBlock(item.key)}
                 className={`w-12 h-7 rounded-full relative p-1 transition-all flex-shrink-0 ${
-                  layout[item.key] ? 'bg-brand shadow-lg shadow-orange-100' : 'bg-gray-200'
+                  layout[item.key] ? 'bg-brand shadow-lg shadow-black/10' : 'bg-gray-200'
                 }`}
               >
                 <div
@@ -353,7 +353,7 @@ export default function AdminHomepagePage() {
             <button
               type="button"
               onClick={showAllCategories}
-              className="px-3 py-2 rounded-lg text-[10px] font-bold uppercase tracking-widest text-brand border border-brand/30 hover:bg-orange-50 transition-colors"
+              className="px-3 py-2 rounded-lg text-[10px] font-bold uppercase tracking-widest text-brand border border-brand/30 hover:bg-[#f5f5f5] transition-colors"
             >
               Tout afficher
             </button>
