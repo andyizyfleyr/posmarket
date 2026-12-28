@@ -77,6 +77,10 @@ export const NOTIFICATION_EVENTS: Record<NotificationEvent, EventDefinition> = {
   OFFRE_RECUE: { label: 'Offre reçue', templateName: null, lang: 'fr', optIn: false },
   OFFRE_ACCEPTEE: { label: 'Réponse à une offre', templateName: null, lang: 'fr', optIn: false },
   ABONNEMENT_RAPPEL: { label: 'Rappel d’abonnement', templateName: null, lang: 'fr', optIn: false },
+  // Annonce d'une vente flash : marketing, donc opt-in explicite. Aucun
+  // gabarit Meta — le message part par e-mail et push (le partage WhatsApp du
+  // vendeur reste un lien `wa.me` côté navigateur, pas un envoi serveur).
+  VENTE_FLASH: { label: 'Vente flash', templateName: null, lang: 'fr', optIn: true },
 };
 
 // ---------------------------------------------------------------------------

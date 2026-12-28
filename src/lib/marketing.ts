@@ -207,3 +207,41 @@ export function shortCode(length = 6): string {
   }
   return out
 }
+
+/* -------------------------------------------------------------------------- */
+/* Messages rédigés par le vendeur                                            */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Remplace les variables d'un message par leurs valeurs.
+ *
+ * Les variables sont écrites entre accolades (`{boutique}`, `{client}`,
+ * `{remise}`, `{code}`, `{panier}`, `{produit}`, `{heure}`). Une variable
+ * inconnue est laissée telle quelle : on préfère un message perfectible à un
+ * message vide. Un texte vide retombe sur le défaut du système concerné, donc
+ * couper un champ ne casse jamais un envoi.
+ */
+export function renderMessage(
+  template: string | null | undefined,
+  vars: Record<string, string | number | null | undefined>,
+): string {
+  const source = String(template || '').trim()
+  if (!source) return ''
+  return source.replace(/\{([a-z0-9_]+)\}/gi, (match, key: string) => {
+    const value = vars[key]
+    if (value === null || value === undefined) return match
+    const text = String(value).trim()
+    return text ? text : match
+  })
+}
+
+/** Variables disponibles, dans l'ordre où elles sont proposées au vendeur. */
+export const MESSAGE_VARIABLES = [
+  { key: 'client', label: 'prénom / nom du client' },
+  { key: 'boutique', label: 'nom de la boutique' },
+  { key: 'remise', label: 'montant ou pourcentage de la remise' },
+  { key: 'code', label: 'code du coupon' },
+  { key: 'panier', label: 'nombre d’articles du panier' },
+  { key: 'produit', label: 'nom du produit' },
+  { key: 'heure', label: 'heure de fin de la vente flash' },
+] as const

@@ -24,6 +24,15 @@ import { getClientIp, rateLimit } from '@/lib/rate-limit'
 import {
   answerProductOffer,
   createBundle,
+  ensureOptoutToken,
+  loadManualOutbox,
+  markOutboxSent,
+  optoutUrl,
+  confirmOptout,
+  recordCartTrap,
+  recordOptout,
+  revokeOptout,
+  loadOptoutByToken,
   createFlashSale,
   createProductOffer,
   createProductSubscription,
@@ -524,6 +533,139 @@ export async function getStoreQrAction(slug: string) {
   } catch {
     return { success: false as const }
   }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Vendeur : messages à envoyer soi-même sur WhatsApp                         */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * File d'envoi manuel : le vendeur envoie le message préparé depuis son propre
+ * WhatsApp, en un tap. Aucune API payante, aucun gabarit à faire valider — le
+ * message part d'un numéro qui parle déjà à ses clients.
+ */
+export async function getManualOutboxAction(storeId?: string) {
+  const targetStoreId = storeId || (await resolveCurrentStoreId())
+  if (!targetStoreId) return { success: false as const, error: 'Aucune boutique sélectionnée.', outbox: null }
+  const access = await requireStoreAccess(targetStoreId)
+  if (!access.ok) return { success: false as const, error: access.error, outbox: null }
+
+  try {
+    const outbox = await loadManualOutbox(targetStoreId)
+    return { success: true as const, error: undefined, outbox }
+  } catch (error) {
+    console.error('[marketing] file d’envoi', error)
+    return { success: false as const, error: 'File d’envoi indisponible.', outbox: null }
+  }
+}
+
+/** Marque un message comme envoyé : la relance automatique ne double pas. */
+export async function markOutboxSentAction(input: {
+  storeId?: string
+  kind: 'cart' | 'dormant' | 'review'
+  id: string
+  phone?: string | null
+}) {
+  const targetStoreId = input.storeId || (await resolveCurrentStoreId())
+  if (!targetStoreId) return { success: false as const, error: 'Aucune boutique sélectionnée.' }
+  const access = await requireStoreAccess(targetStoreId)
+  if (!access.ok) return { success: false as const, error: access.error }
+
+  const kind = input.kind
+  if (kind !== 'cart' && kind !== 'dormant' && kind !== 'review') {
+    return { success: false as const, error: 'Type inconnu.' }
+  }
+  await markOutboxSent({ storeId: targetStoreId, kind, id: String(input.id), phone: input.phone })
+  refresh(targetStoreId)
+  return { success: true as const, error: undefined }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Acheteur : panier abandonné et désinscription                              */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Mémorise le panier d'un client qui a laissé son numéro au tunnel.
+ *
+ * Appelé par le tunnel lui-même, à la saisie du numéro : c'est ce qui rend les
+ * rappels 24 h / 72 h possibles. Le serveur décide (système actif, client non
+ * désinscrit, panier non vide) ; l'appelant n'obtient qu'un booléen.
+ */
+export async function recordCartTrapAction(input: {
+  storeId: string
+  phone?: string | null
+  email?: string | null
+  name?: string | null
+  items: unknown
+  total?: number
+}): Promise<{ success: boolean; recorded: boolean }> {
+  const storeId = String(input?.storeId || '').trim()
+  if (!storeId) return { success: false, recorded: false }
+  const ip = await getClientIp()
+  const limit = rateLimit(`cart-trap:${ip}`, 40, 10 * 60_000)
+  if (!limit.ok) return { success: false, recorded: false }
+
+  try {
+    const result = await recordCartTrap({
+      storeId,
+      phone: input.phone,
+      email: input.email,
+      name: input.name,
+      items: input.items,
+      total: input.total,
+    })
+    return { success: true, recorded: result.recorded }
+  } catch (error) {
+    console.error('[marketing] panier', error)
+    return { success: false, recorded: false }
+  }
+}
+
+/**
+ * Lien de désinscription d'un destinataire, pour les messages envoyés à la main.
+ *
+ * Le jeton créé ici est **inactif** : c'est le clic du client qui coupe les
+ * envois, pas l'existence du lien.
+ */
+export async function createOptoutLinkAction(input: {
+  storeId: string
+  phone?: string | null
+  email?: string | null
+}): Promise<{ success: boolean; url: string | null }> {
+  const store = String(input?.storeId || '').trim()
+  if (!store) return { success: false, url: null }
+  const token = await ensureOptoutToken({ phone: input.phone, email: input.email })
+  if (!token) return { success: false, url: null }
+  return { success: true, url: optoutUrl(token) }
+}
+
+/** Lecture publique du retrait : « en attente » ou « confirmé ». */
+export async function getOptoutAction(token: string) {
+  const row = await loadOptoutByToken(token)
+  if (!row) return { success: false as const, optout: null }
+  return {
+    success: true as const,
+    optout: {
+      status: row.active ? ('active' as const) : ('pending' as const),
+      masked: row.phone
+        ? `${row.phone.slice(0, 3)}••••${row.phone.slice(-2)}`
+        : row.email
+          ? row.email.replace(/^(.).*(@.*)$/, '$1•••$2')
+          : '',
+    },
+  }
+}
+
+/** Le client confirme : c'est ce clic qui arrête réellement les messages. */
+export async function confirmOptoutAction(token: string) {
+  const ok = await confirmOptout(token)
+  return { success: ok }
+}
+
+/** Annulation d'un retrait (le client change d'avis). */
+export async function revokeOptoutAction(token: string) {
+  const ok = await revokeOptout(token)
+  return { success: ok }
 }
 
 /* -------------------------------------------------------------------------- */

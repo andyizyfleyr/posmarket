@@ -148,13 +148,44 @@ const toPct = (value: unknown, fallback: number, min = 0, max = 50): number =>
 const toBool = (value: unknown, fallback: boolean): boolean =>
   typeof value === 'boolean' ? value : fallback;
 
+/** Texte libre borné : un titre reste un titre, un message reste lisible. */
+const toText = (value: unknown, fallback: string, max: number): string => {
+  if (typeof value !== 'string') return fallback
+  const clean = value.replace(/\s+/g, ' ').trim()
+  if (!clean) return fallback
+  return clean.slice(0, max)
+}
+
+/** Un message (titre + corps) ne peut pas être vide : champ vidé = défaut. */
+const toMessage = (raw: unknown, fallback: { title: string; body: string }) => {
+  const source = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  return {
+    title: toText(source.title, fallback.title, 90),
+    body: toText(source.body, fallback.body, 400),
+  }
+}
+
 export type TierConfig = { min: number; pct: number };
 
+/**
+ * Texte d'un message, rédigé par le vendeur.
+ *
+ * `title` et `body` acceptent des variables entre accolades (`{client}`,
+ * `{boutique}`…). Un champ vide retombe sur le défaut : un message ne part
+ * jamais vide à cause d'un champ effacé.
+ */
+export type MessageText = { title: string; body: string };
+
 export type MarketingConfig = {
-  referral: { rewardReferrer: number; rewardReferee: number; maxPerMonth: number };
+  referral: {
+    rewardReferrer: number;
+    rewardReferee: number;
+    maxPerMonth: number;
+    message: MessageText;
+  };
   share: { printHint: boolean };
   tiers: { tiers: TierConfig[]; freeDeliveryFrom: number };
-  flash: { notifyPush: boolean };
+  flash: { notifyPush: boolean; message: MessageText };
   bundle: { maxSuggestions: number };
   offer: {
     minAmount: number;
@@ -169,14 +200,31 @@ export type MarketingConfig = {
     couponHours: number;
     dormantDays: number;
     maxPerMonth: number;
+    /** Trois messages distincts : panier à 24 h, panier remisé à 72 h, client dormant. */
+    message24h: MessageText;
+    message72h: MessageText;
+    messageDormant: MessageText;
   };
-  reviews: { delayDays: number; rewardAmount: number; rewardExpiresDays: number };
+  reviews: {
+    delayDays: number;
+    rewardAmount: number;
+    rewardExpiresDays: number;
+    message: MessageText;
+  };
   vip: { minOrders: number; minSpent: number; earlyAccessHours: number };
-  subscription: { discountPct: number; defaultInterval: number };
+  subscription: { discountPct: number; defaultInterval: number; message: MessageText };
 };
 
 export const DEFAULT_CONFIG: MarketingConfig = {
-  referral: { rewardReferrer: 1000, rewardReferee: 1000, maxPerMonth: 5 },
+  referral: {
+    rewardReferrer: 1000,
+    rewardReferee: 1000,
+    maxPerMonth: 5,
+    message: {
+      title: 'Votre remise de parrainage est prête',
+      body: 'Bonjour {client}, votre filleul a bien commandé chez {boutique} : {remise} de remise vous attendent avec le code {code}.',
+    },
+  },
   share: { printHint: true },
   tiers: {
     tiers: [
@@ -185,7 +233,13 @@ export const DEFAULT_CONFIG: MarketingConfig = {
     ],
     freeDeliveryFrom: 25_000,
   },
-  flash: { notifyPush: true },
+  flash: {
+    notifyPush: true,
+    message: {
+      title: 'Vente flash : −{remise} %',
+      body: '{produit} à −{remise} % chez {boutique}, jusqu’à {heure}. Le stock part vite.',
+    },
+  },
   bundle: { maxSuggestions: 3 },
   offer: { minAmount: 5_000, minPctOfPrice: 60, maxDiscountPct: 30, expiresHours: 24 },
   reactivation: {
@@ -195,10 +249,37 @@ export const DEFAULT_CONFIG: MarketingConfig = {
     couponHours: 24,
     dormantDays: 30,
     maxPerMonth: 3,
+    message24h: {
+      title: 'Votre panier vous attend',
+      body: 'Bonjour {client}, votre panier de {panier} article(s) chez {boutique} est toujours là. Reprenez où vous en étiez.',
+    },
+    message72h: {
+      title: '−{remise} % pour finir votre commande',
+      body: 'Votre panier vous attend toujours chez {boutique}. Avec le code {code}, vous gagnez {remise} % sur cette commande.',
+    },
+    messageDormant: {
+      title: 'Vous nous avez manqué',
+      body: 'De nouveaux articles sont arrivés chez {boutique}. Passez jeter un œil, vos habituels sont en stock.',
+    },
   },
-  reviews: { delayDays: 3, rewardAmount: 2_000, rewardExpiresDays: 30 },
+  reviews: {
+    delayDays: 3,
+    rewardAmount: 2_000,
+    rewardExpiresDays: 30,
+    message: {
+      title: 'Votre avis compte',
+      body: 'Bonjour {client}, votre commande chez {boutique} vous a plu ? Laissez un avis : {remise} de remise vous attendent avec le code {code}.',
+    },
+  },
   vip: { minOrders: 3, minSpent: 50_000, earlyAccessHours: 48 },
-  subscription: { discountPct: 5, defaultInterval: 30 },
+  subscription: {
+    discountPct: 5,
+    defaultInterval: 30,
+    message: {
+      title: 'Votre commande habituelle',
+      body: 'C’est bientôt l’heure de votre {produit} chez {boutique}. Commandez en un tap, la remise d’abonnement s’applique.',
+    },
+  },
 };
 
 /**
@@ -221,6 +302,7 @@ export function normalizeConfig<S extends MarketingSystem>(
           rewardReferrer: toInt(source.rewardReferrer, d.rewardReferrer, 0, 20_000),
           rewardReferee: toInt(source.rewardReferee, d.rewardReferee, 0, 20_000),
           maxPerMonth: toInt(source.maxPerMonth, d.maxPerMonth, 1, 50),
+          message: toMessage(source.message, d.message),
         }
       }
 
@@ -251,7 +333,10 @@ export function normalizeConfig<S extends MarketingSystem>(
 
       case 'flash': {
         const d = DEFAULT_CONFIG.flash
-        return { notifyPush: toBool(source.notifyPush, d.notifyPush) }
+        return {
+          notifyPush: toBool(source.notifyPush, d.notifyPush),
+          message: toMessage(source.message, d.message),
+        }
       }
 
       case 'bundle': {
@@ -278,6 +363,9 @@ export function normalizeConfig<S extends MarketingSystem>(
           couponHours: toInt(source.couponHours, d.couponHours, 1, 168),
           dormantDays: toInt(source.dormantDays, d.dormantDays, 7, 365),
           maxPerMonth: toInt(source.maxPerMonth, d.maxPerMonth, 1, 10),
+          message24h: toMessage(source.message24h, d.message24h),
+          message72h: toMessage(source.message72h, d.message72h),
+          messageDormant: toMessage(source.messageDormant, d.messageDormant),
         }
       }
 
@@ -287,6 +375,7 @@ export function normalizeConfig<S extends MarketingSystem>(
           delayDays: toInt(source.delayDays, d.delayDays, 0, 30),
           rewardAmount: toInt(source.rewardAmount, d.rewardAmount, 0, 10_000),
           rewardExpiresDays: toInt(source.rewardExpiresDays, d.rewardExpiresDays, 7, 365),
+          message: toMessage(source.message, d.message),
         }
       }
 
@@ -304,6 +393,7 @@ export function normalizeConfig<S extends MarketingSystem>(
         return {
           discountPct: toPct(source.discountPct, d.discountPct, 0, 20),
           defaultInterval: toInt(source.defaultInterval, d.defaultInterval, 7, 90),
+          message: toMessage(source.message, d.message),
         }
       }
 

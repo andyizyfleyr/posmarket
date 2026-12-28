@@ -14,7 +14,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Check, Copy, Loader2, Megaphone, QrCode, Share2, Sparkles, Tag, Users } from 'lucide-react'
+import { Check, Copy, Loader2, Megaphone, QrCode, Share2, ShoppingCart, Sparkles, Tag, Users } from 'lucide-react'
 import { getMarketingSnapshotAction } from '@/app/actions/marketing'
 import { getShareQrAction } from '@/app/actions/marketing'
 import type { MarketingSnapshot } from '@/lib/marketing-server'
@@ -104,7 +104,7 @@ export default function MarketingSpotlight({ storeId }: { storeId: string }) {
         </Link>
       </div>
 
-      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
         <div className="rounded-xl bg-[#f8f7f5] px-2.5 py-2">
           <p className="text-[11px] uppercase tracking-wide text-[#8a8d91]">Levier</p>
           <p className="text-sm font-semibold text-[#2b2f33]">{active}/10</p>
@@ -124,7 +124,33 @@ export default function MarketingSpotlight({ storeId }: { storeId: string }) {
             <Users size={12} className="ml-1 text-[#65676b]" /> {activeSubs}
           </p>
         </div>
+        <Link
+          href="/settings?tab=marketing"
+          className="rounded-xl bg-[#f8f7f5] px-2.5 py-2 transition hover:bg-[#f1f0ed]"
+        >
+          <p className="text-[11px] uppercase tracking-wide text-[#8a8d91]">Paniers</p>
+          <p className="flex items-center gap-1.5 text-sm font-semibold text-[#2b2f33]">
+            <ShoppingCart size={12} className="text-[#65676b]" /> {snapshot.cartTraps.open}
+            <span className="text-[11px] font-normal text-[#8a8d91]">abandonnés</span>
+          </p>
+        </Link>
       </div>
+
+      {/* Ce qui demande un geste aujourd'hui : le vendeur voit le travail, pas
+          seulement les chiffres. */}
+      {snapshot.cartTraps.open > 0 || pendingOffers > 0 ? (
+        <p className="mt-2 rounded-xl bg-amber-50 px-2.5 py-1.5 text-[11px] leading-relaxed text-amber-800">
+          {snapshot.cartTraps.open > 0
+            ? `${snapshot.cartTraps.open} panier${snapshot.cartTraps.open > 1 ? 's' : ''} abandonné${snapshot.cartTraps.open > 1 ? 's' : ''} — message prêt à envoyer sur WhatsApp. `
+            : ''}
+          {pendingOffers > 0
+            ? `${pendingOffers} offre${pendingOffers > 1 ? 's' : ''} de prix à accepter ou refuser.`
+            : ''}
+          <Link href="/settings?tab=marketing" className="font-semibold underline">
+            Ouvrir
+          </Link>
+        </p>
+      ) : null}
 
       {storeUrl ? (
         <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[#f0f0f0] pt-2.5">

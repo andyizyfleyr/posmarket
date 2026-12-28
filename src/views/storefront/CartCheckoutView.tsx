@@ -7,6 +7,7 @@ import { isOnlineProvider, type StoreCheckoutPaymentView } from "@/components/st
 import ProductImage from "@/components/ProductImage";
 import Button from "@/components/Button";
 import { PhoneInput } from "@/components/PhoneInput";
+import { recordCartTrapAction } from "@/app/actions/marketing";
 import { isValidPhoneNumber } from "@/utils";
 import { COUNTRIES, parsePhoneNumber } from "@/constants/countries";
 import { generateProductSlug } from "@/utils/slug";
@@ -181,6 +182,47 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
     shippingCost, deliveryFees, deliveryQuoteError, storeDeliveryOptions, storeFulfillment,
     setStoreFulfillmentForStore,
   } = props;
+
+  /**
+   * Panier abandonné : dès qu'un numéro valide est saisi, le serveur mémorise
+   * le panier de chaque boutique. C'est ce qui déclenche les rappels 24 h et
+   * 72 h réglés par le vendeur — sans cette ligne, ces deux interrupteurs
+   * n'envoyaient jamais rien. Le serveur décide seul s'il doit enregistrer
+   * (système actif, client non désinscrit) : ici on ne fait que prévenir.
+   */
+  React.useEffect(() => {
+    if (checkoutStage === 'success' || cart.length === 0) return;
+    if (!isValidPhoneNumber(customerInfo.phone)) return;
+    const phone = customerInfo.phone;
+    const timer = setTimeout(() => {
+      const byStore = new Map<string, { items: Array<{ productId: string; name: string; quantity: number; price: number }>; total: number }>();
+      for (const line of cart) {
+        const storeId = line.product?.storeId;
+        if (!storeId) continue;
+        const entry = byStore.get(storeId) || { items: [], total: 0 };
+        const price = Number(getEffectiveItemPrice(line)) || 0;
+        entry.items.push({
+          productId: line.product.id,
+          name: line.product.name,
+          quantity: line.quantity,
+          price,
+        });
+        entry.total += price * line.quantity;
+        byStore.set(storeId, entry);
+      }
+      for (const [storeId, entry] of byStore) {
+        void recordCartTrapAction({
+          storeId,
+          phone,
+          name: customerInfo.name,
+          email: props.user?.email || null,
+          items: entry.items,
+          total: entry.total,
+        }).catch(() => undefined);
+      }
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, [cart, customerInfo.phone, customerInfo.name, checkoutStage, getEffectiveItemPrice, props.user?.email]);
 
   /** Boutiques du panier, dans l'ordre d'apparition. */
   const cartStoreIds = React.useMemo(

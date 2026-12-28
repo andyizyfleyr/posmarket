@@ -20,6 +20,7 @@ import {
   Gift,
   Link2,
   Loader2,
+  MessageCircle,
   Megaphone,
   Package,
   QrCode,
@@ -40,7 +41,8 @@ import {
   type MarketingConfig,
   type MarketingSystem,
 } from '@/constants/marketing'
-import type { MarketingSnapshot } from '@/lib/marketing-server'
+import type { MarketingSnapshot, OutboxItem } from '@/lib/marketing-server'
+import { parsePhoneNumber } from '@/constants/countries'
 import {
   answerOfferAction,
   createBundleAction,
@@ -49,7 +51,9 @@ import {
   createShareLinkAction,
   getMarketingProductsAction,
   getMarketingSnapshotAction,
+  getManualOutboxAction,
   getShareQrAction,
+  markOutboxSentAction,
   saveMarketingSystemAction,
   setSubscriptionStatusAction,
   stopFlashSaleAction,
@@ -73,7 +77,10 @@ type NumberField = {
 
 type BoolField = { kind: 'bool'; key: string; label: string; help?: string }
 
-type Field = NumberField | BoolField
+/** Texte rédigé par le vendeur (objet ou corps d'un message). */
+type TextField = { kind: 'text'; key: string; label: string; long?: boolean; help?: string }
+
+type Field = NumberField | BoolField | TextField
 
 const FIELDS: Record<MarketingSystem, Field[]> = {
   referral: [
@@ -103,13 +110,21 @@ const FIELDS: Record<MarketingSystem, Field[]> = {
       min: 1,
       max: 50,
     },
+    { kind: 'text', key: 'message.title', label: 'Objet du message au parrain' },
+    {
+      kind: 'text',
+      key: 'message.body',
+      label: 'Message au parrain',
+      long: true,
+      help: 'Variables : {client}, {boutique}, {remise}, {code}.',
+    },
   ],
   share: [
     {
       kind: 'bool',
       key: 'printHint',
-      label: 'Afficher le conseil « imprimez le QR »',
-      help: 'Un rappel d’usage dans l’écran : flyer, camion, vitrine.',
+      label: 'Conseil d’impression et bouton « Imprimer la fiche »',
+      help: 'Affiche la consigne flyer/comptoir et permet d’imprimer le QR avec l’adresse de la boutique.',
     },
   ],
   tiers: [
@@ -129,6 +144,14 @@ const FIELDS: Record<MarketingSystem, Field[]> = {
       key: 'notifyPush',
       label: 'Prévenir les clients au démarrage',
       help: 'Une notification par vente flash, aux clients qui ont accepté les nouvelles.',
+    },
+    { kind: 'text', key: 'message.title', label: 'Objet de l’annonce' },
+    {
+      kind: 'text',
+      key: 'message.body',
+      label: 'Annonce de la vente flash',
+      long: true,
+      help: 'Variables : {produit}, {remise}, {boutique}, {heure}.',
     },
   ],
   bundle: [
@@ -219,6 +242,30 @@ const FIELDS: Record<MarketingSystem, Field[]> = {
       max: 10,
       help: 'Le plafond compte tous les systèmes confondus. On ne harcèle pas.',
     },
+    { kind: 'text', key: 'message24h.title', label: 'Objet du rappel 24 h' },
+    {
+      kind: 'text',
+      key: 'message24h.body',
+      label: 'Rappel 24 h (sans remise)',
+      long: true,
+      help: 'Variables : {client}, {panier}, {boutique}.',
+    },
+    { kind: 'text', key: 'message72h.title', label: 'Objet du second rappel' },
+    {
+      kind: 'text',
+      key: 'message72h.body',
+      label: 'Second rappel 72 h (avec remise)',
+      long: true,
+      help: 'Variables : {client}, {remise}, {code}, {boutique}.',
+    },
+    { kind: 'text', key: 'messageDormant.title', label: 'Objet de la relance client dormant' },
+    {
+      kind: 'text',
+      key: 'messageDormant.body',
+      label: 'Relance client dormant',
+      long: true,
+      help: 'Variables : {boutique}.',
+    },
   ],
   reviews: [
     {
@@ -245,6 +292,14 @@ const FIELDS: Record<MarketingSystem, Field[]> = {
       suffix: 'jours',
       min: 7,
       max: 365,
+    },
+    { kind: 'text', key: 'message.title', label: 'Objet de la demande d’avis' },
+    {
+      kind: 'text',
+      key: 'message.body',
+      label: 'Demande d’avis',
+      long: true,
+      help: 'Variables : {client}, {boutique}, {remise}, {code}.',
     },
   ],
   vip: [
@@ -289,6 +344,14 @@ const FIELDS: Record<MarketingSystem, Field[]> = {
       suffix: 'jours',
       min: 7,
       max: 90,
+    },
+    { kind: 'text', key: 'message.title', label: 'Objet du rappel d’abonnement' },
+    {
+      kind: 'text',
+      key: 'message.body',
+      label: 'Rappel d’abonnement',
+      long: true,
+      help: 'Variables : {produit}, {boutique}.',
     },
   ],
 }
@@ -394,7 +457,12 @@ export default function MarketingPanel({ storeId }: { storeId: string }) {
       const draft = drafts[`${system}.${key}`]
       if (draft !== undefined) return draft
       const config = snapshot?.settings[system].config as unknown as Record<string, unknown> | undefined
-      return config?.[key]
+      // Les clés de message sont imbriquées (`message.body`) : on les lit dans
+      // l'objet plutôt que de les chercher à la racine.
+      if (!key.includes('.')) return config?.[key]
+      const [group, field] = key.split('.')
+      const nested = config?.[group] as Record<string, unknown> | undefined
+      return nested?.[field]
     },
     [drafts, snapshot],
   )
@@ -414,7 +482,17 @@ export default function MarketingPanel({ storeId }: { storeId: string }) {
     }
     for (const field of FIELDS[system]) {
       const next = value(system, field.key)
-      if (next !== undefined) config[field.key] = next
+      if (next === undefined) continue
+      if (!field.key.includes('.')) {
+        config[field.key] = next
+        continue
+      }
+      const [group, key] = field.key.split('.')
+      const nested = {
+        ...((config[group] as Record<string, unknown> | undefined) || {}),
+      }
+      nested[key] = next
+      config[group] = nested
     }
 
     const result = await saveMarketingSystemAction({
@@ -570,6 +648,35 @@ export default function MarketingPanel({ storeId }: { storeId: string }) {
                       </label>
                     )
                   }
+                  if (field.kind === 'text') {
+                    const text = String(value(meta.id, field.key) ?? '')
+                    return (
+                      <label key={field.key} className="block text-xs">
+                        <span className="font-medium text-stone-700">{field.label}</span>
+                        {field.long ? (
+                          <textarea
+                            value={text}
+                            rows={3}
+                            maxLength={400}
+                            onChange={(event) => setValue(meta.id, field.key, event.target.value)}
+                            className="mt-1 w-full resize-y rounded-lg border border-stone-200 px-2.5 py-1.5 text-sm leading-relaxed text-stone-900 focus:border-stone-400 focus:outline-none"
+                          />
+                        ) : (
+                          <input
+                            type="text"
+                            value={text}
+                            maxLength={90}
+                            onChange={(event) => setValue(meta.id, field.key, event.target.value)}
+                            className="mt-1 w-full rounded-lg border border-stone-200 px-2.5 py-1.5 text-sm text-stone-900 focus:border-stone-400 focus:outline-none"
+                          />
+                        )}
+                        {field.help ? (
+                          <span className="mt-0.5 block text-[11px] text-stone-400">{field.help}</span>
+                        ) : null}
+                      </label>
+                    )
+                  }
+
                   const raw = value(meta.id, field.key)
                   return (
                     <label key={field.key} className="block text-xs">
@@ -598,6 +705,25 @@ export default function MarketingPanel({ storeId }: { storeId: string }) {
                   )
                 })}
 
+                {meta.id === 'reactivation' ? (
+                  <div className="rounded-xl bg-stone-50 px-3 py-2 text-[11px] leading-relaxed text-stone-600">
+                    <span className="font-semibold text-stone-900">
+                      {snapshot.cartTraps.open} panier{snapshot.cartTraps.open > 1 ? 's' : ''}
+                    </span>{' '}
+                    abandonné{snapshot.cartTraps.open > 1 ? 's' : ''} en attente ·{' '}
+                    {snapshot.cartTraps.reminded} rappel{snapshot.cartTraps.reminded > 1 ? 's' : ''} envoyé
+                    {snapshot.cartTraps.reminded > 1 ? 's' : ''} · {snapshot.cartTraps.converted} récupéré
+                    {snapshot.cartTraps.converted > 1 ? 's' : ''}.
+                    <span className="mt-0.5 block text-stone-400">
+                      Un panier est mémorisé dès qu’un client saisit son numéro au tunnel de commande.
+                    </span>
+                  </div>
+                ) : null}
+
+                {meta.id === 'reactivation' ? (
+                  <OutboxBlock storeId={storeId} kinds={['cart', 'dormant']} />
+                ) : null}
+
                 {meta.id === 'tiers' ? (
                   <TierEditor
                     tiers={(snapshot.settings.tiers.config as MarketingConfig['tiers']).tiers}
@@ -610,7 +736,14 @@ export default function MarketingPanel({ storeId }: { storeId: string }) {
                 ) : null}
 
                 {meta.id === 'share' ? (
-                  <ShareBlock storeSlug={snapshot.storeSlug} links={snapshot.links} onDone={load} />
+                  <ShareBlock
+                    storeSlug={snapshot.storeSlug}
+                    links={snapshot.links}
+                    printHint={Boolean(
+                      (snapshot.settings.share.config as MarketingConfig['share']).printHint,
+                    )}
+                    onDone={load}
+                  />
                 ) : null}
 
                 {meta.id === 'referral' ? (
@@ -639,6 +772,10 @@ export default function MarketingPanel({ storeId }: { storeId: string }) {
 
                 {meta.id === 'subscription' ? (
                   <SubscriptionBlock subscriptions={snapshot.subscriptions} onDone={load} />
+                ) : null}
+
+                {meta.id === 'reviews' ? (
+                  <OutboxBlock storeId={storeId} kinds={['review']} />
                 ) : null}
 
                 {meta.id === 'vip' ? <VipBlock customers={snapshot.vip} /> : null}
@@ -764,10 +901,13 @@ function TierEditor({
 function ShareBlock({
   storeSlug,
   links,
+  printHint,
   onDone,
 }: {
   storeSlug: string
   links: MarketingSnapshot['links']
+  /** Réglage « conseil d'impression » : coupe le rappel ET le bouton d'impression. */
+  printHint: boolean
   onDone: () => Promise<void>
 }) {
   const [qr, setQr] = useState<string | null>(null)
@@ -796,6 +936,29 @@ function ShareBlock({
     const result = await getShareQrAction(storeUrl)
     setBusy(false)
     if (result.success) setQr(result.dataUrl)
+  }
+
+  /**
+   * Impression du QR : ouvre une petite page autonome (QR + adresse + consigne)
+   * et lance l'impression. C'est le geste réel du vendeur — un flyer, un
+   * autocollant de comptoir — pas un simple bouton décoratif.
+   */
+  const printCard = () => {
+    if (!qr || typeof window === 'undefined') return
+    const sheet = window.open('', '_blank', 'width=640,height=800')
+    if (!sheet) return
+    sheet.document.write(
+      `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>QR ${storeSlug}</title>` +
+        `<style>body{font-family:system-ui,sans-serif;margin:0;padding:32px;text-align:center;color:#1c1917}` +
+        `h1{font-size:20px;margin:0 0 4px}p{margin:4px 0;font-size:13px;color:#57534e}` +
+        `img{width:320px;height:320px;margin:20px auto;display:block}</style></head><body>` +
+        `<h1>${storeSlug}</h1><p>Scannez pour voir la boutique</p>` +
+        `<img src="${qr}" alt="QR code" /><p>${storeUrl}</p>` +
+        `<p>Commandez en ligne, payez à la livraison.</p></body></html>`,
+    )
+    sheet.document.close()
+    sheet.focus()
+    setTimeout(() => sheet.print(), 350)
   }
 
   const copy = async (url: string) => {
@@ -837,10 +1000,21 @@ function ShareBlock({
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={qr} alt="QR code de la vitrine" className="h-28 w-28 rounded-lg border border-stone-200" />
           <div className="min-w-0 text-[11px] leading-relaxed text-stone-500">
-            <p>
-              Imprimez-le sur un flyer, collez-le sur le comptoir ou le camion. Chaque visite
-              arrive avec son code, donc vous savez ce qui a marché.
-            </p>
+            {printHint ? (
+              <p>
+                Imprimez-le sur un flyer, collez-le sur le comptoir ou le camion. Chaque visite
+                arrive avec son code, donc vous savez ce qui a marché.
+              </p>
+            ) : null}
+            {printHint ? (
+              <button
+                type="button"
+                onClick={printCard}
+                className="mt-1 inline-flex items-center gap-1 rounded border border-stone-200 px-1.5 py-0.5 font-semibold text-stone-700 hover:bg-stone-50"
+              >
+                <QrCode size={11} /> Imprimer la fiche
+              </button>
+            ) : null}
             <a
               href={qr}
               download={`qr-${storeSlug || 'boutique'}.png`}
@@ -1460,6 +1634,128 @@ function VipBlock({ customers }: { customers: MarketingSnapshot['vip'] }) {
         {customers.length === 0 ? (
           <p className="text-[11px] text-stone-400">Aucun client encore éligible.</p>
         ) : null}
+      </div>
+    </div>
+  )
+}
+
+
+/* -------------------------------------------------------------------------- */
+/* File d'envoi WhatsApp                                                      */
+/* -------------------------------------------------------------------------- */
+
+const OUTBOX_KIND_LABEL: Record<OutboxItem['kind'], string> = {
+  cart: 'Panier abandonné',
+  dormant: 'Client pas revenu',
+  review: 'Demande d’avis',
+}
+
+/**
+ * Messages prêts à envoyer depuis le WhatsApp du vendeur.
+ *
+ * C'est la pièce qui manquait : le système écrit le bon message au bon client,
+ * mais c'est un humain qui l'envoie — donc ni gabarit Meta à faire valider, ni
+ * coût par conversation. Une fois envoyé, le message est marqué pour que la
+ * relance automatique ne double pas.
+ */
+function OutboxBlock({
+  storeId,
+  kinds,
+}: {
+  storeId: string
+  kinds: Array<OutboxItem['kind']>
+}) {
+  const [items, setItems] = useState<OutboxItem[] | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+
+  // La liste des types arrive en tableau littéral : on la réduit à une clé
+  // stable, sinon le `useCallback` change à chaque rendu et l'effet recharge
+  // en boucle.
+  const kindKey = kinds.join(',')
+
+  const load = useCallback(async () => {
+    const result = await getManualOutboxAction(storeId)
+    if (!result.success || !result.outbox) {
+      setItems([])
+      return
+    }
+    const wanted = kindKey.split(',')
+    const all = [...result.outbox.carts, ...result.outbox.dormant, ...result.outbox.reviews]
+    setItems(all.filter((item) => wanted.includes(item.kind)))
+  }, [storeId, kindKey])
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      void load()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [load])
+
+  const markSent = async (item: OutboxItem) => {
+    setBusy(item.id)
+    await markOutboxSentAction({ storeId, kind: item.kind, id: item.id, phone: item.phone })
+    await load()
+    setBusy(null)
+  }
+
+  if (items === null) {
+    return (
+      <p className="rounded-xl border border-dashed border-stone-200 px-3 py-2 text-[11px] text-stone-400">
+        Recherche des clients à relancer…
+      </p>
+    )
+  }
+
+  if (items.length === 0) {
+    return (
+      <p className="rounded-xl border border-dashed border-stone-200 px-3 py-2 text-[11px] text-stone-500">
+        Personne à relancer pour l’instant. Dès qu’un client laisse son numéro sans valider sa commande, il
+        apparaît ici avec le message prêt à envoyer.
+      </p>
+    )
+  }
+
+  return (
+    <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-2.5">
+      <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-emerald-800">
+        <MessageCircle size={12} /> À envoyer sur WhatsApp
+      </p>
+      <div className="mt-2 space-y-2">
+        {items.map((item) => {
+          const wa = `https://wa.me/${parsePhoneNumber(item.phone).e164.replace(/\D/g, '')}?text=${encodeURIComponent(
+            `${item.title}\n\n${item.body}`,
+          )}`
+          return (
+            <div key={`${item.kind}-${item.id}`} className="rounded-lg border border-emerald-100 bg-white p-2">
+              <p className="text-[11px] font-semibold text-stone-800">
+                {OUTBOX_KIND_LABEL[item.kind]} · {item.phone}
+              </p>
+              <p className="text-[10px] text-stone-500">{item.meta}</p>
+              <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-stone-600">
+                <span className="font-medium text-stone-800">{item.title}</span> — {item.body}
+              </p>
+              <div className="mt-1.5 flex flex-wrap gap-1">
+                <a
+                  href={wa}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => void markSent(item)}
+                  className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100"
+                >
+                  <MessageCircle size={11} /> Envoyer sur WhatsApp
+                </a>
+                <button
+                  type="button"
+                  onClick={() => void markSent(item)}
+                  disabled={busy === item.id}
+                  className="inline-flex items-center gap-1 rounded border border-stone-200 px-1.5 py-0.5 text-[11px] font-medium text-stone-600 hover:bg-stone-50 disabled:opacity-60"
+                >
+                  <Check size={11} /> Déjà envoyé
+                </button>
+              </div>
+            </div>
+          )
+        })}
       </div>
     </div>
   )

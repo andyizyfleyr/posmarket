@@ -12,7 +12,7 @@
  * casse jamais une commande.
  */
 
-import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, ne, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from 'drizzle-orm'
 import { db } from '@/db'
 import {
   bundleItems,
@@ -20,8 +20,10 @@ import {
   coupons,
   flashSaleProducts,
   flashSales,
+  marketingCartTraps,
   marketingEvents,
   marketingLinks,
+  marketingOptouts,
   orderItems,
   orders,
   productOffers,
@@ -43,7 +45,7 @@ import {
   type MarketingSystem,
   type SystemState,
 } from '@/constants/marketing'
-import { addDays, clampMoney, daysBetween, roundMoney, shortCode } from '@/lib/marketing'
+import { addDays, clampMoney, daysBetween, renderMessage, roundMoney, shortCode } from '@/lib/marketing'
 import { notify } from '@/lib/notifications'
 
 const numberFrom = (value: unknown): number => {
@@ -409,21 +411,24 @@ async function issuePersonalCoupon(input: {
   amount: number
   label: string
   expiresInDays: number
+  /** Pourcentage (0 = ignoré). Sert au second rappel de panier, qui remise en %. */
+  pct?: number
   /** Téléphone du client : sans lui, le coupon n'est utilisable par personne. */
   ownerPhone?: string | null
   ownerUserId?: string | null
   system?: MarketingSystem
   minOrder?: number
 }): Promise<string | null> {
-  if (input.amount <= 0) return null
+  const pct = Math.min(50, Math.max(0, Math.round(Number(input.pct) || 0)))
+  if (input.amount <= 0 && pct <= 0) return null
   const code = `PM${shortCode(6)}`
   const ownerPhone = digits(input.ownerPhone)
   try {
     await db.insert(coupons).values({
       storeId: input.storeId,
       code,
-      discountPct: '0',
-      discountAmount: Math.round(input.amount),
+      discountPct: String(pct),
+      discountAmount: Math.round(Math.max(0, input.amount)),
       active: true,
       expiresAt: addDays(new Date(), input.expiresInDays),
       // Nominatif et à usage unique : c'est tout l'intérêt d'une récompense.
@@ -533,14 +538,53 @@ export async function qualifyReferralAfterPayment(input: {
     orderId: input.orderId,
   })
 
-  // Le parrain est prévenu : il a une remise à utiliser.
+  const [storeRow] = await db
+    .select({ name: stores.name, slug: stores.slug })
+    .from(stores)
+    .where(eq(stores.id, input.storeId))
+    .limit(1)
+  const storeName = storeRow?.name || ''
+  const message = config.message
+
+  // Le parrain est prévenu : il a une remise à utiliser. Le message est celui
+  // que le vendeur a rédigé (ou le défaut), avec ses variables remplacées.
   if (pending.referrerPhone && referrerCoupon) {
     await notify({
       phone: pending.referrerPhone,
-      eventType: 'RELANCE_CLIENT_DORMANT',
-      title: 'Votre remise de parrainage est prête',
-      body: `Un ami a commandé grâce à vous : ${formatFcfa(Number(config.rewardReferrer) || 0)} de remise vous attendent avec le code ${referrerCoupon}.`,
-      emailData: { code: referrerCoupon, amount: Number(config.rewardReferrer) || 0 },
+      eventType: 'PARRAINAGE_RECOMPENSE',
+      title: renderMessage(message.title, {
+        boutique: storeName,
+        remise: formatFcfa(Number(config.rewardReferrer) || 0),
+        code: referrerCoupon,
+      }),
+      body: renderMessage(message.body, {
+        boutique: storeName,
+        remise: formatFcfa(Number(config.rewardReferrer) || 0),
+        code: referrerCoupon,
+      }),
+      emailData: {
+        code: referrerCoupon,
+        amount: Number(config.rewardReferrer) || 0,
+        store: storeName,
+        storeSlug: storeRow?.slug || '',
+      },
+    }).catch(() => {})
+  }
+
+  // Le filleul aussi : sans cela, sa remise de bienvenue existait sans qu'il
+  // sache qu'elle existait.
+  if (refereeCoupon && !(await isMarketingOptedOut({ phone }))) {
+    await notify({
+      phone,
+      eventType: 'PARRAINAGE_RECOMPENSE',
+      title: 'Bienvenue : votre remise est prête',
+      body: `Merci pour votre première commande chez ${storeName || 'la boutique'} : ${formatFcfa(Number(config.rewardReferee) || 0)} de remise vous attendent avec le code ${refereeCoupon}.`,
+      emailData: {
+        code: refereeCoupon,
+        amount: Number(config.rewardReferee) || 0,
+        store: storeName,
+        storeSlug: storeRow?.slug || '',
+      },
     }).catch(() => {})
   }
 }
@@ -1326,6 +1370,8 @@ export async function afterOrderPaid(input: {
         items: input.items || [],
       }),
       consumeCouponForOrder({ storeId: input.storeId, code: input.promoCode }),
+      // La commande est payée : le panier n'est plus abandonné, plus de rappel.
+      closeCartTrapForOrder({ storeId: input.storeId, phone: input.phone }),
     ])
   } catch (error) {
     console.error('[marketing] conséquences de commande', error)
@@ -1447,14 +1493,354 @@ export async function afterOrderPaidByOrderId(
 }
 
 /* -------------------------------------------------------------------------- */
+/* Panier abandonné et droit de retrait                                       */
+/* -------------------------------------------------------------------------- */
+
+export type CartTrapLine = {
+  productId?: string | null
+  name: string
+  quantity: number
+  price?: number | null
+}
+
+export type CartTrap = {
+  id: string
+  phone: string
+  name: string | null
+  itemCount: number
+  total: number
+  items: CartTrapLine[]
+  updatedAt: Date
+  couponCode: string | null
+}
+
+const CART_TRAP_MAX_LINES = 20
+
+const cleanCartLines = (raw: unknown): CartTrapLine[] => {
+  if (!Array.isArray(raw)) return []
+  const lines: CartTrapLine[] = []
+  for (const entry of raw.slice(0, CART_TRAP_MAX_LINES)) {
+    const row = (entry && typeof entry === 'object' ? entry : {}) as Record<string, unknown>
+    const name = String(row.name ?? '').trim().slice(0, 120)
+    const quantity = Math.max(1, Math.min(999, Math.round(Number(row.quantity) || 1)))
+    if (!name) continue
+    const price = Math.round(Number(row.price) || 0)
+    lines.push({
+      productId: row.productId ? String(row.productId) : null,
+      name,
+      quantity,
+      price: price > 0 ? price : null,
+    })
+  }
+  return lines
+}
+
+/**
+ * Mémorise le panier d'un client identifié (téléphone saisi au tunnel).
+ *
+ * Le serveur ne décide pas *quand* relancer : il enregistre l'état, et la tâche
+ * quotidienne applique les délais réglés par le vendeur. Un panier inchangé
+ * depuis plus de 24 h ouvre un nouveau cycle (les deux rappels repartent), ce
+ * qui évite de relancer deux fois le même panier pour la même visite.
+ */
+export async function recordCartTrap(input: {
+  storeId: string
+  phone?: string | null
+  email?: string | null
+  name?: string | null
+  items: unknown
+  total?: number
+}): Promise<{ recorded: boolean; reason?: string }> {
+  const storeId = String(input.storeId || '').trim()
+  const phone = digits(input.phone)
+  if (!storeId || phone.length < 8) return { recorded: false, reason: 'numero-invalide' }
+  const lines = cleanCartLines(input.items)
+  if (lines.length === 0) return { recorded: false, reason: 'panier-vide' }
+
+  const settings = await loadMarketingSettings(storeId)
+  const state = settings.reactivation
+  const config = state.config as MarketingConfig['reactivation']
+  // Le vendeur n'a pas activé la relance : on n'écrit rien du tout. Un panier
+  // mémorisé sans système actif ne serait qu'une donnée personnelle dormante.
+  if (!state.enabled || (!config.abandoned24h && !config.abandoned72h)) {
+    return { recorded: false, reason: 'systeme-inactif' }
+  }
+  if (await isMarketingOptedOut({ phone, email: input.email })) {
+    return { recorded: false, reason: 'desinscrit' }
+  }
+
+  const email = String(input.email || '').trim().slice(0, 190) || null
+  const name = String(input.name || '').trim().slice(0, 120) || null
+  const total = Math.max(0, Math.round(Number(input.total) || 0))
+  const itemCount = lines.reduce((sum, line) => sum + line.quantity, 0)
+  const now = new Date()
+
+  const [existing] = await db
+    .select({ updatedAt: marketingCartTraps.updatedAt, status: marketingCartTraps.status })
+    .from(marketingCartTraps)
+    .where(and(eq(marketingCartTraps.storeId, storeId), eq(marketingCartTraps.phone, phone)))
+    .limit(1)
+
+  // Nouvelle visite (ou panier rouvert) : on repart d'un cycle de rappel neuf.
+  const fresh =
+    !existing ||
+    existing.status !== 'OPEN' ||
+    now.getTime() - new Date(existing.updatedAt).getTime() > 24 * 3_600_000
+
+  try {
+    await db
+      .insert(marketingCartTraps)
+      .values({
+        storeId,
+        phone,
+        email,
+        name,
+        items: lines,
+        itemCount,
+        total,
+        status: 'OPEN',
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: [marketingCartTraps.storeId, marketingCartTraps.phone],
+        set: {
+          email,
+          name,
+          items: lines,
+          itemCount,
+          total,
+          status: 'OPEN',
+          updatedAt: now,
+          ...(fresh
+            ? { reminded24hAt: null, reminded72hAt: null, couponCode: null }
+            : {}),
+        },
+      })
+    return { recorded: true }
+  } catch (error) {
+    console.error('[marketing] panier non mémorisé', error)
+    return { recorded: false, reason: 'erreur' }
+  }
+}
+
+/** Une commande payée referme le panier : plus aucune relance ne part. */
+export async function closeCartTrapForOrder(input: {
+  storeId: string
+  phone?: string | null
+}): Promise<void> {
+  const phone = digits(input.phone)
+  if (!phone) return
+  await db
+    .update(marketingCartTraps)
+    .set({ status: 'CONVERTED', updatedAt: new Date() })
+    .where(
+      and(
+        eq(marketingCartTraps.storeId, input.storeId),
+        eq(marketingCartTraps.phone, phone),
+        eq(marketingCartTraps.status, 'OPEN'),
+      ),
+    )
+    .catch(() => undefined)
+}
+
+/** Le client a rouvert le tunnel : on arrête les rappels sans le marquer converti. */
+export async function pauseCartTrap(input: { storeId: string; phone?: string | null }): Promise<void> {
+  const phone = digits(input.phone)
+  if (!phone) return
+  await db
+    .update(marketingCartTraps)
+    .set({ status: 'STOPPED', updatedAt: new Date() })
+    .where(
+      and(
+        eq(marketingCartTraps.storeId, input.storeId),
+        eq(marketingCartTraps.phone, phone),
+        eq(marketingCartTraps.status, 'OPEN'),
+      ),
+    )
+    .catch(() => undefined)
+}
+
+/**
+ * Un client peut refuser les messages : ce refus vaut pour tous les systèmes.
+ *
+ * Ne compte que les retraits **confirmés** (`active = true`) : un jeton de lien
+ * préparé avec un message ne coupe rien tant que le client n'a pas cliqué.
+ */
+export async function isMarketingOptedOut(input: {
+  phone?: string | null
+  email?: string | null
+}): Promise<boolean> {
+  const phone = digits(input.phone)
+  const email = String(input.email || '').trim().toLowerCase()
+  if (!phone && !email) return false
+  const conditions = []
+  if (phone) conditions.push(eq(marketingOptouts.phone, phone))
+  if (email) conditions.push(eq(marketingOptouts.email, email))
+  const rows = await db
+    .select({ id: marketingOptouts.id })
+    .from(marketingOptouts)
+    .where(and(eq(marketingOptouts.active, true), or(...conditions)))
+    .limit(1)
+    .catch(() => [])
+  return rows.length > 0
+}
+
+/** Adresse publique du lien de désinscription. */
+export function optoutUrl(token: string): string {
+  const site =
+    process.env.NEXT_PUBLIC_SITE_URL || process.env.APP_URL || 'https://posmarket-eight.vercel.app'
+  return `${site.replace(/\/$/, '')}/desinscription/${token}`
+}
+
+/**
+ * Jeton de désinscription pour un destinataire, réutilisé s'il existe déjà.
+ *
+ * Il est créé **inactif** : le lien part dans chaque message marketing, mais
+ * c'est le clic du client qui coupe les envois. Sans cette précautions, envoyer
+ * un message désinscrirait tout le monde.
+ */
+export async function ensureOptoutToken(input: {
+  phone?: string | null
+  email?: string | null
+}): Promise<string | null> {
+  const phone = digits(input.phone)
+  const email = String(input.email || '').trim().toLowerCase()
+  if (!phone && !email) return null
+  const conditions = []
+  if (phone) conditions.push(eq(marketingOptouts.phone, phone))
+  if (email) conditions.push(eq(marketingOptouts.email, email))
+  const [existing] = await db
+    .select({ token: marketingOptouts.token })
+    .from(marketingOptouts)
+    .where(or(...conditions))
+    .limit(1)
+    .catch(() => [])
+  if (existing?.token) return existing.token
+
+  const token = shortCode(12)
+  await db
+    .insert(marketingOptouts)
+    .values({ token, phone: phone || null, email: email || null, system: 'all', active: false })
+    .catch(() => undefined)
+  return token
+}
+
+/** Pied de message : le lien de retrait, court et explicite. */
+export async function optoutFooter(input: {
+  phone?: string | null
+  email?: string | null
+}): Promise<string> {
+  const token = await ensureOptoutToken(input)
+  if (!token) return ''
+  return `\n\nPour ne plus recevoir ces messages : ${optoutUrl(token)}`
+}
+
+/** Le client confirme le retrait depuis la page publique. */
+export async function confirmOptout(token: string): Promise<boolean> {
+  const clean = String(token || '').trim()
+  if (!clean) return false
+  const rows = await db
+    .update(marketingOptouts)
+    .set({ active: true })
+    .where(eq(marketingOptouts.token, clean))
+    .returning({ id: marketingOptouts.id })
+    .catch(() => [])
+  return rows.length > 0
+}
+
+/** Enregistre un retrait et renvoie le jeton du lien de désinscription. */
+export async function recordOptout(input: {
+  phone?: string | null
+  email?: string | null
+  system?: string | null
+  reason?: string | null
+}): Promise<{ token: string | null; already: boolean }> {
+  const phone = digits(input.phone)
+  const email = String(input.email || '').trim().toLowerCase()
+  if (!phone && !email) return { token: null, already: false }
+  const existing = await db
+    .select({ token: marketingOptouts.token })
+    .from(marketingOptouts)
+    .where(
+      or(
+        phone ? eq(marketingOptouts.phone, phone) : undefined,
+        email ? eq(marketingOptouts.email, email) : undefined,
+      ),
+    )
+    .limit(1)
+    .catch(() => [])
+  if (existing.length > 0) return { token: existing[0].token, already: true }
+
+  const token = shortCode(10)
+  await db
+    .insert(marketingOptouts)
+    .values({
+      token,
+      phone: phone || null,
+      email: email || null,
+      system: String(input.system || 'all').slice(0, 20),
+      active: true,
+      reason: input.reason ? String(input.reason).slice(0, 190) : null,
+    })
+    .catch(() => undefined)
+  return { token, already: false }
+}
+
+/** Annule un retrait : le client revient sur sa décision, sans passer par nous. */
+export async function revokeOptout(token: string): Promise<boolean> {
+  const clean = String(token || '').trim()
+  if (!clean) return false
+  const removed = await db
+    .delete(marketingOptouts)
+    .where(eq(marketingOptouts.token, clean))
+    .returning({ id: marketingOptouts.id })
+    .catch(() => [])
+  return removed.length > 0
+}
+
+export async function loadOptoutByToken(token: string): Promise<{
+  phone: string | null
+  email: string | null
+  system: string
+  active: boolean
+} | null> {
+  const clean = String(token || '').trim()
+  if (!clean) return null
+  const [row] = await db
+    .select({
+      phone: marketingOptouts.phone,
+      email: marketingOptouts.email,
+      system: marketingOptouts.system,
+      active: marketingOptouts.active,
+    })
+    .from(marketingOptouts)
+    .where(eq(marketingOptouts.token, clean))
+    .limit(1)
+    .catch(() => [])
+  return row || null
+}
+
+/**
+ * Heures calmes : aucun message marketing entre 21 h et 8 h (heure du Bénin,
+ * UTC+1). Un rappel de panier qui tombe la nuit attend le lendemain — un
+ * message utile envoyé à 3 h du matin devient un message indésirable.
+ */
+export function isQuietHour(now: Date = new Date()): boolean {
+  const localHour = (now.getUTCHours() + 1) % 24
+  return localHour < 8 || localHour >= 21
+}
+
+/* -------------------------------------------------------------------------- */
 /* Tâches planifiées                                                          */
 /* -------------------------------------------------------------------------- */
 
 export type MarketingJobResult = {
   reviewInvites: number
   dormantMessages: number
+  cartReminders: number
   subscriptionReminders: number
   flashClosed: number
+  flashAnnounced: number
   offersExpired: number
 }
 
@@ -1468,11 +1854,16 @@ export async function runMarketingJobs(): Promise<MarketingJobResult> {
   const result: MarketingJobResult = {
     reviewInvites: 0,
     dormantMessages: 0,
+    cartReminders: 0,
     subscriptionReminders: 0,
     flashClosed: 0,
+    flashAnnounced: 0,
     offersExpired: 0,
   }
   const now = new Date()
+  // Heures calmes : on ferme les ventes et on expire les offres à toute heure,
+  // mais on n'écrit à personne entre 21 h et 8 h.
+  const quiet = isQuietHour(now)
 
   // 4. Fermer les ventes flash terminées.
   const closed = await db
@@ -1482,11 +1873,20 @@ export async function runMarketingJobs(): Promise<MarketingJobResult> {
     .returning({ id: flashSales.id })
   result.flashClosed = closed.length
 
-  // 4 bis. Ouvrir celles dont l'heure est venue.
-  await db
+  // 4 bis. Ouvrir celles dont l'heure est venue, et prévenir les habitués.
+  // `returning` sert de journal : une vente n'est annoncée qu'au passage à
+  // RUNNING, donc jamais deux fois.
+  const opened = await db
     .update(flashSales)
     .set({ status: 'RUNNING' })
     .where(and(eq(flashSales.status, 'SCHEDULED'), lte(flashSales.startsAt, now)))
+    .returning({
+      id: flashSales.id,
+      storeId: flashSales.storeId,
+      title: flashSales.title,
+      discountPct: flashSales.discountPct,
+      endsAt: flashSales.endsAt,
+    })
 
   // 6. Expirer les offres sans réponse.
   const expired = await db
@@ -1507,7 +1907,96 @@ export async function runMarketingJobs(): Promise<MarketingJobResult> {
     byStore.get(row.storeId)?.set(row.system, row.config)
   }
 
+  const openedByStore = new Map<string, typeof opened>()
+  for (const flash of opened) {
+    const list = openedByStore.get(flash.storeId) || []
+    list.push(flash)
+    openedByStore.set(flash.storeId, list)
+  }
+
   for (const [storeId, systems] of byStore) {
+    // Une seule lecture du nom de boutique : tous les messages de la boucle
+    // l'utilisent comme variable {boutique}.
+    const [storeRow] = await db
+      .select({ name: stores.name, slug: stores.slug })
+      .from(stores)
+      .where(eq(stores.id, storeId))
+      .limit(1)
+      .catch(() => [])
+    const storeName = storeRow?.name || ''
+    const storeSlug = storeRow?.slug || ''
+
+    /* 4 ter. La vente flash vient d'ouvrir : une annonce, aux clients déjà
+     * connus de la boutique, et seulement si le vendeur a coché « prévenir les
+     * clients ». C'était un interrupteur sans effet jusqu'ici. */
+    const justOpened = openedByStore.get(storeId) || []
+    if (justOpened.length > 0 && systems.has('flash') && !quiet) {
+      const config = normalizeConfig('flash', systems.get('flash')) as MarketingConfig['flash']
+      if (config.notifyPush) {
+        const flash = justOpened[0]
+        const [store] = await db
+          .select({ name: stores.name, slug: stores.slug })
+          .from(stores)
+          .where(eq(stores.id, storeId))
+          .limit(1)
+        const buyers = await db
+          .select({ userId: orders.buyerUserId, phone: orders.buyerPhone })
+          .from(orders)
+          .where(eq(orders.storeId, storeId))
+          .orderBy(desc(orders.createdAt))
+          .limit(120)
+          .catch(() => [])
+
+        const seen = new Set<string>()
+        const targets = buyers.flatMap((row) => {
+          const phone = digits(row.phone)
+          const key = row.userId || phone
+          if (!key || seen.has(key)) return []
+          seen.add(key)
+          if (!row.userId && phone.length < 8) return []
+          return [{ userId: row.userId, phone: phone || null }]
+        })
+
+        for (const target of targets.slice(0, 50)) {
+          if (await isMarketingOptedOut({ phone: target.phone })) continue
+          await notify({
+            userId: target.userId,
+            phone: target.phone,
+            eventType: 'VENTE_FLASH',
+            title: renderMessage(config.message.title, {
+              remise: Math.round(Number(flash.discountPct) || 0),
+              boutique: store?.name || '',
+              produit: flash.title,
+            }),
+            body:
+              renderMessage(config.message.body, {
+                produit: flash.title,
+                remise: Math.round(Number(flash.discountPct) || 0),
+                boutique: store?.name || '',
+                heure: new Date(flash.endsAt).toLocaleTimeString('fr-FR', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                }),
+              }) + (await optoutFooter({ phone: target.phone })),
+            emailData: {
+              store: store?.name || '',
+              storeSlug: store?.slug || '',
+              title: flash.title,
+              pct: Math.round(Number(flash.discountPct) || 0),
+            },
+          }).catch(() => {})
+          await recordMarketingEvent({
+            storeId,
+            system: 'flash',
+            kind: 'message',
+            recipient: target.phone || target.userId,
+            ref: flash.id,
+          })
+          result.flashAnnounced += 1
+        }
+      }
+    }
+
     // 8. Demande d'avis après livraison.
     if (systems.has('reviews')) {
       const config = normalizeConfig('reviews', systems.get('reviews')) as MarketingConfig['reviews']
@@ -1532,6 +2021,9 @@ export async function runMarketingJobs(): Promise<MarketingJobResult> {
 
       for (const row of rows) {
         if (!row.phone && !row.email) continue
+        // Un client qui s'est désinscrit ne reçoit plus rien, même une demande
+        // d'avis : le retrait est global, pas système par système.
+        if (await isMarketingOptedOut({ phone: row.phone, email: row.email })) continue
         const already = await db
           .select({ id: marketingEvents.id })
           .from(marketingEvents)
@@ -1547,6 +2039,8 @@ export async function runMarketingJobs(): Promise<MarketingJobResult> {
 
         // Le remerciement est un coupon nominatif, jamais un solde : il ne
         // peut pas être retiré, seulement déduit d'une prochaine commande.
+        if (quiet) break
+
         const rewardCoupon =
           config.rewardAmount > 0
             ? await issuePersonalCoupon({
@@ -1563,11 +2057,24 @@ export async function runMarketingJobs(): Promise<MarketingJobResult> {
           phone: row.phone,
           email: row.email,
           eventType: 'DEMANDE_AVIS',
-          title: 'Votre avis compte',
+          title: renderMessage(config.message.title, {
+            boutique: row.storeName,
+            remise: formatFcfa(config.rewardAmount),
+            code: rewardCoupon || '',
+          }),
+          /*
+           * Sans récompense (rewardAmount = 0), le texte du vendeur parle d'un
+           * coupon qui n'existe pas : on revient à une demande d'avis simple.
+           */
           body:
-            rewardCoupon && config.rewardAmount > 0
-              ? `Donnez votre avis sur votre commande chez ${row.storeName} : ${formatFcfa(config.rewardAmount)} de remise vous attendent avec le code ${rewardCoupon}.`
-              : `Donnez votre avis sur votre commande chez ${row.storeName}.`,
+            (rewardCoupon
+              ? renderMessage(config.message.body, {
+                  boutique: row.storeName,
+                  remise: formatFcfa(config.rewardAmount),
+                  code: rewardCoupon,
+                })
+              : `Donnez votre avis sur votre commande chez ${row.storeName}.`) +
+            (await optoutFooter({ phone: row.phone, email: row.email })),
           emailData: {
             store: row.storeName,
             order: String(row.id).slice(-6).toUpperCase(),
@@ -1619,14 +2126,19 @@ export async function runMarketingJobs(): Promise<MarketingJobResult> {
             ),
           )
         if (sent.length >= config.maxPerMonth) continue
+        if (await isMarketingOptedOut({ phone, email: row.email })) continue
+        if (quiet) break
 
+        const dormantMessage = config.messageDormant
         await notify({
           phone,
           email: row.email,
           eventType: 'RELANCE_CLIENT_DORMANT',
-          title: 'Vous nous avez manqué',
-          body: 'De nouveaux articles sont arrivés dans votre boutique préférée.',
-          emailData: { days: config.dormantDays },
+          title: renderMessage(dormantMessage.title, { client: '', boutique: storeName }),
+          body:
+            renderMessage(dormantMessage.body, { client: '', boutique: storeName }) +
+            (await optoutFooter({ phone, email: row.email })),
+          emailData: { days: config.dormantDays, store: storeName },
         }).catch(() => {})
         await recordMarketingEvent({
           storeId,
@@ -1665,11 +2177,22 @@ export async function runMarketingJobs(): Promise<MarketingJobResult> {
         .limit(50)
 
       for (const row of rows) {
+        if (quiet) break
+        if (await isMarketingOptedOut({ phone: row.phone })) continue
+        const subConfig = normalizeConfig('subscription', systems.get('subscription')) as MarketingConfig['subscription']
         await notify({
           phone: row.phone,
           eventType: 'ABONNEMENT_RAPPEL',
-          title: 'Votre commande habituelle',
-          body: `C’est bientôt l’heure de votre ${row.productName} chez ${row.storeName}. Commandez en un tap, la remise d’abonnement s’applique.`,
+          title: renderMessage(subConfig.message.title, {
+            produit: row.productName,
+            boutique: row.storeName,
+          }),
+          body:
+            renderMessage(subConfig.message.body, {
+              produit: row.productName,
+              boutique: row.storeName,
+              client: '',
+            }) + (await optoutFooter({ phone: row.phone })),
           emailData: { product: row.productName, store: row.storeName },
         }).catch(() => {})
         await db
@@ -1688,7 +2211,173 @@ export async function runMarketingJobs(): Promise<MarketingJobResult> {
         result.subscriptionReminders += 1
       }
     }
+
+    /* 7 bis. Panier abandonné — le vrai 24 h / 72 h promis par l'écran.
+     * Jusqu'ici rien ne mémorisait le panier : ces deux interrupteurs ne
+     * produisaient aucun message. Le rappel de 72 h porte la remise réglée
+     * (un coupon nominatif, jamais un avoir). */
+    if (systems.has('reactivation')) {
+      const config = normalizeConfig('reactivation', systems.get('reactivation')) as MarketingConfig['reactivation']
+
+      const dueTraps = async (hours: number, alreadyReminded: '24h' | '72h') => {
+        const threshold = new Date(now.getTime() - hours * 3_600_000)
+        return db
+          .select({
+            id: marketingCartTraps.id,
+            phone: marketingCartTraps.phone,
+            email: marketingCartTraps.email,
+            name: marketingCartTraps.name,
+            itemCount: marketingCartTraps.itemCount,
+            total: marketingCartTraps.total,
+            items: marketingCartTraps.items,
+          })
+          .from(marketingCartTraps)
+          .where(
+            and(
+              eq(marketingCartTraps.storeId, storeId),
+              eq(marketingCartTraps.status, 'OPEN'),
+              isNull(
+                alreadyReminded === '24h' ? marketingCartTraps.reminded24hAt : marketingCartTraps.reminded72hAt,
+              ),
+              lte(marketingCartTraps.updatedAt, threshold),
+              // Le second rappel suit le premier : on ne saute pas l'étape 24 h
+              // quand elle est active (sinon le client reçoit la remise sans
+              // avoir été rappelé une première fois).
+              ...(alreadyReminded === '72h' && config.abandoned24h
+                ? [isNotNull(marketingCartTraps.reminded24hAt)]
+                : []),
+            ),
+          )
+          .limit(40)
+          .catch(() => [])
+      }
+
+      if (config.abandoned24h && !quiet) {
+        for (const trap of await dueTraps(24, '24h')) {
+          if (await isMarketingOptedOut({ phone: trap.phone, email: trap.email })) continue
+          await notify({
+            phone: trap.phone,
+            email: trap.email,
+            eventType: 'RELANCE_PANIER_ABANDONNE',
+            title: renderMessage(config.message24h.title, {
+              client: trap.name || '',
+              boutique: storeName,
+              panier: trap.itemCount,
+            }),
+            body:
+              renderMessage(config.message24h.body, {
+                client: trap.name || '',
+                boutique: storeName,
+                panier: trap.itemCount,
+                remise: '',
+                code: '',
+              }) + (await optoutFooter({ phone: trap.phone, email: trap.email })),
+            emailData: {
+              name: trap.name || '',
+              items: trap.itemCount,
+              total: String(trap.total || 0),
+              store: storeName,
+              storeSlug,
+            },
+          }).catch(() => {})
+          await db
+            .update(marketingCartTraps)
+            .set({ reminded24hAt: now })
+            .where(eq(marketingCartTraps.id, trap.id))
+            .catch(() => undefined)
+          await recordMarketingEvent({
+            storeId,
+            system: 'reactivation',
+            kind: 'message',
+            recipient: trap.phone,
+            ref: trap.id,
+          })
+          result.cartReminders += 1
+        }
+      }
+
+      if (config.abandoned72h && !quiet) {
+        for (const trap of await dueTraps(72, '72h')) {
+          if (await isMarketingOptedOut({ phone: trap.phone, email: trap.email })) continue
+          // Remise du second rappel : en pourcentage, bornée par le réglage.
+          const couponCode =
+            config.couponPct > 0
+              ? await issuePersonalCoupon({
+                  storeId,
+                  amount: 0,
+                  pct: config.couponPct,
+                  label: 'Relance panier',
+                  expiresInDays: Math.max(1, Math.round(config.couponHours / 24)),
+                  ownerPhone: trap.phone,
+                  system: 'reactivation',
+                  minOrder: 0,
+                })
+              : null
+          await notify({
+            phone: trap.phone,
+            email: trap.email,
+            eventType: 'RELANCE_PANIER_ABANDONNE',
+            title: renderMessage(config.message72h.title, {
+              client: trap.name || '',
+              boutique: storeName,
+              remise: couponCode ? config.couponPct : '',
+              code: couponCode || '',
+              panier: trap.itemCount,
+            }),
+            body:
+              (couponCode
+                ? renderMessage(config.message72h.body, {
+                    client: trap.name || '',
+                    boutique: storeName,
+                    remise: config.couponPct,
+                    code: couponCode,
+                    panier: trap.itemCount,
+                  })
+                : renderMessage(config.message24h.body, {
+                    client: trap.name || '',
+                    boutique: storeName,
+                    panier: trap.itemCount,
+                  })) + (await optoutFooter({ phone: trap.phone, email: trap.email })),
+            emailData: {
+              name: trap.name || '',
+              items: trap.itemCount,
+              total: String(trap.total || 0),
+              store: storeName,
+              storeSlug,
+              code: couponCode || '',
+            },
+          }).catch(() => {})
+          await db
+            .update(marketingCartTraps)
+            .set({ reminded72hAt: now, couponCode })
+            .where(eq(marketingCartTraps.id, trap.id))
+            .catch(() => undefined)
+          await recordMarketingEvent({
+            storeId,
+            system: 'reactivation',
+            kind: 'message',
+            recipient: trap.phone,
+            ref: trap.id,
+            amount: config.couponPct,
+          })
+          result.cartReminders += 1
+        }
+      }
+    }
   }
+
+  /* Ménage : un panier vieux de plus de 30 jours n'est plus une intention
+   * d'achat. On garde la ligne (elle raconte l'histoire) mais on arrête tout. */
+  await db
+    .update(marketingCartTraps)
+    .set({ status: 'STOPPED' })
+    .where(
+      and(
+        eq(marketingCartTraps.status, 'OPEN'),
+        lt(marketingCartTraps.updatedAt, new Date(now.getTime() - 30 * 86_400_000)),
+      ),
+    )
+    .catch(() => undefined)
 
   return result
 }
@@ -1697,10 +2386,61 @@ export async function runMarketingJobs(): Promise<MarketingJobResult> {
 /* Résumé pour l'écran vendeur                                                */
 /* -------------------------------------------------------------------------- */
 
+/** Paniers abandonnés : la matière première des relances 24 h / 72 h. */
+export type CartTrapOverview = {
+  open: number
+  reminded: number
+  converted: number
+  stopped: number
+  /** Dernier panier mémorisé, pour dater le prochain rappel dans l'écran. */
+  lastAt: string | null
+}
+
+export async function loadCartTrapOverview(storeId: string): Promise<CartTrapOverview> {
+  const rows = await db
+    .select({ status: marketingCartTraps.status, total: sql<string>`count(*)` })
+    .from(marketingCartTraps)
+    .where(eq(marketingCartTraps.storeId, storeId))
+    .groupBy(marketingCartTraps.status)
+    .catch(() => [])
+
+  const byStatus = new Map(rows.map((row) => [String(row.status), numberFrom(row.total)]))
+  const [last] = await db
+    .select({ updatedAt: marketingCartTraps.updatedAt })
+    .from(marketingCartTraps)
+    .where(eq(marketingCartTraps.storeId, storeId))
+    .orderBy(desc(marketingCartTraps.updatedAt))
+    .limit(1)
+    .catch(() => [])
+
+  const reminded = await db
+    .select({ total: sql<string>`count(*)` })
+    .from(marketingCartTraps)
+    .where(
+      and(
+        eq(marketingCartTraps.storeId, storeId),
+        or(
+          isNotNull(marketingCartTraps.reminded24hAt),
+          isNotNull(marketingCartTraps.reminded72hAt),
+        ),
+      ),
+    )
+    .catch(() => [])
+
+  return {
+    open: byStatus.get('OPEN') || 0,
+    reminded: numberFrom(reminded[0]?.total),
+    converted: byStatus.get('CONVERTED') || 0,
+    stopped: byStatus.get('STOPPED') || 0,
+    lastAt: last?.updatedAt ? new Date(last.updatedAt).toISOString() : null,
+  }
+}
+
 export type MarketingSnapshot = {
   storeId: string
   storeSlug: string
   settings: MarketingSettings
+  cartTraps: CartTrapOverview
   stats: Record<MarketingSystem, MarketingStat>
   links: Awaited<ReturnType<typeof loadMarketingLinks>>
   referrals: Awaited<ReturnType<typeof loadReferrals>>
@@ -1718,7 +2458,7 @@ export async function loadMarketingSnapshot(storeId: string): Promise<MarketingS
     .where(eq(stores.id, storeId))
     .limit(1)
 
-  const [settings, stats, links, referralsList, flashList, bundleList, offerList, subs, vip] =
+  const [settings, stats, links, referralsList, flashList, bundleList, offerList, subs, vip, cartTraps] =
     await Promise.all([
       loadMarketingSettings(storeId),
       loadMarketingStats(storeId),
@@ -1729,6 +2469,7 @@ export async function loadMarketingSnapshot(storeId: string): Promise<MarketingS
       loadStoreOffers(storeId),
       loadSubscriptions(storeId),
       loadVipCustomers(storeId, 50),
+      loadCartTrapOverview(storeId),
     ])
 
   return {
@@ -1736,6 +2477,7 @@ export async function loadMarketingSnapshot(storeId: string): Promise<MarketingS
     storeSlug: storeRow?.slug || '',
     settings,
     stats,
+    cartTraps,
     links,
     referrals: referralsList,
     flashSales: flashList,
@@ -1744,6 +2486,219 @@ export async function loadMarketingSnapshot(storeId: string): Promise<MarketingS
     subscriptions: subs,
     vip,
   }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Messages à envoyer à la main (WhatsApp du vendeur)                          */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * File d'envoi manuel.
+ *
+ * Choisi avec le vendeur : pas d'API WhatsApp payante, pas de gabarit à faire
+ * valider. Le système prépare le message (bon client, bon texte, bonne
+ * remise), le vendeur l'envoie en un tap depuis son propre WhatsApp, et le
+ * marque comme envoyé pour que la relance automatique ne double pas.
+ */
+export type OutboxItem = {
+  id: string
+  kind: 'cart' | 'dormant' | 'review'
+  phone: string
+  name: string | null
+  title: string
+  body: string
+  /** Repère lisible : « panier de 3 articles · 12 500 F ». */
+  meta: string
+}
+
+export async function loadManualOutbox(
+  storeId: string,
+): Promise<{ carts: OutboxItem[]; dormant: OutboxItem[]; reviews: OutboxItem[] }> {
+  const settings = await loadMarketingSettings(storeId)
+  const now = new Date()
+  const [storeRow] = await db
+    .select({ name: stores.name, slug: stores.slug })
+    .from(stores)
+    .where(eq(stores.id, storeId))
+    .limit(1)
+    .catch(() => [])
+  const storeName = storeRow?.name || ''
+  const empty = { carts: [] as OutboxItem[], dormant: [] as OutboxItem[], reviews: [] as OutboxItem[] }
+
+  const carts: OutboxItem[] = []
+  if (settings.reactivation.enabled) {
+    const config = settings.reactivation.config as MarketingConfig['reactivation']
+    const rows = await db
+      .select({
+        id: marketingCartTraps.id,
+        phone: marketingCartTraps.phone,
+        name: marketingCartTraps.name,
+        itemCount: marketingCartTraps.itemCount,
+        total: marketingCartTraps.total,
+        updatedAt: marketingCartTraps.updatedAt,
+        reminded24hAt: marketingCartTraps.reminded24hAt,
+      })
+      .from(marketingCartTraps)
+      .where(
+        and(
+          eq(marketingCartTraps.storeId, storeId),
+          eq(marketingCartTraps.status, 'OPEN'),
+          // Un panier de moins d'une heure n'est pas encore « abandonné ».
+          lte(marketingCartTraps.updatedAt, new Date(now.getTime() - 3_600_000)),
+        ),
+      )
+      .orderBy(asc(marketingCartTraps.reminded24hAt), desc(marketingCartTraps.updatedAt))
+      .limit(10)
+      .catch(() => [])
+
+    for (const row of rows) {
+      carts.push({
+        id: row.id,
+        kind: 'cart',
+        phone: row.phone,
+        name: row.name,
+        title: renderMessage(config.message24h.title, {
+          client: row.name || '',
+          boutique: storeName,
+          panier: row.itemCount,
+        }),
+        body: renderMessage(config.message24h.body, {
+          client: row.name || '',
+          boutique: storeName,
+          panier: row.itemCount,
+        }),
+        meta: `Panier de ${row.itemCount} article(s) · ${formatFcfa(Number(row.total) || 0)} · ${row.reminded24hAt ? 'déjà rappelé' : 'pas encore rappelé'}`,
+      })
+    }
+  }
+
+  const dormant: OutboxItem[] = []
+  if (settings.reactivation.enabled) {
+    const config = settings.reactivation.config as MarketingConfig['reactivation']
+    const threshold = new Date(now.getTime() - config.dormantDays * 86_400_000)
+    const rows = await db
+      .select({
+        phone: orders.buyerPhone,
+        last: sql<string>`max(${orders.createdAt})`,
+      })
+      .from(orders)
+      .where(and(eq(orders.storeId, storeId), isNotNull(orders.buyerPhone)))
+      .groupBy(orders.buyerPhone)
+      .limit(40)
+      .catch(() => [])
+
+    for (const row of rows) {
+      const phone = digits(row.phone)
+      if (phone.length < 8) continue
+      const last = new Date(row.last)
+      if (!Number.isFinite(last.getTime()) || last > threshold) continue
+      if (await isMarketingOptedOut({ phone })) continue
+      dormant.push({
+        id: phone,
+        kind: 'dormant',
+        phone,
+        name: null,
+        title: renderMessage(config.messageDormant.title, { boutique: storeName }),
+        body: renderMessage(config.messageDormant.body, { boutique: storeName }),
+        meta: `Dernière commande il y a ${Math.max(1, Math.round((now.getTime() - last.getTime()) / 86_400_000))} jours`,
+      })
+      if (dormant.length >= 8) break
+    }
+  }
+
+  const reviews: OutboxItem[] = []
+  if (settings.reviews.enabled) {
+    const config = settings.reviews.config as MarketingConfig['reviews']
+    const threshold = new Date(now.getTime() - config.delayDays * 86_400_000)
+    const rows = await db
+      .select({ id: orders.id, phone: orders.buyerPhone, deliveredAt: orders.deliveredAt })
+      .from(orders)
+      .where(
+        and(
+          eq(orders.storeId, storeId),
+          eq(orders.status, 'COMPLETED'),
+          lte(orders.deliveredAt, threshold),
+          isNotNull(orders.buyerPhone),
+        ),
+      )
+      .orderBy(desc(orders.deliveredAt))
+      .limit(20)
+      .catch(() => [])
+
+    for (const row of rows) {
+      const phone = digits(row.phone)
+      if (phone.length < 8) continue
+      const [already] = await db
+        .select({ id: marketingEvents.id })
+        .from(marketingEvents)
+        .where(
+          and(
+            eq(marketingEvents.storeId, storeId),
+            eq(marketingEvents.system, 'reviews'),
+            eq(marketingEvents.ref, row.id),
+          ),
+        )
+        .limit(1)
+        .catch(() => [])
+      if (already) continue
+      if (await isMarketingOptedOut({ phone })) continue
+      reviews.push({
+        id: row.id,
+        kind: 'review',
+        phone,
+        name: null,
+        title: renderMessage(config.message.title, { boutique: storeName }),
+        body: renderMessage(config.message.body, {
+          boutique: storeName,
+          remise: formatFcfa(config.rewardAmount),
+          code: '…',
+        }),
+        meta: `Commande livrée le ${new Date(String(row.deliveredAt)).toLocaleDateString('fr-FR')}`,
+      })
+      if (reviews.length >= 8) break
+    }
+  }
+
+  if (carts.length === 0 && dormant.length === 0 && reviews.length === 0) return empty
+  return { carts, dormant, reviews }
+}
+
+/** Le vendeur a envoyé le message : on note l'envoi pour ne pas doubler. */
+export async function markOutboxSent(input: {
+  storeId: string
+  kind: 'cart' | 'dormant' | 'review'
+  id: string
+  phone?: string | null
+}): Promise<void> {
+  const now = new Date()
+  if (input.kind === 'cart') {
+    await db
+      .update(marketingCartTraps)
+      .set({ reminded24hAt: now })
+      .where(
+        and(eq(marketingCartTraps.storeId, input.storeId), eq(marketingCartTraps.id, input.id)),
+      )
+      .catch(() => undefined)
+    return
+  }
+  if (input.kind === 'dormant') {
+    await recordMarketingEvent({
+      storeId: input.storeId,
+      system: 'reactivation',
+      kind: 'message',
+      channel: 'whatsapp-manuel',
+      recipient: digits(input.phone) || input.id,
+    })
+    return
+  }
+  await recordMarketingEvent({
+    storeId: input.storeId,
+    system: 'reviews',
+    kind: 'invite',
+    channel: 'whatsapp-manuel',
+    ref: input.id,
+    recipient: digits(input.phone) || null,
+  })
 }
 
 /** Résumé lisible pour l'écran : « 3 systèmes actifs sur 10 ». */

@@ -788,6 +788,7 @@ const SUBJECTS: Record<string, string> = {
   OFFRE_ACCEPTEE: 'Réponse à votre offre',
   ABONNEMENT_RAPPEL: 'Votre commande habituelle',
   RELANCE_PANIER_ABANDONNE: 'Votre panier vous attend',
+  VENTE_FLASH: 'Une vente flash vient de commencer',
   NOUVELLE_COMMANDE: 'Nouvelle commande reçue',
   NOUVEAU_CLIENT: 'Nouveau client enregistré',
   ALERTE_STOCK_BAS: 'Alerte stock bas',

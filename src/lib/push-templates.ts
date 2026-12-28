@@ -202,6 +202,13 @@ const TEMPLATES: Partial<Record<NotificationEvent, (d: PushData) => TemplateResu
     channelId: 'orders',
   }),
 
+  VENTE_FLASH: (d) => ({
+    title: 'Vente flash en cours',
+    body: `${text(d.title) || 'Une vente flash a commencé'}${d.pct ? ` : ${text(d.pct)} % de remise` : ''}${d.store ? ` chez ${text(d.store)}` : ''}.`,
+    url: d.storeSlug ? `/store/${text(d.storeSlug)}` : '/',
+    channelId: 'promos',
+  }),
+
   DEMANDE_AVIS: (d) =>
     d.store || d.order
       ? {

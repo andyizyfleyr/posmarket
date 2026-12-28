@@ -403,6 +403,34 @@ voyait**, et les liens créés ne servaient à rien. Corrigé et déployé.
 - avis avec photo, réponse, vitrine de preuves (Lot 2) ;
 - « Mes remises » côté acheteur, graphes et export (Lots 2-3).
 
+## 9 ter. Livré — Lot 0 et Lot 1 (réponses du 16/12/2026)
+
+Décisions prises : **tous les lots, dans l'ordre** ; canaux **e-mail + push + WhatsApp
+en un clic** (le message part du WhatsApp du vendeur, aucun gabarit Meta, aucun
+coût par conversation).
+
+| Dette annoncée | État | Où cela se voit |
+| --- | --- | --- |
+| Relance panier 24 h | **livrée** — `marketing_cart_traps`, mémoire du panier dès que le client saisit son numéro au tunnel | Réglages → Marketing → Relance (« X paniers abandonnés en attente ») + carte de l'accueil |
+| Second rappel 72 h avec remise | **livré** — coupon nominatif en %, validité réglée | même bloc + message WhatsApp prêt |
+| `flash.notifyPush` inerte | **livré** — annonce envoyée à l'ouverture de la vente aux clients connus, opt-in respecté | Réglages → Flash |
+| `share.printHint` inerte | **livré** — masque le conseil et le bouton « Imprimer la fiche » (QR + adresse) | Réglages → Vitrine |
+| Textes non personnalisables | **livré** — objet + corps éditables pour parrainage, flash, relance (24 h, 72 h, dormant), avis, abonnement, avec variables `{client} {boutique} {remise} {code} {panier} {produit} {heure}` | Réglages → Marketing, champs texte par levier |
+| Heures calmes | **livré** — aucun message marketing entre 21 h et 8 h (UTC+1) ; les fermetures de flash et expirations d'offres continuent | comportement serveur, `isQuietHour` |
+| Désinscription | **livrée** — lien en pied de chaque message (`/desinscription/<jeton>`), jeton inactif jusqu'au clic, retrait global, possibilité de revenir en arrière | page publique + `marketing_optouts` |
+| WhatsApp impossible en automatique | **contourné** — file d'envoi manuel : message prêt, bouton « Envoyer sur WhatsApp », marquage pour ne pas doubler l'envoi automatique | Réglages → Relance et → Avis |
+
+Deux ajouts non prévus, faits parce qu'ils rendent les autres crédibles :
+
+- le **filleul** est prévenu de sa remise de bienvenue (avant, elle existait sans qu'il
+  le sache) et le parrain reçoit enfin le bon type de notification ;
+- la **carte Marketing de l'accueil** montre les paniers abandonnés et une ligne
+  d'action (« 3 paniers abandonnés — message prêt à envoyer sur WhatsApp »).
+
+Reste des lots 2 et 3 : image de partage OG par boutique, prix flash sur les cartes
+produits, paiement en un tap du prix négocié, avis avec photo et vitrine de preuves,
+campagnes nommées, graphes, export CSV, simulateur de marge.
+
 ## 10. À valider
 
 1. **Périmètre** : on garde les dix systèmes en V2 (avec les ajouts ci-dessus), ou on

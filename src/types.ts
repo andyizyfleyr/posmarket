@@ -395,7 +395,8 @@ export type NotificationEvent =
   | 'PARRAINAGE_RECOMPENSE'
   | 'OFFRE_RECUE'
   | 'OFFRE_ACCEPTEE'
-  | 'ABONNEMENT_RAPPEL';
+  | 'ABONNEMENT_RAPPEL'
+  | 'VENTE_FLASH';
 
 export interface NotificationPreference {
   id: string;

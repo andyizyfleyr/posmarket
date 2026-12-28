@@ -86,6 +86,18 @@ const MIGRATIONS = [
   },
   {
     /*
+     * Relances panier réelles (`marketing_cart_traps`) et droit de retrait
+     * (`marketing_optouts`). Sans ces tables, les deux interrupteurs « rappel
+     * 24 h » et « second rappel 72 h » n'envoient rien, et un client ne peut
+     * pas refuser les messages.
+     */
+    file: '0073_marketing_relances.sql',
+    describe: 'marketing : paniers abandonnés à relancer et désinscription',
+    probe: `SELECT 1 WHERE to_regclass('public.marketing_cart_traps') IS NOT NULL
+              AND to_regclass('public.marketing_optouts') IS NOT NULL`,
+  },
+  {
+    /*
      * Coupons nominatifs : liés à un client, à usage unique, panier minimum.
      * Correctif de sécurité du marketing (un code de parrainage ne doit pas
      * servir à dix personnes). Toutes les colonnes sont ajoutées en

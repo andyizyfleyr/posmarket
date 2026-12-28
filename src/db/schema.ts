@@ -1020,6 +1020,56 @@ export const referrals = pgTable('referrals', {
     .where(sql`${t.refereePhone} IS NOT NULL`),
 ]);
 
+/**
+ * Panier abandonné mémorisé, pour que la relance 24 h / 72 h existe vraiment.
+ *
+ * Une ligne par couple (boutique, téléphone) : le client qui revient mettre des
+ * articles à jour sa ligne au lieu d'en créer une deuxième, et la commande
+ * payée la referme (`CONVERTED`). Aucun montant n'est calculé ici : le total
+ * n'est qu'un repère pour le message.
+ */
+export const marketingCartTraps = pgTable('marketing_cart_traps', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  storeId: uuid('store_id').references(() => stores.id, { onDelete: 'cascade' }).notNull(),
+  phone: text('phone').notNull(),
+  email: text('email'),
+  name: text('name'),
+  items: jsonb('items').default([]).notNull(),
+  itemCount: integer('item_count').default(0).notNull(),
+  total: bigint('total', { mode: 'number' }).default(0).notNull(),
+  /** OPEN | CONVERTED | STOPPED */
+  status: text('status').default('OPEN').notNull(),
+  reminded24hAt: timestamp('reminded_24h_at', { withTimezone: true }),
+  reminded72hAt: timestamp('reminded_72h_at', { withTimezone: true }),
+  couponCode: text('coupon_code'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  uniqueIndex('marketing_cart_traps_store_phone_key').on(t.storeId, t.phone),
+  index('marketing_cart_traps_open_idx').on(t.storeId, t.status, t.updatedAt),
+]);
+
+/**
+ * Droit de retrait : un client qui refuse les messages marketing n'en reçoit
+ * plus aucun, chez aucun vendeur. Le jeton alimente le lien public de
+ * désinscription (pas de connexion, pas de compte).
+ */
+export const marketingOptouts = pgTable('marketing_optouts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  token: text('token').notNull().unique(),
+  phone: text('phone'),
+  email: text('email'),
+  /** Système concerné, ou 'all' pour un retrait global. */
+  system: text('system').default('all').notNull(),
+  /** false = lien préparé, pas encore confirmé : les envois continuent. */
+  active: boolean('active').default(true).notNull(),
+  reason: text('reason'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  index('marketing_optouts_phone_idx').on(t.phone),
+  index('marketing_optouts_email_idx').on(t.email),
+]);
+
 /** Vente flash : une fenêtre horaire, une remise, un stock d'articles. */
 export const flashSales = pgTable('flash_sales', {
   id: uuid('id').primaryKey().defaultRandom(),
