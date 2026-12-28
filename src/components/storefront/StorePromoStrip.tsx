@@ -3,23 +3,24 @@
 /**
  * Bandeau d'accueil de la boutique — la vitrine des offres du vendeur.
  *
- * Trois choses, dans cet ordre de lecture :
+ * Deux choses, dans cet ordre de lecture :
  *  1. la vente flash en cours, avec son compte à rebours (le seul élément qui
  *     justifie d'agir maintenant) ;
  *  2. les paliers et la livraison offerte, pour que l'acheteur sache quoi
- *     ajouter au panier avant même d'y aller ;
- *  3. le partage de la boutique : le lien, le QR, WhatsApp.
+ *     ajouter au panier avant même d'y aller.
+ *
+ * Le partage (WhatsApp, copie du lien, QR) a été retiré d'ici : c'est un geste
+ * de vendeur, il vit dans l'écran Marketing, pas sous les yeux de l'acheteur.
  *
  * Tout est muet si le vendeur n'a rien activé : aucun bandeau vide, aucune
- * promesse inventée. Les données viennent du serveur (`getStoreMarketingBannerAction`),
- * jamais du navigateur.
+ * promesse inventée. Les données viennent du serveur
+ * (`getStoreMarketingBannerAction`), jamais du navigateur.
  */
 
 import { useEffect, useState } from 'react'
-import { Clock, Copy, Check, Gift, QrCode, Share2, Truck, Zap } from 'lucide-react'
+import { Clock, Gift, Truck, Zap } from 'lucide-react'
 import {
   getStoreMarketingBannerAction,
-  getStoreQrAction,
   type StoreMarketingBanner,
 } from '@/app/actions/marketing'
 
@@ -41,19 +42,8 @@ function useCountdown(endsAt?: string | null) {
   return `${hours > 0 ? `${hours} h ` : ''}${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
 }
 
-export default function StorePromoStrip({
-  storeId,
-  slug,
-  storeName,
-}: {
-  storeId: string
-  slug: string
-  storeName: string
-}) {
+export default function StorePromoStrip({ storeId }: { storeId: string }) {
   const [banner, setBanner] = useState<StoreMarketingBanner | null>(null)
-  const [qr, setQr] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
-  const [origin, setOrigin] = useState('')
   const countdown = useCountdown(banner?.flash?.endsAt)
 
   useEffect(() => {
@@ -66,33 +56,6 @@ export default function StorePromoStrip({
       cancelled = true
     }
   }, [storeId])
-
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => setOrigin(window.location.origin))
-    return () => cancelAnimationFrame(frame)
-  }, [])
-
-  const storeUrl = slug ? `${origin}/store/${slug}` : ''
-  const shareText = `Découvrez ${storeName} sur PosMarket : ${storeUrl}`
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(storeUrl)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1600)
-    } catch {
-      // Presse-papiers refusé : le lien reste sélectionnable dans le champ.
-    }
-  }
-
-  const showQr = async () => {
-    if (qr) {
-      setQr(null)
-      return
-    }
-    const result = await getStoreQrAction(slug)
-    if (result.success) setQr(result.dataUrl)
-  }
 
   if (!banner) return null
 
@@ -130,43 +93,6 @@ export default function StorePromoStrip({
               livraison offerte dès {money(banner.freeDeliveryFrom)}
             </span>
           ) : null}
-        </div>
-      ) : null}
-
-      <div className="flex flex-wrap items-center gap-1.5">
-        <a
-          href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100"
-        >
-          <Share2 size={12} /> Partager sur WhatsApp
-        </a>
-        <button
-          type="button"
-          onClick={() => void copy()}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-stone-700 hover:bg-stone-50"
-        >
-          {copied ? <Check size={12} /> : <Copy size={12} />} {copied ? 'Lien copié' : 'Copier le lien'}
-        </button>
-        <button
-          type="button"
-          onClick={() => void showQr()}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-stone-700 hover:bg-stone-50"
-        >
-          <QrCode size={12} /> {qr ? 'Masquer le QR' : 'QR de la boutique'}
-        </button>
-      </div>
-
-      {qr ? (
-        <div className="flex items-start gap-2 rounded-xl border border-stone-200 bg-white p-2">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={qr} alt={`QR de ${storeName}`} className="h-24 w-24 rounded-lg" />
-          <div className="text-[11px] leading-relaxed text-stone-500">
-            <p className="font-semibold text-stone-700">Scannez, c’est la boutique.</p>
-            <p className="mt-0.5">Sur un flyer, un comptoir, un camion : le QR ne périme pas.</p>
-            <p className="mt-1 break-all font-mono text-[10px] text-stone-400">{storeUrl}</p>
-          </div>
         </div>
       ) : null}
     </div>

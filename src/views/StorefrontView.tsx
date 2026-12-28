@@ -3856,11 +3856,7 @@ const WHOLESALE_FILTER = "wholesale";
         partage. Muet si le vendeur n'a rien activé.
       */}
       {selectedStore.id ? (
-        <StorePromoStrip
-          storeId={selectedStore.id}
-          slug={selectedStore.slug || ''}
-          storeName={storeName}
-        />
+        <StorePromoStrip storeId={selectedStore.id} />
       ) : null}
       </>
     );
