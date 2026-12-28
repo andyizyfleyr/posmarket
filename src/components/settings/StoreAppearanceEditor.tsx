@@ -72,6 +72,7 @@ import { StoreSections } from '@/components/store/StoreSections';
 import { ProductTile } from '@/components/storefront/ProductTile';
 import { optimizeImage } from '@/utils/image-optimization';
 import { updateStoreSettingsAction } from '@/app/actions/settings';
+import { COVER_HINT, inspectCoverFile, inspectCoverSize } from '@/lib/cover-image';
 import type { StoreSettings } from '@/types';
 import {
   fetchAppearanceProductsAction,
@@ -288,6 +289,8 @@ export default function StoreAppearanceEditor({
   /** Couverture : valeur enregistrée localement après dépôt, sans rechargement. */
   const [coverDraft, setCoverDraft] = useState<string | null>(null);
   const [coverBusy, setCoverBusy] = useState(false);
+  /** Couverture déjà en place mais hors format : on le dit, sans bloquer. */
+  const [coverWarning, setCoverWarning] = useState<string | null>(null);
 
   const storeName = store.settings?.name || store.name || 'Votre boutique';
   // Même règle que la vitrine publique : jamais le logo en couverture (étiré,
@@ -455,6 +458,12 @@ export default function StoreAppearanceEditor({
     try {
       let url: string | null = null;
       if (file) {
+        // Même règle que dans « Infos boutique » : hors format, rien ne part.
+        const verdict = await inspectCoverFile(file);
+        if (!verdict.ok) {
+          notify?.(verdict.message, 'error');
+          return;
+        }
         url = await uploadImage(file, {
           maxSizeMB: 2,
           maxWidthOrHeight: 2400,
@@ -475,6 +484,35 @@ export default function StoreAppearanceEditor({
       setCoverBusy(false);
     }
   };
+
+  /*
+   * Une couverture déjà enregistrée peut dater d'avant la règle (portrait,
+   * vignette). On mesure ses dimensions dans le navigateur pour prévenir le
+   * vendeur ; on ne la supprime jamais d'office.
+   */
+  useEffect(() => {
+    let cancelled = false;
+    if (!coverImage) {
+      const clear = window.setTimeout(() => setCoverWarning(null), 0);
+      return () => {
+        cancelled = true;
+        window.clearTimeout(clear);
+      };
+    }
+    const image = new window.Image();
+    image.onload = () => {
+      if (cancelled) return;
+      const verdict = inspectCoverSize(image.naturalWidth, image.naturalHeight);
+      setCoverWarning(verdict.ok ? null : verdict.message);
+    };
+    image.onerror = () => {
+      if (!cancelled) setCoverWarning(null);
+    };
+    image.src = coverImage;
+    return () => {
+      cancelled = true;
+    };
+  }, [coverImage]);
 
   /* ------------------------------- Données -------------------------------- */
 
@@ -967,7 +1005,7 @@ export default function StoreAppearanceEditor({
               />
               <Field
                 label="Photo de couverture"
-                hint="Paysage, 2 400 px de large conseillés : une image plus petite est affichée sans étirement, donc nette mais plus étroite."
+                hint={`${COVER_HINT} Une image hors format est refusée.`}
               >
                 <div className="flex items-center gap-2">
                   <div className="relative h-14 w-24 shrink-0 overflow-hidden rounded-lg border border-[#ececec] bg-[#f4f4f4]">
@@ -1011,6 +1049,14 @@ export default function StoreAppearanceEditor({
                     )}
                   </div>
                 </div>
+                {coverWarning && (
+                  <p
+                    role="status"
+                    className="mt-1.5 rounded-lg bg-amber-50 px-2 py-1.5 text-[11px] leading-4 text-amber-800"
+                  >
+                    {coverWarning}
+                  </p>
+                )}
               </Field>
               <Choice
                 label="Forme du logo"

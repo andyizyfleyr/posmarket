@@ -4,6 +4,7 @@ import StoreAppearanceEditor from '@/components/settings/StoreAppearanceEditor';
 import { useRouter } from '@/components/RouterPolyfill';
 import { useSearchParams } from 'next/navigation';
 import { updateStoreSettingsAction, createStoreAction, saveCouponAction, deleteCouponAction, toggleCouponAction, addStaffAction, deleteStaffAction, updateProfileAction } from '@/app/actions/settings';
+import { COVER_HINT, inspectCoverFile } from '@/lib/cover-image';
 import { optimizeImage, fileToBase64 } from '@/utils/image-optimization';
 import Image from "next/image";
 import { PhoneInput } from '@/components/PhoneInput';
@@ -310,7 +311,17 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 
     const handleCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
+        // Le champ est remis à zéro : sans cela, re-choisir le même fichier
+        // après un refus ne déclenchait aucun événement.
+        e.target.value = '';
         if (!file) return;
+        // Dimensions vérifiées AVANT l'envoi : une image hors format ne part
+        // jamais sur R2 et le vendeur sait immédiatement quoi corriger.
+        const verdict = await inspectCoverFile(file);
+        if (!verdict.ok) {
+            if (notify) notify(verdict.message, 'error');
+            return;
+        }
         try {
             /*
              * Une couverture occupe toute la largeur de la vitrine : 2 400 px de
@@ -460,7 +471,9 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                         </span>
                                         <input type="file" accept="image/*" className="hidden" onChange={handleCoverUpload} />
                                     </label>
-                                    <p className="mt-1 text-[11px] font-medium text-stone-400 sm:text-xs">Affichée en haut de votre vitrine publique. Format paysage conseillé (3:1).</p>
+                                    <p className="mt-1 text-[11px] font-medium text-stone-400 sm:text-xs">
+                                        Affichée en haut de votre vitrine publique. {COVER_HINT}
+                                    </p>
                                 </div>
                                 {settingsError && <p role="alert" className="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{settingsError}</p>}
                                 <div className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 md:gap-6">

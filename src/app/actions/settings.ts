@@ -64,6 +64,12 @@ export async function updateStoreSettingsAction(storeId: string, settings: Store
             if (!coverInput) {
                 delete (settings as StoreSettings & { coverImage?: unknown }).coverImage;
             } else if (coverInput.startsWith('data:')) {
+                // Format exigé, vérifié côté serveur : le navigateur le fait
+                // déjà, mais un appel direct d'action ne doit pas pouvoir
+                // enregistrer un portrait ou une vignette en couverture.
+                const { inspectCoverDataUri } = await import('@/lib/cover-server');
+                const verdict = await inspectCoverDataUri(coverInput);
+                if (!verdict.ok) return { success: false, error: verdict.message };
                 const r2Cover = await uploadDataUriToR2(coverInput, 'covers').catch(() => null);
                 if (!r2Cover) return { success: false, error: "Impossible d'enregistrer la photo de couverture." };
                 settings = { ...settings, coverImage: r2Cover };

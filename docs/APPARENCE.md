@@ -29,6 +29,13 @@ que la bande, elle s'affiche à sa taille naturelle sur fond neutre (nette) au
 lieu d'être étirée (floue). Une couverture se dépose depuis
 **Réglages → Apparence → En-tête** ou **Réglages → Infos boutique**, en 2 400 px
 de large pour remplir la bande sur ordinateur.
+
+**Dimensions exigées** (`src/lib/cover-image.ts`) : paysage **3:1**, tolérance
+± 8 %, minimum **1 200 × 400 px**, conseillé **2 400 × 800 px**. Le fichier est
+mesuré dans le navigateur **avant** l'envoi : hors format, rien ne part sur R2 et
+le vendeur reçoit un message qui donne ses dimensions réelles. Le serveur
+revalide toute couverture transmise en base64 (`src/lib/cover-server.ts`) pour
+qu'un appel direct d'action ne puisse pas contourner la règle.
 | **Sections** | 12 types : hero, sélection, catégories, texte, image, galerie, promo/countdown, avis, FAQ, paiements, horaires + carte, CTA WhatsApp — **ordonnables**, zone haut ou bas | `StoreSections.tsx` |
 | **Catalogue** | 1-2 colonnes sur téléphone, 3-6 sur ordinateur, grille ou liste, filtres catégories, tri, panier collant, produit(s) épinglé(s) | `StorefrontView.tsx` + `[data-store-grid]` |
 | **Cartes** | ratio (carré, 4/5, 4/3, 3/4), bouton d'ajout (toujours / survol / jamais), prix barré, note et ventes, pastille de stock (`none` / `low` / `all`) | `ProductTile` → `ProductCard` |
