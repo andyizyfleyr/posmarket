@@ -7,7 +7,6 @@ import {
   Check,
   Clock,
   MapPin,
-  MessageCircle,
   Package,
   ShieldCheck,
   ShoppingBag,
@@ -463,33 +462,12 @@ export default function StoreProfileHeader({
 
   const taglineNode = tagline && <p className="mt-0.5 text-[12.5px] leading-[18px] text-[#666666]">{tagline}</p>;
 
-  const whatsappDigits = appearance.trust.whatsapp.replace(/[^\d]/g, '');
-  const whatsappNode = whatsappDigits.length >= 8 && (
-    <a
-      href={`https://wa.me/${whatsappDigits}`}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={`Contacter ${name} sur WhatsApp (nouvel onglet)`}
-      className="mt-2 inline-flex min-h-8 items-center gap-1.5 rounded-full border border-[#e6e6e6] bg-white px-3 text-[12.5px] text-[#2e3236] transition-colors hover:border-[#2e3236]"
-    >
-      <MessageCircle size={13} aria-hidden="true" />
-      WhatsApp
-    </a>
-  );
-
-  const trustNode =
-    appearance.trust.delivery || appearance.trust.delay || appearance.trust.returns ? (
-      <div className="mt-1.5 space-y-0.5 text-[12px] leading-[17px] text-[#666666]">
-        {(appearance.trust.delivery || appearance.trust.delay) && (
-          <p className="flex flex-wrap items-center gap-x-3">
-            {appearance.trust.delivery && <span>{appearance.trust.delivery}</span>}
-            {appearance.trust.delay && <span>Délai : {appearance.trust.delay}</span>}
-          </p>
-        )}
-        {appearance.trust.returns && <p className="break-words">{appearance.trust.returns}</p>}
-      </div>
-    ) : null;
-
+  /*
+   * Le bouton WhatsApp et le bloc « livraison / délai / retours » ne sont plus
+   * affichés : ces valeurs venaient du panneau « Confiance », retiré de
+   * l'éditeur (tâche 73). Des textes saisis à l'essai restaient visibles sur
+   * la vitrine sans aucun moyen de les corriger (tâche 76).
+   */
   const menuNode = menu.length > 0 && (
     <nav aria-label={`Navigation de ${name}`} className="mt-2 flex flex-wrap items-center gap-1.5">
       {menu.map((item) => (
@@ -537,8 +515,6 @@ export default function StoreProfileHeader({
         <div className="store-surface bg-white px-3 pb-3 md:px-5 md:pb-4">
           <Badges badges={badgeList} />
           {descriptionNode}
-          {trustNode}
-          {whatsappNode}
           {socialsNode}
           {statsNode}
           {menuNode}
@@ -563,22 +539,9 @@ export default function StoreProfileHeader({
             {handle && <p className="mt-0.5 truncate text-[12.5px] text-[#666666]">@{handle}</p>}
             <Badges badges={badgeList} />
           </div>
-          {whatsappDigits.length >= 8 && (
-            <a
-              href={`https://wa.me/${whatsappDigits}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-full bg-[#2e3236] px-4 text-[13px] text-[color:var(--store-on-accent,#fff)]"
-              style={{ backgroundColor: 'var(--store-accent)' }}
-            >
-              <MessageCircle size={14} aria-hidden="true" />
-              Discuter
-            </a>
-          )}
         </div>
         <div className="px-4 pb-3 md:px-6">
           {descriptionNode}
-          {trustNode}
           {metaNode}
           {socialsNode}
           {statsNode}
@@ -604,8 +567,6 @@ export default function StoreProfileHeader({
           <Badges badges={badgeList} />
           {descriptionNode}
           {metaNode}
-          {trustNode}
-          {whatsappNode}
           {socialsNode}
           {statsNode}
           {menuNode}
@@ -633,8 +594,6 @@ export default function StoreProfileHeader({
         <Badges badges={badgeList} />
         {descriptionNode}
         {metaNode}
-        {trustNode}
-        {whatsappNode}
         {socialsNode}
         {statsNode}
         {menuNode}
@@ -683,8 +642,6 @@ export default function StoreProfileHeader({
         <Badges badges={badgeList} />
         {descriptionNode}
         {metaNode}
-        {trustNode}
-        {whatsappNode}
         {socialsNode}
         {statsNode}
         {menuNode}

@@ -69,7 +69,14 @@ côté moteur, simplement plus branchés à l'interface.
 ### Sections en sommeil (tâche 75)
 
 `StorefrontView` n'appelle plus `StoreSections` : ni au-dessus, ni au-dessous du
-catalogue, et l'aperçu de l'éditeur suit la même règle. Le composant et les
+catalogue, et l'aperçu de l'éditeur suit la même règle.
+
+Le panneau **Confiance** ayant disparu, ses valeurs ne sont plus affichées nulle
+part : ni le bouton WhatsApp ni la ligne « livraison / délai / retours » de
+l'en-tête de boutique (`StoreProfileHeader`), ni les lignes correspondantes de
+l'onglet « Livraison » de la fiche produit (`ProductPageTabs`), qui ne garde que
+le délai saisi sur le produit. Motif : des textes d'essai restaient visibles
+sans aucun moyen de les corriger. Le composant et les
 données (`appearance.sections`, douze types, zones `top`/`bottom`) restent
 intacts : réactiver l'affichage revient à réintroduire l'import et les deux
 appels (et, si besoin, le panneau d'édition). Aucune migration n'est nécessaire.

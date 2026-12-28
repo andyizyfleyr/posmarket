@@ -630,21 +630,22 @@ function ProductPageTabs({
   images,
   isFood,
   product,
-  trust,
 }: {
   descriptionText: string;
   productName: string;
   images: string[];
   isFood: boolean;
   product: StorefrontProduct;
-  trust: { whatsapp: string; delivery: string; delay: string; returns: string };
 }) {
   const [tab, setTab] = React.useState<"description" | "delivery">("description");
+  /*
+   * Seul le délai saisi **sur le produit** est repris. Les champs livraison /
+   * expédition / retours venaient du panneau « Confiance », supprimé de
+   * l'éditeur (tâche 73) : des valeurs d'essai y restaient affichées sans
+   * possibilité de correction (tâche 76).
+   */
   const rows = [
     product.deliveryTime ? { label: "Délai", value: product.deliveryTime } : null,
-    trust.delivery ? { label: "Livraison", value: trust.delivery } : null,
-    trust.delay ? { label: "Expédition", value: trust.delay } : null,
-    trust.returns ? { label: "Retours", value: trust.returns } : null,
   ].filter(Boolean) as { label: string; value: string }[];
 
   return (
@@ -688,16 +689,6 @@ function ProductPageTabs({
               </dl>
             ) : (
               <p className="text-sm text-gray-500">Le vendeur n&apos;a pas précisé de conditions de livraison.</p>
-            )}
-            {trust.whatsapp && (
-              <a
-                href={`https://wa.me/${trust.whatsapp.replace(/\D/g, "")}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-[13px] font-medium text-emerald-700"
-              >
-                <MessageCircle size={14} /> Poser une question au vendeur
-              </a>
             )}
           </div>
         )}
@@ -1979,7 +1970,6 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                     images={galleryImages}
                     isFood={isFood}
                     product={product}
-                    trust={storeAppearance.trust}
                   />
                 ) : (
                   <ProductDescription text={descriptionText} productName={product.name} images={galleryImages} isFood={isFood} />
@@ -1997,7 +1987,6 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
               images={galleryImages}
               isFood={isFood}
               product={product}
-              trust={storeAppearance.trust}
             />
           </section>
         ) : (
