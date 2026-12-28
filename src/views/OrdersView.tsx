@@ -817,7 +817,7 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                                 <button
                                     disabled={!!busyAccessId}
                                     onClick={() => handleResendAccess(accessOf(selectedOrder)[0].id)}
-                                    className="py-3 md:py-4 px-4 md:px-6 flex items-center justify-center gap-2 text-xs md:text-sm font-semibold rounded-xl md:rounded-2xl bg-brand text-white shadow-xl shadow-black/10 hover:bg-[#454b52] transition-all whitespace-nowrap disabled:opacity-50"
+                                    className="py-3 md:py-4 px-4 md:px-6 flex items-center justify-center gap-2 text-xs md:text-sm font-semibold rounded-xl md:rounded-2xl bg-brand text-white shadow-xl shadow-black/10 hover:bg-brand-hover transition-all whitespace-nowrap disabled:opacity-50"
                                 >
                                     {busyAccessId ? <Loader2 size={16} className="animate-spin spinner-always md:w-[18px] md:h-[18px]" /> : <Mail size={16} className="md:w-[18px] md:h-[18px]" />}
                                     Renvoyer le lien
@@ -834,7 +834,7 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                                     selectedOrder.status === 'PENDING'
                                         ? 'bg-blue-500 text-white hover:bg-blue-600 shadow-blue-100'
                                         : selectedOrder.status === 'READY'
-                                        ? 'bg-brand text-white hover:bg-[#454b52] shadow-black/10'
+                                        ? 'bg-brand text-white hover:bg-brand-hover shadow-black/10'
                                         : 'bg-gray-100 text-gray-400'
                                 }`}
                             >

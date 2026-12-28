@@ -126,3 +126,25 @@ un thème sans le voir — le défaut le plus fréquent de ce type de fonctionna
   la vue. Quatre endroits, jamais plus.
 - Migrations à la main (`drizzle/0065_store_appearance_v2.sql`, appliquée par
   `scripts/apply-pending-migrations.mjs`), jamais `npm run db:migrate`.
+
+## Onglets et recherche de la vitrine
+
+Les onglets **Produits / Avis** et la barre de **recherche dans la boutique**
+suivent eux aussi la couleur choisie par le vendeur (tâche 69) :
+
+| Élément | Avant | Après |
+|---|---|---|
+| Onglet actif | filet et libellé `#111` | filet `var(--color-brand)` (accent) ; libellé en accent si son contraste sur blanc ≥ 4,5:1, sinon en encre |
+| Barre de recherche | bordure `#111` | bordure `var(--color-brand)` |
+| Bouton « Rechercher » | aplat `#111`, texte blanc | aplat `var(--color-brand)`, texte `--store-on-accent` |
+| Boutons « Acheter » / panier | texte blanc | texte `--store-on-accent` (`.on-accent`) |
+| Survol d'un aplat | `#000` (plus sombre) | `var(--color-brand-hover)` |
+
+`--store-on-accent` est calculé par `appearanceStyle` : blanc quand l'accent est
+sombre, encre quand il est clair (jaune, sable). Un accent clair ne produit donc
+jamais de texte blanc illisible, et le libellé d'onglet reste en encre quand il
+serait trop pâle sur le fond blanc de la vitrine.
+
+Rappel : si la boutique n'a jamais publié d'apparence, l'accent est le
+**Graphite** par défaut — les onglets et la recherche restent donc sombres.
+C'est le choix enregistré dans Apparence → Couleur d'accent qui les colore.

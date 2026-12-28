@@ -254,7 +254,7 @@ export default function AdminHomepagePage() {
             type="button"
             onClick={handleSave}
             disabled={!dirty || saving}
-            className="px-5 py-2.5 rounded-xl bg-brand text-white text-[11px] font-semibold uppercase tracking-widest shadow-lg shadow-black/20 hover:bg-[#454b52] disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
+            className="px-5 py-2.5 rounded-xl bg-brand text-white text-[11px] font-semibold uppercase tracking-widest shadow-lg shadow-black/20 hover:bg-brand-hover disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
           >
             {saving ? <Loader size="sm" /> : <Save size={14} />}
             {saving ? 'Enregistrement…' : 'Enregistrer'}

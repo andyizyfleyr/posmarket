@@ -801,7 +801,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
             <div className="flex items-center gap-1.5 md:gap-2">
               <button
                 onClick={() => setIsBulkEditModalOpen(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-brand hover:bg-[#454b52] text-white rounded-xl text-xs font-semibold transition-all shadow-sm shadow-black/20"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-brand hover:bg-brand-hover text-white rounded-xl text-xs font-semibold transition-all shadow-sm shadow-black/20"
                 title="Modifier le prix, le stock, la catégorie ou le canal des produits sélectionnés"
               >
                 <PencilLine size={14} />
@@ -1927,7 +1927,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                     else window.location.href = '/dashboard?view=subscription';
                     setShowLimitModal(false);
                   }}
-                  className="w-full py-4 bg-brand text-white rounded-2xl font-semibold text-sm md:text-base hover:bg-[#454b52] transition-all shadow-xl shadow-black/10 active:scale-95 flex items-center justify-center gap-2"
+                  className="w-full py-4 bg-brand text-white rounded-2xl font-semibold text-sm md:text-base hover:bg-brand-hover transition-all shadow-xl shadow-black/10 active:scale-95 flex items-center justify-center gap-2"
                 >
                   Découvrir les Tarifs <ChevronRight size={18} />
                 </button>

@@ -465,7 +465,7 @@ function OptionsPicker({
                   type="button"
                   aria-label={`Retirer ${o.name}`}
                   onClick={() => onRemove(o.id)}
-                  className="w-4 h-4 rounded-full bg-gray-100 hover:bg-brand hover:text-white flex items-center justify-center transition-colors"
+                  className="w-4 h-4 rounded-full bg-gray-100 hover:bg-brand hover:text-[color:var(--store-on-accent)] flex items-center justify-center transition-colors"
                 >
                   <X size={9} strokeWidth={3} />
                 </button>
@@ -537,7 +537,7 @@ function OptionsPicker({
                         isDisabled
                           ? "bg-gray-50 text-gray-300 border-gray-100 line-through cursor-not-allowed"
                           : isSelected
-                            ? "bg-brand text-white border-brand shadow-md shadow-black/10"
+                            ? "bg-brand on-accent border-brand shadow-md shadow-black/10"
                             : "bg-white text-gray-600 border-gray-200 active:border-brand"
                       }`}
                     >
@@ -1644,7 +1644,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                               type="button"
                               onClick={() => handleWholesaleAdd(idx, tier.minQty)}
                               className={`min-w-[86px] justify-center px-2 py-1 rounded-md text-white text-[10px] font-semibold flex items-center gap-1 transition-colors ${
-                                isAdded ? "bg-emerald-600" : "bg-brand hover:bg-[#454b52]"
+                                isAdded ? "bg-emerald-600" : "bg-brand hover:bg-brand-hover"
                               }`}
                             >
                               {isAdding ? (
@@ -1705,7 +1705,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                         type="button"
                         onClick={handleBuyNow}
                         disabled={isBuyDisabled}
-                        className="h-11 w-full rounded-xl bg-brand hover:bg-[#454b52] text-white font-semibold text-xs flex items-center justify-center gap-2 shadow-sm shadow-black/20 active:brightness-95 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="h-11 w-full rounded-xl bg-brand hover:bg-brand-hover on-accent font-semibold text-xs flex items-center justify-center gap-2 shadow-sm shadow-black/20 active:brightness-95 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <Zap size={15} fill="currentColor" className="flex-shrink-0" />
                         <span className="truncate">{primaryActionLabel}</span>
@@ -1729,7 +1729,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                     type="button"
                     onClick={handleBuyNow}
                     disabled={isBuyDisabled}
-                    className="h-11 px-3 rounded-xl bg-brand hover:bg-[#454b52] text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-sm shadow-black/20 active:brightness-95 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    className="h-11 px-3 rounded-xl bg-brand hover:bg-brand-hover on-accent font-semibold text-xs flex items-center justify-center gap-1.5 shadow-sm shadow-black/20 active:brightness-95 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                   >
                     <Zap size={14} fill="currentColor" className="flex-shrink-0" />
                     <span className="truncate">{isOutOfStock || isSelectedOutOfStock ? "Rupture" : isFood ? "Commander direct" : isDigital ? "Acheter maintenant" : "Acheter direct"}</span>
@@ -2234,7 +2234,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                 >
                   <ShoppingCart size={15} strokeWidth={2.5} className="flex-shrink-0" />
                   <span className="truncate">Voir mon panier</span>
-                  <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-brand text-white text-[10px] flex items-center justify-center tabular-nums">
+                  <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-brand on-accent text-[10px] flex items-center justify-center tabular-nums">
                     {cartItemsCount > 99 ? '99+' : cartItemsCount}
                   </span>
                 </button>
@@ -2249,7 +2249,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                       canDownload ? openDownload : isDigital ? handleBuyNow : handleAddToCart
                     }
                     disabled={!canDownload && isBuyDisabled}
-                    className={`h-12 min-w-0 px-4 rounded-full ${canDownload ? 'bg-emerald-600 active:bg-emerald-700 shadow-emerald-600/25' : 'bg-brand active:bg-[#454b52] shadow-black/25'} text-white font-semibold text-[13px] shadow-sm flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex-1`}
+                    className={`h-12 min-w-0 px-4 rounded-full ${canDownload ? 'bg-emerald-600 active:bg-emerald-700 shadow-emerald-600/25' : 'bg-brand active:bg-brand-hover shadow-black/25'} text-white font-semibold text-[13px] shadow-sm flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex-1`}
                   >
                     {canDownload ? (
                       <Download size={15} className="flex-shrink-0" />
@@ -2269,7 +2269,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                       className="relative h-12 w-12 shrink-0 rounded-full bg-gray-900 active:bg-gray-800 text-white flex items-center justify-center transition-colors"
                     >
                       <ShoppingCart size={18} strokeWidth={2.5} />
-                      <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-brand text-white text-[10px] font-semibold flex items-center justify-center tabular-nums border-2 border-white">
+                      <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-brand on-accent text-[10px] font-semibold flex items-center justify-center tabular-nums border-2 border-white">
                         {cartItemsCount > 99 ? '99+' : cartItemsCount}
                       </span>
                     </button>
@@ -2384,7 +2384,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                     setIsOptionsSheetOpen(false);
                   }}
                   disabled={isBuyDisabled || pendingWholesaleStockMissing}
-                  className="w-full h-12 rounded-full bg-brand active:bg-[#454b52] text-white font-semibold text-[13px] shadow-sm shadow-black/25 flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full h-12 rounded-full bg-brand active:bg-brand-hover on-accent font-semibold text-[13px] shadow-sm shadow-black/25 flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <ShoppingCart size={15} strokeWidth={2.5} className="flex-shrink-0" />
                   <span className="truncate">

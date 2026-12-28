@@ -579,7 +579,7 @@ export default function AdminStoresPage() {
                     : handleStatus(confirmOpen.id, confirmOpen.status!)
                 }
                 className={`flex-1 py-3 rounded-xl text-sm font-semibold text-white transition-all ${
-                  confirmOpen.type === 'delete' || confirmOpen.type === 'deleteBulk' ? 'bg-red-500 hover:bg-red-600' : 'bg-brand hover:bg-[#454b52]'
+                  confirmOpen.type === 'delete' || confirmOpen.type === 'deleteBulk' ? 'bg-red-500 hover:bg-red-600' : 'bg-brand hover:bg-brand-hover'
                 }`}
               >
                 Confirmer

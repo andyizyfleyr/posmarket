@@ -344,7 +344,7 @@ export default function AdminUsersPage() {
                   }
                 }}
                 className={`flex-1 py-3 rounded-xl text-sm font-semibold text-white transition-all ${
-                  confirm.action === 'delete' || confirm.action === 'deleteBulk' ? 'bg-red-500 hover:bg-red-600' : 'bg-brand hover:bg-[#454b52]'
+                  confirm.action === 'delete' || confirm.action === 'deleteBulk' ? 'bg-red-500 hover:bg-red-600' : 'bg-brand hover:bg-brand-hover'
                 }`}
               >
                 Confirmer

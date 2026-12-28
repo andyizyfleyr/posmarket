@@ -711,7 +711,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                         <button
                                             onClick={handleUpdateProfileLocal}
                                             disabled={isUpdatingProfile}
-                                            className="w-full py-4.5 bg-brand text-white rounded-2xl text-sm font-semibold shadow-xl shadow-black/50 hover:bg-[#454b52] transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
+                                            className="w-full py-4.5 bg-brand text-white rounded-2xl text-sm font-semibold shadow-xl shadow-black/50 hover:bg-brand-hover transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
                                         >
                                             {isUpdatingProfile ? <Loader2 size={18} className="animate-spin spinner-always" /> : <Save size={18} />}
                                             {isUpdatingProfile ? 'Mise à jour...' : 'Sauvegarder les modifications'}
@@ -728,7 +728,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                 <SectionHeader title="Gestion de l'Équipe" icon={<Users />} />
                                 <button
                                     onClick={() => setIsStaffModalOpen(true)}
-                                    className="flex items-center gap-1.5 px-3 py-2 bg-brand text-white rounded-lg md:rounded-xl text-[10px] md:text-xs font-semibold shadow-lg shadow-black/10 hover:bg-[#454b52] transition-all active:scale-95 whitespace-nowrap"
+                                    className="flex items-center gap-1.5 px-3 py-2 bg-brand text-white rounded-lg md:rounded-xl text-[10px] md:text-xs font-semibold shadow-lg shadow-black/10 hover:bg-brand-hover transition-all active:scale-95 whitespace-nowrap"
                                 >
                                     <Plus size={14} /> Ajouter un membre
                                 </button>
@@ -808,7 +808,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                         <button
                                             onClick={handleAddCoupon}
                                             disabled={!newCouponCode.trim() || loadingCoupons}
-                                            className="px-6 py-2.5 bg-brand text-white rounded-xl md:rounded-2xl font-semibold text-xs md:text-sm shadow-xl shadow-black/10 hover:bg-[#454b52] disabled:opacity-50 whitespace-nowrap flex items-center justify-center gap-2 active:scale-95 transition-all"
+                                            className="px-6 py-2.5 bg-brand text-white rounded-xl md:rounded-2xl font-semibold text-xs md:text-sm shadow-xl shadow-black/10 hover:bg-brand-hover disabled:opacity-50 whitespace-nowrap flex items-center justify-center gap-2 active:scale-95 transition-all"
                                         >
                                             {loadingCoupons ? <Loader2 size={16} className="animate-spin spinner-always" /> : <Save size={16} />}
                                             {loadingCoupons ? 'Action...' : 'Ajouter'}
@@ -1010,7 +1010,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                 </button>
                                 <button
                                     type="submit" disabled={isSubmittingStaff}
-                                    className="flex-grow py-4 bg-brand text-white font-semibold rounded-2xl shadow-2xl shadow-black/10 hover:bg-[#454b52] disabled:opacity-50 transition-all active:scale-95 flex items-center justify-center gap-2"
+                                    className="flex-grow py-4 bg-brand text-white font-semibold rounded-2xl shadow-2xl shadow-black/10 hover:bg-brand-hover disabled:opacity-50 transition-all active:scale-95 flex items-center justify-center gap-2"
                                 >
                                     {isSubmittingStaff ? <Loader2 size={20} className="animate-spin spinner-always" /> : <Save size={20} />}
                                     {isSubmittingStaff ? 'Création...' : 'Valider'}

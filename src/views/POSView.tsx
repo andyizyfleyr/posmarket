@@ -1442,7 +1442,7 @@ return [...prev, {
                   onClick={() => selected && confirmVariantAdd(p, selected.id)}
                   className={`mt-3 w-full py-2.5 rounded-xl text-[12px] font-semibold transition-all active:scale-[0.98]
                     ${selected && (Number(selected.stock) || 0) > 0
-                      ? 'bg-brand text-white shadow-md shadow-black/10 hover:bg-[#454b52]'
+                      ? 'bg-brand text-white shadow-md shadow-black/10 hover:bg-brand-hover'
                       : 'bg-gray-100 text-gray-400 cursor-not-allowed'
                     }`}
                 >

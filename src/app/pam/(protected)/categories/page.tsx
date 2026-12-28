@@ -537,7 +537,7 @@ export default function AdminCategoriesPage() {
           </p>
           <button
             onClick={openCreate}
-            className="mt-6 inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-brand hover:bg-[#454b52] text-white text-sm font-semibold transition-all active:scale-95"
+            className="mt-6 inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-brand hover:bg-brand-hover text-white text-sm font-semibold transition-all active:scale-95"
           >
             <Plus size={16} /> Créer une catégorie
           </button>
@@ -970,7 +970,7 @@ export default function AdminCategoriesPage() {
                       <button
                         onClick={submitNewChild}
                         disabled={newChild.saving}
-                        className="p-2.5 rounded-xl bg-brand text-white hover:bg-[#454b52] transition-colors disabled:opacity-60"
+                        className="p-2.5 rounded-xl bg-brand text-white hover:bg-brand-hover transition-colors disabled:opacity-60"
                         title="Valider (Entrée)"
                       >
                         {newChild.saving ? <Loader2 size={16} className="animate-spin spinner-always" /> : <CornerDownLeft size={16} />}

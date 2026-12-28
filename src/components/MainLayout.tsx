@@ -130,7 +130,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({
           <p className="text-slate-500 mb-8 font-normal">Un abonnement est désormais <span className="text-red-500 font-semibold">obligatoire</span> pour utiliser le Point de Vente et gérer votre commerce. Veuillez choisir une formule pour activer votre compte.</p>
           <button
             onClick={() => { window.location.href = '/subscription'; }}
-            className="w-full bg-brand hover:bg-[#454b52] text-white font-semibold py-4 px-6 rounded-xl transition-all shadow-lg shadow-black/10 active:scale-[0.98] flex items-center justify-center gap-2"
+            className="w-full bg-brand hover:bg-brand-hover text-white font-semibold py-4 px-6 rounded-xl transition-all shadow-lg shadow-black/10 active:scale-[0.98] flex items-center justify-center gap-2"
           >
             Voir les offres <ArrowRight size={20} />
           </button>
@@ -273,7 +273,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({
                                         // router.refresh() already updates the data; no need to reload.
                                     }}
                                     disabled={isSavingForm}
-                                    className={`flex-1 h-12 rounded-xl font-semibold text-[13px] transition-all flex items-center justify-center gap-2 ${isSavingForm ? 'bg-brand/50' : 'bg-brand text-white hover:bg-[#454b52] shadow-lg shadow-black/10'}`}
+                                    className={`flex-1 h-12 rounded-xl font-semibold text-[13px] transition-all flex items-center justify-center gap-2 ${isSavingForm ? 'bg-brand/50' : 'bg-brand text-white hover:bg-brand-hover shadow-lg shadow-black/10'}`}
                                 >
                                     {isSavingForm ? <Loader size="sm" /> : <Save size={16} />}
                                     Finaliser
@@ -296,7 +296,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({
                          <div className="pt-4 border-t border-[#e5e5e5] mt-4">
                             <button 
                                 onClick={() => { onViewChange('settings'); }} 
-                                className="w-full h-11 rounded-lg font-semibold text-[11px] uppercase tracking-widest bg-brand text-white hover:bg-[#454b52] shadow-lg shadow-black/10 transition-all flex items-center justify-center gap-2 group"
+                                className="w-full h-11 rounded-lg font-semibold text-[11px] uppercase tracking-widest bg-brand text-white hover:bg-brand-hover shadow-lg shadow-black/10 transition-all flex items-center justify-center gap-2 group"
                             >
                                 Paramètres complets <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
                             </button>

@@ -87,7 +87,7 @@ export default function BeOpenClient() {
           <div className="flex items-center gap-2 sm:gap-3">
             <Link
               href="/subscription"
-              className="px-4 py-2.5 rounded-xl bg-brand hover:bg-[#454b52] active:scale-[0.98] text-white text-xs sm:text-sm font-semibold shadow-md shadow-black/25 flex items-center gap-1.5 transition-all"
+              className="px-4 py-2.5 rounded-xl bg-brand hover:bg-brand-hover active:scale-[0.98] text-white text-xs sm:text-sm font-semibold shadow-md shadow-black/25 flex items-center gap-1.5 transition-all"
             >
               <span>Démarrer</span>
               <ArrowRight size={14} />
@@ -123,7 +123,7 @@ export default function BeOpenClient() {
               <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 mb-6 sm:mb-8">
                 <Link
                   href="/subscription"
-                  className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-brand hover:bg-[#454b52] active:scale-[0.98] text-white font-semibold text-sm shadow-lg shadow-black/25 flex items-center justify-center gap-2 transition-all hover:scale-[1.02]"
+                  className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-brand hover:bg-brand-hover active:scale-[0.98] text-white font-semibold text-sm shadow-lg shadow-black/25 flex items-center justify-center gap-2 transition-all hover:scale-[1.02]"
                 >
                   <span>Démarrer avec ma boutique</span>
                   <ArrowRight size={16} />
@@ -892,7 +892,7 @@ export default function BeOpenClient() {
 
               <Link
                 href={duration === 'monthly' ? '/subscription' : whatsappLink('PRO')}
-                className="w-full py-3.5 px-4 rounded-xl bg-brand hover:bg-[#454b52] active:scale-[0.98] text-white font-semibold text-xs text-center shadow-md shadow-black/25 transition-all flex items-center justify-center gap-1.5 min-h-[44px]"
+                className="w-full py-3.5 px-4 rounded-xl bg-brand hover:bg-brand-hover active:scale-[0.98] text-white font-semibold text-xs text-center shadow-md shadow-black/25 transition-all flex items-center justify-center gap-1.5 min-h-[44px]"
               >
                 <span>{duration === 'monthly' ? 'Passer à Pro' : 'Contacter sur WhatsApp'}</span>
                 <ArrowRight size={14} />

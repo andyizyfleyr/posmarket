@@ -120,6 +120,12 @@
   }
 }
 
+/* Texte posé sur un aplat d'accent (bouton de recherche, bandeau).
+   Le vendeur peut choisir un accent clair — jaune, sable : l'encre est alors
+   calculée par `appearanceStyle` (`--store-on-accent`) pour rester lisible,
+   au lieu d'un blanc systématique. */
+.on-accent { color: var(--store-on-accent, #ffffff); }
+
 /* Bandeau d'annonce : une ligne, lisible en un coup d'œil. */
 .store-announcement {
   background: var(--color-brand);

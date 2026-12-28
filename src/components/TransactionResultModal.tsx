@@ -182,7 +182,7 @@ export const TransactionResultModal: React.FC<TransactionResultModalProps> = ({
             {status === 'success' && (
               <button
                 onClick={onClose}
-                className="w-full py-3.5 px-6 rounded-2xl bg-brand hover:bg-[#454b52] text-white font-semibold text-sm shadow-lg shadow-black/25 flex items-center justify-center gap-2 transition-all cursor-pointer"
+                className="w-full py-3.5 px-6 rounded-2xl bg-brand hover:bg-brand-hover text-white font-semibold text-sm shadow-lg shadow-black/25 flex items-center justify-center gap-2 transition-all cursor-pointer"
               >
                 <span>Accéder à mon espace</span>
                 <ArrowRight size={16} />
@@ -194,7 +194,7 @@ export const TransactionResultModal: React.FC<TransactionResultModalProps> = ({
                 {onRetry && (
                   <button
                     onClick={onRetry}
-                    className="w-full py-3.5 px-6 rounded-2xl bg-brand hover:bg-[#454b52] text-white font-semibold text-sm shadow-lg shadow-black/25 flex items-center justify-center gap-2 transition-all cursor-pointer"
+                    className="w-full py-3.5 px-6 rounded-2xl bg-brand hover:bg-brand-hover text-white font-semibold text-sm shadow-lg shadow-black/25 flex items-center justify-center gap-2 transition-all cursor-pointer"
                   >
                     <RefreshCw size={16} />
                     <span>Réessayer le paiement</span>

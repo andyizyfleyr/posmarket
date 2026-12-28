@@ -66,7 +66,7 @@ import { trackOnceForSession, VIEWED_PRODUCTS_KEY, VIEWED_STORES_KEY } from "@/l
 import StoreProfileHeader from "@/components/store/StoreProfileHeader";
 import { StoreSections } from "@/components/store/StoreSections";
 import { StoreAppearanceProvider } from "@/components/store/StoreAppearanceContext";
-import { normalizeAppearance } from "@/lib/storeAppearance";
+import { accentOf, contrastRatio, normalizeAppearance } from "@/lib/storeAppearance";
 import Toast from "../components/Toast";
 import Button from "../components/Button";
 import { BottomSheet } from "../components/BottomSheet";
@@ -589,6 +589,19 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     () => normalizeAppearance(selectedStore?.appearance),
     [selectedStore?.appearance],
   );
+
+  /**
+   * Accent de la boutique, et sa lisibilité sur du blanc.
+   *
+   * Les onglets Produits / Avis portent la couleur du vendeur (filet + libellé).
+   * Un accent clair — jaune, sable — deviendrait illisible en texte sur le fond
+   * blanc de la vitrine : dans ce cas le libellé reste en encre et seul le
+   * filet prend la couleur. Le bouton de recherche, lui, pose toujours le texte
+   * `--store-on-accent` sur l'aplat, donc il reste lisible quelle que soit la
+   * teinte choisie.
+   */
+  const storeAccent = accentOf(storeAppearance);
+  const accentReadableOnWhite = contrastRatio(storeAccent.accent, "#ffffff") >= 4.5;
 
   /**
    * Barre de panier collante de la vitrine (téléphone).
@@ -4758,7 +4771,8 @@ const WHOLESALE_FILTER = "wholesale";
                     type="button"
                     onClick={() => setStoreTab("products")}
                     aria-pressed={storeTab === "products"}
-                    className={`flex min-h-12 items-center justify-center gap-2 border-b-2 px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-600 ${storeTab === "products" ? "border-gray-900 text-gray-900" : "border-transparent text-gray-500 hover:text-gray-900"}`}
+                    className={`flex min-h-12 items-center justify-center gap-2 border-b-2 px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40 ${storeTab === "products" ? "border-brand text-gray-900" : "border-transparent text-gray-500 hover:text-gray-900"}`}
+                    style={storeTab === "products" && accentReadableOnWhite ? { color: "var(--store-accent)" } : undefined}
                   >
                     <ShoppingBasketIcon size={16} aria-hidden="true" /> Produits
                   </button>
@@ -4766,7 +4780,8 @@ const WHOLESALE_FILTER = "wholesale";
                     type="button"
                     onClick={() => setStoreTab("reviews")}
                     aria-pressed={storeTab === "reviews"}
-                    className={`flex min-h-12 items-center justify-center gap-2 border-b-2 px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-600 ${storeTab === "reviews" ? "border-gray-900 text-gray-900" : "border-transparent text-gray-500 hover:text-gray-900"}`}
+                    className={`flex min-h-12 items-center justify-center gap-2 border-b-2 px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40 ${storeTab === "reviews" ? "border-brand text-gray-900" : "border-transparent text-gray-500 hover:text-gray-900"}`}
+                    style={storeTab === "reviews" && accentReadableOnWhite ? { color: "var(--store-accent)" } : undefined}
                   >
                     <Star size={16} aria-hidden="true" /> Avis
                   </button>
@@ -4789,7 +4804,7 @@ const WHOLESALE_FILTER = "wholesale";
                         input?.blur();
                       }}
                     >
-                      <div className="flex h-11 items-stretch overflow-hidden rounded-full border-[1.5px] border-[#2e3236] bg-white transition-shadow focus-within:shadow-[0_0_0_3px_rgba(17,17,17,0.12)]">
+                      <div className="flex h-11 items-stretch overflow-hidden rounded-full border-[1.5px] border-brand bg-white transition-shadow focus-within:shadow-[0_0_0_3px_var(--color-brand-tint)]">
                         <label
                           htmlFor="store-search-input"
                           className="sr-only"
@@ -4812,7 +4827,7 @@ const WHOLESALE_FILTER = "wholesale";
                           <button
                             type="button"
                             onClick={() => setStoreSearchTerm("")}
-                            className="flex shrink-0 items-center justify-center px-1.5 text-[#767676] transition-colors hover:text-[#2e3236] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236]"
+                            className="flex shrink-0 items-center justify-center px-1.5 text-[#767676] transition-colors hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                             aria-label="Effacer la recherche dans la boutique"
                           >
                             <X size={16} aria-hidden="true" />
@@ -4820,7 +4835,7 @@ const WHOLESALE_FILTER = "wholesale";
                         )}
                         <button
                           type="submit"
-                          className="flex shrink-0 items-center justify-center gap-2 rounded-r-full bg-[#2e3236] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#454b52] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/80 sm:px-6 sm:text-[14px]"
+                          className="on-accent flex shrink-0 items-center justify-center gap-2 rounded-r-full bg-brand px-4 text-[13px] font-semibold transition-colors hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 sm:px-6 sm:text-[14px]"
                           aria-label="Rechercher dans cette boutique"
                         >
                           <Search
@@ -5305,7 +5320,7 @@ const WHOLESALE_FILTER = "wholesale";
                     <button
                       type="button"
                       onClick={() => safeNavigate("/cart")}
-                      className="flex h-12 w-full items-center justify-between rounded-full bg-brand px-4 text-white active:brightness-95 transition-[filter]"
+                      className="flex h-12 w-full items-center justify-between rounded-full bg-brand px-4 on-accent active:brightness-95 transition-[filter]"
                     >
                       <span className="flex items-center gap-2 text-[13px] font-medium">
                         <ShoppingCart size={15} strokeWidth={2.5} />
@@ -5396,7 +5411,7 @@ const WHOLESALE_FILTER = "wholesale";
               safeNavigate("/cart");
             }}
             disabled={isCartButtonLoading}
-            className="pointer-events-auto w-full h-12 px-4 rounded-full bg-brand active:bg-[#454b52] text-white font-semibold text-[13px] shadow-sm shadow-black/25 flex items-center justify-center gap-1.5 transition-colors disabled:opacity-70 disabled:active:bg-brand"
+            className="pointer-events-auto w-full h-12 px-4 rounded-full bg-brand active:bg-brand-hover on-accent font-semibold text-[13px] shadow-sm shadow-black/25 flex items-center justify-center gap-1.5 transition-colors disabled:opacity-70 disabled:active:bg-brand"
           >
             {isCartButtonLoading ? (
               <>
@@ -5922,7 +5937,7 @@ const WHOLESALE_FILTER = "wholesale";
                               </span>
                               <span
                                 className={`grid h-4 w-4 shrink-0 place-items-center rounded-full border-2 ${
-                                  selected ? "border-brand bg-brand text-white" : "border-gray-200"
+                                  selected ? "border-brand bg-brand on-accent" : "border-gray-200"
                                 }`}
                               >
                                 {selected && <CheckCircle2 size={11} />}
@@ -6002,7 +6017,7 @@ const WHOLESALE_FILTER = "wholesale";
                   setPendingStoreSwitch(null);
                   apply();
                 }}
-                className="h-11 w-full rounded-2xl bg-brand text-[13px] font-semibold uppercase tracking-wide text-white transition-all hover:bg-[#454b52] active:scale-[0.98]"
+                className="h-11 w-full rounded-2xl bg-brand text-[13px] font-semibold uppercase tracking-wide on-accent transition-all hover:bg-brand-hover active:scale-[0.98]"
               >
                 Vider et ajouter
               </button>

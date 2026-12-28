@@ -319,7 +319,7 @@ export default function ImportProductsModal({
                   <button
                     type="button"
                     onClick={handleDownloadExample}
-                    className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 bg-brand hover:bg-[#454b52] rounded-xl text-xs font-semibold text-white shadow-sm transition-all"
+                    className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 bg-brand hover:bg-brand-hover rounded-xl text-xs font-semibold text-white shadow-sm transition-all"
                   >
                     <Sparkles size={14} /> Exemple complet
                   </button>
@@ -649,7 +649,7 @@ export default function ImportProductsModal({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="flex items-center gap-2 px-5 py-2.5 bg-brand hover:bg-[#454b52] rounded-xl text-xs md:text-sm font-semibold text-white shadow-md shadow-black/10 transition-all"
+                className="flex items-center gap-2 px-5 py-2.5 bg-brand hover:bg-brand-hover rounded-xl text-xs md:text-sm font-semibold text-white shadow-md shadow-black/10 transition-all"
               >
                 <Upload size={16} /> Choisir un fichier
               </button>
@@ -669,7 +669,7 @@ export default function ImportProductsModal({
                 type="button"
                 disabled={isProcessing || !parseResult || parseResult.valid.length === 0}
                 onClick={handleConfirmImport}
-                className="flex items-center gap-2 px-6 py-3 bg-brand hover:bg-[#454b52] rounded-2xl text-xs md:text-sm font-semibold text-white shadow-lg shadow-black/10 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex items-center gap-2 px-6 py-3 bg-brand hover:bg-brand-hover rounded-2xl text-xs md:text-sm font-semibold text-white shadow-lg shadow-black/10 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Upload size={16} /> Importer {parseResult?.valid.length} produit{(parseResult?.valid.length || 0) > 1 ? 's' : ''}
               </button>

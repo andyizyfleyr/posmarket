@@ -556,7 +556,7 @@ const ProductCard: React.FC<ProductCardProps> = memo(
                 className={`ml-auto flex h-[24px] shrink-0 items-center justify-center rounded-full px-2.5 text-[10px] font-semibold shadow-sm transition-all duration-200 active:scale-95 ${
                   isFreeDigital
                     ? 'bg-emerald-600 text-white hover:bg-emerald-700'
-                    : 'bg-brand text-white hover:brightness-110'
+                    : 'bg-brand on-accent hover:brightness-110'
                 }`}
               >
                 {isFreeDigital ? 'Obtenir' : 'Acheter'}
@@ -577,7 +577,7 @@ const ProductCard: React.FC<ProductCardProps> = memo(
                 className={`relative ml-auto flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border shadow-sm transition-all duration-200 ${actionVisibility === 'hover' ? 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100' : ''} active:scale-90 ${
                   adding
                     ? 'border-brand/30 bg-brand-soft text-brand'
-                    : 'border-gray-100 bg-white/95 text-gray-900 hover:border-brand hover:bg-brand hover:text-white'
+                    : 'border-gray-100 bg-white/95 text-gray-900 hover:border-brand hover:bg-brand hover:text-[color:var(--store-on-accent)]'
                 }`}
               >
                 {adding ? (

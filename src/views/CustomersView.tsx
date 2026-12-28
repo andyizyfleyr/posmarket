@@ -506,7 +506,7 @@ const CustomersView: React.FC<CustomersViewProps> = ({
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="flex-grow py-2.5 md:py-4 bg-brand text-white font-semibold rounded-xl md:rounded-2xl text-[10px] md:text-sm hover:bg-[#454b52] disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-xl shadow-black/10 active:scale-95 whitespace-nowrap flex items-center justify-center gap-2"
+                  className="flex-grow py-2.5 md:py-4 bg-brand text-white font-semibold rounded-xl md:rounded-2xl text-[10px] md:text-sm hover:bg-brand-hover disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-xl shadow-black/10 active:scale-95 whitespace-nowrap flex items-center justify-center gap-2"
                 >
                   {isSubmitting && <Loader2 size={16} className="animate-spin spinner-always" />}
                   {isSubmitting ? 'Enregistrement...' : (editingCustomer ? 'Actualiser' : 'Enregistrer')}
