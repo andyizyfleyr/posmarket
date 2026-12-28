@@ -54,11 +54,15 @@ vendeur :
   réordonnables, masquables et modifiables ;
 - panneaux **Confiance** (WhatsApp, livraison, délai, retours, paiements,
   horaires, carte) et **Historique** (publication programmée, versions) ;
-- bloc **Partir d'une base** (recettes).
+- bloc **Partir d'une base** (recettes) ;
+- panneaux **Sections** et **Fiche produit** (tâche 74), ainsi que la bascule
+  d'aperçu « Boutique / Fiche produit » : l'éditeur ne règle plus que
+  l'identité (accent, fond, typographie, angles, densité), l'en-tête, le
+  catalogue et le partage.
 
-Les valeurs déjà enregistrées ne sont pas effacées : elles continuent d'être
-affichées là où elles étaient (accroche dans l'en-tête, réassurance sous le prix,
-etc.). `applyRecipe`, `STORE_RECIPES` et les actions de version restent exposés
+Les valeurs déjà enregistrées — sections comprises — ne sont pas effacées :
+elles continuent d'être affichées sur la vitrine (accroche dans l'en-tête,
+réassurance sous le prix, sections au-dessus et au-dessous du catalogue). `applyRecipe`, `STORE_RECIPES` et les actions de version restent exposés
 côté moteur, simplement plus branchés à l'interface.
 
 ## 2. Ce qui n'est pas réglable (et pourquoi)

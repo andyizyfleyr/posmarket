@@ -5,10 +5,8 @@ import Image from 'next/image';
 import {
   ArrowDown,
   ArrowUp,
-  Blocks,
   Check,
   ChevronRight,
-  Copy,
   Eye,
   EyeOff,
   Globe,
@@ -22,8 +20,6 @@ import {
   RotateCcw,
   Save,
   Search,
-  Settings2,
-  ShoppingBag,
   Store,
   Trash2,
   Undo2,
@@ -45,8 +41,6 @@ import {
   STORE_MOTIONS,
   STORE_PAYMENT_METHODS,
   STORE_RADII,
-  STORE_SECTION_MAX,
-  STORE_SECTION_TYPES,
   STORE_STOCK_BADGES,
   STORE_SURFACES,
   STORE_TYPES,
@@ -55,8 +49,6 @@ import {
   appearanceIsReadable,
   normalizeAppearance,
   type StoreAppearance,
-  type StoreSection,
-  type StoreSectionType,
 } from '@/lib/storeAppearance';
 import { StoreAppearanceProvider } from '@/components/store/StoreAppearanceContext';
 import StoreProfileHeader from '@/components/store/StoreProfileHeader';
@@ -67,8 +59,6 @@ import { updateStoreSettingsAction } from '@/app/actions/settings';
 import { COVER_HINT, inspectCoverFile, inspectCoverSize } from '@/lib/cover-image';
 import type { StoreSettings } from '@/types';
 import {
-  fetchAppearanceProductsAction,
-  fetchAppearanceReviewsAction,
   publishStoreAppearanceAction,
   resetStoreAppearanceAction,
   saveStoreAppearanceDraftAction,
@@ -210,30 +200,14 @@ function Toggle({
 /* Éditeur                                                            */
 /* ------------------------------------------------------------------ */
 
-type NodeKey = 'identity' | 'header' | 'sections' | 'catalogue' | 'product' | 'seo';
+type NodeKey = 'identity' | 'header' | 'catalogue' | 'seo';
 
 const NODES: { key: NodeKey; label: string; icon: React.ReactNode }[] = [
   { key: 'identity', label: 'Identité', icon: <Palette size={15} /> },
   { key: 'header', label: 'En-tête', icon: <Store size={15} /> },
-  { key: 'sections', label: 'Sections', icon: <Blocks size={15} /> },
   { key: 'catalogue', label: 'Catalogue', icon: <LayoutGrid size={15} /> },
-  { key: 'product', label: 'Fiche produit', icon: <ShoppingBag size={15} /> },
   { key: 'seo', label: 'Partage', icon: <Globe size={15} /> },
 ];
-
-interface ProductOption {
-  id: string;
-  name: string;
-  image: string | null;
-  price: number;
-}
-
-interface ReviewOption {
-  id: string;
-  author: string;
-  rating: number;
-  comment: string;
-}
 
 interface StoreAppearanceEditorProps {
   store: StoreData;
@@ -258,18 +232,13 @@ export default function StoreAppearanceEditor({
     return normalizeAppearance(hasDraft ? draft : (store.appearance ?? DEFAULT_APPEARANCE));
   });
   const [node, setNode] = useState<NodeKey>('identity');
-  const [selectedSectionId, setSelectedSectionId] = useState<string | null>(null);
   const [device, setDevice] = useState<'mobile' | 'desktop'>('mobile');
-  const [previewPage, setPreviewPage] = useState<'store' | 'product'>('store');
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [past, setPast] = useState<StoreAppearance[]>([]);
   const [future, setFuture] = useState<StoreAppearance[]>([]);
   const [uploading, setUploading] = useState(false);
-  const [productOptions, setProductOptions] = useState<ProductOption[] | null>(null);
-  const [reviewOptions, setReviewOptions] = useState<ReviewOption[] | null>(null);
-  const [productQuery, setProductQuery] = useState('');
   const seq = useRef(0);
   /** Couverture : valeur enregistrée localement après dépôt, sans rechargement. */
   const [coverDraft, setCoverDraft] = useState<string | null>(null);
@@ -323,79 +292,10 @@ export default function StoreAppearanceEditor({
     [appearance, commit],
   );
 
-  const patchProductPage = useCallback(
-    (partial: Partial<StoreAppearance['productPage']>) =>
-      commit({ ...appearance, productPage: { ...appearance.productPage, ...partial } }),
-    [appearance, commit],
-  );
-
   const patchSeo = useCallback(
     (partial: Partial<StoreAppearance['seo']>) => commit({ ...appearance, seo: { ...appearance.seo, ...partial } }),
     [appearance, commit],
   );
-
-  const setSections = useCallback(
-    (sections: StoreSection[]) => commit({ ...appearance, sections }),
-    [appearance, commit],
-  );
-
-  const updateSection = useCallback(
-    (id: string, partial: Partial<StoreSection>) =>
-      setSections(appearance.sections.map((section) => (section.id === id ? { ...section, ...partial } : section))),
-    [appearance.sections, setSections],
-  );
-
-  /* ------------------------------- Sections ------------------------------- */
-
-  const addSection = (type: StoreSectionType) => {
-    if (appearance.sections.length >= STORE_SECTION_MAX) {
-      notify?.(`${STORE_SECTION_MAX} sections maximum`, 'warning');
-      return;
-    }
-    seq.current += 1;
-    const id = `section-${Date.now().toString(36)}-${seq.current}`;
-    const base: StoreSection = { id, type, zone: 'top', visible: true };
-
-    const payload: Partial<StoreSection> =
-      type === 'text'
-        ? { title: 'Notre histoire', body: 'Deux phrases suffisent pour donner envie.' }
-        : type === 'promo'
-          ? { body: 'Livraison offerte cette semaine', title: 'Offre' }
-          : type === 'faq'
-            ? { items: [{ q: 'Quels sont les délais de livraison ?', a: '24 à 48 h selon la zone.' }] }
-            : type === 'payments'
-              ? { methods: ['Mobile Money'] }
-              : type === 'selection'
-                ? { productIds: previewProducts.slice(0, 4).map((product) => product.id), columns: 4 }
-                : type === 'gallery'
-                  ? { images: [] }
-                  : type === 'hero'
-                    ? { slides: [] }
-                    : {};
-
-    setSections([...appearance.sections, { ...base, ...payload }]);
-    setSelectedSectionId(id);
-    setNode('sections');
-  };
-
-  const moveSection = (id: string, direction: -1 | 1) => {
-    const index = appearance.sections.findIndex((section) => section.id === id);
-    if (index < 0) return;
-    const target = index + direction;
-    if (target < 0 || target >= appearance.sections.length) return;
-    const next = [...appearance.sections];
-    [next[index], next[target]] = [next[target], next[index]];
-    setSections(next);
-  };
-
-  const duplicateSection = (id: string) => {
-    const source = appearance.sections.find((section) => section.id === id);
-    if (!source || appearance.sections.length >= STORE_SECTION_MAX) return;
-    seq.current += 1;
-    const copy: StoreSection = { ...source, id: `section-${Date.now().toString(36)}-${seq.current}` };
-    setSections([...appearance.sections, copy]);
-    setSelectedSectionId(copy.id);
-  };
 
   /* ------------------------------ Téléversement --------------------------- */
 
@@ -493,24 +393,6 @@ export default function StoreAppearanceEditor({
     };
   }, [coverImage]);
 
-  /* ------------------------------- Données -------------------------------- */
-
-  useEffect(() => {
-    if (!selectedSectionId) return;
-    const section = appearance.sections.find((entry) => entry.id === selectedSectionId);
-    if (!section) return;
-    if (section.type === 'selection' && productOptions === null) {
-      fetchAppearanceProductsAction(store.id).then((result) => {
-        if (result.success) setProductOptions(result.products);
-      });
-    }
-    if (section.type === 'testimonials' && reviewOptions === null) {
-      fetchAppearanceReviewsAction(store.id).then((result) => {
-        if (result.success) setReviewOptions(result.reviews);
-      });
-    }
-  }, [selectedSectionId, appearance.sections, productOptions, reviewOptions, store.id]);
-
   /* ------------------------- Enregistrement auto -------------------------- */
 
   useEffect(() => {
@@ -589,7 +471,6 @@ export default function StoreAppearanceEditor({
 
   /* -------------------------------- Rendu -------------------------------- */
 
-  const selectedSection = appearance.sections.find((section) => section.id === selectedSectionId) ?? null;
   const accent = accentOf(appearance);
 
   return (
@@ -606,10 +487,7 @@ export default function StoreAppearanceEditor({
               key={entry.key}
               type="button"
               aria-current={active ? 'true' : undefined}
-              onClick={() => {
-                setNode(entry.key);
-                if (entry.key !== 'sections') setSelectedSectionId(null);
-              }}
+              onClick={() => setNode(entry.key)}
               className={`flex shrink-0 items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[12.5px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2e3236] ${
                 active ? 'bg-[#2e3236] text-white' : 'text-[#333333] hover:bg-[#f5f5f5]'
               }`}
@@ -624,26 +502,6 @@ export default function StoreAppearanceEditor({
       {/* ------------------------------ Aperçu ------------------------------ */}
       <div className="order-3 min-w-0 xl:order-2">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex gap-1">
-            {(
-              [
-                { key: 'store', label: 'Boutique' },
-                { key: 'product', label: 'Fiche produit' },
-              ] as const
-            ).map((entry) => (
-              <button
-                key={entry.key}
-                type="button"
-                aria-pressed={previewPage === entry.key}
-                onClick={() => setPreviewPage(entry.key)}
-                className={`rounded-md px-2 py-1 text-[11px] transition-colors ${
-                  previewPage === entry.key ? 'bg-[#2e3236] text-white' : 'text-[#666666] hover:text-[#2e3236]'
-                }`}
-              >
-                {entry.label}
-              </button>
-            ))}
-          </div>
           <div className="flex items-center gap-2">
             <div className="flex gap-1">
               {(
@@ -685,7 +543,6 @@ export default function StoreAppearanceEditor({
         >
           <div className="max-h-[680px] overflow-y-auto">
             <StoreAppearanceProvider value={appearance}>
-              {previewPage === 'store' ? (
                 <>
                   <StoreProfileHeader
                     name={storeName}
@@ -734,83 +591,6 @@ export default function StoreAppearanceEditor({
                     />
                   </div>
                 </>
-              ) : (
-                <div className="p-3">
-                  <div className="flex items-start gap-3">
-                    <div
-                      className="aspect-square w-1/2 shrink-0 overflow-hidden bg-[#f4f4f4]"
-                      style={{ borderRadius: 'calc(var(--store-radius) * 0.75)' }}
-                    >
-                      {previewProducts[0] ? (
-                        <div className="relative h-full w-full">
-                          <Image
-                            src={
-                              (typeof previewProducts[0].image === 'string' && previewProducts[0].image) ||
-                              previewProducts[0].images?.[0] ||
-                              '/placeholder.png'
-                            }
-                            alt=""
-                            fill
-                            sizes="240px"
-                            className="object-cover"
-                          />
-                        </div>
-                      ) : null}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[15px] leading-[20px] text-[#2e3236]">
-                        {previewProducts[0]?.name ?? 'Nom du produit'}
-                      </p>
-                      <p className="mt-1 text-[17px] leading-[22px] text-[#2e3236]">
-                        {new Intl.NumberFormat('fr-FR').format(Math.round(Number(previewProducts[0]?.price ?? 0)))}{' '}
-                        FCFA
-                      </p>
-                      <button
-                        type="button"
-                        className="mt-2 inline-flex min-h-9 w-full items-center justify-center rounded-full text-[13px] font-medium text-white"
-                        style={{ backgroundColor: 'var(--store-accent)' }}
-                      >
-                        Ajouter au panier
-                      </button>
-                      {appearance.productPage.trustBlock && (
-                        <p className="mt-2 text-[11.5px] leading-4 text-[#666666]">
-                          {appearance.trust.delivery || 'Livraison annoncée par la boutique'}
-                          {appearance.trust.delay ? ` · ${appearance.trust.delay}` : ''}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                  {appearance.productPage.related !== 'none' && previewProducts.length > 2 && (
-                    <div className="mt-3">
-                      <p className="mb-1.5 text-[13px] text-[#2e3236]">Vous aimerez aussi</p>
-                      <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
-                        {previewProducts.slice(1, 4).map((product) => (
-                          <div key={product.id} className="pointer-events-none">
-                            <ProductTile product={product} onAddToCart={() => {}} />
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  {appearance.productPage.stickyCta && (
-                    <div className="sticky bottom-0 mt-3 flex items-center gap-2 border-t border-[#ededed] bg-white/95 py-2 backdrop-blur">
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[11px] text-[#8a8a8a]">Barre d’achat collante</p>
-                        <p className="text-[13px] text-[#2e3236]">
-                          {new Intl.NumberFormat('fr-FR').format(Math.round(Number(previewProducts[0]?.price ?? 0)))}{' '}
-                          FCFA
-                        </p>
-                      </div>
-                      <span
-                        className="inline-flex min-h-9 items-center rounded-full px-3 text-[13px] font-medium text-white"
-                        style={{ backgroundColor: 'var(--store-accent)' }}
-                      >
-                        Acheter
-                      </span>
-                    </div>
-                  )}
-                </div>
-              )}
             </StoreAppearanceProvider>
           </div>
         </div>
@@ -1078,87 +858,6 @@ export default function StoreAppearanceEditor({
             </div>
           )}
 
-          {/* Sections */}
-          {node === 'sections' && (
-            <div className="space-y-3">
-              {!selectedSection && (
-                <>
-                  <p className="text-[12.5px] leading-[18px] text-[#444444]">
-                    {appearance.sections.length}/{STORE_SECTION_MAX} sections. Elles s’affichent au-dessus ou
-                    au-dessous du catalogue.
-                  </p>
-                  <div className="space-y-1.5">
-                    {appearance.sections.map((section, index) => (
-                      <div
-                        key={section.id}
-                        className="flex items-center gap-1.5 rounded-lg border border-[#ececec] px-2 py-1.5"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => setSelectedSectionId(section.id)}
-                          className="min-w-0 flex-1 text-left text-[12px] text-[#2e3236]"
-                        >
-                          <span className="block truncate">
-                            {section.title ||
-                              STORE_SECTION_TYPES.find((entry) => entry.key === section.type)?.label}
-                          </span>
-                          <span className="block text-[10.5px] text-[#8a8a8a]">
-                            {section.zone === 'top' ? 'Au-dessus' : 'En dessous'} · {section.type}
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={section.visible ? 'Masquer' : 'Afficher'}
-                          onClick={() => updateSection(section.id, { visible: !section.visible })}
-                          className="rounded p-1 text-[#8a8a8a] hover:text-[#2e3236]"
-                        >
-                          {section.visible ? <Eye size={13} /> : <EyeOff size={13} />}
-                        </button>
-                        <button
-                          type="button"
-                          aria-label="Monter"
-                          disabled={index === 0}
-                          onClick={() => moveSection(section.id, -1)}
-                          className="rounded p-1 text-[#8a8a8a] disabled:opacity-30 hover:text-[#2e3236]"
-                        >
-                          <ArrowUp size={13} />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label="Descendre"
-                          disabled={index === appearance.sections.length - 1}
-                          onClick={() => moveSection(section.id, 1)}
-                          className="rounded p-1 text-[#8a8a8a] disabled:opacity-30 hover:text-[#2e3236]"
-                        >
-                          <ArrowDown size={13} />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </>
-              )}
-
-              {selectedSection && (
-                <SectionInspector
-                  section={selectedSection}
-                  onChange={(partial) => updateSection(selectedSection.id, partial)}
-                  onClose={() => setSelectedSectionId(null)}
-                  onDelete={() => {
-                    setSections(appearance.sections.filter((entry) => entry.id !== selectedSection.id));
-                    setSelectedSectionId(null);
-                  }}
-                  onDuplicate={() => duplicateSection(selectedSection.id)}
-                  uploading={uploading}
-                  uploadImage={uploadImage}
-                  productOptions={productOptions}
-                  productQuery={productQuery}
-                  setProductQuery={setProductQuery}
-                  reviewOptions={reviewOptions}
-                />
-              )}
-            </div>
-          )}
-
           {/* Catalogue */}
           {node === 'catalogue' && (
             <div className="space-y-3">
@@ -1233,51 +932,6 @@ export default function StoreAppearanceEditor({
                 label="Barre panier fixe"
                 checked={appearance.layout.stickyCartBar}
                 onChange={(stickyCartBar) => patchLayout({ stickyCartBar })}
-              />
-            </div>
-          )}
-
-          {/* Fiche produit */}
-          {node === 'product' && (
-            <div className="space-y-3">
-              <Choice
-                label="Galerie"
-                value={appearance.productPage.gallery}
-                options={[
-                  { key: 'stacked' as const, label: 'Empilée' },
-                  { key: 'carousel' as const, label: 'Carrousel' },
-                ]}
-                onChange={(gallery) => patchProductPage({ gallery })}
-              />
-              <Choice
-                label="Description"
-                value={appearance.productPage.descriptionPosition}
-                options={[
-                  { key: 'stacked' as const, label: 'Empilée' },
-                  { key: 'tabs' as const, label: 'Onglets' },
-                ]}
-                onChange={(descriptionPosition) => patchProductPage({ descriptionPosition })}
-              />
-              <Choice
-                label="Produits liés"
-                value={appearance.productPage.related}
-                options={[
-                  { key: 'none' as const, label: 'Aucun' },
-                  { key: 'category' as const, label: 'Même catégorie' },
-                  { key: 'store' as const, label: 'Même boutique' },
-                ]}
-                onChange={(related) => patchProductPage({ related })}
-              />
-              <Toggle
-                label="Barre d’achat collante"
-                hint="Sur téléphone, le prix et le bouton restent visibles."
-                checked={appearance.productPage.stickyCta}
-                onChange={(stickyCta) => patchProductPage({ stickyCta })}
-              />
-              <Toggle
-                label="Bloc de réassurance sous le prix"
-                checked={appearance.productPage.trustBlock}
-                onChange={(trustBlock) => patchProductPage({ trustBlock })}
               />
             </div>
           )}
@@ -1378,411 +1032,6 @@ export default function StoreAppearanceEditor({
             </span>
           </div>
         </div>
-      </div>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Inspecteur de section                                              */
-/* ------------------------------------------------------------------ */
-
-function SectionInspector({
-  section,
-  onChange,
-  onClose,
-  onDelete,
-  onDuplicate,
-  uploading,
-  uploadImage,
-  productOptions,
-  productQuery,
-  setProductQuery,
-  reviewOptions,
-}: {
-  section: StoreSection;
-  onChange: (partial: Partial<StoreSection>) => void;
-  onClose: () => void;
-  onDelete: () => void;
-  onDuplicate: () => void;
-  uploading: boolean;
-  uploadImage: (file: File) => Promise<string | null>;
-  productOptions: ProductOption[] | null;
-  productQuery: string;
-  setProductQuery: (value: string) => void;
-  reviewOptions: ReviewOption[] | null;
-}) {
-  const label = STORE_SECTION_TYPES.find((entry) => entry.key === section.type)?.label ?? section.type;
-
-  const uploadInto = async (file: File, onUrl: (url: string) => void) => {
-    const url = await uploadImage(file);
-    if (url) onUrl(url);
-  };
-
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <button type="button" onClick={onClose} className="text-[11.5px] text-[#666666] hover:text-[#2e3236]">
-          ← Toutes les sections
-        </button>
-        <span className="text-[10.5px] uppercase tracking-[0.1em] text-[#8a8a8a]">{label}</span>
-      </div>
-
-      <Field label="Titre">
-        <TextInput value={section.title ?? ''} onChange={(title) => onChange({ title })} maxLength={80} />
-      </Field>
-
-      <Choice
-        label="Emplacement"
-        value={section.zone}
-        options={[
-          { key: 'top' as const, label: 'Au-dessus' },
-          { key: 'bottom' as const, label: 'En dessous' },
-        ]}
-        onChange={(zone) => onChange({ zone })}
-      />
-
-      {(section.type === 'text' || section.type === 'promo' || section.type === 'image') && (
-        <Field label={section.type === 'promo' ? 'Message' : 'Texte'}>
-          <TextArea
-            value={section.body ?? ''}
-            onChange={(body) => onChange({ body })}
-            rows={3}
-            maxLength={section.type === 'text' ? 400 : 160}
-          />
-        </Field>
-      )}
-
-      {section.type === 'promo' && (
-        <>
-          <Field label="Lien du bandeau">
-            <TextInput
-              type="url"
-              value={section.href ?? ''}
-              onChange={(href) => onChange({ href })}
-              placeholder="https://…"
-              maxLength={300}
-            />
-          </Field>
-          <Field label="Compte à rebours" hint="Laisser vide pour aucun.">
-            <TextInput
-              type="datetime-local"
-              value={section.countdown ? section.countdown.slice(0, 16) : ''}
-              onChange={(value) =>
-                onChange({ countdown: value ? new Date(value).toISOString() : undefined })
-              }
-            />
-          </Field>
-        </>
-      )}
-
-      {(section.type === 'image' || section.type === 'hero') && (
-        <Field label={section.type === 'hero' ? 'Premier visuel' : 'Image'} hint="1600 px maximum, WebP conseillé.">
-          <div className="space-y-1.5">
-            {section.type === 'image' ? (
-              <TextInput
-                type="url"
-                value={section.src ?? ''}
-                onChange={(src) => onChange({ src })}
-                placeholder="https://…"
-                maxLength={300}
-              />
-            ) : null}
-            <label className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-[#c9c9c9] px-2.5 text-[11.5px] text-[#333333]">
-              {uploading ? <Loader2 size={12} className="animate-spin" /> : <ImagePlus size={12} />}
-              Téléverser
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (!file) return;
-                  void uploadInto(file, (url) => {
-                    if (section.type === 'image') onChange({ src: url });
-                    else onChange({ slides: [{ src: url, title: section.title ?? '' }] });
-                  });
-                  event.target.value = '';
-                }}
-              />
-            </label>
-          </div>
-        </Field>
-      )}
-
-      {section.type === 'hero' && (
-        <Field label="Visuels du bandeau" hint="Jusqu’à 5, dans l’ordre.">
-          <div className="space-y-1">
-            {(section.slides ?? []).map((slide, index) => (
-              <div key={`${slide.src}-${index}`} className="flex items-center gap-1.5">
-                <span className="min-w-0 flex-1 truncate text-[11px] text-[#666666]">{slide.src}</span>
-                <button
-                  type="button"
-                  aria-label="Retirer ce visuel"
-                  onClick={() => onChange({ slides: (section.slides ?? []).filter((_, position) => position !== index) })}
-                  className="rounded p-1 text-[#8a8a8a] hover:text-[#2e3236]"
-                >
-                  <Trash2 size={12} />
-                </button>
-              </div>
-            ))}
-            {(section.slides ?? []).length < 5 && (
-              <label className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-[#c9c9c9] px-2.5 text-[11.5px] text-[#333333]">
-                <Plus size={12} /> Ajouter un visuel
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    if (!file) return;
-                    void uploadInto(file, (url) =>
-                      onChange({ slides: [...(section.slides ?? []), { src: url, title: '' }] }),
-                    );
-                    event.target.value = '';
-                  }}
-                />
-              </label>
-            )}
-          </div>
-        </Field>
-      )}
-
-      {section.type === 'gallery' && (
-        <Field label="Visuels" hint={`${STORE_IMAGE_MAX} maximum.`}>
-          <div className="space-y-1">
-            {(section.images ?? []).map((src, index) => (
-              <div key={`${src}-${index}`} className="flex items-center gap-1.5">
-                <span className="min-w-0 flex-1 truncate text-[11px] text-[#666666]">{src}</span>
-                <button
-                  type="button"
-                  aria-label="Retirer ce visuel"
-                  onClick={() => onChange({ images: (section.images ?? []).filter((_, position) => position !== index) })}
-                  className="rounded p-1 text-[#8a8a8a] hover:text-[#2e3236]"
-                >
-                  <Trash2 size={12} />
-                </button>
-              </div>
-            ))}
-            {(section.images ?? []).length < STORE_IMAGE_MAX && (
-              <label className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-[#c9c9c9] px-2.5 text-[11.5px] text-[#333333]">
-                <Plus size={12} /> Ajouter
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    if (!file) return;
-                    void uploadInto(file, (url) =>
-                      onChange({ images: [...(section.images ?? []), url].slice(0, STORE_IMAGE_MAX) }),
-                    );
-                    event.target.value = '';
-                  }}
-                />
-              </label>
-            )}
-          </div>
-        </Field>
-      )}
-
-      {section.type === 'selection' && (
-        <>
-          <Choice
-            label="Colonnes"
-            value={String(section.columns ?? 4) as '2' | '3' | '4' | '6'}
-            options={[
-              { key: '2' as const, label: '2' },
-              { key: '3' as const, label: '3' },
-              { key: '4' as const, label: '4' },
-              { key: '6' as const, label: '6' },
-            ]}
-            onChange={(value) => onChange({ columns: Number(value) as 2 | 3 | 4 | 6 })}
-          />
-          <Field label={`Produits (${(section.productIds ?? []).length}/12)`}>
-            <div className="flex items-center gap-1.5 rounded-lg border border-[#e6e6e6] px-2">
-              <Search size={12} className="text-[#8a8a8a]" aria-hidden="true" />
-              <input
-                value={productQuery}
-                onChange={(event) => setProductQuery(event.target.value)}
-                placeholder="Rechercher un produit"
-                className="min-h-8 w-full text-[12px] outline-none"
-              />
-            </div>
-            <div className="mt-1.5 max-h-56 space-y-1 overflow-y-auto">
-              {productOptions === null ? (
-                <p className="text-[11px] text-[#8a8a8a]">Chargement…</p>
-              ) : (
-                productOptions
-                  .filter((product) => product.name.toLowerCase().includes(productQuery.toLowerCase()))
-                  .slice(0, 60)
-                  .map((product) => {
-                    const active = (section.productIds ?? []).includes(product.id);
-                    return (
-                      <button
-                        key={product.id}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => {
-                          const current = section.productIds ?? [];
-                          const next = active
-                            ? current.filter((id) => id !== product.id)
-                            : [...current, product.id].slice(0, 12);
-                          onChange({ productIds: next });
-                        }}
-                        className={`flex w-full items-center justify-between gap-2 rounded-lg border px-2 py-1 text-left text-[11.5px] ${
-                          active ? 'border-[#2e3236] bg-[#f5f5f5] text-[#2e3236]' : 'border-[#ececec] text-[#333333]'
-                        }`}
-                      >
-                        <span className="min-w-0 truncate">{product.name}</span>
-                        <span className="shrink-0 text-[10.5px] text-[#8a8a8a]">
-                          {new Intl.NumberFormat('fr-FR').format(product.price)}
-                        </span>
-                      </button>
-                    );
-                  })
-              )}
-            </div>
-          </Field>
-        </>
-      )}
-
-      {section.type === 'testimonials' && (
-        <Field label={`Avis (${(section.reviewIds ?? []).length}/3)`} hint="Uniquement de vrais avis de la boutique.">
-          <div className="mt-1 max-h-56 space-y-1 overflow-y-auto">
-            {reviewOptions === null ? (
-              <p className="text-[11px] text-[#8a8a8a]">Chargement…</p>
-            ) : reviewOptions.length === 0 ? (
-              <p className="text-[11px] text-[#8a8a8a]">Aucun avis pour le moment.</p>
-            ) : (
-              reviewOptions.map((review) => {
-                const active = (section.reviewIds ?? []).includes(review.id);
-                return (
-                  <button
-                    key={review.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => {
-                      const current = section.reviewIds ?? [];
-                      const next = active
-                        ? current.filter((id) => id !== review.id)
-                        : [...current, review.id].slice(0, 3);
-                      onChange({ reviewIds: next });
-                    }}
-                    className={`block w-full rounded-lg border px-2 py-1 text-left text-[11.5px] ${
-                      active ? 'border-[#2e3236] bg-[#f5f5f5]' : 'border-[#ececec]'
-                    }`}
-                  >
-                    <span className="flex items-center justify-between gap-2">
-                      <span className="truncate text-[#2e3236]">{review.author}</span>
-                      <span className="shrink-0 text-amber-500">{'★'.repeat(Math.round(review.rating))}</span>
-                    </span>
-                    <span className="mt-0.5 line-clamp-2 block text-[10.5px] text-[#666666]">{review.comment}</span>
-                  </button>
-                );
-              })
-            )}
-          </div>
-        </Field>
-      )}
-
-      {section.type === 'faq' && (
-        <Field label="Questions" hint="5 maximum.">
-          <div className="space-y-1.5">
-            {(section.items ?? []).map((item, index) => (
-              <div key={index} className="rounded-lg border border-[#ececec] p-1.5">
-                <TextInput
-                  value={item.q ?? ''}
-                  maxLength={120}
-                  onChange={(q) => {
-                    const next = [...(section.items ?? [])];
-                    next[index] = { ...next[index], q };
-                    onChange({ items: next });
-                  }}
-                  placeholder="Question"
-                />
-                <div className="mt-1">
-                  <TextArea
-                    value={item.a ?? ''}
-                    rows={2}
-                    maxLength={400}
-                    onChange={(a) => {
-                      const next = [...(section.items ?? [])];
-                      next[index] = { ...next[index], a };
-                      onChange({ items: next });
-                    }}
-                    placeholder="Réponse"
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onChange({ items: (section.items ?? []).filter((_, position) => position !== index) })}
-                  className="mt-1 inline-flex items-center gap-1 text-[10.5px] text-[#8a8a8a] hover:text-[#2e3236]"
-                >
-                  <Trash2 size={11} /> Retirer
-                </button>
-              </div>
-            ))}
-            {(section.items ?? []).length < 5 && (
-              <button
-                type="button"
-                onClick={() => onChange({ items: [...(section.items ?? []), { q: '', a: '' }] })}
-                className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-dashed border-[#c9c9c9] px-2.5 text-[11.5px] text-[#333333]"
-              >
-                <Plus size={12} /> Ajouter une question
-              </button>
-            )}
-          </div>
-        </Field>
-      )}
-
-      {section.type === 'payments' && (
-        <Field label="Moyens acceptés">
-          <div className="flex flex-wrap gap-1.5">
-            {STORE_PAYMENT_METHODS.map((method) => {
-              const active = (section.methods ?? []).includes(method);
-              return (
-                <button
-                  key={method}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() =>
-                    onChange({
-                      methods: active
-                        ? (section.methods ?? []).filter((entry) => entry !== method)
-                        : [...(section.methods ?? []), method],
-                    })
-                  }
-                  className={`inline-flex min-h-8 items-center rounded-lg border px-2 text-[11.5px] ${
-                    active ? 'border-[#2e3236] bg-[#2e3236] text-white' : 'border-[#e6e6e6] text-[#333333]'
-                  }`}
-                >
-                  {method}
-                </button>
-              );
-            })}
-          </div>
-        </Field>
-      )}
-
-      <div className="flex items-center gap-1.5 pt-1">
-        <button
-          type="button"
-          onClick={onDuplicate}
-          className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[#e6e6e6] px-2 text-[11.5px] text-[#333333]"
-        >
-          <Copy size={12} /> Dupliquer
-        </button>
-        <button
-          type="button"
-          onClick={onDelete}
-          className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[#e6e6e6] px-2 text-[11.5px] text-[#8a8a8a] hover:text-[#2e3236]"
-        >
-          <Trash2 size={12} /> Supprimer
-        </button>
-        <span className="ml-auto inline-flex items-center gap-1 text-[10.5px] text-[#8a8a8a]">
-          <Settings2 size={11} /> {section.visible ? 'Visible' : 'Masquée'}
-        </span>
       </div>
     </div>
   );
