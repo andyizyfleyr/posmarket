@@ -14,19 +14,18 @@ import {
 } from '@/lib/digital-cta';
 
 /**
- * Nature de l'offre numérique, choisie par le vendeur.
+ * Offre numérique, en deux temps — et dans le bon ordre.
  *
- * Un produit `digital` n'est pas toujours un fichier : c'est ce formulaire qui
- * dit ce que l'acheteur reçoit réellement (accès d'un mois, rendez-vous,
- * session, précommande, location, licence, communauté). Les contrôles qui
- * apparaissent en dessous sont exactement ceux que le serveur exige — la même
- * matrice, `digital-cta.ts`, décide des deux côtés.
+ * Étape 1 : **ce que l'on vend** (`DigitalKindPicker`). C'est la décision qui
+ * commande tout le reste ; la poser après le prix obligeait le vendeur à
+ * remplir des champs qui n'avaient pas encore de sens.
  *
- * Deux règles que l'écran rend visibles :
- *   - un type déjà vendu ne change plus (duplication), seul le verbe change ;
- *   - « S'abonner » veut dire **une période payée d'avance** : aucun prestataire
- *     branché ne fait de prélèvement récurrent, et le dire évite la promesse
- *     que le vendeur ne pourrait pas tenir.
+ * Étape 2 : **ce que cette nature exige** (`DigitalKindDetails`). Seuls les
+ * champs utiles apparaissent — un fichier n'a pas de créneau, un rendez-vous
+ * n'a pas de licence d'utilisation, une licence n'a pas de fichier à déposer.
+ *
+ * Une seule règle décide des deux côtés : la matrice de `digital-cta.ts`, que
+ * le serveur applique au moment du paiement.
  */
 
 export type DigitalPlanDraft = {
@@ -69,7 +68,105 @@ const inputClass =
 const labelClass =
   'mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-600';
 
-export function DigitalOfferEditor({
+/** Ce que la nature vend, en un mot : titres d'étape et résumés. */
+export function digitalKindLabel(kind: unknown): string {
+  return DIGITAL_KINDS[normalizeDigitalKind(kind)].label;
+}
+
+export function DigitalKindPicker({
+  value,
+  onChange,
+}: {
+  value: DigitalOfferValue;
+  onChange: (patch: Partial<DigitalOfferValue>) => void;
+}) {
+  const kind = normalizeDigitalKind(value.kind);
+  const meta = DIGITAL_KINDS[kind];
+  const cta = ctaAllowed(kind, value.cta) ? value.cta : meta.defaultCta;
+
+  return (
+    <div className="space-y-4 rounded-2xl border border-stone-200 bg-stone-50/60 p-4">
+      <div className="flex items-center gap-2">
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-stone-600 shadow-sm">
+          <CalendarDays size={16} />
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-gray-800">Ce que vous vendez</p>
+          <p className="text-[11px] font-medium text-stone-500">
+            La nature de l’offre décide des champs de l’étape suivante.
+          </p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {DIGITAL_KIND_ORDER.map((option) => {
+          const active = option === kind;
+          return (
+            <button
+              key={option}
+              type="button"
+              onClick={() => {
+                const nextCta = ctaAllowed(option, value.cta)
+                  ? value.cta
+                  : DIGITAL_KINDS[option].defaultCta;
+                onChange({ kind: option, cta: nextCta });
+              }}
+              aria-pressed={active}
+              className={`rounded-xl border p-2.5 text-left transition-colors ${
+                active
+                  ? 'border-brand bg-white shadow-sm'
+                  : 'border-stone-200 bg-white/60 hover:border-stone-300'
+              }`}
+            >
+              <span className="block text-[12px] font-semibold text-gray-900">
+                {DIGITAL_KINDS[option].label}
+              </span>
+              <span className="mt-0.5 block text-[10.5px] font-medium leading-snug text-stone-500">
+                {DIGITAL_KINDS[option].summary}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Le verbe est une conséquence de la nature, jamais l'inverse. */}
+      <div>
+        <span className={labelClass}>Bouton affiché sur la boutique</span>
+        <div className="flex flex-wrap gap-2">
+          {meta.allowed.map((option) => {
+            const active = option === cta;
+            return (
+              <button
+                key={option}
+                type="button"
+                onClick={() => onChange({ cta: option })}
+                aria-pressed={active}
+                className={`rounded-xl border px-3 py-2 text-[12px] font-semibold transition-colors ${
+                  active
+                    ? 'border-brand bg-brand text-[color:var(--store-on-accent,#fff)]'
+                    : 'border-stone-200 bg-white text-gray-700 hover:border-stone-300'
+                }`}
+              >
+                {DIGITAL_CTAS[option].label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-1.5 text-[11px] font-medium leading-relaxed text-stone-500">
+          {DIGITAL_CTAS[cta].promise}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Les champs propres à la nature choisie. Rien d'autre.
+ *
+ * Renvoie `null` quand la nature n'a rien à configurer (un simple fichier
+ * payant) : l'étape 2 se réduit alors au prix et au fichier, sans bloc vide.
+ */
+export function DigitalKindDetails({
   value,
   price,
   plans,
@@ -95,31 +192,19 @@ export function DigitalOfferEditor({
   onGenerateKeys: () => void;
 }) {
   const kind = normalizeDigitalKind(value.kind);
-  const meta = DIGITAL_KINDS[kind];
-  const cta = ctaAllowed(kind, value.cta) ? value.cta : meta.defaultCta;
+  const cta = ctaAllowed(kind, value.cta) ? value.cta : DIGITAL_KINDS[kind].defaultCta;
   const needsPlans = kind === 'access' || kind === 'rental';
   const needsSchedule = kind === 'booking';
+  const hasContent =
+    needsPlans ||
+    needsSchedule ||
+    cta === 'pay_want' ||
+    kind === 'preorder' ||
+    kind === 'event' ||
+    kind === 'community' ||
+    kind === 'license';
 
-  const pickKind = (next: DigitalKind) => {
-    const nextCta = ctaAllowed(next, value.cta)
-      ? value.cta
-      : DIGITAL_KINDS[next].defaultCta;
-    onChange({ kind: next, cta: nextCta });
-    if (next === 'access' && plans.length === 0) {
-      onPlansChange([
-        { label: '1 mois', durationDays: 30, price: '' },
-        { label: '3 mois', durationDays: 90, price: '' },
-        { label: '1 an', durationDays: 365, price: '' },
-      ]);
-    }
-    if (next === 'rental' && plans.length === 0) {
-      onPlansChange([
-        { label: '24 h', durationDays: 1, price: '' },
-        { label: '48 h', durationDays: 2, price: '' },
-        { label: '72 h', durationDays: 3, price: '' },
-      ]);
-    }
-  };
+  if (!hasContent) return null;
 
   return (
     <div className="space-y-4 rounded-2xl border border-stone-200 bg-stone-50/60 p-4">
@@ -128,66 +213,37 @@ export function DigitalOfferEditor({
           <CalendarDays size={16} />
         </span>
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-gray-800">Nature de l’offre</p>
+          <p className="text-sm font-semibold text-gray-800">
+            {kind === 'access'
+              ? 'Vos formules d’accès'
+              : kind === 'rental'
+                ? 'Vos durées de location'
+                : kind === 'booking'
+                  ? 'Vos disponibilités'
+                  : kind === 'license'
+                    ? 'Vos clés de licence'
+                    : kind === 'community'
+                      ? 'Votre invitation'
+                      : kind === 'event'
+                        ? 'Votre session'
+                        : kind === 'preorder'
+                          ? 'Votre sortie'
+                          : 'Montant libre'}
+          </p>
           <p className="text-[11px] font-medium text-stone-500">
-            Ce que l’acheteur reçoit, et le bouton qu’il verra sur votre boutique.
+            {DIGITAL_KINDS[kind].requires === 'plan'
+              ? 'Sans formule, l’achat est refusé.'
+              : DIGITAL_KINDS[kind].requires === 'availability'
+                ? 'Sans jour coché, aucun créneau n’est proposé.'
+                : DIGITAL_KINDS[kind].requires === 'release'
+                  ? 'Sans date, la publication est bloquée.'
+                  : DIGITAL_KINDS[kind].requires === 'keys'
+                    ? 'Sans clé libre, la vente est bloquée avant encaissement.'
+                    : DIGITAL_KINDS[kind].requires === 'join'
+                      ? 'Sans lien, l’acheteur ne peut pas entrer.'
+                      : 'Le serveur refuse tout montant inférieur.'}
           </p>
         </div>
-      </div>
-
-      {/* Les huit natures, deux par ligne : une promesse d'une ligne chacune. */}
-      <div className="grid gap-2 sm:grid-cols-2">
-        {DIGITAL_KIND_ORDER.map((option) => {
-          const active = option === kind;
-          return (
-            <button
-              key={option}
-              type="button"
-              onClick={() => pickKind(option)}
-              aria-pressed={active}
-              className={`rounded-xl border p-3 text-left transition-colors ${
-                active
-                  ? 'border-brand bg-white shadow-sm'
-                  : 'border-stone-200 bg-white/60 hover:border-stone-300'
-              }`}
-            >
-              <span className="block text-[12.5px] font-semibold text-gray-900">
-                {DIGITAL_KINDS[option].label}
-              </span>
-              <span className="mt-0.5 block text-[11px] font-medium leading-relaxed text-stone-500">
-                {DIGITAL_KINDS[option].summary}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Verbes autorisés pour ce type : jamais un bouton incohérent. */}
-      <div>
-        <span className={labelClass}>Bouton affiché</span>
-        <div className="flex flex-wrap gap-2">
-          {meta.allowed.map((option) => {
-            const active = option === cta;
-            return (
-              <button
-                key={option}
-                type="button"
-                onClick={() => onChange({ cta: option })}
-                aria-pressed={active}
-                className={`rounded-xl border px-3 py-2 text-[12px] font-semibold transition-colors ${
-                  active
-                    ? 'border-brand bg-brand text-[color:var(--store-on-accent,#fff)]'
-                    : 'border-stone-200 bg-white text-gray-700 hover:border-stone-300'
-                }`}
-              >
-                {DIGITAL_CTAS[option].label}
-              </button>
-            );
-          })}
-        </div>
-        <p className="mt-1.5 text-[11px] font-medium leading-relaxed text-stone-500">
-          {DIGITAL_CTAS[cta].promise}
-        </p>
       </div>
 
       {/* Prix libre : un minimum est obligatoire, sinon le bouton est refusé. */}
@@ -211,9 +267,6 @@ export function DigitalOfferEditor({
             placeholder="0 = montant libre dès 1 FCFA"
             className={inputClass}
           />
-          <p className="mt-1 text-[11px] font-medium text-stone-500">
-            L’acheteur saisit son montant. Le serveur refuse tout montant inférieur.
-          </p>
         </div>
       )}
 
@@ -222,7 +275,7 @@ export function DigitalOfferEditor({
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <span className={labelClass}>
-              {kind === 'rental' ? 'Durées de location' : 'Formules d’accès'}
+              {kind === 'rental' ? 'Durées proposées' : 'Formules proposées'}
             </span>
             <button
               type="button"
@@ -415,7 +468,7 @@ export function DigitalOfferEditor({
             </div>
           </div>
           <p className="text-[11px] font-medium text-stone-500">
-            Les créneaux sont calculés à l’heure de Cotonou, sur les 21 prochains jours.
+            Créneaux calculés à l’heure de Cotonou, sur les 21 prochains jours.
           </p>
         </div>
       )}

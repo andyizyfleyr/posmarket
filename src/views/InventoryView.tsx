@@ -45,7 +45,8 @@ import Button from '../components/Button';
 import { deleteProductAction, bulkDeleteProductsAction, getProductsAction, duplicateProductAction } from '@/app/actions/inventory';
 import { saveProductRequest } from '@/lib/inventory-save';
 import {
-  DigitalOfferEditor,
+  DigitalKindDetails,
+  DigitalKindPicker,
   type DigitalAvailabilityDraft,
   type DigitalOfferValue,
   type DigitalPlanDraft,
@@ -56,6 +57,70 @@ import {
   saveDigitalOfferConfigAction,
 } from '@/app/actions/digital';
 import { DIGITAL_KINDS, normalizeDigitalKind } from '@/lib/digital-cta';
+
+/** Titre de l'étape 2 : le contenu attendu dépend de la nature vendue. */
+function digitalKindStepTitle(kind: unknown): string {
+  switch (normalizeDigitalKind(kind)) {
+    case 'access':
+      return 'Vos formules d’accès';
+    case 'rental':
+      return 'Vos durées de location';
+    case 'booking':
+      return 'Vos disponibilités';
+    case 'event':
+      return 'Votre session';
+    case 'preorder':
+      return 'Votre sortie';
+    case 'license':
+      return 'Vos clés';
+    case 'community':
+      return 'Votre invitation';
+    default:
+      return 'Le prix et le fichier';
+  }
+}
+
+/** Une ligne, sous le titre de l'étape 2. */
+function digitalKindStepHint(kind: unknown): string {
+  switch (normalizeDigitalKind(kind)) {
+    case 'access':
+      return 'Le prix, puis les durées proposées : sans formule, l’achat est refusé.';
+    case 'rental':
+      return 'Le prix par période, puis les durées de location.';
+    case 'booking':
+      return 'Le prix de la séance, puis vos jours et horaires de disponibilité.';
+    case 'event':
+      return 'Le prix de la place, la date de la session et le lien pour la rejoindre.';
+    case 'preorder':
+      return 'Le prix, la date de sortie et le fichier livré à cette date.';
+    case 'license':
+      return 'Le prix de la clé, puis les clés à distribuer.';
+    case 'community':
+      return 'Le prix de l’accès, le lien d’invitation et le nombre de places.';
+    default:
+      return 'Le prix, puis le fichier que l’acheteur téléchargera après paiement.';
+  }
+}
+
+/** Libellé court affiché dans le fil d'étapes. */
+function digitalKindDetailLabel(kind: unknown): string {
+  switch (normalizeDigitalKind(kind)) {
+    case 'access':
+    case 'rental':
+      return 'Formules';
+    case 'booking':
+      return 'Horaires';
+    case 'event':
+    case 'preorder':
+      return 'Date';
+    case 'license':
+      return 'Clés';
+    case 'community':
+      return 'Places';
+    default:
+      return 'Prix et fichier';
+  }
+}
 
 /** Seules ces natures livrent un fichier : elles seules exigent un dépôt. */
 function digitalKindDeliversFile(kind: unknown): boolean {
@@ -288,6 +353,54 @@ const InventoryView: React.FC<InventoryViewProps> = ({
       digitalKind: 'file', digitalCta: 'buy',
     };
   });
+
+  /*
+   * Valeur consolidée de l'offre : une seule forme pour les deux composants
+   * (choix en étape 1, détails en étape 2) et pour l'enregistrement.
+   */
+  const digitalOfferValue: DigitalOfferValue = {
+    kind: normalizeDigitalKind(formData.digitalKind),
+    cta: (formData.digitalCta || 'buy') as DigitalOfferValue['cta'],
+    minPrice: formData.digitalMinPrice ?? undefined,
+    releaseAt: formData.digitalReleaseAt || undefined,
+    depositPct: formData.digitalDepositPct ?? undefined,
+    capacity: formData.digitalCapacity ?? undefined,
+    joinUrl: formData.digitalJoinUrl || '',
+  };
+
+  /*
+   * Changement de nature : on écrit le champ, on remet le verbe dans le cadre
+   * autorisé, et on pré-remplit les formules de durée la première fois — pour
+   * que l'étape 2 ne s'ouvre jamais sur une liste vide sans explication.
+   */
+  const handleDigitalOfferChange = (patch: Partial<DigitalOfferValue>) => {
+    setFormData((previous) => ({
+      ...previous,
+      ...(patch.kind !== undefined ? { digitalKind: patch.kind } : {}),
+      ...(patch.cta !== undefined ? { digitalCta: patch.cta } : {}),
+      ...('minPrice' in patch ? { digitalMinPrice: patch.minPrice } : {}),
+      ...('releaseAt' in patch ? { digitalReleaseAt: patch.releaseAt } : {}),
+      ...('depositPct' in patch ? { digitalDepositPct: patch.depositPct } : {}),
+      ...('capacity' in patch ? { digitalCapacity: patch.capacity } : {}),
+      ...('joinUrl' in patch ? { digitalJoinUrl: patch.joinUrl } : {}),
+    }));
+
+    if (patch.kind && digitalPlansDraft.length === 0) {
+      if (patch.kind === 'access') {
+        setDigitalPlansDraft([
+          { label: '1 mois', durationDays: 30, price: '' },
+          { label: '3 mois', durationDays: 90, price: '' },
+          { label: '1 an', durationDays: 365, price: '' },
+        ]);
+      } else if (patch.kind === 'rental') {
+        setDigitalPlansDraft([
+          { label: '24 h', durationDays: 1, price: '' },
+          { label: '48 h', durationDays: 2, price: '' },
+          { label: '72 h', durationDays: 3, price: '' },
+        ]);
+      }
+    }
+  };
 
   /* Fiche numérique existante : on relit formules, horaires et stock de clés. */
   const digitalProductId = formPage?.product?.id;
@@ -1075,8 +1188,16 @@ const InventoryView: React.FC<InventoryViewProps> = ({
               <nav aria-label="Étapes du formulaire produit" className="border-b border-stone-100 px-4 py-4 sm:px-7 sm:py-5">
                 <div className={`grid gap-1 sm:gap-3 ${digitalForm ? 'grid-cols-2' : 'grid-cols-3'}`}>
                   {[
-                    { s: 1, label: 'Informations', detail: 'Identité et médias' },
-                    { s: 2, label: 'Vente', detail: 'Prix et fichier' },
+                    {
+                      s: 1,
+                      label: digitalForm ? 'Offre' : 'Informations',
+                      detail: digitalForm ? 'Nature et identité' : 'Identité et médias',
+                    },
+                    {
+                      s: 2,
+                      label: digitalForm ? 'Contenu' : 'Vente',
+                      detail: digitalForm ? digitalKindDetailLabel(formData.digitalKind) : 'Prix et fichier',
+                    },
                     ...(digitalForm ? [] : [{ s: 3, label: 'Variantes', detail: 'Options du produit' }]),
                   ].map((step) => {
                     const isActive = currentStep === step.s;
@@ -1097,14 +1218,25 @@ const InventoryView: React.FC<InventoryViewProps> = ({
               <div className="p-4 sm:p-7 md:p-8">
                 <div className="mb-4 border-b border-stone-100 pb-3 sm:mb-7 sm:pb-5">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2e3236]">Étape {currentStep} sur {lastStep}</p>
-                  <h2 className="mt-1.5 text-lg font-semibold tracking-tight text-stone-900 sm:text-xl">{currentStep === 1 ? 'Présentez votre produit' : currentStep === 2 ? 'Définissez vos conditions de vente' : 'Personnalisez vos variantes'}</h2>
-                  <p className="mt-1.5 text-sm leading-relaxed text-stone-500">{currentStep === 1 ? 'Les informations essentielles qui permettront de le reconnaître.' : currentStep === 2 ? (digitalForm ? 'Le prix, puis le fichier que l’acheteur téléchargera après paiement.' : 'Renseignez le prix, le stock et les options de vente.') : 'Ajoutez des options si votre produit existe en plusieurs versions.'}</p>
+                  <h2 className="mt-1.5 text-lg font-semibold tracking-tight text-stone-900 sm:text-xl">{currentStep === 1 ? (digitalForm ? 'Ce que vous vendez' : 'Présentez votre produit') : currentStep === 2 ? (digitalForm ? digitalKindStepTitle(formData.digitalKind) : 'Définissez vos conditions de vente') : 'Personnalisez vos variantes'}</h2>
+                  <p className="mt-1.5 text-sm leading-relaxed text-stone-500">{currentStep === 1 ? (digitalForm ? 'Choisissez la nature de l’offre, puis nommez-la. Les champs suivants en découlent.' : 'Les informations essentielles qui permettront de le reconnaître.') : currentStep === 2 ? (digitalForm ? digitalKindStepHint(formData.digitalKind) : 'Renseignez le prix, le stock et les options de vente.') : 'Ajoutez des options si votre produit existe en plusieurs versions.'}</p>
                 </div>
               {/* ============================================================ */}
               {/* STEP 1: IDENTITÉ & MÉDIAS                                    */}
               {/* ============================================================ */}
               {currentStep === 1 && (
                 <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
+                  {/*
+                    La nature de l'offre est la première décision, pas la
+                    dernière : elle décide des champs de l'étape suivante.
+                  */}
+                  {digitalForm && (
+                    <DigitalKindPicker
+                      value={digitalOfferValue}
+                      onChange={handleDigitalOfferChange}
+                    />
+                  )}
+
                   {/* Nom du produit */}
                   <div>
                     <div className="flex items-center justify-between mb-2">
@@ -1274,8 +1406,11 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                     </div>
                   </div>
 
-                  {/* Fichier du produit digital — même carte que les photos */}
-                  {businessType === 'digital' && (
+                  {/* Fichier du produit digital — même carte que les photos.
+                      Inutile pour un rendez-vous, une licence ou une
+                      communauté : ces offres n'ont rien à télécharger. */}
+                  {businessType === 'digital' &&
+                    digitalKindDeliversFile(formData.digitalKind) && (
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
                         <label className="text-xs font-semibold text-gray-700 uppercase tracking-wider flex items-center gap-1.5">
@@ -1579,37 +1714,21 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                     </div>
                   )}
 
-                  {/* Nature de l'offre numérique : fichier, accès, rendez-vous,
-                      session, précommande, location, licence, communauté. */}
-                  {businessType === 'digital' && (
-                    <DigitalOfferEditor
-                      value={{
-                        kind: normalizeDigitalKind(formData.digitalKind),
-                        cta: (formData.digitalCta || 'buy') as DigitalOfferValue['cta'],
-                        minPrice: formData.digitalMinPrice ?? undefined,
-                        releaseAt: formData.digitalReleaseAt || undefined,
-                        depositPct: formData.digitalDepositPct ?? undefined,
-                        capacity: formData.digitalCapacity ?? undefined,
-                        joinUrl: formData.digitalJoinUrl || '',
-                      }}
+                  {/*
+                    Champs propres à la nature choisie en étape 1. Rien
+                    d'autre : ni créneau pour un fichier, ni licence
+                    d'utilisation pour un rendez-vous.
+                  */}
+                  {digitalForm && (
+                    <DigitalKindDetails
+                      value={digitalOfferValue}
                       price={formData.price ?? undefined}
                       plans={digitalPlansDraft}
                       availability={digitalAvailabilityDraft}
                       licenseStock={licenseStock}
                       productId={formPage?.product?.id}
                       keysBusy={licenseBusy}
-                      onChange={(patch) =>
-                        setFormData((previous) => ({
-                          ...previous,
-                          ...(patch.kind !== undefined ? { digitalKind: patch.kind } : {}),
-                          ...(patch.cta !== undefined ? { digitalCta: patch.cta } : {}),
-                          ...('minPrice' in patch ? { digitalMinPrice: patch.minPrice } : {}),
-                          ...('releaseAt' in patch ? { digitalReleaseAt: patch.releaseAt } : {}),
-                          ...('depositPct' in patch ? { digitalDepositPct: patch.depositPct } : {}),
-                          ...('capacity' in patch ? { digitalCapacity: patch.capacity } : {}),
-                          ...('joinUrl' in patch ? { digitalJoinUrl: patch.joinUrl } : {}),
-                        }))
-                      }
+                      onChange={handleDigitalOfferChange}
                       onPlansChange={setDigitalPlansDraft}
                       onAvailabilityChange={setDigitalAvailabilityDraft}
                       onGenerateKeys={async () => {
@@ -1629,8 +1748,10 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                     />
                   )}
 
-                  {/* Conditions vendues avec le fichier : licence, version, quota */}
-                  {businessType === 'digital' && (
+                  {/* Conditions vendues avec le fichier : licence, version,
+                      quota. Sans fichier livré, il n'y a rien à encadrer. */}
+                  {businessType === 'digital' &&
+                    digitalKindDeliversFile(formData.digitalKind) && (
                     <div className="space-y-4 rounded-2xl border border-stone-200 bg-stone-50/60 p-4">
                       <div className="flex items-center gap-2">
                         <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-stone-600 shadow-sm"><FileText size={16} /></span>
