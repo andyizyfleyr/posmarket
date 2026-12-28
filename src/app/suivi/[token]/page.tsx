@@ -12,9 +12,6 @@ import {
   Truck,
 } from 'lucide-react';
 import { db } from '@/db';
-import { RefundRequestForm } from '@/components/buyer/RefundRequestForm';
-import { listOrderRefunds, loadBuyerVouchers } from '@/lib/wallet-server';
-import { REFUND_CHANNEL_LABELS, REFUND_STATUS_BUYER_LABELS } from '@/constants/wallet';
 import { deliveryEvents, orderItems, orders, stores } from '@/db/schema';
 import {
   DELIVERY_BUYER_LABELS,
@@ -108,8 +105,6 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
         storePhone: string | null;
         items: Array<{ id: string; name: string | null; quantity: number; total: string | null }>;
         events: Array<{ id: string; status: string; createdAt: Date }>;
-        refunds: Awaited<ReturnType<typeof listOrderRefunds>>;
-        vouchers: Awaited<ReturnType<typeof loadBuyerVouchers>>;
       }
     | null = null;
 
@@ -146,16 +141,7 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
           .from(deliveryEvents)
           .where(eq(deliveryEvents.orderId, order.order.id)),
       ]);
-      /*
-       * Remboursements et avoirs de l'acheteur. En cas d'échec (migration pas
-       * encore jouée), la page de suivi doit rester utilisable : on dégrade au
-       * lieu de renvoyer une erreur.
-       */
-      const [refunds, vouchers] = await Promise.all([
-        listOrderRefunds(order.order.id).catch(() => []),
-        loadBuyerVouchers({ phone: order.order.buyerPhone, limit: 10 }).catch(() => []),
-      ]);
-      row = { ...order, items, events, refunds, vouchers };
+      row = { ...order, items, events };
     }
   } catch (error) {
     console.error('[suivi] lecture impossible:', error);
@@ -352,82 +338,6 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
           </p>
         )}
       </div>
-
-      {/*
-       * Avoirs et remboursements.
-       *
-       * Le client voit d'abord ses avoirs (utilisables tout de suite), puis
-       * l'état de sa demande s'il en a fait une. Le formulaire n'apparaît que
-       * si la commande est payée et qu'aucune demande n'est ouverte : on ne
-       * propose pas de rembourser deux fois la même chose.
-       */}
-      {!unpaid && row.vouchers.length > 0 && (
-        <div className="mt-3 rounded-2xl border border-line-soft bg-white p-3.5">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-market-muted-soft">
-            Vos avoirs
-          </p>
-          <ul className="mt-1.5 space-y-1.5">
-            {row.vouchers.map((voucher) => (
-              <li key={voucher.id} className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-[13px] font-semibold tabular-nums text-ink">{voucher.code}</p>
-                  <p className="text-[11px] leading-4 text-market-muted">
-                    {formatMoney(voucher.remaining)} utilisables
-                    {voucher.expiresAt
-                      ? ` · expire le ${new Date(voucher.expiresAt).toLocaleDateString('fr-FR')}`
-                      : ''}
-                  </p>
-                </div>
-                <span className="shrink-0 rounded-md bg-[#f2f2f2] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#5f6368]">
-                  Avoir
-                </span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-1.5 text-[11px] leading-4 text-market-muted">
-            Saisissez ce code au moment de payer (« J’ai un code »). Un avoir ne se retire pas en espèces.
-          </p>
-        </div>
-      )}
-
-      {row.refunds.length > 0 && (
-        <div className="mt-3 rounded-2xl border border-line-soft bg-white p-3.5">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-market-muted-soft">
-            Remboursement
-          </p>
-          <ul className="mt-1.5 space-y-2">
-            {row.refunds.map((refund) => (
-              <li key={refund.id}>
-                <p className="text-[12.5px] font-semibold text-ink">
-                  {formatMoney(refund.amount)} ·{' '}
-                  {REFUND_CHANNEL_LABELS[refund.channel as 'CREDIT' | 'CASH'] || refund.channel}
-                </p>
-                <p className="text-[11px] leading-4 text-market-muted">
-                  {REFUND_STATUS_BUYER_LABELS[refund.status as keyof typeof REFUND_STATUS_BUYER_LABELS] ||
-                    refund.status}
-                </p>
-                {refund.providerRef && (
-                  <p className="text-[11px] font-medium text-ink">Référence : {refund.providerRef}</p>
-                )}
-                {refund.voucherCode && (
-                  <p className="text-[11px] font-medium text-ink">Avoir : {refund.voucherCode}</p>
-                )}
-                {refund.sellerNote && (
-                  <p className="text-[11px] italic leading-4 text-market-muted">« {refund.sellerNote} »</p>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {!unpaid &&
-        !row.refunds.some((refund) =>
-          ['REQUESTED', 'ACCEPTED', 'ESCALATED'].includes(String(refund.status)),
-        ) &&
-        !row.refunds.some((refund) => String(refund.status) === 'REFUNDED') && (
-          <RefundRequestForm token={token} amount={Number(order.total) || 0} />
-        )}
 
       {/* Articles : la quantité suffit, le prix unitaire n'apporte rien ici. */}
       {row.items.length > 0 && (

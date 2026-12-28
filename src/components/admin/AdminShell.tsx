@@ -16,8 +16,7 @@ import {
   Settings,
   Tags,
   LogOut,
-  Activity,
-  Landmark
+  Activity
 } from 'lucide-react';
 
 interface AdminNavItem {
@@ -31,7 +30,6 @@ const NAV_ITEMS: AdminNavItem[] = [
   { href: '/pam/accueil', label: 'Accueil', icon: <LayoutTemplate size={20} /> },
   { href: '/pam/stores', label: 'Boutiques', icon: <Store size={20} /> },
   { href: '/pam/users', label: 'Utilisateurs', icon: <Users size={20} /> },
-  { href: '/pam/portefeuilles', label: 'Portefeuilles', icon: <Landmark size={20} /> },
   { href: '/pam/orders', label: 'Transactions', icon: <Wallet size={20} /> },
   { href: '/pam/inventory', label: 'Inventaire', icon: <Package size={20} /> },
   { href: '/pam/categories', label: 'Catégories', icon: <Tags size={20} /> },

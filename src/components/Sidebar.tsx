@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { ShoppingBasket, Package, Users, Settings, LogOut, LayoutDashboard, CreditCard, ShoppingBag, Wallet } from 'lucide-react';
+import { ShoppingBasket, Package, Users, Settings, LogOut, LayoutDashboard, CreditCard, ShoppingBag } from 'lucide-react';
 import { ViewType, StaffRole } from '@/types';
 
 interface SidebarItemProps {
@@ -79,13 +79,6 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, onViewChange, onLogout, 
           label="Commandes"
           active={currentView === 'orders'}
           onClick={() => onViewChange('orders')}
-        />
-        <SidebarItem
-          id="tour-sidebar-wallet"
-          icon={<Wallet size={22} />}
-          label="Portefeuille"
-          active={currentView === 'wallet'}
-          onClick={() => onViewChange('wallet')}
         />
         <SidebarItem
           id="tour-sidebar-inventory"

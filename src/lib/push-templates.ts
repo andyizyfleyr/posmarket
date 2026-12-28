@@ -370,58 +370,6 @@ const TEMPLATES: Partial<Record<NotificationEvent, (d: PushData) => TemplateResu
     channelId: 'account',
   }),
 
-  /*
-   * Remboursements et avoirs. Une notification push doit tenir en deux lignes :
-   * le montant, puis ce qu'il faut faire (ou ne rien faire).
-   */
-  REMBOURSEMENT_DEMANDE: (d) => ({
-    title: 'Remboursement demandé',
-    body: `${d.order ? `${text(d.order)} · ` : ''}${d.amount ? money(d.amount) + ' FCFA — ' : ''}répondez sous ${d.hours || 48} h.`,
-    url: '/wallet',
-    channelId: 'orders',
-  }),
-
-  REMBOURSEMENT_DECIDE: (d) => {
-    const outcome = String(d.outcome || '').toUpperCase();
-    if (outcome === 'CREDIT') {
-      return {
-        title: 'Votre avoir est prêt',
-        body: `${d.amount ? money(d.amount) + ' FCFA' : 'Un avoir'}${d.code ? ` · ${text(d.code)}` : ''} sur votre prochaine commande.`,
-        url: '/wallet',
-        channelId: 'orders',
-      };
-    }
-    if (outcome === 'CASH') {
-      return {
-        title: 'Remboursement effectué',
-        body: `${d.amount ? money(d.amount) + ' FCFA rendus' : 'Remboursement réglé'}${d.reference ? ` · réf. ${text(d.reference)}` : ''}.`,
-        url: '/orders',
-        channelId: 'orders',
-      };
-    }
-    if (outcome === 'REFUSED') {
-      return {
-        title: 'Demande refusée',
-        body: `Votre demande de remboursement${d.order ? ` sur ${text(d.order)}` : ''} n'a pas été acceptée.`,
-        url: '/orders',
-        channelId: 'orders',
-      };
-    }
-    return {
-      title: 'Demande acceptée',
-      body: `La boutique procède au remboursement${d.amount ? ` de ${money(d.amount)} FCFA` : ''}.`,
-      url: '/orders',
-      channelId: 'orders',
-    };
-  },
-
-  AVOIR_RECU: (d) => ({
-    title: 'Un avoir vous attend',
-    body: `${d.amount ? money(d.amount) + ' FCFA' : 'Un avoir'}${d.code ? ` · ${text(d.code)}` : ''}${d.days ? ` · ${d.days} jours` : ''}.`,
-    url: '/wallet',
-    channelId: 'account',
-  }),
-
 };
 
 export function buildPushContent(event: NotificationEvent, input: BuildInput): PushContent {

@@ -67,10 +67,6 @@ export const NOTIFICATION_EVENTS: Record<NotificationEvent, EventDefinition> = {
   // Pas de gabarit Meta : c'est un message utile, pas un message marketing, et
   // il part par e-mail et notification push (canaux sans validation préalable).
   LIVRAISON_ECHEC: { label: 'Livraison non aboutie', templateName: null, lang: 'fr', optIn: false },
-  // Portefeuille : messages utiles, sans gabarit Meta (email + push seulement).
-  REMBOURSEMENT_DEMANDE: { label: 'Demande de remboursement', templateName: null, lang: 'fr', optIn: false },
-  REMBOURSEMENT_DECIDE: { label: 'Remboursement traité', templateName: null, lang: 'fr', optIn: false },
-  AVOIR_RECU: { label: 'Avoir reçu', templateName: null, lang: 'fr', optIn: false },
 };
 
 // ---------------------------------------------------------------------------

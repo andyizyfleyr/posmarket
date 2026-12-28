@@ -807,9 +807,6 @@ const SUBJECTS: Record<string, string> = {
   ALERTE_TECHNIQUE: 'Alerte technique PosMarket',
   PAIEMENT_INCIDENT: 'Paiement en erreur',
   PAIEMENT_ECHOUE: 'Paiement non abouti',
-  REMBOURSEMENT_DEMANDE: 'Un client demande un remboursement',
-  REMBOURSEMENT_DECIDE: 'Votre remboursement',
-  AVOIR_RECU: 'Votre avoir PosMarket',
 };
 
 interface EmailRenderer {
@@ -1095,123 +1092,6 @@ const renderers: Record<string, EmailRenderer> = {
       preheader: 'Vous pouvez publier vos produits et recevoir vos premières commandes.',
       cta: { href: storePage(d) || `${siteUrl()}/`, label: 'Voir ma boutique' },
       note: 'Vous pouvez maintenant gérer vos produits et recevoir des commandes.',
-    }),
-  },
-
-  /**
-   * Demande de remboursement — destinataire : le vendeur.
-   *
-   * On donne le montant et le délai, jamais un bouton « rembourser » : la
-   * décision (avoir ou espèces) se prend dans l'espace portefeuille, où le
-   * serveur vérifie les droits et recalcule le montant.
-   */
-  REMBOURSEMENT_DEMANDE: {
-    subject: (d) => (String(d.order ?? '') ? `Remboursement demandé — ${ref(d)}` : 'Remboursement demandé'),
-    build: (d) => ({
-      title: 'Un client demande un remboursement',
-      status: { text: 'À traiter', tone: 'warning' },
-      meta: [ref(d), d.store],
-      intro: `Un client demande le remboursement de ${money(d.amount)} sur une commande réglée.`,
-      preheader: ids([
-        money(d.amount) ? `${money(d.amount)} à traiter` : '',
-        d.hours ? `vous avez ${d.hours} h pour répondre` : '',
-        'Avoir immédiat ou espèces rendues.',
-      ]),
-      cta: { href: `${siteUrl()}/wallet`, label: 'Ouvrir mes remboursements' },
-      note: ids([
-        'Deux réponses possibles : un avoir immédiat, ou des espèces rendues de la main à la main.',
-        d.hours
-          ? `Sans réponse sous ${d.hours} h, le dossier remonte à PosMarket.`
-          : '',
-      ]) || null,
-    }),
-  },
-
-  /**
-   * Décision de remboursement — destinataire : l'acheteur.
-   *
-   * `outcome` vaut CREDIT (avoir), CASH (espèces), REFUSED ou ACCEPTED. Un ton
-   * différent par cas, pour que l'acheteur comprenne en une seconde s'il doit
-   * faire quelque chose ou non.
-   */
-  REMBOURSEMENT_DECIDE: {
-    subject: (d) =>
-      String(d.order ?? '') ? `Remboursement — ${ref(d)}` : 'Votre remboursement',
-    build: (d) => {
-      const outcome = String(d.outcome || '').toUpperCase();
-      const credit = outcome === 'CREDIT';
-      const cash = outcome === 'CASH';
-      const refused = outcome === 'REFUSED';
-      return {
-        title: credit
-          ? 'Votre avoir est prêt'
-          : cash
-            ? 'Remboursement effectué'
-            : refused
-              ? 'Demande refusée'
-              : 'Demande acceptée',
-        status: refused
-          ? { text: 'Refusée', tone: 'danger' }
-          : credit || cash
-            ? { text: 'Réglée', tone: 'success' }
-            : { text: 'Acceptée', tone: 'info' },
-        meta: [ref(d), d.store],
-        intro: credit
-          ? `${money(d.amount)} vous sont rendus sous forme d'avoir, utilisable dès maintenant.`
-          : cash
-            ? `${money(d.amount)} vous sont rendus par la boutique.`
-            : refused
-              ? "La boutique n'a pas donné suite favorablement à votre demande."
-              : 'La boutique a accepté votre demande et procède au remboursement.',
-        total: d.amount
-          ? { label: credit ? 'Avoir' : 'Montant', value: money(d.amount) }
-          : undefined,
-        preheader: ids([
-          d.amount ? money(d.amount) : '',
-          credit ? 'utilisable sur une prochaine commande' : '',
-          cash && d.reference ? `référence ${String(d.reference)}` : '',
-          refused && d.reason ? `motif : ${String(d.reason)}` : '',
-        ]),
-        details: [
-          d.code ? { label: 'Code d’avoir', value: String(d.code) } : null,
-          cash && d.reference ? { label: 'Référence du virement', value: String(d.reference) } : null,
-          refused && d.reason ? { label: 'Motif', value: String(d.reason) } : null,
-        ].filter(Boolean) as Array<{ label: string; value: string }>,
-        cta: { href: `${siteUrl()}/orders`, label: 'Voir ma commande' },
-        note: credit
-          ? 'Saisissez ce code au moment du paiement (« J’ai un avoir »). Un avoir ne se retire pas en espèces.'
-          : cash
-            ? 'Conservez la référence : elle prouve le remboursement en cas de contestation.'
-            : null,
-      };
-    },
-  },
-
-  /**
-   * Avoir offert par PosMarket (geste commercial ou décision de remboursement).
-   * Objet et texte insistent sur le code : c'est la seule chose à retenir.
-   */
-  AVOIR_RECU: {
-    subject: (d) => (d.code ? `Votre avoir ${String(d.code)}` : 'Votre avoir PosMarket'),
-    build: (d) => ({
-      title: 'Un avoir vous attend',
-      status: { text: 'Offert', tone: 'success' },
-      meta: [d.store],
-      intro: d.amount
-        ? `Un avoir de ${money(d.amount)} a été créé pour vous.`
-        : 'Un avoir a été créé pour vous.',
-      preheader: ids([
-        d.code ? `code ${String(d.code)}` : '',
-        d.days ? `valable ${d.days} jours` : '',
-        'utilisable sur une prochaine commande',
-      ]),
-      total: d.amount ? { label: 'Avoir', value: money(d.amount) } : undefined,
-      details: d.code ? [{ label: 'Code d’avoir', value: String(d.code) }] : [],
-      cta: { href: `${siteUrl()}/`, label: 'Utiliser mon avoir' },
-      note: ids([
-        'Saisissez ce code au moment du paiement (« J’ai un avoir »).',
-        d.days ? `Valable ${d.days} jours, une seule fois par commande.` : '',
-      ]) || null,
     }),
   },
 
