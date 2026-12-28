@@ -259,7 +259,7 @@ export function BulkOrderModal({
                             disabled={isStockTooLow}
                             className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border transition-all active:scale-95 ${
                               activeTier && activeTier.minQty === tier.minQty
-                                ? 'bg-brand on-accent border-brand shadow-sm'
+                                ? 'bg-brand text-[color:var(--store-on-accent,#fff)] border-brand shadow-sm'
                                 : isStockTooLow
                                 ? 'bg-gray-50 text-gray-400 border-gray-200 cursor-not-allowed'
                                 : 'bg-white text-gray-600 border-gray-200 hover:border-brand hover:text-brand'

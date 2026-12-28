@@ -556,7 +556,7 @@ const ProductCard: React.FC<ProductCardProps> = memo(
                 className={`ml-auto flex h-[24px] shrink-0 items-center justify-center rounded-full px-2.5 text-[10px] font-semibold shadow-sm transition-all duration-200 active:scale-95 ${
                   isFreeDigital
                     ? 'bg-emerald-600 text-white hover:bg-emerald-700'
-                    : 'bg-brand on-accent hover:brightness-110'
+                    : 'bg-brand text-[color:var(--store-on-accent,#fff)] hover:brightness-110'
                 }`}
               >
                 {isFreeDigital ? 'Obtenir' : 'Acheter'}

@@ -323,7 +323,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                   <React.Fragment key={stage.id}>
                     <div className="flex flex-col items-center gap-1 shrink-0">
                       <div
-                        className={`w-6 h-6 md:w-7 md:h-7 rounded-full flex items-center justify-center transition-all ${isActive ? "bg-brand on-accent shadow-lg shadow-black/10 scale-110" : isPast ? "bg-green-100 text-green-600" : "bg-white border-2 border-gray-100 text-gray-500"}`}
+                        className={`w-6 h-6 md:w-7 md:h-7 rounded-full flex items-center justify-center transition-all ${isActive ? "bg-brand text-[color:var(--store-on-accent,#fff)] shadow-lg shadow-black/10 scale-110" : isPast ? "bg-green-100 text-green-600" : "bg-white border-2 border-gray-100 text-gray-500"}`}
                       >
                         {isPast ? (
                           <CheckCircle2 size={15} />
@@ -881,7 +881,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                                     )}
                                   </div>
                                   <span
-                                    className={`ml-auto w-4 h-4 rounded-full border-2 grid place-items-center shrink-0 ${isSelected ? "border-brand bg-brand on-accent" : "border-gray-200"}`}
+                                    className={`ml-auto w-4 h-4 rounded-full border-2 grid place-items-center shrink-0 ${isSelected ? "border-brand bg-brand text-[color:var(--store-on-accent,#fff)]" : "border-gray-200"}`}
                                   >
                                     {isSelected && <Check size={12} />}
                                   </span>
@@ -1101,7 +1101,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                         <button
                           onClick={handlePromoApply}
                           disabled={!promoCodeInput.trim() || isApplyingPromo}
-                          className="m-1.5 flex items-center justify-center w-9 h-9 shrink-0 rounded-lg bg-brand on-accent shadow-sm hover:bg-brand-hover active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                          className="m-1.5 flex items-center justify-center w-9 h-9 shrink-0 rounded-lg bg-brand text-[color:var(--store-on-accent,#fff)] shadow-sm hover:bg-brand-hover active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                           aria-label="Appliquer le code promo"
                         >
                           {isApplyingPromo ? <Loader2 size={15} className="animate-spin spinner-always" /> : <Check size={15} />}

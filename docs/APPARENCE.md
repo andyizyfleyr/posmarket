@@ -137,8 +137,14 @@ suivent eux aussi la couleur choisie par le vendeur (tâche 69) :
 | Onglet actif | filet et libellé `#111` | filet `var(--color-brand)` (accent) ; libellé en accent si son contraste sur blanc ≥ 4,5:1, sinon en encre |
 | Barre de recherche | bordure `#111` | bordure `var(--color-brand)` |
 | Bouton « Rechercher » | aplat `#111`, texte blanc | aplat `var(--color-brand)`, texte `--store-on-accent` |
-| Boutons « Acheter » / panier | texte blanc | texte `--store-on-accent` (`.on-accent`) |
+| Boutons « Acheter » / panier | texte blanc | texte `--store-on-accent` |
 | Survol d'un aplat | `#000` (plus sombre) | `var(--color-brand-hover)` |
+
+Le texte posé sur un aplat est écrit **en utilitaire Tailwind**,
+`text-[color:var(--store-on-accent,#fff)]`, et non via une classe maison : une
+règle `.on-accent` déclarée à part ne s'appliquait pas dans le build déployé
+(le texte héritait de l'encre et devenait noir sur bordeaux — contraste 1,2:1).
+L'utilitaire, lui, est généré en même temps que les classes qui le portent.
 
 `--store-on-accent` est calculé par `appearanceStyle` : blanc quand l'accent est
 sombre, encre quand il est clair (jaune, sable). Un accent clair ne produit donc

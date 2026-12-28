@@ -4835,7 +4835,7 @@ const WHOLESALE_FILTER = "wholesale";
                         )}
                         <button
                           type="submit"
-                          className="on-accent flex shrink-0 items-center justify-center gap-2 rounded-r-full bg-brand px-4 text-[13px] font-semibold transition-colors hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 sm:px-6 sm:text-[14px]"
+                          className="text-[color:var(--store-on-accent,#fff)] flex shrink-0 items-center justify-center gap-2 rounded-r-full bg-brand px-4 text-[13px] font-semibold transition-colors hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 sm:px-6 sm:text-[14px]"
                           aria-label="Rechercher dans cette boutique"
                         >
                           <Search
@@ -5320,7 +5320,7 @@ const WHOLESALE_FILTER = "wholesale";
                     <button
                       type="button"
                       onClick={() => safeNavigate("/cart")}
-                      className="flex h-12 w-full items-center justify-between rounded-full bg-brand px-4 on-accent active:brightness-95 transition-[filter]"
+                      className="flex h-12 w-full items-center justify-between rounded-full bg-brand px-4 text-[color:var(--store-on-accent,#fff)] active:brightness-95 transition-[filter]"
                     >
                       <span className="flex items-center gap-2 text-[13px] font-medium">
                         <ShoppingCart size={15} strokeWidth={2.5} />
@@ -5411,7 +5411,7 @@ const WHOLESALE_FILTER = "wholesale";
               safeNavigate("/cart");
             }}
             disabled={isCartButtonLoading}
-            className="pointer-events-auto w-full h-12 px-4 rounded-full bg-brand active:bg-brand-hover on-accent font-semibold text-[13px] shadow-sm shadow-black/25 flex items-center justify-center gap-1.5 transition-colors disabled:opacity-70 disabled:active:bg-brand"
+            className="pointer-events-auto w-full h-12 px-4 rounded-full bg-brand active:bg-brand-hover text-[color:var(--store-on-accent,#fff)] font-semibold text-[13px] shadow-sm shadow-black/25 flex items-center justify-center gap-1.5 transition-colors disabled:opacity-70 disabled:active:bg-brand"
           >
             {isCartButtonLoading ? (
               <>
@@ -5937,7 +5937,7 @@ const WHOLESALE_FILTER = "wholesale";
                               </span>
                               <span
                                 className={`grid h-4 w-4 shrink-0 place-items-center rounded-full border-2 ${
-                                  selected ? "border-brand bg-brand on-accent" : "border-gray-200"
+                                  selected ? "border-brand bg-brand text-[color:var(--store-on-accent,#fff)]" : "border-gray-200"
                                 }`}
                               >
                                 {selected && <CheckCircle2 size={11} />}
@@ -6017,7 +6017,7 @@ const WHOLESALE_FILTER = "wholesale";
                   setPendingStoreSwitch(null);
                   apply();
                 }}
-                className="h-11 w-full rounded-2xl bg-brand text-[13px] font-semibold uppercase tracking-wide on-accent transition-all hover:bg-brand-hover active:scale-[0.98]"
+                className="h-11 w-full rounded-2xl bg-brand text-[13px] font-semibold uppercase tracking-wide text-[color:var(--store-on-accent,#fff)] transition-all hover:bg-brand-hover active:scale-[0.98]"
               >
                 Vider et ajouter
               </button>

@@ -568,7 +568,7 @@ export default function StoreProfileHeader({
               href={`https://wa.me/${whatsappDigits}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-full bg-[#2e3236] px-4 text-[13px] text-white"
+              className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-full bg-[#2e3236] px-4 text-[13px] text-[color:var(--store-on-accent,#fff)]"
               style={{ backgroundColor: 'var(--store-accent)' }}
             >
               <MessageCircle size={14} aria-hidden="true" />

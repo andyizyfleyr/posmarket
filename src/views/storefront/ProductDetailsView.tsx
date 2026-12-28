@@ -537,7 +537,7 @@ function OptionsPicker({
                         isDisabled
                           ? "bg-gray-50 text-gray-300 border-gray-100 line-through cursor-not-allowed"
                           : isSelected
-                            ? "bg-brand on-accent border-brand shadow-md shadow-black/10"
+                            ? "bg-brand text-[color:var(--store-on-accent,#fff)] border-brand shadow-md shadow-black/10"
                             : "bg-white text-gray-600 border-gray-200 active:border-brand"
                       }`}
                     >
@@ -1705,7 +1705,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                         type="button"
                         onClick={handleBuyNow}
                         disabled={isBuyDisabled}
-                        className="h-11 w-full rounded-xl bg-brand hover:bg-brand-hover on-accent font-semibold text-xs flex items-center justify-center gap-2 shadow-sm shadow-black/20 active:brightness-95 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="h-11 w-full rounded-xl bg-brand hover:bg-brand-hover text-[color:var(--store-on-accent,#fff)] font-semibold text-xs flex items-center justify-center gap-2 shadow-sm shadow-black/20 active:brightness-95 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <Zap size={15} fill="currentColor" className="flex-shrink-0" />
                         <span className="truncate">{primaryActionLabel}</span>
@@ -1729,7 +1729,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                     type="button"
                     onClick={handleBuyNow}
                     disabled={isBuyDisabled}
-                    className="h-11 px-3 rounded-xl bg-brand hover:bg-brand-hover on-accent font-semibold text-xs flex items-center justify-center gap-1.5 shadow-sm shadow-black/20 active:brightness-95 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    className="h-11 px-3 rounded-xl bg-brand hover:bg-brand-hover text-[color:var(--store-on-accent,#fff)] font-semibold text-xs flex items-center justify-center gap-1.5 shadow-sm shadow-black/20 active:brightness-95 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                   >
                     <Zap size={14} fill="currentColor" className="flex-shrink-0" />
                     <span className="truncate">{isOutOfStock || isSelectedOutOfStock ? "Rupture" : isFood ? "Commander direct" : isDigital ? "Acheter maintenant" : "Acheter direct"}</span>
@@ -2234,7 +2234,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                 >
                   <ShoppingCart size={15} strokeWidth={2.5} className="flex-shrink-0" />
                   <span className="truncate">Voir mon panier</span>
-                  <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-brand on-accent text-[10px] flex items-center justify-center tabular-nums">
+                  <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-brand text-[color:var(--store-on-accent,#fff)] text-[10px] flex items-center justify-center tabular-nums">
                     {cartItemsCount > 99 ? '99+' : cartItemsCount}
                   </span>
                 </button>
@@ -2269,7 +2269,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                       className="relative h-12 w-12 shrink-0 rounded-full bg-gray-900 active:bg-gray-800 text-white flex items-center justify-center transition-colors"
                     >
                       <ShoppingCart size={18} strokeWidth={2.5} />
-                      <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-brand on-accent text-[10px] font-semibold flex items-center justify-center tabular-nums border-2 border-white">
+                      <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-brand text-[color:var(--store-on-accent,#fff)] text-[10px] font-semibold flex items-center justify-center tabular-nums border-2 border-white">
                         {cartItemsCount > 99 ? '99+' : cartItemsCount}
                       </span>
                     </button>
@@ -2384,7 +2384,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                     setIsOptionsSheetOpen(false);
                   }}
                   disabled={isBuyDisabled || pendingWholesaleStockMissing}
-                  className="w-full h-12 rounded-full bg-brand active:bg-brand-hover on-accent font-semibold text-[13px] shadow-sm shadow-black/25 flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full h-12 rounded-full bg-brand active:bg-brand-hover text-[color:var(--store-on-accent,#fff)] font-semibold text-[13px] shadow-sm shadow-black/25 flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <ShoppingCart size={15} strokeWidth={2.5} className="flex-shrink-0" />
                   <span className="truncate">

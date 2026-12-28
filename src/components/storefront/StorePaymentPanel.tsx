@@ -279,7 +279,7 @@ function PaymentCard({
               <button
                 onClick={payKkiapay}
                 disabled={busy || !kkiapay.ready}
-                className="flex items-center gap-2 px-4 py-2.5 bg-brand on-accent rounded-xl text-xs font-semibold shadow-lg shadow-black/10 hover:bg-brand-hover disabled:opacity-50 transition-all active:scale-95"
+                className="flex items-center gap-2 px-4 py-2.5 bg-brand text-[color:var(--store-on-accent,#fff)] rounded-xl text-xs font-semibold shadow-lg shadow-black/10 hover:bg-brand-hover disabled:opacity-50 transition-all active:scale-95"
               >
                 {busy ? <Loader2 size={14} className="animate-spin spinner-always" /> : <Smartphone size={14} />}
                 Payer avec Kkiapay
@@ -289,7 +289,7 @@ function PaymentCard({
               <button
                 onClick={payFedapay}
                 disabled={busy || !fedapay.ready}
-                className="flex items-center gap-2 px-4 py-2.5 bg-brand on-accent rounded-xl text-xs font-semibold shadow-lg shadow-black/10 hover:bg-brand-hover disabled:opacity-50 transition-all active:scale-95"
+                className="flex items-center gap-2 px-4 py-2.5 bg-brand text-[color:var(--store-on-accent,#fff)] rounded-xl text-xs font-semibold shadow-lg shadow-black/10 hover:bg-brand-hover disabled:opacity-50 transition-all active:scale-95"
               >
                 {busy ? <Loader2 size={14} className="animate-spin spinner-always" /> : <Smartphone size={14} />}
                 Payer avec FedaPay
@@ -299,7 +299,7 @@ function PaymentCard({
               <button
                 onClick={payFeexpay}
                 disabled={busy}
-                className="flex items-center gap-2 px-4 py-2.5 bg-brand on-accent rounded-xl text-xs font-semibold shadow-lg shadow-black/10 hover:bg-brand-hover disabled:opacity-50 transition-all active:scale-95"
+                className="flex items-center gap-2 px-4 py-2.5 bg-brand text-[color:var(--store-on-accent,#fff)] rounded-xl text-xs font-semibold shadow-lg shadow-black/10 hover:bg-brand-hover disabled:opacity-50 transition-all active:scale-95"
               >
                 {busy ? <Loader2 size={14} className="animate-spin spinner-always" /> : <Smartphone size={14} />}
                 Payer avec FeexPay
@@ -308,7 +308,7 @@ function PaymentCard({
             {payment.provider === 'saspay' && payment.checkoutUrl && (
               <a
                 href={payment.checkoutUrl}
-                className="flex items-center gap-2 px-4 py-2.5 bg-brand on-accent rounded-xl text-xs font-semibold shadow-lg shadow-black/10 hover:bg-brand-hover transition-all active:scale-95"
+                className="flex items-center gap-2 px-4 py-2.5 bg-brand text-[color:var(--store-on-accent,#fff)] rounded-xl text-xs font-semibold shadow-lg shadow-black/10 hover:bg-brand-hover transition-all active:scale-95"
               >
                 <CreditCard size={14} /> Continuer le paiement SasPay
               </a>
