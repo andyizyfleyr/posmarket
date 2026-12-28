@@ -33,7 +33,14 @@ export default async function OrdersPage() {
       permissions={permissions as unknown as StaffPermissions}
       userRole={role as unknown as StaffRole}
       currentStoreId={storeId}
-      store={store as unknown as { id: string; name?: string | null; settings?: { [key: string]: unknown } | null }}
+      store={
+        store as unknown as {
+          id: string;
+          name?: string | null;
+          businessType?: string | null;
+          settings?: { [key: string]: unknown } | null;
+        }
+      }
     />
   );
 }

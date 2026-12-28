@@ -19,7 +19,8 @@ import { and, eq, inArray, sql } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
 import { cookies } from 'next/headers'
 import { getCurrentSession } from '@/app/actions/session'
-import { notify, getStorePhone } from '@/lib/notifications'
+import { notify, getStorePhone, resolveVertical } from '@/lib/notifications'
+import { normalizeVertical } from '@/lib/vertical-copy'
 import { orderEmailProducts } from '@/lib/email'
 import { digitalExpiryByStore, sendDigitalAccessEmail } from '@/lib/digital-delivery'
 import { detectClientCountry, isCountryAllowed, getSupportedCountriesLabel } from '@/lib/geo'
@@ -1739,6 +1740,16 @@ export async function submitCheckoutAction(
     for (const sc of storeCheckouts) {
       try {
         const storeInfo = await getStorePhone(sc.storeId)
+        /*
+         * Le type de boutique décide du mail de travail du vendeur : on
+         * prépare un colis (shopping), on lance un plat en cuisine (food), ou
+         * il n'y a rien à préparer du tout (digital, le fichier se débloque au
+         * paiement). Avant, tout le monde recevait « Commande à préparer »…
+         * qui n'était en fait jamais émis, et le vendeur recevait deux mails
+         * pour la même commande.
+         */
+        const vertical = await resolveVertical({ storeSlug: storeInfo?.slug || '' })
+        const sellerEvent = vertical === 'digital' ? 'NOUVELLE_COMMANDE' : 'COMMANDE_A_PREPARER'
         const shortId = sc.orderId.slice(0, 8).toUpperCase()
         const totalStr = new Intl.NumberFormat('fr-FR').format(sc.total || 0)
         const emailProducts = await orderEmailProducts(sc.orderId)
@@ -1753,8 +1764,8 @@ export async function submitCheckoutAction(
             userId: storeInfo.ownerId,
             phone: storeInfo.phone,
             email: storeInfo.email || '',
-            eventType: 'NOUVELLE_COMMANDE',
-            title: 'Nouvelle commande',
+            eventType: sellerEvent,
+            title: vertical === 'digital' ? 'Nouvelle commande' : 'Commande à préparer',
             body: `Nouvelle commande ${shortId}\nClient : ${customerName}\nTotal : ${totalStr} FCFA\nPaiement : ${paymentLabel}`,
             templateParams: [shortId, customerName, totalStr],
             emailData: {
@@ -1768,6 +1779,7 @@ export async function submitCheckoutAction(
               items: emailProducts.length || undefined,
               store: storeInfo?.name || '',
               storeSlug: storeInfo?.slug || '',
+              vertical,
               products: emailProducts,
             },
           })
@@ -1804,6 +1816,7 @@ export async function submitCheckoutAction(
               orderId: sc.orderId,
               store: sc.storeName,
               storeSlug: storeInfo?.slug || '',
+              vertical,
               total: totalStr,
               payment: orderPaymentMethodLabel(sc.paymentProvider),
               paymentLabel,
@@ -1824,14 +1837,19 @@ export async function submitCheckoutAction(
         const requestedProductIds = Array.from(
           new Set(sc.items.map((line) => line.productId)),
         )
-        if (requestedProductIds.length > 0) {
-          // Seuil par défaut de la boutique (12 unités historiques = 10),
-          // surchargeable par produit ; les variantes suivent le seuil du produit.
-          const [storeSettingsRow] = await db
-            .select({ settings: stores.settings })
-            .from(stores)
-            .where(eq(stores.id, sc.storeId))
-            .limit(1)
+        // Seuil par défaut de la boutique (12 unités historiques = 10),
+        // surchargeable par produit ; les variantes suivent le seuil du produit.
+        const [storeSettingsRow] = await db
+          .select({ settings: stores.settings, businessType: stores.businessType })
+          .from(stores)
+          .where(eq(stores.id, sc.storeId))
+          .limit(1)
+        const stockVertical = normalizeVertical(storeSettingsRow?.businessType)
+        /*
+         * Un produit numérique ne s'épuise pas : « rupture de stock » sur un
+         * fichier n'a aucun sens, et inquiétait le vendeur pour rien.
+         */
+        if (requestedProductIds.length > 0 && stockVertical !== 'digital') {
           const rawStoreThreshold = Number(
             (storeSettingsRow?.settings as { lowStockThreshold?: unknown } | null)?.lowStockThreshold,
           )
@@ -1892,6 +1910,7 @@ export async function submitCheckoutAction(
                   product: p.name,
                   productSlug,
                   stock: lowVariants[0]?.stock,
+                  vertical: 'shopping',
                 },
               })
             } else {
@@ -1908,7 +1927,12 @@ export async function submitCheckoutAction(
                     ? `Rupture de stock : « ${p.name} » n’est plus disponible.`
                     : `Stock bas : « ${p.name} » — plus que ${stock} en stock.`,
                 templateParams: [p.name, String(stock)],
-                emailData: { product: p.name, productSlug, stock },
+                emailData: {
+                  product: p.name,
+                  productSlug,
+                  stock,
+                  vertical: stockVertical === 'food' ? 'food' : 'shopping',
+                },
               })
             }
           }

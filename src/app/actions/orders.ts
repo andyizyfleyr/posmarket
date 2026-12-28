@@ -6,7 +6,7 @@ import { db } from '@/db'
 import { orders, orderItems, customers, digitalEntitlements, products, deliveryEvents } from '@/db/schema'
 import { invalidateOrdersCache, getStoreIdForOrder, incrementProductSales, decrementProductSales, adjustProductStock, isCancelledOrderStatus, getOrderItemsForStock } from '@/db/api'
 import { eq, inArray, desc, sql, and, or, ilike } from 'drizzle-orm'
-import { notify, getStorePhone, getProfilePhone, getProfileEmail } from '@/lib/notifications'
+import { notify, getStorePhone, getProfilePhone, getProfileEmail, resolveVertical } from '@/lib/notifications'
 import { sendPushToGuest } from '@/lib/push'
 import { buildPushContent } from '@/lib/push-templates'
 import { orderEmailProducts } from '@/lib/email'
@@ -85,6 +85,14 @@ async function sendStatusNotifications(orderId: string, status: string) {
          * échec). L'acheteur, lui, ne voit qu'une seule histoire.
          */
         const normalized = String(status || '').toUpperCase();
+        /*
+         * Type de boutique : la phrase envoyée au client n'est pas la même
+         * selon qu'on lui remet un colis, un plat ou un fichier. Une commande
+         * de fichier n'a d'ailleurs ni « prête au retrait » ni « en route » :
+         * `notify()` coupe ces événements, et les textes ci-dessous ne
+         * s'appliquent donc qu'aux deux autres cas.
+         */
+        const vertical = await resolveVertical({ storeSlug: storeInfo?.slug || '' });
         const eventName =
             normalized === 'COMPLETED' || normalized === 'DELIVERED'
                 ? 'COMMANDE_LIVREE'
@@ -112,12 +120,21 @@ async function sendStatusNotifications(orderId: string, status: string) {
         const trackingUrl = order.trackingToken
             ? `${process.env.NEXT_PUBLIC_SITE_URL || 'https://posmarket-eight.vercel.app'}/suivi/${order.trackingToken}`
             : '';
+        const isFood = vertical === 'food';
         const bodies = {
-            COMMANDE_PRET: `Votre commande ${shortId} (${storeLabel}) est prête. Présentez votre référence lors du retrait.`,
-            COMMANDE_EXPEDIEE: `Votre commande ${shortId} (${storeLabel}) est en route.${trackingUrl ? ` Suivez-la ici : ${trackingUrl}` : ''}`,
-            COMMANDE_LIVREE: `Votre commande ${shortId} (${storeLabel}) a bien été livrée. Merci pour votre achat.`,
-            COMMANDE_ANNULEE: `Votre commande ${shortId} (${storeLabel}) a été annulée. Contactez la boutique pour plus d'informations.`,
-            LIVRAISON_ECHEC: `La livraison de votre commande ${shortId} (${storeLabel}) n'a pas pu être remise. La boutique vous recontacte pour un nouveau passage.`,
+            COMMANDE_PRET: isFood
+                ? `Votre commande ${shortId} (${storeLabel}) est prête. Présentez votre référence au comptoir.`
+                : `Votre commande ${shortId} (${storeLabel}) est prête. Présentez votre référence lors du retrait.`,
+            COMMANDE_EXPEDIEE: isFood
+                ? `Votre commande ${shortId} (${storeLabel}) est prise en charge par le livreur. Il vous appelle à l'arrivée.`
+                : `Votre commande ${shortId} (${storeLabel}) est en route.${trackingUrl ? ` Suivez-la ici : ${trackingUrl}` : ''}`,
+            COMMANDE_LIVREE: isFood
+                ? `Votre commande ${shortId} (${storeLabel}) vous a été remise. Bon appétit !`
+                : `Votre commande ${shortId} (${storeLabel}) a bien été livrée. Merci pour votre achat.`,
+            COMMANDE_ANNULEE: `Votre commande ${shortId} (${storeLabel}) a été annulée. Contactez la ${isFood ? 'le restaurant' : 'la boutique'} pour plus d'informations.`,
+            LIVRAISON_ECHEC: isFood
+                ? `La livraison de votre commande ${shortId} (${storeLabel}) n'a pas abouti. ${storeLabel} vous rappelle pour un nouveau passage.`
+                : `La livraison de votre commande ${shortId} (${storeLabel}) n'a pas pu être remise. La boutique vous recontacte pour un nouveau passage.`,
         };
 
         await notify({
@@ -145,7 +162,7 @@ async function sendStatusNotifications(orderId: string, status: string) {
                 const pushContent = buildPushContent(eventName, {
                     title: labels[eventName as keyof typeof labels],
                     body: bodies[eventName as keyof typeof bodies],
-                    emailData: { order: shortId, orderId: order.id, store: storeLabel, storeSlug: storeInfo?.slug || '', total: totalStr },
+                    emailData: { order: shortId, orderId: order.id, store: storeLabel, storeSlug: storeInfo?.slug || '', total: totalStr, vertical },
                 });
                 await sendPushToGuest(order.id, {
                     title: pushContent.title,

@@ -6,6 +6,7 @@ import { digitalEntitlements, orderItems, orders, products, systemSettings } fro
 import { generateProductSlug } from '@/utils/slug'
 import { digitalDownloadUrl } from '@/lib/digital-link';
 import { storeUrl } from '@/lib/store-url';
+import { copyFor, normalizeVertical, type Vertical } from '@/lib/vertical-copy';
 
 // ---------------------------------------------------------------------------
 // Configuration (paramètres admin /pam/settings -> system_settings, repli env)
@@ -795,14 +796,12 @@ const SUBJECTS: Record<string, string> = {
   RUPTURE_STOCK: 'Rupture de stock',
   VENTE_POS: 'Vente en boutique',
   FACTURE_PAYEE: 'Facture payée',
-  JALON_MILESTONE: 'Étape franchie !',
   BIENVENUE: 'Bienvenue sur PosMarket',
   ABONNEMENT_ACTIVE: 'Abonnement activé',
   ABONNEMENT_EXPIRANT: 'Votre abonnement expire bientôt',
   ABONNEMENT_EXPIRE: 'Votre abonnement a expiré',
   BOUTIQUE_APPROUVEE: 'Votre boutique est en ligne',
   BOUTIQUE_REJETEE: 'Boutique non approuvée',
-  VERIFICATION_COMPTE_OK: 'Compte vérifié',
   NOUVELLE_INSCRIPTION: 'Nouvelle inscription',
   COMMANDE_A_PREPARER: 'Commande à préparer',
   NOUVEL_AVIS: 'Nouvel avis reçu',
@@ -810,7 +809,6 @@ const SUBJECTS: Record<string, string> = {
   RAPPORT_VENDEUR_HEBDO: 'Votre semaine en chiffres',
   RAPPORT_ADMIN: 'Rapport hebdomadaire PosMarket',
   RECAP_VENTES_JOUR: 'Ventes du jour',
-  ALERTE_TECHNIQUE: 'Alerte technique PosMarket',
   PAIEMENT_INCIDENT: 'Paiement en erreur',
   PAIEMENT_ECHOUE: 'Paiement non abouti',
 };
@@ -821,6 +819,9 @@ interface EmailRenderer {
 }
 
 /** « Commande 1042 » quand on l'a, rien sinon : jamais « Commande undefined ». */
+/** Type de boutique porté par l'e-mail : rempli une fois par `notify()`. */
+const verticalOf = (d: EmailData): Vertical => normalizeVertical(d.vertical) ?? 'shopping';
+
 const ref = (d: EmailData): string => (String(d.order ?? '').trim() ? `Commande ${d.order}` : '');
 
 const subjectRef = (d: EmailData, suffix: string): string => {
@@ -855,15 +856,15 @@ const renderers: Record<string, EmailRenderer> = {
       title: 'Commande confirmée',
       status: { text: 'Confirmée', tone: 'success' },
       meta: [ref(d), d.store],
-      intro: `Merci ! ${String(d.store || 'La boutique')} a bien enregistré votre commande.`,
-      preheader: ids([money(d.total), d.store ? `chez ${d.store}` : '', 'Nous vous prévenons dès qu’elle est prête.']),
+      intro: copyFor(d.vertical).confirmIntro(String(d.store || '')),
+      preheader: copyFor(d.vertical).confirmPreheader(money(d.total), String(d.store || '')),
       products: d.products,
       total: {
         label: 'Total',
         value: money(d.total),
         note: ids([d.items ? `${d.items} article(s)` : '', paymentLabel(d)]) || null,
       },
-      cta: { href: account(), label: 'Suivre ma commande' },
+      cta: { href: account(), label: copyFor(d.vertical).confirmCta },
       note: d.accessPending
         ? 'Votre fichier s’ouvrira dès la confirmation du paiement : un e-mail vous préviendra. Aucune action de votre part.'
         : null,
@@ -891,46 +892,49 @@ const renderers: Record<string, EmailRenderer> = {
   },
 
   COMMANDE_PRET: {
-    subject: (d) => subjectRef(d, 'prête à être récupérée'),
+    subject: (d) => subjectRef(d, verticalOf(d) === 'food' ? 'prête' : 'prête à être récupérée'),
     build: (d) => ({
-      title: 'Commande prête',
-      status: { text: 'À récupérer', tone: 'info' },
+      title: copyFor(d.vertical).readyTitle,
+      status: { text: copyFor(d.vertical).readyStatus, tone: 'info' },
       meta: [ref(d), d.store],
-      intro: 'Vous pouvez venir la retirer dès maintenant.',
-      preheader: 'Vous pouvez venir la chercher. Présentez votre numéro de commande.',
+      intro: copyFor(d.vertical).readyIntro,
+      preheader: copyFor(d.vertical).readyPreheader,
       products: d.products,
       total: { label: 'Total', value: money(d.total) },
-      cta: { href: account(), label: 'Voir ma commande' },
-      note: 'Présentez votre numéro de commande au retrait.',
+      cta: { href: account(), label: copyFor(d.vertical).readyCta },
+      note: copyFor(d.vertical).readyNote,
     }),
   },
 
   COMMANDE_EXPEDIEE: {
-    subject: (d) => subjectRef(d, 'expédiée'),
+    subject: (d) => subjectRef(d, verticalOf(d) === 'food' ? 'en route' : 'expédiée'),
     build: (d) => ({
-      title: 'Commande expédiée',
-      status: { text: 'En route', tone: 'info' },
+      title: copyFor(d.vertical).shippedTitle,
+      status: { text: copyFor(d.vertical).shippedStatus, tone: 'info' },
       meta: [ref(d), d.store],
-      intro: 'Votre colis est parti.',
-      preheader: 'Votre colis est en route. Vous serez prévenu à la livraison.',
+      intro: copyFor(d.vertical).shippedIntro,
+      preheader: copyFor(d.vertical).shippedPreheader,
       products: d.products,
       total: { label: 'Total', value: money(d.total) },
-      cta: { href: trackingLink(d) || account(), label: 'Suivre ma commande' },
-      note: 'Vous recevrez un e-mail le jour de la livraison.',
+      cta: {
+        href: verticalOf(d) === 'digital' ? account() : trackingLink(d) || account(),
+        label: verticalOf(d) === 'digital' ? copyFor(d.vertical).readyCta : 'Suivre ma commande',
+      },
+      note: copyFor(d.vertical).shippedNote,
     }),
   },
 
   COMMANDE_LIVREE: {
-    subject: (d) => subjectRef(d, 'livrée'),
+    subject: (d) => subjectRef(d, verticalOf(d) === 'food' ? 'remise' : 'livrée'),
     build: (d) => ({
-      title: 'Commande livrée',
+      title: copyFor(d.vertical).deliveredTitle,
       meta: [ref(d), d.store],
-      intro: 'Votre commande a été livrée. Merci pour votre achat !',
-      preheader: 'Tout est arrivé. Dites-nous ce que vous en pensez.',
+      intro: copyFor(d.vertical).deliveredIntro,
+      preheader: copyFor(d.vertical).deliveredPreheader,
       products: d.products,
       total: { label: 'Total', value: money(d.total) },
       cta: { href: account(), label: 'Laisser un avis' },
-      note: 'Un problème avec la commande ? Répondez à cet e-mail : il arrive chez la boutique.',
+      note: copyFor(d.vertical).deliveredNote,
     }),
   },
 
@@ -954,12 +958,12 @@ const renderers: Record<string, EmailRenderer> = {
     build: (d) => ({
       title: 'Paiement reçu',
       meta: [ref(d), d.store, d.date],
-      intro: 'Votre paiement est encaissé.',
+      intro: copyFor(d.vertical).receiptIntro,
       preheader: ids(['Paiement confirmé', money(d.total), 'Ce message vaut reçu.']),
       products: d.products,
       total: { label: 'Total payé', value: money(d.total), note: paymentLabel(d) || null },
       cta: { href: account(), label: 'Voir le reçu' },
-      note: 'Ce message vaut reçu de paiement.',
+      note: copyFor(d.vertical).receiptNote,
     }),
   },
 
@@ -968,8 +972,8 @@ const renderers: Record<string, EmailRenderer> = {
     build: (d) => ({
       title: 'Votre avis aide la boutique',
       meta: [d.store, ref(d)],
-      intro: 'Une minute suffit : notez les produits que vous avez reçus.',
-      preheader: 'Deux clics, et la boutique sait ce qui va et ce qui ne va pas.',
+      intro: copyFor(d.vertical).reviewIntro,
+      preheader: copyFor(d.vertical).reviewPreheader,
       products: d.products,
       cta: { href: account(), label: 'Laisser un avis' },
     }),
@@ -1011,28 +1015,39 @@ const renderers: Record<string, EmailRenderer> = {
   NOUVELLE_COMMANDE: {
     subject: (d) => (d.order ? `Nouvelle commande ${d.order}` : 'Nouvelle commande reçue'),
     build: (d) => ({
-      title: 'Nouvelle commande',
+      title: copyFor(d.vertical).sellerTitle,
       status: { text: 'À traiter', tone: 'warning' },
       meta: [ref(d), d.buyer, d.phone],
-      intro: 'Une commande vient d’arriver. Préparez-la puis prévenez le client.',
+      intro: copyFor(d.vertical).sellerIntro,
       preheader: ids([d.buyer ? `${d.buyer} a commandé` : 'Nouvelle commande', money(d.total), paymentLabel(d)]),
       products: d.products,
-      total: { label: 'À encaisser', value: money(d.total), note: paymentLabel(d) || null },
-      cta: { href: `${siteUrl()}/orders`, label: 'Préparer la commande' },
+      total: { label: copyFor(d.vertical).sellerTotalLabel, value: money(d.total), note: paymentLabel(d) || null },
+      cta: { href: `${siteUrl()}/orders`, label: copyFor(d.vertical).sellerCta },
     }),
   },
 
+  /**
+   * Ticket de préparation : c'est le mail de travail du commerçant, celui qu'il
+   * garde ouvert pendant qu'il emballe (shopping) ou cuisine (food). En digital,
+   * il n'y a rien à préparer : le fichier se débloque au paiement, et ce mail
+   * ne part jamais.
+   */
   COMMANDE_A_PREPARER: {
-    subject: (d) => (d.order ? `Commande ${d.order} à préparer` : 'Commande à préparer'),
+    subject: (d) =>
+      d.order
+        ? verticalOf(d) === 'food'
+          ? `Commande ${d.order} en cuisine`
+          : `Commande ${d.order} à préparer`
+        : 'Commande à préparer',
     build: (d) => ({
-      title: 'Commande à préparer',
-      status: { text: 'En attente', tone: 'warning' },
+      title: copyFor(d.vertical).prepTitle,
+      status: { text: verticalOf(d) === 'food' ? 'En cuisine' : 'En attente', tone: 'warning' },
       meta: [ref(d), d.buyer, d.phone],
-      intro: 'Le colis attend d’être emballé, puis le client doit être prévenu.',
-      preheader: 'Le colis attend d’être emballé, puis le client doit être prévenu.',
+      intro: copyFor(d.vertical).prepIntro,
+      preheader: copyFor(d.vertical).prepPreheader,
       products: d.products,
-      total: { label: 'À encaisser', value: money(d.total) },
-      cta: { href: `${siteUrl()}/orders`, label: 'Préparer le colis' },
+      total: { label: copyFor(d.vertical).sellerTotalLabel, value: money(d.total) },
+      cta: { href: `${siteUrl()}/orders`, label: copyFor(d.vertical).prepCta },
     }),
   },
 
@@ -1050,23 +1065,23 @@ const renderers: Record<string, EmailRenderer> = {
   RUPTURE_STOCK: {
     subject: (d) => (d.product ? `Rupture : ${d.product}` : 'Rupture de stock'),
     build: (d) => ({
-      title: 'Rupture de stock',
-      intro: d.product ? `« ${d.product} » n’a plus de stock disponible.` : 'Un produit n’a plus de stock.',
-      preheader: 'Le produit n’est plus commandable. Réapprovisionnez-le pour le remettre en vente.',
-      total: { label: 'Stock restant', value: '0' },
+      title: copyFor(d.vertical).stockOutTitle,
+      intro: copyFor(d.vertical).stockOutIntro(String(d.product || '')),
+      preheader: copyFor(d.vertical).stockOutPreheader,
+      total: { label: copyFor(d.vertical).stockLabel, value: '0' },
       cta: { href: `${siteUrl()}/inventory`, label: 'Gérer le stock' },
-      note: 'Les clients ne peuvent plus commander ce produit.',
+      note: copyFor(d.vertical).stockOutNote,
     }),
   },
 
   ALERTE_STOCK_BAS: {
     subject: (d) => (d.product ? `Stock bas : ${d.product}` : 'Alerte stock bas'),
     build: (d) => ({
-      title: 'Stock bas',
+      title: copyFor(d.vertical).stockLowTitle,
       status: { text: 'À réapprovisionner', tone: 'warning' },
-      intro: d.product ? `« ${d.product} » arrive à épuisement.` : 'Un produit arrive à épuisement.',
-      preheader: ids([`Il reste ${d.stock ?? 0} unité(s)`, 'Commandez de la marchandise avant la rupture.']),
-      total: { label: 'Stock restant', value: d.stock ?? '0' },
+      intro: copyFor(d.vertical).stockLowIntro(String(d.product || '')),
+      preheader: copyFor(d.vertical).stockLowPreheader(String(d.stock ?? 0)),
+      total: { label: copyFor(d.vertical).stockLabel, value: d.stock ?? '0' },
       cta: { href: `${siteUrl()}/inventory`, label: 'Réapprovisionner' },
     }),
   },
@@ -1213,11 +1228,11 @@ const renderers: Record<string, EmailRenderer> = {
   RECAP_VENTES_JOUR: {
     subject: (d) => (d.store ? `Ventes du jour — ${d.store}` : 'Ventes du jour'),
     build: (d) => ({
-      title: 'Ventes du jour',
+      title: copyFor(d.vertical).recapTitle,
       meta: [d.store],
-      intro: 'Le bilan de la journée.',
+      intro: copyFor(d.vertical).recapIntro,
       preheader: ids([money(d.total), d.count ? `${d.count} commande(s)` : '', 'envoyé automatiquement chaque soir.']),
-      total: { label: 'Chiffre d’affaires', value: money(d.total), note: d.count ? `${d.count} commande(s)` : null },
+      total: { label: copyFor(d.vertical).recapTotalLabel, value: money(d.total), note: d.count ? `${d.count} commande(s)` : null },
       cta: { href: `${siteUrl()}/dashboard`, label: 'Voir le détail' },
     }),
   },
@@ -1227,7 +1242,7 @@ const renderers: Record<string, EmailRenderer> = {
     build: (d) => ({
       title: 'Votre semaine en chiffres',
       meta: [d.store, '7 derniers jours'],
-      intro: 'Le récapitulatif de votre activité.',
+      intro: copyFor(d.vertical).weeklyIntro,
       preheader: ids([money(d.total), d.count ? `${d.count} commande(s)` : '', 'sur les 7 derniers jours.']),
       total: { label: 'Chiffre d’affaires', value: money(d.total), note: d.count ? `${d.count} commande(s)` : null },
       cta: { href: `${siteUrl()}/dashboard`, label: 'Analyser mes ventes' },
@@ -1256,16 +1271,6 @@ const renderers: Record<string, EmailRenderer> = {
     }),
   },
 
-  VERIFICATION_COMPTE_OK: {
-    subject: 'Compte vérifié',
-    build: (d, input) => ({
-      title: input.title || 'Compte vérifié',
-      intro: input.body || 'Votre compte a été vérifié.',
-      preheader: 'Toutes les fonctionnalités sont désormais disponibles.',
-      cta: { href: `${siteUrl()}/mon-compte`, label: 'Accéder à mon compte' },
-    }),
-  },
-
   FACTURE_PAYEE: {
     subject: 'Facture payée',
     build: (d, input) => ({
@@ -1276,16 +1281,6 @@ const renderers: Record<string, EmailRenderer> = {
     }),
   },
 
-  JALON_MILESTONE: {
-    subject: (d, input) => input.title || 'Étape franchie',
-    build: (d, input) => ({
-      title: input.title || 'Étape franchie',
-      status: { text: 'Bravo', tone: 'success' },
-      intro: input.body || 'Vous avez franchi une étape importante.',
-      preheader: 'Une nouvelle étape pour votre boutique : voyez le détail.',
-      cta: { href: `${siteUrl()}/dashboard`, label: 'Voir mes statistiques' },
-    }),
-  },
 };
 
 // ---------------------------------------------------------------------------
@@ -1329,9 +1324,7 @@ const EMAIL_TEST_EVENTS: EmailTestEvent[] = [
   { key: 'RAPPORT_VENDEUR_HEBDO', label: 'Rapport hebdomadaire vendeur', audience: 'Vendeur', sample: () => ({ emailData: { store: 'Ma Belle Boutique', storeSlug: 'ma-belle-boutique', count: 92, total: '1230000' } }) },
   { key: 'RAPPORT_ADMIN', label: 'Rapport hebdomadaire plateforme', audience: 'Administration', sample: () => ({ emailData: { count: 812, total: '9875000', stores: 47, users: 1520 } }) },
   { key: 'BIENVENUE', label: 'Bienvenue', audience: 'Générique', sample: () => ({ title: 'Bienvenue sur PosMarket', body: 'Votre compte a été créé avec succès.' }) },
-  { key: 'VERIFICATION_COMPTE_OK', label: 'Compte vérifié', audience: 'Générique', sample: () => ({ title: 'Compte vérifié', body: 'Votre compte a été vérifié avec succès.' }) },
   { key: 'FACTURE_PAYEE', label: 'Facture payée', audience: 'Générique', sample: () => ({ title: 'Facture payée', body: 'Votre facture a été réglée avec succès.' }) },
-  { key: 'JALON_MILESTONE', label: 'Jalon / étape franchie', audience: 'Vendeur', sample: () => ({ title: '100 commandes !', body: 'Votre boutique a atteint les 100 commandes. Continuez sur cette dynamique !' }) },
 ];
 
 export { EMAIL_TEST_EVENTS };

@@ -3,9 +3,6 @@ import {
   processDueNotifications,
   checkSubscriptionExpirations,
   sendPendingReviewRequests,
-  sendStaffDailyRecap,
-  sendWeeklyVendorReports,
-  sendWeeklyAdminReport,
 } from '@/lib/notifications';
 import { isAuthorizedCronRequest } from '@/lib/cron-auth';
 import { runMarketingJobs } from '@/lib/marketing-server';
@@ -22,9 +19,11 @@ async function handleCron(request: NextRequest) {
     const due = await processDueNotifications();
     const expirations = await checkSubscriptionExpirations();
     const reviewRequests = await sendPendingReviewRequests();
-    const staffRecap = await sendStaffDailyRecap();
-    const vendorReports = await sendWeeklyVendorReports();
-    const adminReport = await sendWeeklyAdminReport();
+    /*
+     * Le récap du jour et les rapports hebdomadaires ont leur propre cron
+     * (`/api/cron/recap`, 20h Cotonou) : à 9h du matin, un « bilan du jour » ne
+     * racontait que la matinée.
+     */
     /*
      * Marketing vendeur (avis, relances, rappels d'abonnement, fermetures de
      * ventes flash et d'offres). Le job ne touche QUE les boutiques dont le
@@ -39,9 +38,6 @@ async function handleCron(request: NextRequest) {
       queue: due,
       subscriptions: expirations,
       reviewRequests,
-      staffRecap,
-      vendorReports,
-      adminReport,
       marketing,
     });
   } catch (e) {
