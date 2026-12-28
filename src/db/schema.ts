@@ -229,9 +229,68 @@ export const buyerAddresses = pgTable('buyer_addresses', {
   phone: text('phone').notNull(),
   address: text('address').notNull(),
   city: text('city').notNull(),
+  /**
+   * Quartier / commune et point de repère (« derrière la station Total »).
+   * Au Bénin, l'adresse postale ne suffit pas : c'est le repère qui permet au
+   * livreur de trouver la porte.
+   */
+  district: text('district'),
+  landmark: text('landmark'),
   isDefault: boolean('is_default').default(false).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
+
+/**
+ * Réglages de livraison d'une boutique.
+ *
+ * Une ligne par boutique, créée à la première ouverture de l'onglet Livraison.
+ * Les valeurs par défaut sont volontairement **fermées** : la livraison
+ * n'apparaît chez l'acheteur que si le vendeur l'a explicitement ouverte.
+ */
+export const storeDeliverySettings = pgTable('store_delivery_settings', {
+  storeId: uuid('store_id').primaryKey().references(() => stores.id, { onDelete: 'cascade' }),
+  pickupEnabled: boolean('pickup_enabled').default(true).notNull(),
+  deliveryEnabled: boolean('delivery_enabled').default(false).notNull(),
+  /** Réservé à la flotte de coursiers (V2) : une boutique peut s'y inscrire. */
+  courierPoolEnabled: boolean('courier_pool_enabled').default(false).notNull(),
+  /** Minutes de préparation ajoutées à chaque délai annoncé. */
+  prepTimeMin: integer('prep_time_min').default(30).notNull(),
+  /** Délai par défaut, si la zone n'en fixe pas. */
+  etaMin: integer('eta_min'),
+  etaMax: integer('eta_max'),
+  /** Livraison offerte au-delà de ce sous-total remisé (null = jamais). */
+  freeAbove: numeric('free_above', { precision: 12, scale: 2 }),
+  codEnabled: boolean('cod_enabled').default(true).notNull(),
+  /** Plafond du paiement à la livraison (FCFA) : au-delà, paiement en ligne. */
+  codMax: numeric('cod_max', { precision: 12, scale: 2 }).default('100000').notNull(),
+  /** Consignes affichées au livreur (« appeler à l'arrivée »…). */
+  instructions: text('instructions'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+/**
+ * Zone de livraison : une ville desservie et son tarif.
+ *
+ * Le quartier n'entre pas encore dans le calcul (il est saisi sur la commande
+ * pour le livreur), mais la granularité est prévue : c'est la ville qui
+ * détermine le prix, ce qui correspond à la pratique des vendeurs.
+ */
+export const deliveryZones = pgTable('delivery_zones', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  storeId: uuid('store_id').references(() => stores.id, { onDelete: 'cascade' }).notNull(),
+  countryCode: text('country_code').default('BJ').notNull(),
+  city: text('city').notNull(),
+  fee: numeric('fee', { precision: 12, scale: 2 }).default('0').notNull(),
+  /** Panier minimum pour livrer dans cette ville (null = pas de minimum). */
+  minOrder: numeric('min_order', { precision: 12, scale: 2 }),
+  etaMin: integer('eta_min'),
+  etaMax: integer('eta_max'),
+  isActive: boolean('is_active').default(true).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  { storeCityKey: uniqueIndex('delivery_zones_store_city_key').on(t.storeId, t.city) },
+  { storeActiveIdx: index('delivery_zones_store_idx').on(t.storeId, t.isActive) },
+]);
 
 export const orders = pgTable('orders', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -269,10 +328,67 @@ export const orders = pgTable('orders', {
   // son stock n'a jamais été décrémenté, annulation/suppression ne doit donc
   // rien réintégrer (voir `updateOrderStatusAction` / `deleteOrderAction`).
   boosted: boolean('boosted').default(false).notNull(),
+
+  /* --------------------------------------------------------------------- */
+  /* Livraison — le statut commercial (`status`) reste séparé du suivi      */
+  /* logistique (`deliveryStatus`) : filtres, exports et KPI existants      */
+  /* continuent de fonctionner sans modification.                           */
+  /* --------------------------------------------------------------------- */
+  /** PICKUP | SELLER_DELIVERY | COURIER | DIGITAL */
+  fulfillment: text('fulfillment').default('PICKUP').notNull(),
+  /** Zone de tarif appliquée (traçabilité du prix payé). */
+  deliveryZoneId: uuid('delivery_zone_id').references(() => deliveryZones.id, {
+    onDelete: 'set null',
+  }),
+  /** Frais de livraison, inclus dans `total`. */
+  deliveryFee: numeric('delivery_fee', { precision: 12, scale: 2 }).default('0').notNull(),
+  /**
+   * Adresse **figée** à la commande : destinataire, téléphone, ville,
+   * quartier, complément, repère, consignes. Un changement d'adresse du client
+   * plus tard ne réécrit pas l'historique.
+   */
+  deliveryAddress: jsonb('delivery_address'),
+  deliveryEtaMin: integer('delivery_eta_min'),
+  deliveryEtaMax: integer('delivery_eta_max'),
+  /** PENDING | PREPARING | READY | ASSIGNED | PICKED_UP | IN_TRANSIT | DELIVERED | FAILED | RETURNED | CANCELLED */
+  deliveryStatus: text('delivery_status').default('PENDING').notNull(),
+  deliveryAttempts: integer('delivery_attempts').default(0).notNull(),
+  deliveredAt: timestamp('delivered_at', { withTimezone: true }),
+  /** Preuve de remise : code vérifié, réceptionnaire, photo éventuelle. */
+  deliveryProof: jsonb('delivery_proof'),
 }, (t) => [
   { storeDateIdx: { columns: [t.storeId, t.date], name: 'orders_store_date_idx' } as const },
+  {
+    deliveryQueueIdx: {
+      columns: [t.deliveryStatus, t.date],
+      name: 'orders_delivery_status_date_idx',
+      where: sql`${t.fulfillment} IN ('SELLER_DELIVERY', 'COURIER')`,
+    } as const,
+  },
 ]);
 
+
+/**
+ * Chronologie d'une livraison.
+ *
+ * Chaque transition laisse une trace : qui (acheteur, vendeur, livreur,
+ * système, admin), quand, avec quel motif et, si disponible, où. C'est la
+ * pièce qu'on ouvre en cas de litige « je n'ai jamais reçu mon colis ».
+ */
+export const deliveryEvents = pgTable('delivery_events', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orderId: uuid('order_id').references(() => orders.id, { onDelete: 'cascade' }).notNull(),
+  status: text('status').notNull(),
+  /** BUYER | SELLER | COURIER | SYSTEM | ADMIN */
+  actorType: text('actor_type').default('SYSTEM').notNull(),
+  actorId: uuid('actor_id'),
+  note: text('note'),
+  lat: numeric('lat', { precision: 9, scale: 6 }),
+  lng: numeric('lng', { precision: 9, scale: 6 }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  { orderIdx: index('delivery_events_order_idx').on(t.orderId, t.createdAt) },
+]);
 
 /**
  * Droit de téléchargement d'un produit digital.

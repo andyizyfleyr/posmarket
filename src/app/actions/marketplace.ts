@@ -940,6 +940,13 @@ export async function notifyPostCheckoutAction() {
   return { success: true, error: undefined };
 }
 
+/** Mode de remise exposé à l'acheteur ; toute valeur inconnue = retrait. */
+type BuyerFulfillment = 'PICKUP' | 'SELLER_DELIVERY' | 'COURIER' | 'DIGITAL';
+const toBuyerFulfillment = (value: string | null | undefined): BuyerFulfillment =>
+  value === 'SELLER_DELIVERY' || value === 'COURIER' || value === 'DIGITAL'
+    ? value
+    : 'PICKUP';
+
 export async function fetchBuyerOrdersAction(page: number = 1, pageSize: number = 10, fallbackIdOrEmail?: string) {
   const { user } = await resolveCurrentBuyer(fallbackIdOrEmail);
   if (!user) return { success: false, error: 'Unauthorized', orders: [], totalCount: 0 };
@@ -972,6 +979,13 @@ export async function fetchBuyerOrdersAction(page: number = 1, pageSize: number 
         storeId: orders.storeId,
         storeName: stores.name,
         storeBusinessType: stores.businessType,
+        // Livraison : l'acheteur doit voir les frais et l'avancement réels,
+        // pas seulement le statut commercial.
+        fulfillment: orders.fulfillment,
+        deliveryStatus: orders.deliveryStatus,
+        deliveryFee: orders.deliveryFee,
+        deliveryEtaMin: orders.deliveryEtaMin,
+        deliveryEtaMax: orders.deliveryEtaMax,
       })
       .from(orders)
       .innerJoin(stores, eq(orders.storeId, stores.id))
@@ -1021,6 +1035,11 @@ export async function fetchBuyerOrdersAction(page: number = 1, pageSize: number 
         paymentProvider: o.paymentProvider || null,
         paymentReference: o.paymentReference || null,
         store_id: o.storeId,
+        fulfillment: toBuyerFulfillment(o.fulfillment),
+        deliveryStatus: o.deliveryStatus || 'PENDING',
+        deliveryFee: Number(o.deliveryFee) || 0,
+        deliveryEtaMin: o.deliveryEtaMin ?? null,
+        deliveryEtaMax: o.deliveryEtaMax ?? null,
         stores: [{ name: o.storeName, business_type: o.storeBusinessType }],
         order_items: (itemsByOrder[o.id] || []).map((i) => ({
           id: i.id,

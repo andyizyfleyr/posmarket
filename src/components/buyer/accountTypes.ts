@@ -30,6 +30,12 @@ export type BuyerOrder = {
   /** Référence fournisseur du règlement. */
   paymentReference?: string | null;
   store_id?: string;
+  /* Livraison : mode retenu, avancement, frais et délai annoncé. */
+  fulfillment?: 'PICKUP' | 'SELLER_DELIVERY' | 'COURIER' | 'DIGITAL';
+  deliveryStatus?: string;
+  deliveryFee?: number;
+  deliveryEtaMin?: number | null;
+  deliveryEtaMax?: number | null;
   stores: Array<{ name?: string; business_type?: string }>;
   order_items: BuyerOrderItem[];
 };

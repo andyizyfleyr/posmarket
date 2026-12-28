@@ -1,10 +1,11 @@
 'use client';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { ShoppingBag, Search, ChevronRight, Clock, CheckCircle2, CreditCard, ArrowLeft, X, AlertCircle, Loader2, Trash2, Calendar, Download, FileDown, Link2, Mail, RefreshCw, Ban, RotateCcw, FileText } from 'lucide-react';
+import { ShoppingBag, Search, ChevronRight, Clock, CheckCircle2, CreditCard, ArrowLeft, X, AlertCircle, Loader2, Trash2, Calendar, Download, FileDown, Link2, Mail, RefreshCw, Ban, RotateCcw, FileText, Truck, MapPin } from 'lucide-react';
 import { Order, CartItem, StaffPermissions, StaffRole } from '@/types';
 import { formatCurrency, formatPaymentMethod } from '@/utils';
 import { getEffectiveWholesaleUnitPrice } from '@/utils/wholesale';
-import { updateOrderStatusAction, deleteOrderAction, bulkUpdateOrderStatusAction, bulkDeleteOrdersAction, getOrdersAction } from '@/app/actions/orders';
+import { updateOrderStatusAction, deleteOrderAction, bulkUpdateOrderStatusAction, bulkDeleteOrdersAction, getOrdersAction, setOrderDeliveryStatusAction } from '@/app/actions/orders';
+import { DELIVERY_STATUS_LABELS, formatEtaRange, type DeliveryStatus } from '@/constants/delivery';
 import { exportOrdersCsvAction, exportDigitalAccessCsvAction } from '@/app/actions/export';
 import { resendDigitalAccessAction, setDigitalAccessRevokedAction, rotateDigitalTokenAction, extendDigitalAccessAction } from '@/app/actions/digital';
 import { downloadCsv } from '@/utils/csv-download';
@@ -111,6 +112,7 @@ const OrdersView: React.FC<OrdersViewProps> = ({
     const [selectedOrderItems, setSelectedOrderItems] = useState<CartItem[]>([]);
     const [loadingOrderItems, setLoadingOrderItems] = useState(false);
     const [filterStatus, setFilterStatus] = useState<'ALL' | 'COMPLETED' | 'PENDING' | 'READY'>('ALL');
+    const [updatingDeliveryId, setUpdatingDeliveryId] = useState<string | null>(null);
     const [selectedOrderIds, setSelectedOrderIds] = useState<string[]>([]);
     const [isExportingCsv, setIsExportingCsv] = useState(false);
     const [isExportingAccess, setIsExportingAccess] = useState(false);
@@ -392,6 +394,73 @@ const OrdersView: React.FC<OrdersViewProps> = ({
         }
     };
 
+    /**
+     * Libellé court de l'avancement logistique, pour la colonne d'état de la
+     * liste : le vendeur voit « En route » sans ouvrir la commande.
+     */
+    const getDeliveryLabel = (status?: string) => {
+        switch (status) {
+            case 'PREPARING': return 'Préparation';
+            case 'READY': return 'Prête';
+            case 'ASSIGNED': return 'En route';
+            case 'PICKED_UP': return 'En route';
+            case 'IN_TRANSIT': return 'En route';
+            case 'DELIVERED': return 'Livrée';
+            case 'FAILED': return 'Échec';
+            case 'RETURNED': return 'Retour';
+            case 'CANCELLED': return 'Annulée';
+            default: return 'À livrer';
+        }
+    };
+
+    const getDeliveryColor = (status?: string) => {
+        switch (status) {
+            case 'DELIVERED': return 'bg-green-500 text-white';
+            case 'IN_TRANSIT':
+            case 'PICKED_UP':
+            case 'ASSIGNED': return 'bg-blue-500 text-white';
+            case 'FAILED': return 'bg-red-500 text-white';
+            case 'RETURNED':
+            case 'CANCELLED': return 'bg-stone-200 text-stone-700';
+            default: return 'bg-amber-500 text-white';
+        }
+    };
+
+    /** Étape suivante proposée au vendeur (une seule, pour aller vite). */
+    const nextDeliveryStep = (status?: string): DeliveryStatus | null => {
+        switch (status) {
+            case 'PENDING': return 'PREPARING';
+            case 'PREPARING': return 'READY';
+            case 'READY': return 'IN_TRANSIT';
+            case 'ASSIGNED': return 'IN_TRANSIT';
+            case 'PICKED_UP': return 'IN_TRANSIT';
+            case 'IN_TRANSIT': return 'DELIVERED';
+            case 'FAILED': return 'IN_TRANSIT';
+            default: return null;
+        }
+    };
+
+    const handleDeliveryStatus = async (orderId: string, status: DeliveryStatus) => {
+        if (updatingDeliveryId) return;
+        setUpdatingDeliveryId(orderId);
+        try {
+            const result = await setOrderDeliveryStatusAction(orderId, status);
+            if (result.success) {
+                router.refresh();
+                showToast(`Livraison : ${DELIVERY_STATUS_LABELS[status]}`, 'success');
+                setSelectedOrder(prev =>
+                    prev && prev.id === orderId ? { ...prev, deliveryStatus: status } : prev,
+                );
+            } else {
+                showToast(result.error || 'Mise à jour impossible', 'error');
+            }
+        } catch {
+            showToast('Mise à jour impossible', 'error');
+        } finally {
+            setUpdatingDeliveryId(null);
+        }
+    };
+
     const getStatusLabel = (status?: string) => {
         switch (status) {
             case 'COMPLETED': return 'Livrée';
@@ -419,7 +488,11 @@ const OrdersView: React.FC<OrdersViewProps> = ({
         return (
             <div className="ml-auto grid w-[264px] max-w-full grid-cols-[minmax(0,64fr)_minmax(0,82fr)_minmax(0,106fr)] items-center gap-1.5 text-left">
                 <span className={`inline-flex min-h-6 w-fit max-w-full items-center rounded-md px-2 py-0.5 text-[11px] font-semibold leading-tight ${order.type === 'PICKUP' ? 'bg-blue-50 text-blue-700' : 'bg-stone-100 text-stone-600'}`}>{order.type === 'PICKUP' ? 'En ligne' : 'Caisse'}</span>
-                <span className={`inline-flex min-h-6 w-fit max-w-full items-center rounded-md px-2 py-0.5 text-[11px] font-semibold leading-tight ${getStatusColor(order.status || 'READY')}`}>{getStatusLabel(order.status || 'READY')}</span>
+                {order.fulfillment === 'SELLER_DELIVERY' ? (
+                    <span className={`inline-flex min-h-6 w-fit max-w-full items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold leading-tight ${getDeliveryColor(order.deliveryStatus)}`}><Truck size={11} />{getDeliveryLabel(order.deliveryStatus)}</span>
+                ) : (
+                    <span className={`inline-flex min-h-6 w-fit max-w-full items-center rounded-md px-2 py-0.5 text-[11px] font-semibold leading-tight ${getStatusColor(order.status || 'READY')}`}>{getStatusLabel(order.status || 'READY')}</span>
+                )}
                 <div className="min-w-0"><PaymentStatusBadge status={order.paymentStatus} provider={order.paymentProvider} /></div>
             </div>
         );
@@ -655,6 +728,87 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                                     </div>
                                 </div>
  
+                                {/* Livraison : où livrer, combien, et où en est la course */}
+                                {selectedOrder.fulfillment === 'SELLER_DELIVERY' && (() => {
+                                    const address = selectedOrder.deliveryAddress || {};
+                                    const current = (selectedOrder.deliveryStatus || 'PENDING') as DeliveryStatus;
+                                    const next = nextDeliveryStep(current);
+                                    const eta = formatEtaRange(
+                                        selectedOrder.deliveryEtaMin,
+                                        selectedOrder.deliveryEtaMax,
+                                    );
+                                    const fee = Number(selectedOrder.deliveryFee) || 0;
+                                    const canReportFailure = !['DELIVERED', 'FAILED', 'RETURNED', 'CANCELLED'].includes(current);
+                                    return (
+                                        <div className="space-y-3 md:space-y-4">
+                                            <h3 className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest">Livraison</h3>
+                                            <div className="space-y-2 rounded-2xl border border-gray-100 bg-gray-50 p-3 md:p-4">
+                                                <div className="flex items-start justify-between gap-2">
+                                                    <div className="min-w-0 space-y-0.5">
+                                                        <p className="flex items-start gap-1.5 break-words text-sm font-semibold text-gray-900">
+                                                            <MapPin size={14} className="mt-0.5 shrink-0 text-brand" />
+                                                            <span>{address.address || address.district || 'Adresse non renseignée'}</span>
+                                                        </p>
+                                                        {(address.city || address.district) && (
+                                                            <p className="break-words text-xs text-gray-500">
+                                                                {[address.district, address.city].filter(Boolean).join(' · ')}
+                                                            </p>
+                                                        )}
+                                                        {address.landmark && (
+                                                            <p className="break-words text-xs text-gray-500">Repère : {address.landmark}</p>
+                                                        )}
+                                                        {address.phone && (
+                                                            <a href={`tel:${address.phone}`} className="inline-block text-xs font-semibold text-brand">
+                                                                {address.phone}
+                                                            </a>
+                                                        )}
+                                                    </div>
+                                                    <span className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${getDeliveryColor(current)}`}>
+                                                        <Truck size={10} /> {getDeliveryLabel(current)}
+                                                    </span>
+                                                </div>
+                                                <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-gray-200/70 pt-2 text-[11px] text-gray-600">
+                                                    <span>
+                                                        Frais : <strong>{fee > 0 ? formatCurrency(fee) : 'Offerte'}</strong>
+                                                        {fee > 0 ? ' — à encaisser à la remise' : ''}
+                                                    </span>
+                                                    {eta && <span>Délai annoncé : {eta}</span>}
+                                                </div>
+                                                {address.instructions && (
+                                                    <p className="text-[11px] leading-snug text-gray-500">Consigne : {address.instructions}</p>
+                                                )}
+                                                {(next || canReportFailure) && (
+                                                    <div className="flex flex-wrap gap-2 pt-1">
+                                                        {next && (
+                                                            <button
+                                                                onClick={() => handleDeliveryStatus(selectedOrder.id, next)}
+                                                                disabled={updatingDeliveryId === selectedOrder.id}
+                                                                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-[#2e3236] px-3 text-xs font-semibold text-white transition hover:bg-[#454b52] disabled:opacity-50"
+                                                            >
+                                                                {updatingDeliveryId === selectedOrder.id ? (
+                                                                    <Loader2 size={13} className="animate-spin spinner-always" />
+                                                                ) : (
+                                                                    <Truck size={13} />
+                                                                )}
+                                                                {DELIVERY_STATUS_LABELS[next]}
+                                                            </button>
+                                                        )}
+                                                        {canReportFailure && (
+                                                            <button
+                                                                onClick={() => handleDeliveryStatus(selectedOrder.id, 'FAILED')}
+                                                                disabled={updatingDeliveryId === selectedOrder.id}
+                                                                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-red-100 bg-white px-3 text-xs font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+                                                            >
+                                                                <AlertCircle size={13} /> Client absent / échec
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+                                    );
+                                })()}
+
                                 {/* Accès numérique : ce que l'acheteur peut télécharger, et ce qu'il a fait */}
                                 {accessOf(selectedOrder).length > 0 && (
                                     <div className="space-y-3 md:space-y-4">
@@ -824,8 +978,24 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                                 </button>
                             ) : (
                             <button
-                                disabled={selectedOrder.status === 'COMPLETED' || updatingOrderId === selectedOrder.id}
+                                disabled={
+                                    (selectedOrder.fulfillment === 'SELLER_DELIVERY'
+                                        ? selectedOrder.deliveryStatus === 'DELIVERED'
+                                        : selectedOrder.status === 'COMPLETED') ||
+                                    updatingOrderId === selectedOrder.id
+                                }
                                 onClick={() => {
+                                    /*
+                                     * Commande livrée : c'est le statut logistique qui
+                                     * fait foi. On le passe donc par l'action de
+                                     * livraison, qui termine aussi la commande et
+                                     * marque le paiement à la livraison encaissé.
+                                     */
+                                    if (selectedOrder.fulfillment === 'SELLER_DELIVERY') {
+                                        handleDeliveryStatus(selectedOrder.id, 'DELIVERED');
+                                        setSelectedOrder(null);
+                                        return;
+                                    }
                                     const nextStatus = selectedOrder.status === 'PENDING' ? 'READY' : 'COMPLETED';
                                     handleUpdateStatus(selectedOrder.id, nextStatus as Order['status']);
                                     if (nextStatus === 'COMPLETED') setSelectedOrder(null);

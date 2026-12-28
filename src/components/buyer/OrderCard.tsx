@@ -1,7 +1,11 @@
 'use client';
 
 import React from 'react';
-import { Star } from 'lucide-react';
+import { Star, Truck } from 'lucide-react';
+import {
+  DELIVERY_BUYER_LABELS,
+  isDeliveryStatus,
+} from '@/constants/delivery';
 import { formatCurrency } from '@/utils';
 import { BuyerOrder } from './accountTypes';
 import {
@@ -90,6 +94,27 @@ export const OrderCard: React.FC<OrderCardProps> = ({
           <PaymentBadge status={order.paymentStatus} provider={order.paymentProvider} />
         )}
       </div>
+
+      {/*
+        Livraison : une seule ligne, lisible d'un coup d'œil. L'acheteur y lit
+        où en est sa commande et ce qu'il devra régler au livreur — les frais
+        ne sont jamais dans son total de marchandise.
+      */}
+      {order.fulfillment === 'SELLER_DELIVERY' && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-semibold">
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#f5f5f5] px-1.5 py-0.5 text-gray-600">
+            <Truck size={10} />
+            {isDeliveryStatus(order.deliveryStatus)
+              ? DELIVERY_BUYER_LABELS[order.deliveryStatus]
+              : 'Commande reçue'}
+          </span>
+          {Number(order.deliveryFee) > 0 && (
+            <span className="text-gray-400">
+              Livraison {formatCurrency(Number(order.deliveryFee))} à la remise
+            </span>
+          )}
+        </div>
+      )}
 
       <div className="mt-3 space-y-2 border-t border-gray-100 pt-3 pb-3.5">
         {items.map((item, idx) => {

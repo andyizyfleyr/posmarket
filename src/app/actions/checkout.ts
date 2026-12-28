@@ -27,6 +27,9 @@ import { getEffectiveWholesaleUnitPrice } from '@/utils/wholesale'
 import { getClientIp, rateLimit, rateLimitMessage } from '@/lib/rate-limit'
 import { ensureVisitorId, hashIpAddress, ipRecognitionEnabled } from '@/lib/visitor'
 import { checkoutActionSchema } from '@/lib/schemas'
+import { quoteDelivery } from '@/lib/delivery'
+import { DEFAULT_DELIVERY_RULES, loadDeliveryConfigs } from '@/lib/delivery-server'
+import type { FulfillmentMode } from '@/constants/delivery'
 import {
   createOrderPaymentToken,
   describeStorePaymentForClient,
@@ -63,6 +66,8 @@ type CheckoutStoreOrder = {
   total?: number | string
   promoCode?: string | null
   paymentMethod?: string
+  /** Souhait de l'acheteur pour CETTE boutique (livraison ou retrait). */
+  fulfillment?: 'PICKUP' | 'DELIVERY'
 }
 
 type CheckoutCustomer = {
@@ -72,6 +77,11 @@ type CheckoutCustomer = {
   address?: string
   city?: string
   zip?: string
+  /** Souhait appliqué par défaut à toutes les boutiques du panier. */
+  fulfillment?: 'PICKUP' | 'DELIVERY'
+  district?: string
+  landmark?: string
+  instructions?: string
 }
 
 /**
@@ -113,6 +123,7 @@ type StoreCheckout = {
   items: PricedLine[]
   subtotal: number
   discount: number
+  /** Frais de livraison facturés sur cette commande (0 en retrait). */
   shipping: number
   total: number
   promoCode: string | null
@@ -120,6 +131,11 @@ type StoreCheckout = {
   paymentToken: string
   paymentId: string
   customerCreated: boolean
+  /** Mode retenu : retrait, livraison vendeur ou fichier numérique. */
+  fulfillment: FulfillmentMode
+  deliveryZoneId: string | null
+  deliveryEtaMin: number | null
+  deliveryEtaMax: number | null
 }
 
 type CheckoutOrderResponse = {
@@ -132,6 +148,9 @@ type CheckoutOrderResponse = {
   total: number
   paymentMethod: string
   status: string
+  fulfillment: FulfillmentMode
+  deliveryEtaMin: number | null
+  deliveryEtaMax: number | null
   items: Array<{
     id: string
     productId: string | null
@@ -209,6 +228,10 @@ const loadCheckoutOrders = async (orderIds: string[]): Promise<CheckoutOrderResp
       total: orders.total,
       paymentMethod: orders.paymentMethod,
       status: orders.status,
+      fulfillment: orders.fulfillment,
+      deliveryFee: orders.deliveryFee,
+      deliveryEtaMin: orders.deliveryEtaMin,
+      deliveryEtaMax: orders.deliveryEtaMax,
     })
     .from(orders)
     .innerJoin(stores, eq(orders.storeId, stores.id))
@@ -262,10 +285,13 @@ const loadCheckoutOrders = async (orderIds: string[]): Promise<CheckoutOrderResp
       storeName: row.storeName,
       subtotal: Number(row.subtotal) || 0,
       discount: Number(row.discount) || 0,
-      shipping: 0,
+      shipping: Number(row.deliveryFee) || 0,
       total: Number(row.total) || 0,
       paymentMethod: row.paymentMethod,
       status: row.status,
+      fulfillment: (row.fulfillment as FulfillmentMode) || 'PICKUP',
+      deliveryEtaMin: row.deliveryEtaMin === null ? null : Number(row.deliveryEtaMin),
+      deliveryEtaMax: row.deliveryEtaMax === null ? null : Number(row.deliveryEtaMax),
       items: itemsByOrder.get(row.id) || [],
     }))
 }
@@ -284,6 +310,17 @@ const loadCheckoutPayments = async (orderIds: string[]): Promise<StorePaymentCli
  * l'insertion. Partagée par la cotation préalable (« paiement avant commande »)
  * et la création elle-même.
  */
+type CheckoutDeliveryAddress = {
+  name: string
+  phone: string | null
+  address: string | null
+  city: string | null
+  district: string | null
+  landmark: string | null
+  instructions: string | null
+  zip: string | null
+}
+
 type ValidatedMarketplaceCheckout = {
   storeCheckouts: StoreCheckout[]
   customerName: string
@@ -291,6 +328,8 @@ type ValidatedMarketplaceCheckout = {
   buyerEmail: string | null
   buyerPhone: string | null
   address: string | null
+  /** Adresse figée sur les commandes livrées (copie, pas de lien vivant). */
+  deliveryAddress: CheckoutDeliveryAddress
 }
 
 const buildMarketplaceCheckout = async (
@@ -420,6 +459,37 @@ if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
 const address = toText(customer.address, 300) || null
 const buyerEmail = email || null
 const buyerPhone = phone || null
+
+/*
+ * Livraison : l'acheteur n'envoie qu'un **souhait** (« livrez-moi » ou « je
+ * retire »), jamais un prix. Les règles et les tarifs viennent de la base, le
+ * calcul est fait ici, avant la moindre écriture. Le montant affiché au client
+ * et le montant enregistré sortent donc de la même fonction.
+ */
+const deliveryCity = toText(customer.city, 120) || null
+const defaultFulfillment: 'PICKUP' | 'DELIVERY' =
+  customer.fulfillment === 'DELIVERY' ? 'DELIVERY' : 'PICKUP'
+const fulfillmentByStore = new Map<string, 'PICKUP' | 'DELIVERY'>()
+for (const [storeId, storeOrder] of storeEntries) {
+  const requested = storeOrder.fulfillment
+  fulfillmentByStore.set(
+    storeId,
+    requested === 'DELIVERY' || requested === 'PICKUP' ? requested : defaultFulfillment,
+  )
+}
+const deliveryConfigs = await loadDeliveryConfigs(storeIds)
+
+/** Adresse transmise au vendeur ; elle n'est écrite que pour une livraison. */
+const deliveryAddressPayload: CheckoutDeliveryAddress = {
+  name: customerName,
+  phone: buyerPhone,
+  address,
+  city: deliveryCity,
+  district: toText(customer.district, 120) || null,
+  landmark: toText(customer.landmark, 200) || null,
+  instructions: toText(customer.instructions, 300) || null,
+  zip: toText(customer.zip, 20) || null,
+}
 
 const storeCheckouts: StoreCheckout[] = []
 
@@ -657,10 +727,73 @@ for (const [storeId, storeOrder] of storeEntries) {
     }
   }
 
-  // Les frais de livraison ne sont pas encore configurables par boutique.
-  // On ignore donc toute valeur envoyée par le client (0 par défaut).
-  const shipping = 0
-  const total = roundMoney(Math.max(0, subtotal - discount + shipping))
+  /*
+   * Frais de livraison — calcul serveur, jamais celui du navigateur.
+   * Le seuil de gratuité s'applique au sous-total **après remise** : un coupon
+   * ne peut donc pas servir à payer la livraison d'un panier vide de marge.
+   * Une boutique qui ne vend que des fichiers n'a rien à livrer.
+   */
+  const subtotalAfterDiscount = roundMoney(Math.max(0, subtotal - discount))
+  const onlyDigital = pricedItems.every((line) => line.businessType === 'digital')
+  const deliveryConfig =
+    deliveryConfigs.get(storeId) ?? { rules: DEFAULT_DELIVERY_RULES, zones: [] }
+  const wantsDelivery =
+    !onlyDigital && fulfillmentByStore.get(storeId) === 'DELIVERY'
+  const quote = quoteDelivery({
+    rules: deliveryConfig.rules,
+    zones: deliveryConfig.zones,
+    city: deliveryCity,
+    subtotal: subtotalAfterDiscount,
+    wantsDelivery,
+  })
+
+  if (quote.refusal === 'disabled') {
+    reject(
+      `« ${store.name} » ne propose pas la livraison. Choisissez le retrait en boutique.`,
+    )
+  }
+  if (quote.refusal === 'no-zone') {
+    reject(
+      deliveryCity
+        ? `« ${store.name} » ne livre pas à ${deliveryCity} pour le moment. Choisissez le retrait ou une autre ville.`
+        : `Indiquez votre ville pour être livré par « ${store.name} ».`,
+    )
+  }
+  if (quote.refusal === 'min-order') {
+    const missing = roundMoney(quote.missingForMinOrder || 0)
+    const threshold = roundMoney(subtotalAfterDiscount + missing)
+    reject(
+      `« ${store.name} » livre à ${deliveryCity} à partir de ${new Intl.NumberFormat(
+        'fr-FR',
+      ).format(threshold)} FCFA d’achat. Il manque ${new Intl.NumberFormat('fr-FR').format(
+        missing,
+      )} FCFA, ou choisissez le retrait.`,
+    )
+  }
+
+  const isDelivered = quote.mode === 'SELLER_DELIVERY'
+  if (isDelivered) {
+    // Sans adresse ni téléphone, le vendeur ne peut pas honorer la commande :
+    // mieux vaut refuser ici que découvrir le problème au moment du départ.
+    if (!address || address.trim().length < 5) {
+      reject(
+        `Indiquez une adresse précise pour la livraison de « ${store.name} ».`,
+      )
+    }
+    if (!buyerPhone) {
+      reject(
+        `Un numéro de téléphone est nécessaire pour la livraison de « ${store.name} ».`,
+      )
+    }
+  }
+
+  const fulfillment: FulfillmentMode = onlyDigital
+    ? 'DIGITAL'
+    : isDelivered
+      ? 'SELLER_DELIVERY'
+      : 'PICKUP'
+  const shipping = isDelivered ? roundMoney(quote.fee) : 0
+  const total = roundMoney(Math.max(0, subtotalAfterDiscount + shipping))
 
   const [existingCustomer] = phone
     ? await db
@@ -710,11 +843,23 @@ for (const [storeId, storeOrder] of storeEntries) {
     paymentToken: createOrderPaymentToken(),
     paymentId: randomUUID(),
     customerCreated: Boolean(phone) && !existingCustomer,
+    fulfillment,
+    deliveryZoneId: isDelivered ? quote.zoneId : null,
+    deliveryEtaMin: isDelivered ? quote.etaMin : null,
+    deliveryEtaMax: isDelivered ? quote.etaMax : null,
   })
 }
 
   if (storeCheckouts.length === 0) reject('Aucune commande n’a pu être enregistrée.')
-  return { storeCheckouts, customerName, phone, buyerEmail, buyerPhone, address }
+  return {
+    storeCheckouts,
+    customerName,
+    phone,
+    buyerEmail,
+    buyerPhone,
+    address,
+    deliveryAddress: deliveryAddressPayload,
+  }
 }
 
 /** Preuve de paiement pré-encaissé (flux « paiement avant commande »). */
@@ -835,8 +980,15 @@ export async function submitCheckoutAction(
       ownsKey = true
     }
 
-    const { storeCheckouts, customerName, phone, buyerEmail, buyerPhone, address } =
-      await buildMarketplaceCheckout(validatedOrder, validatedCustomer, user)
+    const {
+      storeCheckouts,
+      customerName,
+      phone,
+      buyerEmail,
+      buyerPhone,
+      address,
+      deliveryAddress: deliveryAddressPayload,
+    } = await buildMarketplaceCheckout(validatedOrder, validatedCustomer, user)
 
     // ---------------------------------------------------------------------
     // Flux « paiement avant commande » : chaque boutique réglée en ligne est
@@ -1153,12 +1305,18 @@ export async function submitCheckoutAction(
                 id, store_id, customer_id, buyer_user_id, buyer_email, buyer_phone,
                 total, subtotal, discount_amount, promo_code, payment_method,
                 payment_status, payment_provider,
-                status, type, date, buyer_ip_hash
+                status, type, date, buyer_ip_hash,
+                fulfillment, delivery_zone_id, delivery_fee, delivery_address,
+                delivery_eta_min, delivery_eta_max, delivery_status
               ) VALUES (
                 ${sc.orderId}::uuid, ${sc.storeId}::uuid, ${customerIdSql}, ${user?.id || null}::uuid, ${buyerEmail}, ${buyerPhone},
                 ${sc.total}, ${sc.subtotal}, ${sc.discount}, ${sc.promoCode}, ${orderPaymentMethodLabel(sc.paymentProvider)},
                 ${isPrepaid ? 'PAID' : 'PENDING'}, ${sc.paymentProvider},
-                'PENDING', 'ONLINE', ${new Date()}, ${buyerIpHash}
+                'PENDING', 'ONLINE', ${new Date()}, ${buyerIpHash},
+                ${sc.fulfillment}, ${sc.deliveryZoneId}::uuid,
+                ${roundMoney(sc.shipping)},
+                ${sc.fulfillment === 'SELLER_DELIVERY' ? JSON.stringify(deliveryAddressPayload) : null}::jsonb,
+                ${sc.deliveryEtaMin}, ${sc.deliveryEtaMax}, 'PENDING'
               )`,
         ),
       )
@@ -1235,8 +1393,13 @@ export async function submitCheckoutAction(
       if (phone) {
         batch.push(
           db.execute(
+            /*
+             * Le chiffre d'affaires du client, c'est la marchandise : les
+             * frais de livraison vont au vendeur mais ne sont pas du panier,
+             * et gonfler `total_spent` fausserait les paliers de fidélité.
+             */
             sql`UPDATE customers
-                SET total_spent = COALESCE(total_spent, 0) + ${sc.total},
+                SET total_spent = COALESCE(total_spent, 0) + ${roundMoney(sc.subtotal - sc.discount)},
                     orders_count = COALESCE(orders_count, 0) + 1
                 WHERE store_id = ${sc.storeId} AND phone = ${phone}`,
           ),
@@ -1577,6 +1740,80 @@ export async function submitCheckoutAction(
     }
   }
 }
+/** Une ligne de devis par boutique — strictement ce que le tunnel affiche. */
+export type CartTotalsQuote = {
+  storeId: string
+  storeName: string
+  subtotal: number
+  discount: number
+  shipping: number
+  total: number
+  fulfillment: FulfillmentMode
+  deliveryEtaMin: number | null
+  deliveryEtaMax: number | null
+}
+
+/**
+ * Devis d'affichage du panier : « voilà ce que vous allez payer ».
+ *
+ * Même calcul que `submitCheckoutAction` (il appelle la même fonction), donc
+ * l'écran et la commande enregistrée ne peuvent pas diverger. Aucune écriture,
+ * aucun guichet : appelable à chaque changement de ville dans le tunnel.
+ */
+export async function quoteCartTotalsAction(
+  order: Record<string, CheckoutStoreOrder> = {},
+  customerData?: CheckoutCustomer,
+): Promise<{
+  success: boolean
+  stores?: CartTotalsQuote[]
+  error?: string
+}> {
+  const parsed = checkoutActionSchema.safeParse({
+    order: order ?? {},
+    customer: customerData ?? undefined,
+  })
+  if (!parsed.success) {
+    return { success: false, error: 'Données de commande invalides.' }
+  }
+  const validatedOrder = parsed.data.order as Record<string, CheckoutStoreOrder>
+  const validatedCustomer = parsed.data.customer as CheckoutCustomer | undefined
+
+  const ip = await getClientIp()
+  const limit = rateLimit(`checkout-totals:${ip}`, 120, 60_000)
+  if (!limit.ok) {
+    return { success: false, error: rateLimitMessage(limit.retryAfterSeconds) }
+  }
+
+  try {
+    const { user } = await getCurrentSession()
+    const { storeCheckouts } = await buildMarketplaceCheckout(
+      validatedOrder,
+      validatedCustomer,
+      user,
+    )
+    return {
+      success: true,
+      stores: storeCheckouts.map((sc) => ({
+        storeId: sc.storeId,
+        storeName: sc.storeName,
+        subtotal: sc.subtotal,
+        discount: sc.discount,
+        shipping: sc.shipping,
+        total: sc.total,
+        fulfillment: sc.fulfillment,
+        deliveryEtaMin: sc.deliveryEtaMin,
+        deliveryEtaMax: sc.deliveryEtaMax,
+      })),
+    }
+  } catch (error) {
+    if (error instanceof CheckoutValidationError) {
+      return { success: false, error: error.message }
+    }
+    console.error('[checkout] totals error:', error)
+    return { success: false, error: 'Impossible de calculer le total. Merci de réessayer.' }
+  }
+}
+
 /**
  * Devis lecture seule pour le flux « paiement avant commande ».
  *

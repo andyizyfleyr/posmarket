@@ -75,6 +75,17 @@ if (!url) {
  */
 const MIGRATIONS = [
   {
+    file: '0066_delivery.sql',
+    describe: 'livraison : réglages, zones, adresse et suivi de commande',
+    probe: `SELECT 1 WHERE to_regclass('delivery_zones') IS NOT NULL
+              AND to_regclass('store_delivery_settings') IS NOT NULL
+              AND to_regclass('delivery_events') IS NOT NULL
+              AND EXISTS (
+                SELECT 1 FROM information_schema.columns
+                 WHERE table_name = 'orders' AND column_name = 'fulfillment'
+              )`,
+  },
+  {
     file: '0065_store_appearance_v2.sql',
     describe: 'historique des apparences et publication programmée',
     probe: `SELECT 1 WHERE to_regclass('store_appearance_versions') IS NOT NULL

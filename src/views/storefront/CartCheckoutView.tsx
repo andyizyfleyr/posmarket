@@ -13,6 +13,8 @@ import { cartNoun, cartNounLower, verticalOfProduct } from "@/constants";
 import type { Coupon, NotificationType, StoreData } from "@/types";
 import type { StorefrontProduct } from "../StorefrontView";
 import { digitalDownloadPath } from '@/lib/digital-link';
+import { normalizePlaceName } from '@/constants/delivery';
+import type { PublicStoreDeliveryOption } from '@/app/actions/delivery';
 
 const SUPPORTED_COUNTRIES_LABEL = COUNTRIES.map((c) => c.name).join(", ");
 
@@ -35,6 +37,9 @@ type CustomerInfo = {
   address: string;
   city: string;
   zip: string;
+  /** Quartier / point de repère : sert au livreur, jamais au calcul du prix. */
+  district: string;
+  landmark: string;
 };
 
 type SwipeState = { key: string; dx: number } | null;
@@ -131,6 +136,17 @@ export interface CartCheckoutViewBundle {
   setStorePaymentSelection: (storeId: string, provider: string) => void;
   storePayments: StoreCheckoutPaymentView[];
   setStorePayments: (payments: StoreCheckoutPaymentView[]) => void;
+  /** Somme des frais de livraison renvoyés par le serveur pour ce panier. */
+  shippingCost: number;
+  /** Frais par boutique, tels que le serveur les a chiffrés. */
+  deliveryFees: Record<string, number>;
+  /** Devis impossible (ville non desservie, panier trop petit…) : à afficher. */
+  deliveryQuoteError?: string;
+  /** Ce que chaque boutique propose : retrait, villes livrées, tarifs. */
+  storeDeliveryOptions: Record<string, PublicStoreDeliveryOption>;
+  /** Choix de l'acheteur, boutique par boutique. */
+  storeFulfillment: Record<string, "PICKUP" | "DELIVERY">;
+  setStoreFulfillmentForStore: (storeId: string, value: "PICKUP" | "DELIVERY") => void;
 }
 
 export function CartCheckoutView(props: CartCheckoutViewBundle) {
@@ -161,7 +177,34 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
     isCheckoutSubmitting,
     storePaymentMethods, storePaymentSelections, setStorePaymentSelection,
     storePayments, setStorePayments,
+    shippingCost, deliveryFees, deliveryQuoteError, storeDeliveryOptions, storeFulfillment,
+    setStoreFulfillmentForStore,
   } = props;
+
+  /** Boutiques du panier, dans l'ordre d'apparition. */
+  const cartStoreIds = React.useMemo(
+    () =>
+      Array.from(
+        new Set(cart.map((line) => line.product?.storeId).filter(Boolean)),
+      ) as string[],
+    [cart],
+  );
+  const isDeliveringSomewhere = cartStoreIds.some(
+    (storeId) => (storeFulfillment[storeId] || "PICKUP") === "DELIVERY",
+  );
+  const deliveryZoneOf = (storeId: string) => {
+    const option = storeDeliveryOptions[storeId];
+    if (!option) return null;
+    const wanted = normalizePlaceName(customerInfo.city);
+    if (!wanted) return null;
+    return option.cities.find((city) => normalizePlaceName(city.city) === wanted) || null;
+  };
+  const deliveryFeeOf = (storeId: string) => {
+    const quoted = Number(deliveryFees?.[storeId]);
+    if (Number.isFinite(quoted) && quoted > 0) return quoted;
+    const zone = deliveryZoneOf(storeId);
+    return zone ? Number(zone.fee) || 0 : 0;
+  };
 
   /*
    * Panier entièrement offert (produits numériques à 0 F) : aucun guichet à
@@ -767,6 +810,171 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                       </div>
                     </div>
                   </div>
+
+                  {/* Section 2 : comment le client reçoit sa commande */}
+                  {!digitalOnly && cartStoreIds.length > 0 && (
+                    <div className="bg-white rounded-2xl p-3 md:p-4 shadow-sm border border-gray-100 space-y-3">
+                      <div className="flex items-center gap-1.5">
+                        <div className="w-6 h-6 rounded-md bg-[#f5f5f5] text-brand flex items-center justify-center font-semibold text-[10px]">
+                          2
+                        </div>
+                        <h3 className="text-[11px] md:text-xs font-semibold text-gray-900 uppercase tracking-widest">
+                          Réception
+                        </h3>
+                      </div>
+
+                      {cartStoreIds.map((storeId) => {
+                        const option = storeDeliveryOptions[storeId];
+                        const storeName =
+                          cart.find((line) => line.product?.storeId === storeId)?.product
+                            ?.storeName ||
+                          stores.find((store) => store.id === storeId)?.name ||
+                          "Boutique";
+                        const canDeliver = Boolean(
+                          option?.deliveryEnabled && option.cities.length > 0,
+                        );
+                        const canPickup = option ? option.pickupEnabled !== false : true;
+                        const choice = canDeliver
+                          ? storeFulfillment[storeId] || "PICKUP"
+                          : "PICKUP";
+                        const zone = deliveryZoneOf(storeId);
+                        const fee = deliveryFeeOf(storeId);
+                        const etaMin = zone?.etaMin ?? option?.etaMin ?? 60;
+                        const etaMax = zone?.etaMax ?? option?.etaMax ?? 120;
+                        return (
+                          <div key={storeId} className="space-y-1.5">
+                            <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest text-gray-500">
+                              <Store size={11} className="text-brand" />
+                              <span className="truncate">{storeName}</span>
+                            </div>
+
+                            {canDeliver ? (
+                              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setStoreFulfillmentForStore(storeId, "PICKUP")
+                                  }
+                                  aria-pressed={choice === "PICKUP"}
+                                  className={`rounded-xl border-2 p-2.5 text-left transition ${
+                                    choice === "PICKUP"
+                                      ? "border-brand bg-[#f5f5f5]"
+                                      : "border-gray-100 bg-white hover:border-gray-200"
+                                  }`}
+                                >
+                                  <span className="flex items-center gap-1.5 text-[12px] font-semibold text-gray-900">
+                                    <Store size={13} /> Retrait
+                                  </span>
+                                  <span className="mt-0.5 block text-[10px] font-semibold text-gray-500">
+                                    Gratuit · en boutique
+                                  </span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setStoreFulfillmentForStore(storeId, "DELIVERY")
+                                  }
+                                  aria-pressed={choice === "DELIVERY"}
+                                  className={`rounded-xl border-2 p-2.5 text-left transition ${
+                                    choice === "DELIVERY"
+                                      ? "border-brand bg-[#f5f5f5]"
+                                      : "border-gray-100 bg-white hover:border-gray-200"
+                                  }`}
+                                >
+                                  <span className="flex items-center gap-1.5 text-[12px] font-semibold text-gray-900">
+                                    <Truck size={13} /> Livraison
+                                  </span>
+                                  <span className="mt-0.5 block text-[10px] font-semibold text-gray-500">
+                                    {zone
+                                      ? `${fee > 0 ? formatCurrency(fee) : "Offerte"} · ${etaMin}–${etaMax} min`
+                                      : `Saisissez votre ville · ${etaMin}–${etaMax} min`}
+                                  </span>
+                                </button>
+                              </div>
+                            ) : (
+                              <p className="rounded-xl border border-dashed border-gray-200 bg-gray-50/70 px-3 py-2 text-[10px] font-semibold leading-relaxed text-gray-500">
+                                {canPickup
+                                  ? "Cette boutique ne propose que le retrait en boutique."
+                                  : "Cette boutique n’a pas encore ouvert la commande en ligne."}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })}
+
+                      {isDeliveringSomewhere && (
+                        <div className="space-y-2 rounded-xl border border-gray-100 bg-gray-50/50 p-2.5">
+                          <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-500">
+                            Adresse de livraison
+                          </p>
+                          <input
+                            required
+                            type="text"
+                            value={customerInfo.address}
+                            placeholder="Rue, maison, immeuble…"
+                            onChange={(event) =>
+                              setCustomerInfo({
+                                ...customerInfo,
+                                address: event.target.value,
+                              })
+                            }
+                            className="w-full h-10 px-3 text-[13px] bg-white border border-gray-200 rounded-xl font-semibold text-gray-700 placeholder-gray-400 outline-none focus:border-brand"
+                          />
+                          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
+                            <input
+                              required
+                              type="text"
+                              value={customerInfo.city}
+                              placeholder="Ville (ex. Cotonou)"
+                              onChange={(event) =>
+                                setCustomerInfo({
+                                  ...customerInfo,
+                                  city: event.target.value,
+                                })
+                              }
+                              className="w-full h-10 px-3 text-[13px] bg-white border border-gray-200 rounded-xl font-semibold text-gray-700 placeholder-gray-400 outline-none focus:border-brand"
+                            />
+                            <input
+                              type="text"
+                              value={customerInfo.district || ""}
+                              placeholder="Quartier (ex. Fidjrossè)"
+                              onChange={(event) =>
+                                setCustomerInfo({
+                                  ...customerInfo,
+                                  district: event.target.value,
+                                })
+                              }
+                              className="w-full h-10 px-3 text-[13px] bg-white border border-gray-200 rounded-xl font-semibold text-gray-700 placeholder-gray-400 outline-none focus:border-brand"
+                            />
+                          </div>
+                          <input
+                            type="text"
+                            value={customerInfo.landmark || ""}
+                            placeholder="Point de repère pour le livreur (facultatif)"
+                            onChange={(event) =>
+                              setCustomerInfo({
+                                ...customerInfo,
+                                landmark: event.target.value,
+                              })
+                            }
+                            className="w-full h-10 px-3 text-[13px] bg-white border border-gray-200 rounded-xl font-semibold text-gray-700 placeholder-gray-400 outline-none focus:border-brand"
+                          />
+                          <p className="flex items-start gap-1.5 text-[10px] leading-snug text-gray-500">
+                            <MapPin size={11} className="mt-0.5 shrink-0" />
+                            Les frais de livraison sont réglés directement au vendeur, à la
+                            remise de votre commande.
+                          </p>
+                        </div>
+                      )}
+
+                      {deliveryQuoteError && (
+                        <p className="flex items-start gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] font-semibold leading-relaxed text-amber-800">
+                          <AlertTriangle size={12} className="mt-0.5 shrink-0" />
+                          {deliveryQuoteError}
+                        </p>
+                      )}
+                    </div>
+                  )}
                   </div>
                 )}
               {checkoutStage === "payment" && (
@@ -1072,6 +1280,21 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                     </span>
                     <span className="tabular-nums">
                       -{formatCurrency(Number(discountAmount) || 0)}
+                    </span>
+                  </div>
+                )}
+                {(shippingCost > 0 || isDeliveringSomewhere) && (
+                  <div className="flex justify-between items-center text-[10px] md:text-[11px] font-semibold text-gray-500">
+                    <span className="flex items-center gap-1">
+                      <Truck size={11} />
+                      {shippingCost > 0
+                        ? "Livraison"
+                        : isDeliveringSomewhere
+                          ? "Livraison"
+                          : "Retrait en boutique"}
+                    </span>
+                    <span className="tabular-nums">
+                      {shippingCost > 0 ? formatCurrency(shippingCost) : "Incluse"}
                     </span>
                   </div>
                 )}

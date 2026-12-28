@@ -149,6 +149,26 @@ export interface Order {
   buyerPhone?: string | null;
   /** Droits de téléchargement rattachés à la commande (produits numériques). */
   digitalAccess?: DigitalAccess[];
+  /* ── Livraison ─────────────────────────────────────────────────────── */
+  /** Comment la commande est remise : retrait, livraison vendeur, fichier. */
+  fulfillment?: 'PICKUP' | 'SELLER_DELIVERY' | 'COURIER' | 'DIGITAL';
+  /** Axe logistique, indépendant du statut commercial `status`. */
+  deliveryStatus?: string;
+  /** Frais de livraison facturés (0 en retrait), encaissés par le vendeur. */
+  deliveryFee?: number;
+  /** Adresse figée au moment de la commande. */
+  deliveryAddress?: {
+    name?: string;
+    phone?: string | null;
+    address?: string | null;
+    city?: string | null;
+    district?: string | null;
+    landmark?: string | null;
+    instructions?: string | null;
+    zip?: string | null;
+  } | null;
+  deliveryEtaMin?: number | null;
+  deliveryEtaMax?: number | null;
 }
 
 /**

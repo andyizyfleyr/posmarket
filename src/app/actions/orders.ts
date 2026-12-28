@@ -3,7 +3,7 @@
 import { revalidatePath, revalidateTag, unstable_cache } from 'next/cache'
 import { refreshTag } from '@/lib/revalidate'
 import { db } from '@/db'
-import { orders, orderItems, customers, digitalEntitlements, products } from '@/db/schema'
+import { orders, orderItems, customers, digitalEntitlements, products, deliveryEvents } from '@/db/schema'
 import { invalidateOrdersCache, getStoreIdForOrder, incrementProductSales, decrementProductSales, adjustProductStock, isCancelledOrderStatus, getOrderItemsForStock } from '@/db/api'
 import { eq, inArray, desc, sql, and, or, ilike } from 'drizzle-orm'
 import { notify, getStorePhone, getProfilePhone, getProfileEmail } from '@/lib/notifications'
@@ -12,6 +12,12 @@ import { buildPushContent } from '@/lib/push-templates'
 import { orderEmailProducts } from '@/lib/email'
 import { requireStoreAccess } from '@/lib/authorization'
 import { markOfflineStorePaymentCollected } from '@/lib/store-payments'
+import {
+    DELIVERY_NEXT_STATUSES,
+    DELIVERY_STATUS_LABELS,
+    isDeliveryStatus,
+    type DeliveryStatus,
+} from '@/constants/delivery'
 
 // ---------------------------------------------------------------------------
 // Garde-fous d'accès
@@ -336,6 +342,91 @@ export async function updateOrderStatusAction(orderId: string, status: string) {
     } catch (error: unknown) {
         console.error('Error updating order status with Drizzle:', error);
         return { success: false, error: error instanceof Error ? error.message : String(error) };
+    }
+}
+
+/**
+ * Avancement de la livraison d'une commande (CÔTÉ VENDEUR).
+ *
+ * `orders.status` reste le statut commercial ; ici on ne touche qu'à l'axe
+ * logistique. Une seule exception, voulue : « livrée » termine la commande,
+ * parce que c'est exactement ce que le vendeur constate sur le terrain — sans
+ * cela il devrait cocher deux boutons pour une seule réalité, et la moitié des
+ * commandes resterait « en cours » à vie.
+ */
+export async function setOrderDeliveryStatusAction(
+    orderId: string,
+    status: string,
+    note?: string,
+) {
+    try {
+        const access = await requireOrderAccess(orderId)
+        if (!access.ok) return { success: false, error: access.error }
+        if (!isDeliveryStatus(status)) {
+            return { success: false, error: 'Statut de livraison inconnu.' }
+        }
+        const target = status as DeliveryStatus
+
+        const [existing] = await db
+            .select({
+                deliveryStatus: orders.deliveryStatus,
+                deliveryAttempts: orders.deliveryAttempts,
+                status: orders.status,
+            })
+            .from(orders)
+            .where(eq(orders.id, orderId))
+            .limit(1)
+        if (!existing) return { success: false, error: 'Commande introuvable' }
+
+        const current = (existing.deliveryStatus as DeliveryStatus) || 'PENDING'
+        if (current === target) return { success: true }
+        if (!DELIVERY_NEXT_STATUSES[current]?.includes(target)) {
+            return {
+                success: false,
+                error: `Impossible de passer de « ${DELIVERY_STATUS_LABELS[current] ?? current} » à « ${DELIVERY_STATUS_LABELS[target]} ».`,
+            }
+        }
+
+        await db
+            .update(orders)
+            .set({
+                deliveryStatus: target,
+                ...(target === 'DELIVERED'
+                    ? { deliveredAt: new Date(), status: 'COMPLETED' }
+                    : {}),
+                ...(target === 'FAILED'
+                    ? { deliveryAttempts: sql`COALESCE(${orders.deliveryAttempts}, 0) + 1` }
+                    : {}),
+            })
+            .where(eq(orders.id, orderId))
+
+        await db.insert(deliveryEvents).values({
+            orderId,
+            status: target,
+            actorType: 'SELLER',
+            note: note ? String(note).slice(0, 300) : null,
+        })
+
+        if (target === 'DELIVERED') {
+            // Même effet qu'un passage manuel à « terminée » : le paiement à la
+            // livraison est encaissé, et l'acheteur reçoit sa confirmation.
+            await markOfflineStorePaymentCollected(orderId).catch((error) =>
+                console.error('[orders] encaissement à la livraison:', error),
+            )
+            if (String(existing.status || '').toUpperCase() !== 'COMPLETED') {
+                sendStatusNotifications(orderId, 'COMPLETED').catch(() => {})
+            }
+        }
+
+        if (access.storeId) {
+            invalidateOrdersCache(access.storeId)
+            revalidateTag(`orders:${access.storeId}`, 'max')
+        }
+        revalidatePath('/orders')
+        return { success: true }
+    } catch (error: unknown) {
+        console.error('[orders] changement de statut de livraison:', error)
+        return { success: false, error: error instanceof Error ? error.message : String(error) }
     }
 }
 

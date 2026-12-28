@@ -30,6 +30,14 @@ type OrderRes = {
   promoCode: string | null;
   buyerEmail: string | null;
   buyerPhone: string | null;
+  /* Livraison : `orders.fulfillment` (retrait / livraison) et son axe
+     logistique séparé du statut commercial. */
+  fulfillment: string;
+  deliveryStatus: string;
+  deliveryFee: string | null;
+  deliveryAddress: unknown;
+  deliveryEtaMin: number | null;
+  deliveryEtaMax: number | null;
   /**
    * Toujours défini : un achat de fichier n'a ni téléphone ni fiche client, et
    * l'e-mail saisi par l'acheteur (`orders.buyer_email`) est alors la seule
@@ -417,6 +425,12 @@ async function getOrdersForStore(storeId: string, limit: number | null = 100) {
       promoCode: orders.promoCode,
       buyerEmail: orders.buyerEmail,
       buyerPhone: orders.buyerPhone,
+      fulfillment: orders.fulfillment,
+      deliveryStatus: orders.deliveryStatus,
+      deliveryFee: orders.deliveryFee,
+      deliveryAddress: orders.deliveryAddress,
+      deliveryEtaMin: orders.deliveryEtaMin,
+      deliveryEtaMax: orders.deliveryEtaMax,
       customerName: customers.name,
       customerEmail: customers.email,
       customerPhone: customers.phone,
@@ -447,6 +461,12 @@ async function getOrdersForStore(storeId: string, limit: number | null = 100) {
     promoCode: o.promoCode,
     buyerEmail: o.buyerEmail,
     buyerPhone: o.buyerPhone,
+    fulfillment: o.fulfillment,
+    deliveryStatus: o.deliveryStatus,
+    deliveryFee: o.deliveryFee,
+    deliveryAddress: o.deliveryAddress,
+    deliveryEtaMin: o.deliveryEtaMin,
+    deliveryEtaMax: o.deliveryEtaMax,
     // Repli sur les coordonnées portées par la commande elle-même : c'est le
     // seul cas d'un achat de fichier (pas de téléphone → pas de fiche client).
     customer: o.customerId
@@ -605,6 +625,21 @@ function formatOrder(
     customer: o.customer,
     buyerEmail: o.buyerEmail,
     buyerPhone: o.buyerPhone,
+    fulfillment: o.fulfillment,
+    deliveryStatus: o.deliveryStatus,
+    deliveryFee: o.deliveryFee ? parseFloat(o.deliveryFee) || 0 : 0,
+    deliveryAddress: (o.deliveryAddress || null) as {
+      name?: string;
+      phone?: string | null;
+      address?: string | null;
+      city?: string | null;
+      district?: string | null;
+      landmark?: string | null;
+      instructions?: string | null;
+      zip?: string | null;
+    } | null,
+    deliveryEtaMin: o.deliveryEtaMin,
+    deliveryEtaMax: o.deliveryEtaMax,
     digitalAccess: accessByOrder[o.id] || [],
     items: itemsByOrder[o.id] || [],
         // Ajoute les informations de variante (label, sku) afin que l'UI puisse les afficher

@@ -49,7 +49,11 @@ import { formatCurrency, formatNumber, formatPhoneNumber, formatPriceLabel, isVa
 import { detectCountryAction } from "@/app/actions/geo";
 import { fetchStorePaymentMethodsAction } from "@/app/actions/storePayments";
 import { type StoreCheckoutPaymentView } from "@/components/storefront/StorePaymentPanel";
-import { quoteCheckoutAction } from "@/app/actions/checkout";
+import { quoteCartTotalsAction, quoteCheckoutAction } from "@/app/actions/checkout";
+import {
+  fetchCartDeliveryOptionsAction,
+  type PublicStoreDeliveryOption,
+} from "@/app/actions/delivery";
 import { useKkiapay } from "@/hooks/useKkiapay";
 import { useFedapay } from "@/hooks/useFedapay";
 import type { FeexPayWidgetAttempt } from "@/components/payments/FeexPayWidget";
@@ -152,6 +156,8 @@ export type CheckoutStoreOrderDraft = {
   promoCode?: string | null;
   shippingCost?: number;
   paymentMethod?: string;
+  /** Livraison ou retrait pour cette boutique (le serveur décide du prix). */
+  fulfillment?: "PICKUP" | "DELIVERY";
   total: number;
 };
 
@@ -473,7 +479,23 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     address: "",
     city: "",
     zip: "",
+    // Repères utiles au livreur : quartier et point de repère. Facultatifs,
+    // mais ce sont eux qui font gagner dix minutes sur le terrain.
+    district: "",
+    landmark: "",
   });
+  /*
+   * Livraison : un choix **par boutique**, car une boutique peut livrer et
+   * l'autre non (ou ne pas desservir la même ville). Les frais ne sont jamais
+   * calculés ici : le serveur renvoie les montants, l'écran les affiche.
+   */
+  const [storeFulfillment, setStoreFulfillment] = useState<
+    Record<string, "PICKUP" | "DELIVERY">
+  >({});
+  const [storeDeliveryOptions, setStoreDeliveryOptions] = useState<
+    Record<string, PublicStoreDeliveryOption>
+  >({});
+  const [deliveryFees, setDeliveryFees] = useState<Record<string, number>>({});
   const [promoApplied, setPromoApplied] = useState<Coupon | null>(null);
   // Le sélecteur de verticale n'est pas exposé dans l'UI marketplace :
   // la valeur reste sur "all" et le code de filtrage est conservé pour le jour où
@@ -1705,7 +1727,15 @@ const [selectedDetailImage, setSelectedDetailImage] = useState<string | null>(
     try { localStorage.removeItem('posmarket_buyer_user'); } catch {}
     try { localStorage.removeItem('buyer_data_cache_v2'); } catch {}
     try { localStorage.removeItem('buyer_profile_cache'); } catch {}
-    setCustomerInfo({ name: "", phone: "", address: "", city: "", zip: "" });
+    setCustomerInfo({
+      name: "",
+      phone: "",
+      address: "",
+      city: "",
+      zip: "",
+      district: "",
+      landmark: "",
+    });
     setIsAccountView(false);
     safeNavigate("/");
     localNotify("Déconnexion réussie", "info");
@@ -2911,7 +2941,20 @@ const WHOLESALE_FILTER = "wholesale";
     );
   };
 
-  const shippingCost = 0;
+  /*
+   * Frais de livraison affichés : la somme de ce que le serveur a chiffré pour
+   * chaque boutique du panier. Tant que le devis n'est pas revenu, on affiche
+   * 0 — le total envoyé au paiement est de toute façon recalculé côté serveur.
+   */
+  const shippingCost = useMemo(
+    () =>
+      Object.values(deliveryFees).reduce(
+        (sum, fee) => sum + (Number.isFinite(Number(fee)) ? Number(fee) : 0),
+        0,
+      ),
+    [deliveryFees],
+  );
+  const [deliveryQuoteError, setDeliveryQuoteError] = useState("");
 
   const getEffectiveItemPrice = useCallback((item: CartItem) => {
     const { product, quantity, variantId } = item;
@@ -2985,6 +3028,105 @@ const WHOLESALE_FILTER = "wholesale";
     : 0;
   const checkoutTotal = checkoutBaseTotal - checkoutDiscountAmount + shippingCost;
   const checkoutItemsCount = checkoutCart.reduce((sum, item) => sum + (item.quantity || 1), 0);
+
+  /** Boutiques réellement présentes dans le panier. */
+  const cartStoreIds = useMemo(
+    () =>
+      Array.from(
+        new Set(checkoutCart.map((item) => item.product?.storeId).filter(Boolean)),
+      ) as string[],
+    [checkoutCart],
+  );
+
+  /*
+   * Options de livraison des boutiques du panier (villes, tarifs, délais).
+   * Chargées une fois par panier : ce sont des données publiques et rarement
+   * modifiées. La première fois, on présélectionne la livraison pour les
+   * boutiques qui la proposent, sinon le retrait.
+   */
+  useEffect(() => {
+    if (cartStoreIds.length === 0) return;
+    let cancelled = false;
+    void (async () => {
+      const result = await fetchCartDeliveryOptionsAction(cartStoreIds);
+      if (cancelled || !result.success || !result.options) return;
+      const options = result.options;
+      setStoreDeliveryOptions(options);
+      setStoreFulfillment((previous) => {
+        const next = { ...previous };
+        for (const storeId of cartStoreIds) {
+          if (next[storeId]) continue;
+          const option = options[storeId];
+          next[storeId] =
+            option?.deliveryEnabled && option.cities.length > 0 ? "DELIVERY" : "PICKUP";
+        }
+        return next;
+      });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [cartStoreIds]);
+
+  /*
+   * Devis serveur des frais. On ne calcule RIEN ici : le serveur applique la
+   * zone, le seuil de gratuité et les minimums de panier. Un léger différé
+   * évite un appel par frappe pendant la saisie de la ville.
+   */
+  useEffect(() => {
+    if (checkoutStage !== "shipping" && checkoutStage !== "payment") return;
+    if (checkoutCart.length === 0) return;
+
+    let cancelled = false;
+    const order: Record<
+      string,
+      {
+        items: Array<Record<string, unknown>>;
+        subtotal: number;
+        total: number;
+        fulfillment?: "PICKUP" | "DELIVERY";
+      }
+    > = {};
+    for (const item of checkoutCart) {
+      const storeId = item.product?.storeId;
+      if (!storeId) continue;
+      if (!order[storeId]) {
+        order[storeId] = {
+          items: [],
+          subtotal: 0,
+          total: 0,
+          fulfillment: storeFulfillment[storeId] || "PICKUP",
+        };
+      }
+      order[storeId].items.push({
+        product: { id: item.product.id, price: Number(item.product.price) },
+        price: getEffectiveItemPrice(item),
+        quantity: item.quantity,
+        variantId: item.variantId ?? null,
+        selectedOptions: item.selectedOptions ?? null,
+      });
+    }
+
+    const timer = setTimeout(() => {
+      void (async () => {
+        const result = await quoteCartTotalsAction(order, customerInfo);
+        if (cancelled) return;
+        if (!result.success || !result.stores) {
+          setDeliveryQuoteError(result.error || "");
+          return;
+        }
+        setDeliveryQuoteError("");
+        setDeliveryFees(
+          Object.fromEntries(result.stores.map((entry) => [entry.storeId, entry.shipping])),
+        );
+      })();
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [checkoutStage, checkoutCart, customerInfo, storeFulfillment, getEffectiveItemPrice]);
 
   // Économies réalisées grâce aux tarifs de gros (hors coupon).
   // La référence est le prix de la variante si elle est choisie : sinon une
@@ -3134,6 +3276,12 @@ const WHOLESALE_FILTER = "wholesale";
       storeOrder.total = discountedSubtotal + proportionalShipping;
       // Un moyen de paiement par boutique (choix de l'étape paiement).
       storeOrder.paymentMethod = selections[storeId] || "cod";
+      /*
+       * Livraison ou retrait, boutique par boutique. C'est un **souhait** : le
+       * serveur vérifie la zone, recalcule les frais et refuse la commande si
+       * la ville n'est pas desservie. L'écran n'envoie jamais de montant.
+       */
+      storeOrder.fulfillment = storeFulfillment[storeId] || "PICKUP";
     });
 
     // ------------------------------------------------------------------
@@ -3364,6 +3512,24 @@ const WHOLESALE_FILTER = "wholesale";
           : "Veuillez saisir votre numéro de téléphone.";
         localNotify(example, "error");
         return;
+      }
+      /*
+       * Livraison : sans adresse ni ville, le vendeur ne peut pas partir. On
+       * bloque ici plutôt que de laisser le serveur refuser la commande après
+       * une attente de plusieurs secondes.
+       */
+      const deliveringStores = cartStoreIds.filter(
+        (storeId) => (storeFulfillment[storeId] || "PICKUP") === "DELIVERY",
+      );
+      if (deliveringStores.length > 0) {
+        if ((customerInfo.address || "").trim().length < 5) {
+          localNotify("Indiquez votre adresse de livraison.", "error");
+          return;
+        }
+        if (!(customerInfo.city || "").trim()) {
+          localNotify("Indiquez votre ville pour la livraison.", "error");
+          return;
+        }
       }
       handleStageChange("payment");
     } else if (checkoutStage === "payment") {
@@ -3716,6 +3882,14 @@ const WHOLESALE_FILTER = "wholesale";
             }
             storePayments={storePayments}
             setStorePayments={setStorePayments}
+            shippingCost={shippingCost}
+            deliveryFees={deliveryFees}
+            deliveryQuoteError={deliveryQuoteError}
+            storeDeliveryOptions={storeDeliveryOptions}
+            storeFulfillment={storeFulfillment}
+            setStoreFulfillmentForStore={(storeId, value) =>
+              setStoreFulfillment((previous) => ({ ...previous, [storeId]: value }))
+            }
     />
   );
 
