@@ -63,6 +63,10 @@ qu'un appel direct d'action ne puisse pas contourner la règle.
   `v1` → `v2` (`blocks` → `sections`, `light` → `regular`, `subtle` → `compact`),
   plafonds appliqués (12 sections, 6 images, 5 slides, 5 items FAQ, 5 liens de
   menu, 12 produits/sélection, 3 avis). Aucune boutique existante ne casse.
+- Les utilitaires Tailwind compilent en `var(--color-brand)` (et non en valeur
+  littérale) : `globals.css` déclare `@theme` **sans** `inline`. Avec `inline`,
+  chaque `bg-brand` figeait `#111` et l'accent du vendeur ne pouvait pas être
+  appliqué — c'était le défaut « les couleurs ne changent pas ».
 - `appearanceStyle(appearance)` traduit les presets en variables CSS
   (`--store-accent*`, `--store-on-accent`, `--store-surface`, `--store-radius`,
   `--store-gap`, `--store-heading-weight`, `--store-font`…). Aucune feuille de
