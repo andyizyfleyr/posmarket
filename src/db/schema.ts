@@ -154,6 +154,24 @@ export const products = pgTable('products', {
   digitalVersion: text('digital_version'),
   /** Téléchargements autorisés par achat (null = illimité). */
   digitalMaxDownloads: integer('digital_max_downloads'),
+  /**
+   * Nature de l'offre numérique : 'file' | 'access' | 'booking' | 'event' |
+   * 'preorder' | 'rental' | 'license' | 'community'. Les fiches antérieures
+   * valent 'file' — c'est le comportement historique, inchangé.
+   */
+  digitalKind: text('digital_kind').default('file').notNull(),
+  /** Verbe affiché sur la boutique : 'buy' | 'subscribe' | 'book'… (voir digital-cta.ts). */
+  digitalCta: text('digital_cta').default('buy').notNull(),
+  /** Prix plancher du « payer ce que je veux » (null = montant libre dès 0). */
+  digitalMinPrice: numeric('digital_min_price', { precision: 12, scale: 2 }),
+  /** Sortie d'une précommande ou d'une session (null = disponible tout de suite). */
+  digitalReleaseAt: timestamp('digital_release_at', { withTimezone: true }),
+  /** Part exigée à la précommande, en pourcentage du prix (null/0 = totalité). */
+  digitalDepositPct: integer('digital_deposit_pct'),
+  /** Places (session, communauté) ou sièges. Null = illimité. */
+  digitalCapacity: integer('digital_capacity'),
+  /** Lien de session ou d'invitation (webinaire, Discord, Notion…). */
+  digitalJoinUrl: text('digital_join_url'),
   options: jsonb('options').default([]),
   variants: jsonb('variants').default([]),
   searchVector: text('search_vector').notNull().default(''),
@@ -430,6 +448,26 @@ export const digitalEntitlements = pgTable('digital_entitlements', {
    * tous les autres acheteurs du même fichier.
    */
   maxDownloads: integer('max_downloads'),
+  /** Type d'offre acheté (recopié du produit au moment de la commande). */
+  kind: text('kind').default('file').notNull(),
+  /** 'pending' (précommande, clé manquante) → 'active' → 'expired' | 'revoked'. */
+  status: text('status').default('active').notNull(),
+  /** Fin de l'accès acheté — distincte de `expiresAt`, qui borne le lien. */
+  accessUntil: timestamp('access_until', { withTimezone: true }),
+  /** Formule achetée (durée) : `digital_plans.id`. */
+  planId: uuid('plan_id'),
+  /** Rendez-vous ou session réservés : `digital_bookings.id`. */
+  bookingId: uuid('booking_id'),
+  /** Clé de licence assignée (kind = 'license'). */
+  licenseKey: text('license_key'),
+  /** Nombre de sièges ouverts (communauté). */
+  seats: integer('seats').default(1).notNull(),
+  /**
+   * Contexte choisi à l'achat (durée, créneau demandé, montant libre). Le
+   * fulfilment le relit au paiement : la commande peut rester PENDING un
+   * moment, la donnée ne doit pas dépendre du navigateur.
+   */
+  context: jsonb('context').default({}),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => [
   { orderProductIdx: { columns: [t.orderId, t.productId], name: 'digital_entitlements_order_product_key', unique: true } as const },
@@ -1163,3 +1201,139 @@ export const productSubscriptions = pgTable('product_subscriptions', {
   remindedAt: timestamp('reminded_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => [index('product_subscriptions_store_idx').on(t.storeId, t.status, t.nextDate)]);
+
+/* ────────────────────────────────────────────────────────────────────────── *
+ * Produits numériques V2 — au-delà du simple fichier
+ *
+ * Un produit `digital` ne vend plus forcément un fichier : il peut vendre un
+ * accès à durée, un rendez-vous, une place de session, une précommande, une
+ * location, une clé de licence ou une invitation. Le droit (`digital_
+ * entitlements`) reste l'objet central : une commande payée = un droit, quel
+ * que soit le type.
+ * ────────────────────────────────────────────────────────────────────────── */
+
+/**
+ * Fichiers livrés par un produit (un ou plusieurs).
+ *
+ * Remplace la colonne unique `products.digital_file_key` : un pack de trois
+ * PDF, un ZIP + ses sources, une version imprimable et une version écran
+ * deviennent possibles. Les clés R2 restent privées.
+ */
+export const digitalAssets = pgTable('digital_assets', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  productId: uuid('product_id').references(() => products.id, { onDelete: 'cascade' }).notNull(),
+  storeId: uuid('store_id').references(() => stores.id, { onDelete: 'cascade' }).notNull(),
+  position: integer('position').default(0).notNull(),
+  r2Key: text('r2_key').notNull(),
+  fileName: text('file_name').notNull(),
+  fileSize: bigint('file_size', { mode: 'number' }),
+  fileType: text('file_type'),
+  /** Étiquette libre : « Version imprimable », « Sources », « Partie 1 »… */
+  label: text('label'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [index('digital_assets_product_idx').on(t.productId, t.position)]);
+
+/**
+ * Formule de durée vendue pour un accès ou une location.
+ *
+ * `priceOverride` null = le prix du produit. Le serveur recalcule toujours le
+ * prix depuis cette table : le montant envoyé par le navigateur n'est jamais
+ * cru sur parole.
+ */
+export const digitalPlans = pgTable('digital_plans', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  productId: uuid('product_id').references(() => products.id, { onDelete: 'cascade' }).notNull(),
+  storeId: uuid('store_id').references(() => stores.id, { onDelete: 'cascade' }).notNull(),
+  label: text('label').notNull(),
+  durationDays: integer('duration_days').notNull(),
+  priceOverride: numeric('price_override', { precision: 12, scale: 2 }),
+  maxDownloads: integer('max_downloads'),
+  seats: integer('seats').default(1).notNull(),
+  position: integer('position').default(0).notNull(),
+  active: boolean('active').default(true).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [index('digital_plans_product_idx').on(t.productId, t.position)]);
+
+/**
+ * Disponibilités hebdomadaires du vendeur pour les rendez-vous.
+ *
+ * Une ligne = « mardi, de 9 h à 12 h, créneaux de 30 min, deux personnes à la
+ * fois ». Les créneaux proposés à l'acheteur sont calculés à la volée, jamais
+ * stockés : une disponibilité change sans laisser de créneaux orphelins.
+ */
+export const digitalAvailability = pgTable('digital_availability', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  productId: uuid('product_id').references(() => products.id, { onDelete: 'cascade' }).notNull(),
+  storeId: uuid('store_id').references(() => stores.id, { onDelete: 'cascade' }).notNull(),
+  /** 0 = dimanche … 6 = samedi (comme Date.getDay()). */
+  weekday: integer('weekday').notNull(),
+  /** « 09:00 » — heure locale de la boutique. */
+  startTime: text('start_time').notNull(),
+  endTime: text('end_time').notNull(),
+  slotMinutes: integer('slot_minutes').default(30).notNull(),
+  capacity: integer('capacity').default(1).notNull(),
+  active: boolean('active').default(true).notNull(),
+}, (t) => [index('digital_availability_product_idx').on(t.productId, t.weekday)]);
+
+/** Rendez-vous (booking) ou place de session (event) réservés par un acheteur. */
+export const digitalBookings = pgTable('digital_bookings', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  productId: uuid('product_id').references(() => products.id, { onDelete: 'cascade' }).notNull(),
+  storeId: uuid('store_id').references(() => stores.id, { onDelete: 'cascade' }).notNull(),
+  orderId: uuid('order_id').references(() => orders.id, { onDelete: 'cascade' }),
+  entitlementId: uuid('entitlement_id'),
+  startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+  endsAt: timestamp('ends_at', { withTimezone: true }),
+  seats: integer('seats').default(1).notNull(),
+  buyerName: text('buyer_name'),
+  buyerPhone: text('buyer_phone'),
+  buyerEmail: text('buyer_email'),
+  /** held (panier ouvert) | confirmed | cancelled | no_show | done */
+  status: text('status').default('held').notNull(),
+  joinUrl: text('join_url'),
+  reminderSentAt: timestamp('reminder_sent_at', { withTimezone: true }),
+  cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+  cancelReason: text('cancel_reason'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  index('digital_bookings_slot_idx').on(t.productId, t.startsAt),
+  index('digital_bookings_order_idx').on(t.orderId),
+]);
+
+/**
+ * Stock de clés de licence d'un produit.
+ *
+ * Tirées au paiement (`FOR UPDATE SKIP LOCKED`) : deux acheteurs simultanés ne
+ * peuvent pas recevoir la même clé. Stock vide = commande marquée « clé en
+ * attente », jamais un paiement encaissé sans livraison.
+ */
+export const digitalLicenseKeys = pgTable('digital_license_keys', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  productId: uuid('product_id').references(() => products.id, { onDelete: 'cascade' }).notNull(),
+  storeId: uuid('store_id').references(() => stores.id, { onDelete: 'cascade' }).notNull(),
+  key: text('key').notNull().unique(),
+  /** available | assigned | revoked */
+  status: text('status').default('available').notNull(),
+  entitlementId: uuid('entitlement_id'),
+  activations: integer('activations').default(0).notNull(),
+  maxActivations: integer('max_activations').default(1).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  assignedAt: timestamp('assigned_at', { withTimezone: true }),
+}, (t) => [index('digital_license_keys_pool_idx').on(t.productId, t.status)]);
+
+/** Invitation à une communauté (Discord, WhatsApp, Notion…) liée à un achat. */
+export const digitalMemberships = pgTable('digital_memberships', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  productId: uuid('product_id').references(() => products.id, { onDelete: 'cascade' }).notNull(),
+  storeId: uuid('store_id').references(() => stores.id, { onDelete: 'cascade' }).notNull(),
+  orderId: uuid('order_id').references(() => orders.id, { onDelete: 'cascade' }),
+  entitlementId: uuid('entitlement_id'),
+  email: text('email'),
+  phone: text('phone'),
+  /** invited | active | removed */
+  status: text('status').default('invited').notNull(),
+  inviteUrl: text('invite_url'),
+  invitedAt: timestamp('invited_at', { withTimezone: true }).defaultNow(),
+  joinedAt: timestamp('joined_at', { withTimezone: true }),
+  removedAt: timestamp('removed_at', { withTimezone: true }),
+}, (t) => [index('digital_memberships_product_idx').on(t.productId, t.status)]);

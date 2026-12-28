@@ -11,7 +11,19 @@
 
 import { randomBytes } from 'node:crypto'
 import { db } from '@/db'
-import { digitalBuyerDevices, digitalEntitlements, orderItems, orders, products, profiles, stores, storeStaff } from '@/db/schema'
+import {
+  digitalAvailability,
+  digitalBuyerDevices,
+  digitalEntitlements,
+  digitalLicenseKeys,
+  digitalPlans,
+  orderItems,
+  orders,
+  products,
+  profiles,
+  stores,
+  storeStaff,
+} from '@/db/schema'
 import { and, eq, isNull, or, sql } from 'drizzle-orm'
 import { createClient } from '@/utils/supabase/server'
 import {
@@ -26,6 +38,8 @@ import { digitalExpiryByStore, sendDigitalAccessEmail } from '@/lib/digital-deli
 import { resolveOwnedDigital } from '@/lib/digital-ownership'
 import { DIGITAL_TOKEN_RE, resolveDigitalAccess } from '@/lib/digital-access'
 import { ensureVisitorId } from '@/lib/visitor'
+import { durationLabel, normalizeDigitalKind, resolveDigitalCta } from '@/lib/digital-cta'
+import { listBookableSlots } from '@/lib/digital-booking'
 
 /**
  * 200 Mo. La constante vit dans un module ordinaire : un fichier « use server »
@@ -687,4 +701,362 @@ export async function linkDeviceToPurchaseAction(token: string): Promise<{ succe
         console.error('[digital] rattachement de l’appareil impossible', error)
         return { success: false }
     }
+}
+
+/* ────────────────────────────────────────────────────────────────────────── *
+ * Offres numériques V2 — configuration vendeur et options publiques
+ *
+ * Le type d'offre (fichier, accès, rendez-vous, licence…) vit sur le produit.
+ * Ce bloc gère ce que le type exige en plus : formules de durée, disponibilités
+ * hebdomadaires, stock de clés. Le prix d'une formule est toujours relu ici par
+ * le serveur de paiement, jamais envoyé par le navigateur en confiance.
+ * ────────────────────────────────────────────────────────────────────────── */
+
+export type DigitalPlanInput = {
+  label?: string
+  durationDays?: number | string
+  price?: number | string | null
+}
+
+export type DigitalAvailabilityInput = {
+  weekdays?: number[]
+  startTime?: string
+  endTime?: string
+  slotMinutes?: number | string
+  capacity?: number | string
+}
+
+export type DigitalOfferConfigInput = {
+  plans?: DigitalPlanInput[]
+  availability?: DigitalAvailabilityInput | null
+}
+
+const HHMM_RE = /^([01]?\d|2[0-3]):[0-5]\d$/
+const MAX_PLANS = 6
+
+/**
+ * Enregistre la configuration d'une offre numérique : formules de durée et
+ * disponibilités. Remplacement complet — c'est ce que montre l'écran, donc
+ * c'est ce qui est enregistré.
+ */
+export async function saveDigitalOfferConfigAction(
+  productId: string,
+  input: DigitalOfferConfigInput,
+): Promise<{ success: boolean; error?: string; plans?: number; rules?: number }> {
+  const access = await requireProductAccess(productId)
+  if (!access.ok) return { success: false, error: access.error }
+
+  try {
+    const [product] = await db
+      .select({ kind: products.digitalKind })
+      .from(products)
+      .where(and(eq(products.id, productId), eq(products.storeId, access.storeId)))
+      .limit(1)
+    if (!product) return { success: false, error: 'Produit introuvable' }
+
+    const kind = normalizeDigitalKind(product.kind)
+
+    /* ── Formules de durée (accès, location) ─────────────────────────────── */
+    let plansSaved = 0
+    if (kind === 'access' || kind === 'rental') {
+      const incoming = Array.isArray(input.plans) ? input.plans.slice(0, MAX_PLANS) : []
+      const rows = incoming
+        .map((plan, index) => {
+          const durationDays = Math.trunc(Number(plan.durationDays) || 0)
+          if (!Number.isFinite(durationDays) || durationDays < 1 || durationDays > 3650) return null
+          const priceRaw = plan.price
+          const price = priceRaw === null || priceRaw === undefined || priceRaw === ''
+            ? null
+            : Number(priceRaw)
+          if (price !== null && (!Number.isFinite(price) || price < 0)) return null
+          const label =
+            String(plan.label || '').trim().slice(0, 40) || durationLabel(durationDays)
+          return {
+            productId,
+            storeId: access.storeId,
+            label,
+            durationDays,
+            priceOverride: price === null ? null : String(price),
+            position: index,
+            active: true,
+          }
+        })
+        .filter((row): row is NonNullable<typeof row> => !!row)
+
+      await db
+        .delete(digitalPlans)
+        .where(and(eq(digitalPlans.productId, productId), eq(digitalPlans.storeId, access.storeId)))
+      if (rows.length > 0) {
+        await db.insert(digitalPlans).values(rows)
+      }
+      plansSaved = rows.length
+    }
+
+    /* ── Disponibilités (rendez-vous) ────────────────────────────────────── */
+    let rulesSaved = 0
+    if (kind === 'booking') {
+      const config = input.availability
+      const weekdays = Array.from(
+        new Set(
+          (config?.weekdays || [])
+            .map((day) => Math.trunc(Number(day)))
+            .filter((day) => day >= 0 && day <= 6),
+        ),
+      ).slice(0, 7)
+
+      await db
+        .delete(digitalAvailability)
+        .where(
+          and(
+            eq(digitalAvailability.productId, productId),
+            eq(digitalAvailability.storeId, access.storeId),
+          ),
+        )
+
+      if (config && weekdays.length > 0) {
+        const startTime = String(config.startTime || '09:00')
+        const endTime = String(config.endTime || '17:00')
+        if (!HHMM_RE.test(startTime) || !HHMM_RE.test(endTime) || endTime <= startTime) {
+          return { success: false, error: 'Horaires invalides : la fin doit suivre le début.' }
+        }
+        const slotMinutes = Math.min(480, Math.max(5, Math.trunc(Number(config.slotMinutes) || 30)))
+        const capacity = Math.min(500, Math.max(1, Math.trunc(Number(config.capacity) || 1)))
+        await db.insert(digitalAvailability).values(
+          weekdays.map((weekday) => ({
+            productId,
+            storeId: access.storeId,
+            weekday,
+            startTime,
+            endTime,
+            slotMinutes,
+            capacity,
+            active: true,
+          })),
+        )
+        rulesSaved = weekdays.length
+      }
+    }
+
+    refreshTag('products')
+    refreshTag(`products:${access.storeId}`)
+    return { success: true, plans: plansSaved, rules: rulesSaved }
+  } catch (error) {
+    console.error('[digital] configuration de l’offre impossible', error)
+    return { success: false, error: 'Enregistrement impossible pour le moment.' }
+  }
+}
+
+/** Alphabet sans caractères ambigus (0/O, 1/I/L) : une clé se lit au téléphone. */
+const KEY_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'
+
+function licenseKeyBlock(size = 4): string {
+  const bytes = randomBytes(size)
+  let out = ''
+  for (let i = 0; i < size; i += 1) out += KEY_ALPHABET[bytes[i] % KEY_ALPHABET.length]
+  return out
+}
+
+/**
+ * Génère un lot de clés de licence pour un produit.
+ *
+ * Les clés sont tirées au paiement (`FOR UPDATE SKIP LOCKED`) : générer 50 clés
+ * ne les attribue à personne, c'est un stock.
+ */
+export async function generateLicenseKeysAction(
+  productId: string,
+  count: number,
+): Promise<{ success: boolean; error?: string; created?: number; available?: number }> {
+  const access = await requireProductAccess(productId)
+  if (!access.ok) return { success: false, error: access.error }
+
+  const safeCount = Math.min(500, Math.max(1, Math.trunc(Number(count) || 10)))
+
+  try {
+    const [product] = await db
+      .select({ kind: products.digitalKind })
+      .from(products)
+      .where(and(eq(products.id, productId), eq(products.storeId, access.storeId)))
+      .limit(1)
+    if (!product) return { success: false, error: 'Produit introuvable' }
+    if (normalizeDigitalKind(product.kind) !== 'license') {
+      return { success: false, error: 'Ce produit ne vend pas de licence.' }
+    }
+
+    const values = Array.from({ length: safeCount }, () => ({
+      productId,
+      storeId: access.storeId,
+      key: `PM-${licenseKeyBlock()}-${licenseKeyBlock()}-${licenseKeyBlock()}`,
+      status: 'available',
+    }))
+    const inserted = await db
+      .insert(digitalLicenseKeys)
+      .values(values)
+      .onConflictDoNothing()
+      .returning({ id: digitalLicenseKeys.id })
+
+    const [{ total }] = await db
+      .select({ total: sql<number>`COUNT(*)` })
+      .from(digitalLicenseKeys)
+      .where(
+        and(eq(digitalLicenseKeys.productId, productId), eq(digitalLicenseKeys.status, 'available')),
+      )
+
+    refreshTag('products')
+    return { success: true, created: inserted.length, available: Number(total) || 0 }
+  } catch (error) {
+    console.error('[digital] génération de clés impossible', error)
+    return { success: false, error: 'Génération impossible pour le moment.' }
+  }
+}
+
+export type DigitalOfferOptions = {
+  kind: string
+  cta: string
+  minPrice: number
+  releaseAt: string | null
+  depositPct: number
+  capacity: number | null
+  hasJoin: boolean
+  plans: Array<{
+    id: string
+    label: string
+    durationDays: number
+    price: number
+    /** Prix propre à la formule, `null` = prix du produit. */
+    override: number | null
+  }>
+  slots: Array<{ startsAt: string; endsAt: string; label: string; remaining: number }>
+  licenseStock: number
+  /** Règle hebdomadaire en cours (pré-remplit l'écran vendeur). */
+  availability: {
+    weekdays: number[]
+    startTime: string
+    endTime: string
+    slotMinutes: number
+    capacity: number
+  } | null
+}
+
+/**
+ * Options publiques d'une offre : ce que la feuille d'achat doit afficher.
+ *
+ * Lecture seule, aucune donnée sensible : pas de clé R2, pas de prix de gros,
+ * pas d'adresse. Les prix renvoyés servent à l'affichage ; le serveur de
+ * paiement les recalcule de toute façon.
+ */
+export async function loadDigitalOfferOptionsAction(
+  productId: string,
+): Promise<{ success: boolean; options?: DigitalOfferOptions; error?: string }> {
+  if (!productId) return { success: false, error: 'Produit introuvable' }
+
+  try {
+    const [product] = await db
+      .select({
+        id: products.id,
+        kind: products.digitalKind,
+        cta: products.digitalCta,
+        price: products.price,
+        minPrice: products.digitalMinPrice,
+        releaseAt: products.digitalReleaseAt,
+        depositPct: products.digitalDepositPct,
+        capacity: products.digitalCapacity,
+        joinUrl: products.digitalJoinUrl,
+        businessType: products.businessType,
+      })
+      .from(products)
+      .where(eq(products.id, productId))
+      .limit(1)
+
+    if (!product || product.businessType !== 'digital') {
+      return { success: false, error: 'Produit introuvable' }
+    }
+
+    const kind = normalizeDigitalKind(product.kind)
+
+    const [planRows, slotRows, keyRows, availabilityRows] = await Promise.all([
+      kind === 'access' || kind === 'rental'
+        ? db
+            .select({
+              id: digitalPlans.id,
+              label: digitalPlans.label,
+              durationDays: digitalPlans.durationDays,
+              priceOverride: digitalPlans.priceOverride,
+            })
+            .from(digitalPlans)
+            .where(and(eq(digitalPlans.productId, productId), eq(digitalPlans.active, true)))
+            .orderBy(digitalPlans.position)
+            .catch(() => [])
+        : Promise.resolve([]),
+      kind === 'booking' ? listBookableSlots(productId, 24).catch(() => []) : Promise.resolve([]),
+      kind === 'license'
+        ? db
+            .select({ total: sql<number>`COUNT(*)` })
+            .from(digitalLicenseKeys)
+            .where(
+              and(
+                eq(digitalLicenseKeys.productId, productId),
+                eq(digitalLicenseKeys.status, 'available'),
+              ),
+            )
+            .catch(() => [{ total: 0 }])
+        : Promise.resolve([{ total: 0 }]),
+      kind === "booking"
+        ? db
+            .select({
+              weekday: digitalAvailability.weekday,
+              startTime: digitalAvailability.startTime,
+              endTime: digitalAvailability.endTime,
+              slotMinutes: digitalAvailability.slotMinutes,
+              capacity: digitalAvailability.capacity,
+            })
+            .from(digitalAvailability)
+            .where(
+              and(
+                eq(digitalAvailability.productId, productId),
+                eq(digitalAvailability.active, true),
+              ),
+            )
+            .catch(() => [])
+        : Promise.resolve([]),
+    ])
+
+    const firstRule = availabilityRows[0]
+    const availability = firstRule
+      ? {
+          weekdays: availabilityRows.map((rule) => Number(rule.weekday)).sort((a, b) => a - b),
+          startTime: String(firstRule.startTime).slice(0, 5),
+          endTime: String(firstRule.endTime).slice(0, 5),
+          slotMinutes: Number(firstRule.slotMinutes) || 30,
+          capacity: Number(firstRule.capacity) || 1,
+        }
+      : null
+
+    const basePrice = Number(product.price) || 0
+
+    return {
+      success: true,
+      options: {
+        kind,
+        cta: resolveDigitalCta({ digitalKind: kind, digitalCta: product.cta }),
+        minPrice: product.minPrice != null ? Number(product.minPrice) : 0,
+        releaseAt: product.releaseAt ? new Date(product.releaseAt).toISOString() : null,
+        depositPct: Number(product.depositPct) || 0,
+        capacity: product.capacity ?? null,
+        hasJoin: !!product.joinUrl,
+        plans: planRows.map((plan) => ({
+          id: plan.id,
+          label: plan.label,
+          durationDays: Number(plan.durationDays) || 0,
+          price: plan.priceOverride != null ? Number(plan.priceOverride) : basePrice,
+          override: plan.priceOverride != null ? Number(plan.priceOverride) : null,
+        })),
+        slots: slotRows,
+        licenseStock: Number(keyRows?.[0]?.total) || 0,
+        availability,
+      },
+    }
+  } catch (error) {
+    console.error('[digital] options indisponibles', error)
+    return { success: false, error: 'Options indisponibles pour le moment.' }
+  }
 }

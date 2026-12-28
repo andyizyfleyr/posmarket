@@ -14,6 +14,12 @@ import { needsNoOptimization } from "@/lib/imageOptimizer";
 import { storeUrl } from "@/lib/store-url";
 import { formatFileSize } from "@/utils/file-size";
 import { digitalDownloadPath } from "@/lib/digital-link";
+import {
+  accessHeadline,
+  ctaLabel,
+  normalizeDigitalKind,
+  resolveDigitalCta,
+} from "@/lib/digital-cta";
 import { DIGITAL_MAIN_CATEGORIES } from "@/constants";
 import {
   findVariantByOptions,
@@ -259,6 +265,7 @@ function ProductStockRow({
   digitalLicense,
   digitalVersion,
   digitalMaxDownloads,
+  digitalKind,
   deliveryTime,
   preparationTime,
 }: {
@@ -273,6 +280,8 @@ function ProductStockRow({
   digitalLicense?: string | null;
   digitalVersion?: string | null;
   digitalMaxDownloads?: number | null;
+  /** Nature de l'offre : une réservation n'a pas de fichier à déposer. */
+  digitalKind?: string | null;
   deliveryTime?: string;
   preparationTime?: string;
 }) {
@@ -282,6 +291,25 @@ function ProductStockRow({
    * déposé, le fichier lui-même (nom + poids).
    */
   if (isDigital) {
+    /*
+     * Réservation, licence, communauté, session : la rangée annonce ce que
+     * l'acheteur reçoit vraiment. Sans cette distinction, une prestation
+     * affichait « fichier en préparation » — un mensonge sur la nature du
+     * produit, et un bouton grisé pour une offre parfaitement vendable.
+     */
+    const kind = normalizeDigitalKind(digitalKind);
+    const deliversFile =
+      kind === "file" || kind === "access" || kind === "rental" || kind === "preorder";
+    if (!deliversFile) {
+      return (
+        <div className="flex items-center gap-x-3 gap-y-1.5 flex-wrap">
+          <p className="flex items-center gap-1.5 text-[12px] font-medium text-emerald-700">
+            <Check size={13} className="flex-shrink-0" />
+            {accessHeadline(kind)}
+          </p>
+        </div>
+      );
+    }
     if (!digitalFileName) {
       return (
         <div className="flex items-center gap-x-3 gap-y-1.5 flex-wrap">
@@ -989,7 +1017,24 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
      * vente reste fermée. Sans cela, l'acheteur payait puis tombait sur
      * « le vendeur n'a pas encore déposé le fichier » — un lien mort payé.
      */
-    const missingDigitalFile = isDigital && !product.digitalFileName;
+    /*
+     * Nature de l'offre numérique : seul un fichier (ou une formule qui livre
+     * un fichier) exige un dépôt. Une réservation, une licence ou une
+     * communauté n'ont rien à télécharger — leur bouton ne doit donc jamais
+     * afficher « Bientôt disponible » à cause d'un fichier absent.
+     */
+    const digitalKind = isDigital ? normalizeDigitalKind(product.digitalKind) : "file";
+    const digitalCta = resolveDigitalCta({
+      digitalKind,
+      digitalCta: product.digitalCta,
+    });
+    const needsDigitalFile =
+      digitalKind === "file" ||
+      digitalKind === "access" ||
+      digitalKind === "rental" ||
+      digitalKind === "preorder";
+    const missingDigitalFile =
+      isDigital && needsDigitalFile && !product.digitalFileName;
     const isBuyDisabled =
       isOutOfStock || isSelectedOutOfStock || missingDigitalFile;
     const pendingWholesaleStockMissing =
@@ -1030,9 +1075,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
         : isOutOfStock || isSelectedOutOfStock
         ? "Rupture"
         : isDigital
-        ? basePrice <= 0
-          ? "Obtenir"
-          : "Acheter"
+        ? ctaLabel({ cta: digitalCta, price: Number(basePrice) || 0 })
         : hasOptions
           ? "Choisir les options"
           : isFood
@@ -1545,6 +1588,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                     digitalLicense={product.digitalLicense}
                     digitalVersion={product.digitalVersion}
                     digitalMaxDownloads={product.digitalMaxDownloads}
+                    digitalKind={product.digitalKind}
                     isSelectedOutOfStock={isSelectedOutOfStock}
                     isFood={isFood}
                     deliveryTime={product.deliveryTime}
@@ -1850,6 +1894,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                     digitalLicense={product.digitalLicense}
                     digitalVersion={product.digitalVersion}
                     digitalMaxDownloads={product.digitalMaxDownloads}
+                    digitalKind={product.digitalKind}
                     isSelectedOutOfStock={isSelectedOutOfStock}
                     isFood={isFood}
                     deliveryTime={product.deliveryTime}

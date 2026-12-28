@@ -47,6 +47,16 @@ import { ProductListPage } from "@/components/home/ProductListPage";
 import type { HomeProduct, SearchScope } from "@/components/home/home-ui";
 import { formatCurrency, formatNumber, formatPhoneNumber, formatPriceLabel, isValidPhoneNumber, formatPhoneSN, isValidPhoneSN, playSuccessSound, maskName, isDigitalProduct } from "@/utils";
 import { detectCountryAction } from "@/app/actions/geo";
+import {
+  loadDigitalOfferOptionsAction,
+  type DigitalOfferOptions,
+} from '@/app/actions/digital';
+import {
+  accessHeadline,
+  ctaLabel,
+  durationLabel,
+  normalizeDigitalKind,
+} from '@/lib/digital-cta';
 import { fetchStorePaymentMethodsAction } from "@/app/actions/storePayments";
 import { type StoreCheckoutPaymentView } from "@/components/storefront/StorePaymentPanel";
 import { quoteCartTotalsAction, quoteCheckoutAction } from "@/app/actions/checkout";
@@ -151,6 +161,13 @@ export type CheckoutStoreOrderDraft = {
     price?: number;
     variantId?: string | null;
     selectedOptions?: Record<string, string> | null;
+    /** Offre numérique choisie (durée, créneau, montant libre). */
+    digital?: {
+      planId?: string | null;
+      slotAt?: string | null;
+      amount?: number;
+      durationDays?: number;
+    } | null;
   }>;
   subtotal: number;
   discountAmount?: number;
@@ -196,6 +213,13 @@ interface CartItem {
   quantity: number;
   variantId?: string;
   selectedOptions?: Record<string, string>;
+  /** Offre numérique choisie (durée, créneau, montant libre). */
+  digital?: {
+    planId?: string | null;
+    slotAt?: string | null;
+    amount?: number;
+    durationDays?: number;
+  } | null;
 }
 
 /**
@@ -1460,6 +1484,16 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   >([]);
   /** Une clé par feuille : un rejeu ne crée jamais une seconde commande. */
   const directBuyKeyRef = useRef(newIdempotencyKey());
+  /*
+   * Options de l'offre numérique ouverte dans la feuille : formules de durée,
+   * créneaux libres, montant minimum. Chargées à l'ouverture, elles ne
+   * contiennent aucun secret (ni clé de stockage, ni prix de gros) et servent
+   * uniquement à l'affichage : le serveur revérifie tout au paiement.
+   */
+  const [digitalOffer, setDigitalOffer] = useState<DigitalOfferOptions | null>(null);
+  const [digitalPlanId, setDigitalPlanId] = useState<string>("");
+  const [digitalSlot, setDigitalSlot] = useState<string>("");
+  const [digitalAmount, setDigitalAmount] = useState<string>("");
 
   // Charge les moyens activés par les boutiques du panier (clés publiques seulement).
   const paymentCartStoreIdsKey = useMemo(() => {
@@ -2466,9 +2500,21 @@ const WHOLESALE_FILTER = "wholesale";
    * n'a pas à payer pour un lien mort (« le vendeur n'a pas encore déposé le
    * fichier »), et le vendeur voit « Fichier manquant » dans son inventaire.
    */
-  const digitalFilePending = (product: StorefrontProduct): boolean =>
-    isDigitalProduct(product) &&
-    !(product as unknown as { digitalFileName?: string | null }).digitalFileName;
+  const digitalFilePending = (product: StorefrontProduct): boolean => {
+    if (!isDigitalProduct(product)) return false;
+    /*
+     * Seules les natures qui livrent un fichier peuvent être « en préparation ».
+     * Une réservation, une licence ou une communauté n'ont rien à déposer :
+     * les bloquer ici fermait la vente d'offres parfaitement servables.
+     */
+    const kind = normalizeDigitalKind(
+      (product as unknown as { digitalKind?: string | null }).digitalKind,
+    );
+    const deliversFile =
+      kind === 'file' || kind === 'access' || kind === 'rental' || kind === 'preorder';
+    if (!deliversFile) return false;
+    return !(product as unknown as { digitalFileName?: string | null }).digitalFileName;
+  };
 
   const addToCart = (
     product: StorefrontProduct,
@@ -2615,6 +2661,33 @@ const WHOLESALE_FILTER = "wholesale";
     } catch {}
     if (remembered && !digitalBuyEmail.trim()) setDigitalBuyEmail(remembered);
     /* Fichier offert : rien à encaisser, donc aucun moyen de paiement à charger. */
+    /*
+     * Les options de l'offre (durées, créneaux, montant libre) sont chargées en
+     * même temps que les moyens de paiement : une seule attente pour l'acheteur,
+     * et la feuille s'ouvre déjà complète.
+     */
+    setDigitalOffer(null);
+    setDigitalPlanId("");
+    setDigitalSlot("");
+    setDigitalAmount("");
+    loadDigitalOfferOptionsAction(product.id)
+      .then((res) => {
+        if (!res?.success || !res.options) return;
+        setDigitalOffer(res.options);
+        const firstPlan = res.options.plans[0];
+        if (firstPlan) setDigitalPlanId(firstPlan.id);
+        if (res.options.cta === "pay_want") {
+          const suggested = Math.max(
+            res.options.minPrice,
+            Number(product.price) || 0,
+          );
+          setDigitalAmount(suggested > 0 ? String(suggested) : "");
+        }
+      })
+      .catch(() => undefined);
+
+    /* Offert : rien à encaisser. Un prix libre, lui, demande toujours un
+       montant — même quand le prix de référence est à zéro. */
     if ((Number(product.price) || 0) <= 0) {
       setDigitalBuyLoading(false);
       return;
@@ -2647,8 +2720,56 @@ const WHOLESALE_FILTER = "wholesale";
       );
       return;
     }
-    const price = Number(target.price) || 0;
-    const free = price <= 0;
+    /*
+     * Prix réellement dû : celui de la formule choisie, ou le montant libre
+     * saisi. Le serveur le recalcule de toute façon — ici, c'est pour savoir
+     * s'il y a quelque chose à encaisser (et pour l'afficher juste).
+     */
+    const kind = normalizeDigitalKind(digitalOffer?.kind);
+    const selectedPlan = digitalOffer?.plans.find((plan) => plan.id === digitalPlanId) || null;
+    const freeWanted = digitalOffer?.cta === "pay_want";
+    const amountValue = Number(digitalAmount);
+    const price = freeWanted
+      ? Number.isFinite(amountValue)
+        ? amountValue
+        : 0
+      : selectedPlan
+        ? selectedPlan.price
+        : Number(target.price) || 0;
+
+    if (freeWanted) {
+      const minimum = digitalOffer?.minPrice || 0;
+      if (!Number.isFinite(amountValue) || amountValue <= 0) {
+        setDigitalBuyError("Indiquez le montant que vous souhaitez payer.");
+        return;
+      }
+      if (minimum > 0 && amountValue < minimum) {
+        setDigitalBuyError(
+          `Le montant minimum est de ${formatPriceLabel(minimum)}.`,
+        );
+        return;
+      }
+    }
+    if (kind === "booking" && digitalOffer?.slots.length && !digitalSlot) {
+      setDigitalBuyError("Choisissez un créneau pour continuer.");
+      return;
+    }
+    if (
+      (kind === "access" || kind === "rental") &&
+      digitalOffer?.plans.length &&
+      !digitalPlanId
+    ) {
+      setDigitalBuyError("Choisissez une formule pour continuer.");
+      return;
+    }
+    if (kind === "license" && digitalOffer && digitalOffer.licenseStock <= 0) {
+      setDigitalBuyError(
+        "Aucune clé n’est disponible pour le moment. Écrivez à la boutique.",
+      );
+      return;
+    }
+
+    const free = price <= 0 && !freeWanted;
     const provider = free ? "" : digitalBuySelection;
     if (!free && !provider) {
       setDigitalBuyError("Choisissez un moyen de paiement pour continuer.");
@@ -2671,7 +2792,17 @@ const WHOLESALE_FILTER = "wholesale";
      * reçoit le lien de téléchargement.
      */
     const result = await placeOrder({
-      items: [{ product: target, quantity: 1 }],
+      items: [
+        {
+          product: target,
+          quantity: 1,
+          digital: {
+            planId: digitalPlanId || null,
+            slotAt: digitalSlot || null,
+            amount: freeWanted ? amountValue : undefined,
+          },
+        },
+      ],
       customer: {
         name: (customerInfo.name || "").trim() || email.split("@")[0],
         email,
@@ -3250,6 +3381,7 @@ const WHOLESALE_FILTER = "wholesale";
         price: getEffectiveItemPrice(item),
         variantId: item.variantId ?? null,
         selectedOptions: item.selectedOptions ?? null,
+        digital: item.digital ?? null,
       });
     });
     Object.keys(ordersData).forEach((storeId) => {
@@ -5980,11 +6112,65 @@ const WHOLESALE_FILTER = "wholesale";
          * e-mail de livraison, guichet du fournisseur, puis téléchargement.
          * Aucune page intermédiaire (ni coordonnées, ni récapitulatif).
          */
-        const price = Number(digitalBuyTarget.price) || 0;
-        const free = price <= 0;
+        /*
+         * Une seule feuille pour les huit natures d'offre : la ligne d'en-tête,
+         * le prix affiché et les champs au-dessus de l'e-mail changent, le
+         * reste (e-mail, moyen de paiement, succès) est commun.
+         */
+        const offerKind = normalizeDigitalKind(digitalOffer?.kind);
+        const chosenPlan =
+          digitalOffer?.plans.find((plan) => plan.id === digitalPlanId) || null;
+        const wantsAmount = digitalOffer?.cta === "pay_want";
+        const typedAmount = Number(digitalAmount);
+        const price = wantsAmount
+          ? Number.isFinite(typedAmount)
+            ? typedAmount
+            : 0
+          : chosenPlan
+            ? chosenPlan.price
+            : Number(digitalBuyTarget.price) || 0;
+        const free = price <= 0 && !wantsAmount;
         const paying = digitalBuyPhase === "paying";
         const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(digitalBuyEmail.trim());
-        const canPay = emailOk && (free || (digitalBuyMethods.length > 0 && !!digitalBuySelection));
+        const needsSlot = offerKind === "booking" && !!digitalOffer?.slots.length && !digitalSlot;
+        /*
+         * Une phrase, jamais un paragraphe : ce que l'acheteur doit savoir
+         * avant de payer, selon la nature de l'offre. Les promesses creuses
+         * (« accès illimité ! ») n'ont pas leur place ici.
+         */
+        const releaseLabel = digitalOffer?.releaseAt
+          ? new Date(digitalOffer.releaseAt).toLocaleDateString("fr-FR", {
+              day: "numeric",
+              month: "long",
+              year: "numeric",
+            })
+          : "";
+        const offerNote =
+          offerKind === "preorder"
+            ? releaseLabel
+              ? `Sortie le ${releaseLabel}${
+                  digitalOffer && digitalOffer.depositPct > 0 && digitalOffer.depositPct < 100
+                    ? ` · acompte de ${digitalOffer.depositPct} % encaissé aujourd’hui`
+                    : ""
+                }.`
+              : "Le vendeur confirmera la date de sortie."
+            : offerKind === "license"
+              ? digitalOffer && digitalOffer.licenseStock > 0
+                ? "Une clé vous est attribuée dès le paiement."
+                : "Aucune clé disponible pour le moment."
+              : offerKind === "community"
+                ? digitalOffer?.hasJoin
+                  ? "Vous recevez l’invitation dès le paiement."
+                  : "Le vendeur vous enverra l’invitation."
+                : offerKind === "event"
+                  ? "Session en ligne, places limitées."
+                  : offerKind === "booking"
+                    ? "La place est réservée dès le paiement."
+                    : "";
+        const canPay =
+          emailOk &&
+          !needsSlot &&
+          (free || (digitalBuyMethods.length > 0 && !!digitalBuySelection));
         return (
         <div
           className="fixed inset-0 z-[4000] flex items-end justify-center md:items-center md:p-6"
@@ -6014,7 +6200,9 @@ const WHOLESALE_FILTER = "wholesale";
                   {digitalBuyTarget.name}
                 </h2>
                 <p className="mt-0.5 text-xs font-semibold text-gray-500">
-                  {formatPriceLabel(digitalBuyTarget.price)} · téléchargement immédiat
+                  {formatPriceLabel(price)}
+                  {" · "}
+                  {accessHeadline(offerKind)}
                 </p>
               </div>
               <button
@@ -6033,10 +6221,18 @@ const WHOLESALE_FILTER = "wholesale";
                   <CheckCircle2 size={26} />
                 </div>
                 <p className="text-[15px] font-semibold text-gray-900">
-                  {free ? "Fichier obtenu" : "Paiement confirmé"}
+                  {free
+                    ? offerKind === "file"
+                      ? "Fichier obtenu"
+                      : "C’est confirmé"
+                    : "Paiement confirmé"}
                 </p>
                 <p className="mt-1 text-[11px] font-semibold leading-relaxed text-gray-500">
-                  Le lien de téléchargement a été envoyé à{" "}
+                  {offerKind === "file"
+                    ? "Le lien de téléchargement a été envoyé à"
+                    : offerKind === "booking" || offerKind === "event"
+                      ? "Le rendez-vous et votre lien d’accès ont été envoyés à"
+                      : "Votre lien d’accès a été envoyé à"}{" "}
                   <span className="font-semibold text-gray-800">
                     {digitalBuyEmail.trim()}
                   </span>
@@ -6075,6 +6271,120 @@ const WHOLESALE_FILTER = "wholesale";
               </div>
             ) : (
               <>
+                {/* ── Ce que la nature de l'offre exige en plus ─────────── */}
+                {digitalOffer && (offerKind === "access" || offerKind === "rental") &&
+                  digitalOffer.plans.length > 0 && (
+                    <div className="mb-3">
+                      <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-widest text-gray-400">
+                        {offerKind === "rental" ? "Durée de location" : "Formule"}
+                      </p>
+                      <div className="grid gap-1.5">
+                        {digitalOffer.plans.map((plan) => {
+                          const active = plan.id === digitalPlanId;
+                          return (
+                            <button
+                              key={plan.id}
+                              type="button"
+                              onClick={() => setDigitalPlanId(plan.id)}
+                              aria-pressed={active}
+                              className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition-colors ${
+                                active
+                                  ? "border-brand bg-brand/5"
+                                  : "border-gray-200 active:bg-gray-50"
+                              }`}
+                            >
+                              <span className="min-w-0">
+                                <span className="block truncate text-[12.5px] font-semibold text-gray-900">
+                                  {plan.label || durationLabel(plan.durationDays)}
+                                </span>
+                                {plan.label && plan.label !== durationLabel(plan.durationDays) && (
+                                  <span className="block text-[10px] font-semibold text-gray-500">
+                                    {durationLabel(plan.durationDays)}
+                                  </span>
+                                )}
+                              </span>
+                              <span className="shrink-0 text-[12.5px] font-bold text-gray-900">
+                                {formatPriceLabel(plan.price)}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                )}
+
+                {digitalOffer && offerKind === "booking" && (
+                  <div className="mb-3">
+                    <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-widest text-gray-400">
+                      Créneau
+                    </p>
+                    {digitalOffer.slots.length === 0 ? (
+                      <p className="rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-semibold leading-relaxed text-amber-800">
+                        Aucun créneau libre pour le moment. Écrivez à la boutique
+                        pour convenir d’un autre moment.
+                      </p>
+                    ) : (
+                      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+                        {digitalOffer.slots.map((slot) => {
+                          const active = slot.startsAt === digitalSlot;
+                          return (
+                            <button
+                              key={slot.startsAt}
+                              type="button"
+                              onClick={() => setDigitalSlot(slot.startsAt)}
+                              aria-pressed={active}
+                              className={`shrink-0 rounded-xl border px-2.5 py-2 text-[11px] font-semibold transition-colors ${
+                                active
+                                  ? "border-brand bg-brand/5 text-gray-900"
+                                  : "border-gray-200 text-gray-600 active:bg-gray-50"
+                              }`}
+                            >
+                              {slot.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {digitalOffer?.cta === "pay_want" && (
+                  <div className="mb-3">
+                    <label
+                      htmlFor="digital-buy-amount"
+                      className="mb-1.5 block text-[10px] font-semibold uppercase tracking-widest text-gray-400"
+                    >
+                      Montant
+                    </label>
+                    <div className="flex items-center gap-2 rounded-xl border border-gray-200 px-3 focus-within:border-brand">
+                      <input
+                        id="digital-buy-amount"
+                        type="number"
+                        inputMode="numeric"
+                        min={digitalOffer.minPrice || 0}
+                        value={digitalAmount}
+                        onChange={(event) => {
+                          setDigitalAmount(event.target.value);
+                          if (digitalBuyError) setDigitalBuyError(null);
+                        }}
+                        className="h-11 w-full bg-transparent text-[15px] font-semibold text-gray-900 outline-none"
+                      />
+                      <span className="text-[11px] font-semibold text-gray-400">FCFA</span>
+                    </div>
+                    {digitalOffer.minPrice > 0 && (
+                      <p className="mt-1 text-[10.5px] font-semibold text-gray-400">
+                        Minimum {formatPriceLabel(digitalOffer.minPrice)}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {offerNote && (
+                  <p className="mb-3 rounded-xl bg-gray-50 px-3 py-2 text-[11px] font-medium leading-relaxed text-gray-600">
+                    {offerNote}
+                  </p>
+                )}
+
                 <label
                   htmlFor="digital-buy-email"
                   className="mb-1.5 block text-[10px] font-semibold uppercase tracking-widest text-gray-400"

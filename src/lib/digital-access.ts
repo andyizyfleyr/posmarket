@@ -1,7 +1,8 @@
 import { cache } from 'react'
 import { db } from '@/db'
-import { digitalEntitlements, orders, products, stores } from '@/db/schema'
+import { digitalBookings, digitalEntitlements, orders, products, stores } from '@/db/schema'
 import { eq } from 'drizzle-orm'
+import { accessHeadline, normalizeDigitalKind, type DigitalKind } from '@/lib/digital-cta'
 
 /**
  * État d'un lien de téléchargement, décidé à un seul endroit.
@@ -26,6 +27,14 @@ export type DigitalAccessReason =
   | 'expired'
   | 'quota'
   | 'no-file'
+  /** L'accès acheté est terminé (durée d'abonnement, location écoulée). */
+  | 'access-ended'
+  /** Précommande : la sortie n'est pas encore arrivée. */
+  | 'upcoming'
+  /** Licence sans clé disponible : le vendeur doit réapprovisionner. */
+  | 'pending-key'
+  /** Rendez-vous annulé par la boutique. */
+  | 'cancelled-booking'
   | 'ready';
 
 export type DigitalAccessInfo = {
@@ -46,6 +55,25 @@ export type DigitalAccessInfo = {
   revokedAt: Date | null;
   /** Date de la commande, pour rassurer l'acheteur (« acheté le… »). */
   purchasedAt: Date | null;
+  /* ── V2 : le droit n'est plus forcément un fichier ───────────────────── */
+  kind: DigitalKind;
+  /** Titre de la page d'accès, adapté au type (« Votre rendez-vous »…). */
+  headline: string;
+  /** Fin de l'accès acheté (abonnement, location) — distincte du lien. */
+  accessUntil: Date | null;
+  licenseKey: string | null;
+  seats: number;
+  /** Rendez-vous / session : créneau réservé et lien de session. */
+  booking: {
+    startsAt: Date;
+    endsAt: Date | null;
+    status: string;
+    joinUrl: string | null;
+  } | null;
+  /** Lien d'invitation communauté / session (jamais une clé R2). */
+  joinUrl: string | null;
+  /** Sortie annoncée d'une précommande. */
+  releaseAt: Date | null;
 };
 
 const EMPTY: Omit<DigitalAccessInfo, 'reason' | 'token'> = {
@@ -62,6 +90,14 @@ const EMPTY: Omit<DigitalAccessInfo, 'reason' | 'token'> = {
   expiresAt: null,
   revokedAt: null,
   purchasedAt: null,
+  kind: 'file',
+  headline: 'Vos fichiers',
+  accessUntil: null,
+  licenseKey: null,
+  seats: 1,
+  booking: null,
+  joinUrl: null,
+  releaseAt: null,
 };
 
 /**
@@ -105,9 +141,25 @@ export const DIGITAL_ACCESS_MESSAGE: Record<DigitalAccessReason, { title: string
     title: 'Fichier pas encore déposé',
     body: 'Vous recevrez un e-mail dès que la boutique l’aura mis en ligne.',
   },
+  'access-ended': {
+    title: 'Accès terminé',
+    body: "La période achetée est écoulée. La boutique peut la prolonger, ou vous pouvez la renouveler.",
+  },
+  upcoming: {
+    title: 'Bientôt disponible',
+    body: 'Votre précommande est enregistrée : vous recevrez le contenu le jour de la sortie.',
+  },
+  'pending-key': {
+    title: 'Clé en préparation',
+    body: 'Votre paiement est enregistré. La boutique vous envoie votre clé dès qu’elle en a une.',
+  },
+  'cancelled-booking': {
+    title: 'Rendez-vous annulé',
+    body: 'La boutique a annulé ce créneau. Écrivez-lui pour en choisir un autre.',
+  },
   ready: {
-    title: 'Votre fichier est prêt',
-    body: 'Le téléchargement est ouvert.',
+    title: 'Votre accès est prêt',
+    body: 'Tout est ouvert ci-dessous.',
   },
 };
 
@@ -148,15 +200,30 @@ export const resolveDigitalAccess = cache(async function resolveDigitalAccess(
       revokedAt: digitalEntitlements.revokedAt,
       storeName: stores.name,
       storeSlug: stores.slug,
+      /* V2 */
+      kind: digitalEntitlements.kind,
+      status: digitalEntitlements.status,
+      accessUntil: digitalEntitlements.accessUntil,
+      licenseKey: digitalEntitlements.licenseKey,
+      seats: digitalEntitlements.seats,
+      joinUrl: products.digitalJoinUrl,
+      releaseAt: products.digitalReleaseAt,
+      bookingStartsAt: digitalBookings.startsAt,
+      bookingEndsAt: digitalBookings.endsAt,
+      bookingStatus: digitalBookings.status,
+      bookingJoinUrl: digitalBookings.joinUrl,
     })
     .from(digitalEntitlements)
     .innerJoin(orders, eq(orders.id, digitalEntitlements.orderId))
     .innerJoin(stores, eq(stores.id, digitalEntitlements.storeId))
     .leftJoin(products, eq(products.id, digitalEntitlements.productId))
+    .leftJoin(digitalBookings, eq(digitalBookings.id, digitalEntitlements.bookingId))
     .where(eq(digitalEntitlements.token, token))
     .limit(1)
 
   if (!row) return { ...EMPTY, reason: 'not-found', token }
+
+  const kind = normalizeDigitalKind(row.kind)
 
   const base: DigitalAccessInfo = {
     reason: 'ready',
@@ -174,6 +241,21 @@ export const resolveDigitalAccess = cache(async function resolveDigitalAccess(
     expiresAt: row.expiresAt ? new Date(row.expiresAt) : null,
     revokedAt: row.revokedAt ? new Date(row.revokedAt) : null,
     purchasedAt: row.purchasedAt ? new Date(row.purchasedAt) : null,
+    kind,
+    headline: accessHeadline(kind),
+    accessUntil: row.accessUntil ? new Date(row.accessUntil) : null,
+    licenseKey: row.licenseKey || null,
+    seats: Number(row.seats) || 1,
+    booking: row.bookingStartsAt
+      ? {
+          startsAt: new Date(row.bookingStartsAt),
+          endsAt: row.bookingEndsAt ? new Date(row.bookingEndsAt) : null,
+          status: String(row.bookingStatus || 'confirmed'),
+          joinUrl: row.bookingJoinUrl || null,
+        }
+      : null,
+    joinUrl: row.joinUrl || null,
+    releaseAt: row.releaseAt ? new Date(row.releaseAt) : null,
   }
 
   if (CANCELLED_STATUSES.has(String(row.orderStatus || '').toUpperCase())) {
@@ -183,13 +265,49 @@ export const resolveDigitalAccess = cache(async function resolveDigitalAccess(
     return { ...base, reason: 'unpaid' }
   }
   if (base.revokedAt) return { ...base, reason: 'revoked' }
-  if (base.expiresAt && base.expiresAt.getTime() < Date.now()) {
+  if (String(row.status || '').toLowerCase() === 'revoked') {
+    return { ...base, reason: 'revoked' }
+  }
+  /*
+   * Précommande : le droit existe mais ne s'ouvre qu'à la sortie. On passe
+   * AVANT les autres contrôles, sinon l'acheteur lirait « fichier pas encore
+   * déposé » alors que sa commande est parfaitement en règle.
+   */
+  const now = Date.now()
+  const opensAt = base.releaseAt ? base.releaseAt.getTime() : null
+  if (
+    (kind === 'preorder' || kind === 'event') &&
+    String(row.status || '').toLowerCase() === 'pending' &&
+    opensAt !== null &&
+    opensAt > now
+  ) {
+    return { ...base, reason: 'upcoming' }
+  }
+  /* Rendez-vous annulé par la boutique : plus rien à honorer. */
+  if (base.booking && ['cancelled', 'no_show'].includes(base.booking.status)) {
+    return { ...base, reason: 'cancelled-booking' }
+  }
+  if (base.expiresAt && base.expiresAt.getTime() < now) {
     return { ...base, reason: 'expired' }
+  }
+  /* Accès à durée : abonnement, location. */
+  if (base.accessUntil && base.accessUntil.getTime() < now) {
+    return { ...base, reason: 'access-ended' }
   }
   if (base.maxDownloads > 0 && base.downloadCount >= base.maxDownloads) {
     return { ...base, reason: 'quota' }
   }
-  if (!base.fileKey) return { ...base, reason: 'no-file' }
+  /* Licence : pas de clé = pas de livraison possible, mais l'achat reste bon. */
+  if (kind === 'license' && !base.licenseKey) {
+    return { ...base, reason: 'pending-key' }
+  }
+  /*
+   * Un fichier n'est requis que pour les types qui livrent un fichier. Une
+   * réservation, une clé ou une invitation n'en ont pas — les déclarer
+   * « no-file » fermerait des accès parfaitement valides.
+   */
+  const needsFile = kind === 'file' || kind === 'access' || kind === 'rental' || kind === 'preorder'
+  if (needsFile && !base.fileKey) return { ...base, reason: 'no-file' }
 
   return base
 })
@@ -208,9 +326,15 @@ export function digitalAccessStatus(reason: DigitalAccessReason): number {
     case 'revoked':
       return 403
     case 'expired':
+    case 'access-ended':
       return 410
     case 'quota':
       return 429
+    case 'upcoming':
+      return 425
+    case 'pending-key':
+    case 'cancelled-booking':
+      return 409
     default:
       return 200
   }

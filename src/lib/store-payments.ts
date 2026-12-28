@@ -12,6 +12,7 @@ import { publicSaspayError } from '@/lib/saspay';
 import { refreshTag } from '@/lib/revalidate'
 import { afterOrderPaidByOrderId } from '@/lib/marketing-server';
 import { sendDigitalAccessEmail } from '@/lib/digital-delivery';
+import { fulfilDigitalOrder } from '@/lib/digital-fulfilment';
 
 /**
  * Moyens de paiement par boutique.
@@ -832,6 +833,15 @@ async function markStorePaymentPaid(row: StorePaymentRow, reference: string): Pr
    * `access_email_sent_at`, un webhook rejoué n'en produit pas un second.
    * Best-effort : un e-mail impossible ne doit jamais annuler un encaissement.
    */
+  /*
+   * Le droit est « livré » avant l'e-mail : durée d'accès ouverte, clé de
+   * licence tirée, rendez-vous confirmé. Sinon l'acheteur recevrait un lien
+   * qui lui annonce « clé en préparation » alors que la sienne vient d'être
+   * assignée une seconde plus tard.
+   */
+  await fulfilDigitalOrder(row.orderId).catch((error) => {
+    console.error('[paiement] livraison numérique impossible', error);
+  });
   await sendDigitalAccessEmail(row.orderId).catch((error) => {
     console.error('[paiement] envoi des liens de téléchargement impossible', error);
   });

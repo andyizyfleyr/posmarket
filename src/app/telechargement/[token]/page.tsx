@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { AlertTriangle, Check, Lock } from 'lucide-react';
+import { AlertTriangle, CalendarClock, Check, KeyRound, Lock } from 'lucide-react';
 import { DIGITAL_ACCESS_MESSAGE, resolveDigitalAccess } from '@/lib/digital-access';
 import { digitalDownloadPath } from '@/lib/digital-link';
 import { storeUrl } from '@/lib/store-url';
@@ -126,15 +126,97 @@ export default async function DigitalDownloadPage({ params, searchParams }: Page
         {purchasedLabel ? ` · ${purchasedLabel}` : ''}
       </p>
 
-      <DownloadPanel
-        token={info.token}
-        fileName={fileName}
-        fileSize={info.fileSize}
-        maxDownloads={info.maxDownloads}
-        downloadCount={info.downloadCount}
-        expiresAt={info.expiresAt ? info.expiresAt.toISOString() : null}
-        autoStart={autoStart}
-      />
+      {/*
+        * La page ne parle plus seulement de fichiers : elle montre ce que le
+        * droit contient réellement — un fichier, une clé, un rendez-vous, une
+        * invitation ou une date de sortie. Un achat de licence n'a aucun
+        * fichier à télécharger : lui servir un panneau de téléchargement
+        * serait une impasse.
+        */}
+      {info.kind !== 'file' ? (
+        <p className="mt-3 text-[11px] font-semibold uppercase tracking-widest text-market-muted-soft">
+          {info.headline}
+        </p>
+      ) : null}
+
+      {info.kind === 'license' && info.licenseKey ? (
+        <div className="mt-3 rounded-2xl border border-line bg-[#fafafa] p-4">
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-market-muted-soft">
+            <KeyRound size={12} aria-hidden="true" /> Clé de licence
+          </p>
+          <p className="mt-2 select-all break-all font-mono text-[15px] font-semibold tracking-wide text-ink">
+            {info.licenseKey}
+          </p>
+          <p className="mt-2 text-[11px] leading-4 text-market-muted">
+            Saisissez cette clé dans l’application du vendeur. Elle reste accessible à cette adresse.
+          </p>
+        </div>
+      ) : null}
+
+      {info.kind === 'license' && !info.licenseKey ? (
+        <div className="mt-3 rounded-2xl border border-line bg-[#fff7ed] p-4 text-[12px] leading-5 text-[#92400e]">
+          Votre clé est en préparation. Elle apparaîtra ici et vous sera envoyée dès qu’elle sera
+          disponible.
+        </div>
+      ) : null}
+
+      {info.booking ? (
+        <div className="mt-3 rounded-2xl border border-line bg-white p-4">
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-market-muted-soft">
+            <CalendarClock size={12} aria-hidden="true" />
+            {info.kind === 'event' ? 'Session' : 'Rendez-vous'}
+          </p>
+          <p className="mt-2 text-[14px] font-semibold text-ink">{formatMoment(info.booking.startsAt)}</p>
+          <p className="mt-1 text-[11px] font-medium capitalize text-market-muted">
+            {info.booking.status === 'confirmed' ? 'Confirmé' : 'En attente de confirmation'}
+          </p>
+          {info.joinUrl ? (
+            <a
+              href={info.joinUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-3 flex h-11 w-full items-center justify-center rounded-xl bg-ink text-[13px] font-semibold text-white transition-colors hover:bg-[#454b52]"
+            >
+              Rejoindre
+            </a>
+          ) : null}
+        </div>
+      ) : null}
+
+      {info.kind === 'community' && info.joinUrl ? (
+        <a
+          href={info.joinUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-3 flex h-12 w-full items-center justify-center rounded-xl bg-ink text-[14px] font-semibold text-white transition-colors hover:bg-[#454b52]"
+        >
+          Ouvrir l’invitation
+        </a>
+      ) : null}
+
+      {info.releaseAt && !info.licenseKey ? (
+        <p className="mt-3 rounded-xl bg-[#fafafa] px-3 py-2 text-[11px] leading-4 text-market-muted">
+          Sortie prévue le {formatMoment(info.releaseAt)}.
+        </p>
+      ) : null}
+
+      {info.accessUntil ? (
+        <p className="mt-3 text-[11px] font-semibold text-market-muted">
+          Accès ouvert jusqu’au {formatMoment(info.accessUntil)}.
+        </p>
+      ) : null}
+
+      {info.fileKey ? (
+        <DownloadPanel
+          token={info.token}
+          fileName={fileName}
+          fileSize={info.fileSize}
+          maxDownloads={info.maxDownloads}
+          downloadCount={info.downloadCount}
+          expiresAt={info.expiresAt ? info.expiresAt.toISOString() : null}
+          autoStart={autoStart}
+        />
+      ) : null}
 
       <div className="mt-6 space-y-1.5 text-center text-[11px] leading-4 text-market-muted-soft">
         <p className="inline-flex items-center justify-center gap-1.5">
@@ -158,6 +240,18 @@ export default async function DigitalDownloadPage({ params, searchParams }: Page
       </div>
     </Shell>
   );
+}
+
+/** Date et heure lisibles, heure de Cotonou (UTC+1, jamais de décalage serveur). */
+function formatMoment(date: Date): string {
+  return new Intl.DateTimeFormat('fr-FR', {
+    timeZone: 'Africa/Porto-Novo',
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
 }
 
 /** Une colonne, une largeur de lecture, rien à côté. */

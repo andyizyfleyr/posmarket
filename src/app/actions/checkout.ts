@@ -13,7 +13,12 @@ import {
   coupons,
   checkoutIdempotency,
   digitalBuyerDevices,
+  digitalAssets,
+  digitalBookings,
   digitalEntitlements,
+  digitalLicenseKeys,
+  digitalMemberships,
+  digitalPlans,
 } from '@/db/schema'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
@@ -23,6 +28,12 @@ import { notify, getStorePhone, resolveVertical } from '@/lib/notifications'
 import { normalizeVertical } from '@/lib/vertical-copy'
 import { orderEmailProducts } from '@/lib/email'
 import { digitalExpiryByStore, sendDigitalAccessEmail } from '@/lib/digital-delivery'
+import { fulfilDigitalOrder } from '@/lib/digital-fulfilment'
+import {
+  normalizeDigitalCta,
+  normalizeDigitalKind,
+} from '@/lib/digital-cta'
+import { validateBookingSlot } from '@/lib/digital-booking'
 import { detectClientCountry, isCountryAllowed, getSupportedCountriesLabel } from '@/lib/geo'
 import { generateProductSlug } from '@/utils/slug'
 import { getEffectiveWholesaleUnitPrice } from '@/utils/wholesale'
@@ -72,6 +83,17 @@ type CheckoutItemInput = {
   variantLabel?: string | null
   variantSku?: string | null
   selectedOptions?: Record<string, string> | null
+  /**
+   * Offre numérique choisie par l'acheteur : durée, créneau, montant libre.
+   * Déclaration d'intention seulement — prix, place et borne du montant sont
+   * revérifiés ici, à partir de la base.
+   */
+  digital?: {
+    planId?: string | null
+    slotAt?: string | null
+    amount?: number | string
+    durationDays?: number
+  } | null
 }
 
 type CheckoutStoreOrder = {
@@ -131,6 +153,18 @@ type PricedLine = {
   wholesaleTiers: WholesaleTier[]
   wholesalePrice: number | null
   wholesaleMinQty: number | null
+  /* ── Offre numérique (V2) ─────────────────────────────────────────────── */
+  digitalKind: string
+  /** Ce que l'acheteur a choisi : formule, créneau, montant libre. */
+  digitalContext: {
+    planId?: string
+    planLabel?: string
+    durationDays?: number
+    slotAt?: string
+    slotEnd?: string
+    amount?: number
+    depositPct?: number
+  }
 }
 
 type StoreCheckout = {
@@ -201,7 +235,12 @@ const MAX_QUANTITY = 999
 const roundMoney = (value: number): number =>
   Math.round((Number(value) + Number.EPSILON) * 100) / 100
 
-const reject = (message: string): never => {
+/*
+ * Type explicite sur la constante : sans lui, TypeScript ne sait pas que
+ * l'appel ne revient jamais et ne resserre pas les types après l'appel
+ * (créneau validé, formule trouvée…).
+ */
+const reject: (message: string) => never = (message) => {
   throw new CheckoutValidationError(message)
 }
 
@@ -461,6 +500,13 @@ const productRows = await db
     // Sert uniquement à refuser la vente d'un fichier qui n'existe pas
     // encore : mieux vaut bloquer la commande que livrer un lien mort.
     digitalFileKey: products.digitalFileKey,
+    digitalKind: products.digitalKind,
+    digitalCta: products.digitalCta,
+    digitalMinPrice: products.digitalMinPrice,
+    digitalReleaseAt: products.digitalReleaseAt,
+    digitalDepositPct: products.digitalDepositPct,
+    digitalCapacity: products.digitalCapacity,
+    digitalJoinUrl: products.digitalJoinUrl,
     options: products.options,
     variants: products.variants,
     wholesalePrice: products.wholesalePrice,
@@ -470,6 +516,82 @@ const productRows = await db
   .from(products)
   .where(inArray(products.id, allProductIds))
 const catalog = new Map(productRows.map((row) => [row.id, row]))
+
+/*
+ * ── Offres numériques (V2) ────────────────────────────────────────────────
+ * Tout ce qu'un type d'offre exige est chargé une fois, avant la boucle :
+ * fichiers déposés, formules de durée, stock de clés, places déjà prises.
+ * Le navigateur n'envoie qu'un choix ; le serveur le revérifie ici.
+ */
+const digitalProductIds = productRows
+  .filter((row) => row.businessType === 'digital')
+  .map((row) => row.id)
+
+const assetProducts = new Set<string>()
+const planById = new Map<
+  string,
+  { id: string; productId: string; label: string; durationDays: number; priceOverride: number | null; active: boolean }
+>()
+const licenseStock = new Map<string, number>()
+const membershipCount = new Map<string, number>()
+
+if (digitalProductIds.length > 0) {
+  const [assetRows, planRows, keyRows, memberRows] = await Promise.all([
+    db
+      .select({ productId: digitalAssets.productId })
+      .from(digitalAssets)
+      .where(inArray(digitalAssets.productId, digitalProductIds))
+      .catch(() => [] as Array<{ productId: string }>),
+    db
+      .select({
+        id: digitalPlans.id,
+        productId: digitalPlans.productId,
+        label: digitalPlans.label,
+        durationDays: digitalPlans.durationDays,
+        priceOverride: digitalPlans.priceOverride,
+        active: digitalPlans.active,
+      })
+      .from(digitalPlans)
+      .where(inArray(digitalPlans.productId, digitalProductIds))
+      .catch(() => []),
+    db
+      .select({ productId: digitalLicenseKeys.productId, total: sql<number>`COUNT(*)` })
+      .from(digitalLicenseKeys)
+      .where(
+        and(
+          inArray(digitalLicenseKeys.productId, digitalProductIds),
+          eq(digitalLicenseKeys.status, 'available'),
+        ),
+      )
+      .groupBy(digitalLicenseKeys.productId)
+      .catch(() => [] as Array<{ productId: string; total: number }>),
+    db
+      .select({ productId: digitalMemberships.productId, total: sql<number>`COUNT(*)` })
+      .from(digitalMemberships)
+      .where(
+        and(
+          inArray(digitalMemberships.productId, digitalProductIds),
+          inArray(digitalMemberships.status, ['invited', 'active']),
+        ),
+      )
+      .groupBy(digitalMemberships.productId)
+      .catch(() => [] as Array<{ productId: string; total: number }>),
+  ])
+
+  for (const row of assetRows) assetProducts.add(row.productId)
+  for (const row of planRows) {
+    planById.set(row.id, {
+      id: row.id,
+      productId: row.productId,
+      label: row.label,
+      durationDays: Number(row.durationDays) || 0,
+      priceOverride: row.priceOverride != null ? Number(row.priceOverride) : null,
+      active: row.active !== false,
+    })
+  }
+  for (const row of keyRows) licenseStock.set(row.productId, Number(row.total) || 0)
+  for (const row of memberRows) membershipCount.set(row.productId, Number(row.total) || 0)
+}
 
 const customerName = toText(
   customer.name || user?.email?.split('@')[0] || 'Client',
@@ -571,7 +693,8 @@ for (const [storeId, storeOrder] of storeEntries) {
       reject(`La catégorie de « ${row.name} » n’est pas supportée.`)
     }
 
-    const quantity = Math.floor(Number(item?.quantity) || 0)
+    /* `let` : une offre numérique non-fichier est ramenée à une unité plus bas. */
+    let quantity = Math.floor(Number(item?.quantity) || 0)
     if (!Number.isFinite(quantity) || quantity < 1) {
       reject(`Quantité invalide pour « ${row.name} ».`)
     }
@@ -653,10 +776,109 @@ for (const [storeId, storeOrder] of storeEntries) {
     if (!Number.isFinite(basePrice) || basePrice < 0 || (!isDigitalLine && basePrice <= 0)) {
       reject(`Le prix de « ${row.name} » est invalide.`)
     }
-    if (isDigitalLine && !row.digitalFileKey) {
-      reject(
-        `« ${row.name} » n'est pas encore téléchargeable : le vendeur doit déposer le fichier.`,
-      )
+    /*
+     * ── Le type d'offre numérique décide de tout ce qui suit ─────────────
+     * On relit le type en base : un produit ne peut pas se faire passer pour
+     * une réservation dans le seul but d'échapper aux contrôles du fichier.
+     */
+    const digitalKind = isDigitalLine ? normalizeDigitalKind(row.digitalKind) : 'file'
+    const digitalChoice = (item as {
+      digital?: {
+        planId?: string | null
+        slotAt?: string | null
+        amount?: number | string
+        durationDays?: number
+      } | null
+    })?.digital ?? {}
+    const digitalContext: PricedLine['digitalContext'] = {}
+
+    /*
+     * Une offre numérique non-fichier est unitaire : un rendez-vous, une place,
+     * une clé ou une invitation par personne. Les droits sont uniques par
+     * commande (`order_id`, `product_id`) : facturer 3 places pour n'en livrer
+     * qu'une serait un vol silencieux.
+     */
+    if (isDigitalLine && digitalKind !== 'file' && quantity > 1) {
+      quantity = 1
+    }
+
+    if (isDigitalLine) {
+      /* 1. Le contenu livrable existe-t-il vraiment ? */
+      const needsAsset = ['file', 'access', 'rental', 'preorder'].includes(digitalKind)
+      if (needsAsset && !assetProducts.has(productId) && !row.digitalFileKey) {
+        reject(
+          `« ${row.name} » n'est pas encore téléchargeable : le vendeur doit déposer le fichier.`,
+        )
+      }
+
+      /* 2. Le créneau demandé est-il libre ? (rendez-vous, session) */
+      if (digitalKind === 'booking' || digitalKind === 'event') {
+        const check = await validateBookingSlot(productId, String(digitalChoice.slotAt || ''))
+        if (!check.ok) reject(`${check.error} (« ${row.name} »)`)
+        digitalContext.slotAt = check.startsAt.toISOString()
+        digitalContext.slotEnd = check.endsAt.toISOString()
+      }
+
+      /* 3. Formule de durée : le prix vient de la base, jamais du navigateur. */
+      if (digitalKind === 'access' || digitalKind === 'rental') {
+        const plan = planById.get(String(digitalChoice.planId || ''))
+        if (!plan || plan.productId !== productId || !plan.active) {
+          reject(`Choisissez une formule pour « ${row.name} ».`)
+        }
+        digitalContext.planId = plan.id
+        digitalContext.planLabel = plan.label
+        digitalContext.durationDays = Number(plan.durationDays) || 30
+        if (plan.priceOverride != null && Number.isFinite(plan.priceOverride)) {
+          basePrice = plan.priceOverride
+        }
+      }
+
+      /* 4. Stock de clés : on ne vend pas une clé qu'on n'a pas. */
+      if (digitalKind === 'license' && (licenseStock.get(productId) || 0) <= 0) {
+        reject(`« ${row.name} » n’a plus de clé disponible. Écrivez à la boutique.`)
+      }
+
+      /* 5. Communauté : la capacité est vérifiée avant l'encaissement. */
+      if (digitalKind === 'community' && row.digitalCapacity) {
+        const taken = membershipCount.get(productId) || 0
+        if (taken >= Number(row.digitalCapacity)) {
+          reject(`« ${row.name} » est complet pour le moment.`)
+        }
+      }
+
+      /* 6. Prix libre : l'acheteur propose, le serveur borne. */
+      const cta = normalizeDigitalCta(row.digitalCta)
+      if (digitalKind === 'file' && cta === 'pay_want') {
+        const minimum = row.digitalMinPrice != null ? Number(row.digitalMinPrice) : 0
+        const amount = Number(digitalChoice.amount)
+        if (!Number.isFinite(amount) || amount <= 0) {
+          reject('Indiquez le montant que vous souhaitez payer.')
+        }
+        if (minimum > 0 && amount < minimum) {
+          reject(
+            `Le montant minimum pour « ${row.name} » est de ${new Intl.NumberFormat('fr-FR').format(minimum)} FCFA.`,
+          )
+        }
+        if (amount > basePrice && basePrice > 0) {
+          /* Payer plus que le prix affiché reste possible : c'est un pourboire. */
+          digitalContext.amount = amount
+        } else {
+          digitalContext.amount = amount
+        }
+        basePrice = amount
+      }
+
+      /*
+       * 7. Précommande : un acompte éventuel est encaissé maintenant. Le solde
+       *    est dû à la sortie, le vendeur le réclame depuis la commande.
+       */
+      if (digitalKind === 'preorder') {
+        const depositPct = Number(row.digitalDepositPct) || 0
+        if (depositPct > 0 && depositPct < 100) {
+          digitalContext.depositPct = depositPct
+          basePrice = Math.round(basePrice * depositPct) / 100
+        }
+      }
     }
     if (!isDigitalLine && (!Number.isFinite(expectedStock) || expectedStock < quantity)) {
       const detail = variantLabel ? ` (${variantLabel})` : ''
@@ -717,6 +939,8 @@ for (const [storeId, storeOrder] of storeEntries) {
       wholesaleTiers: tiers,
       wholesalePrice: legacyWholesalePrice,
       wholesaleMinQty: legacyWholesaleMinQty,
+      digitalKind,
+      digitalContext,
     })
   }
 
@@ -1597,20 +1821,63 @@ export async function submitCheckoutAction(
               .onConflictDoNothing(),
           )
         }
+        /*
+         * Un droit par ligne, avec son type et le choix de l'acheteur
+         * (`context`). L'identifiant est généré ici pour pouvoir rattacher
+         * immédiatement un rendez-vous au droit, sans relire la base.
+         */
+        const entitlementRows = digitalLines.map((line) => ({
+          id: randomUUID(),
+          token: createDownloadToken(),
+          orderId: sc.orderId,
+          productId: line.productId,
+          storeId: sc.storeId,
+          expiresAt: expiryByStore[sc.storeId] || null,
+          kind: line.digitalKind,
+          /*
+           * Une précommande reste « pending » jusqu'à la sortie : le droit
+           * existe, mais la page d'accès annonce la date au lieu d'ouvrir un
+           * contenu qui n'existe pas encore.
+           */
+          status: line.digitalKind === 'preorder' ? 'pending' : 'active',
+          context: line.digitalContext as Record<string, unknown>,
+        }))
+
         batch.push(
-          db
-            .insert(digitalEntitlements)
-            .values(
-              digitalLines.map((line) => ({
-                token: createDownloadToken(),
-                orderId: sc.orderId,
-                productId: line.productId,
-                storeId: sc.storeId,
-                expiresAt: expiryByStore[sc.storeId] || null,
-              })),
-            )
-            .onConflictDoNothing(),
+          db.insert(digitalEntitlements).values(entitlementRows).onConflictDoNothing(),
         )
+
+        const bookingRows = digitalLines
+          .filter(
+            (line) =>
+              (line.digitalKind === 'booking' || line.digitalKind === 'event') &&
+              !!line.digitalContext.slotAt,
+          )
+          .map((line) => {
+            const entitlement = entitlementRows.find((row) => row.productId === line.productId)
+            const startsAt = new Date(String(line.digitalContext.slotAt))
+            const endsAt = line.digitalContext.slotEnd
+              ? new Date(String(line.digitalContext.slotEnd))
+              : new Date(startsAt.getTime() + 30 * 60_000)
+            return {
+              productId: line.productId,
+              storeId: sc.storeId,
+              orderId: sc.orderId,
+              entitlementId: entitlement?.id || null,
+              startsAt,
+              endsAt,
+              seats: 1,
+              buyerName: customerName,
+              buyerPhone: buyerPhone,
+              buyerEmail: buyerEmail,
+              /* « held » : la place est bloquée, pas encore confirmée. */
+              status: 'held',
+            }
+          })
+
+        if (bookingRows.length > 0) {
+          batch.push(db.insert(digitalBookings).values(bookingRows))
+        }
       }
 
       if (phone) {
@@ -1680,6 +1947,9 @@ export async function submitCheckoutAction(
       const free = roundMoney(sc.total) <= 0
       if (!free && !prepaidAmounts.has(sc.storeId)) continue
       if (!sc.items.some((line) => line.businessType === 'digital' && line.productId)) continue
+      await fulfilDigitalOrder(sc.orderId).catch((error) => {
+        console.error('[checkout] livraison numérique impossible', error)
+      })
       await sendDigitalAccessEmail(sc.orderId).catch((error) => {
         console.error('[checkout] envoi des fichiers impossible', error)
       })
