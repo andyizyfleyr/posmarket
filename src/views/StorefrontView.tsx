@@ -66,7 +66,7 @@ import { trackOnceForSession, VIEWED_PRODUCTS_KEY, VIEWED_STORES_KEY } from "@/l
 import StoreProfileHeader from "@/components/store/StoreProfileHeader";
 import { StoreSections } from "@/components/store/StoreSections";
 import { StoreAppearanceProvider } from "@/components/store/StoreAppearanceContext";
-import { accentOf, contrastRatio, normalizeAppearance } from "@/lib/storeAppearance";
+import { normalizeAppearance } from "@/lib/storeAppearance";
 import Toast from "../components/Toast";
 import Button from "../components/Button";
 import { BottomSheet } from "../components/BottomSheet";
@@ -137,7 +137,7 @@ const NAV_LOADER_MAX_MS = 8_000;
  * pas (réseau lent, hors-ligne) — il ne doit donc jamais être trop vieux.
  */
 const MARKETPLACE_CACHE_KEY = "marketplace_data_cache";
-const MARKETPLACE_CACHE_VERSION = 3;
+const MARKETPLACE_CACHE_VERSION = 4;
 const MARKETPLACE_CACHE_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 
 export type CheckoutStoreOrderDraft = {
@@ -252,6 +252,12 @@ interface StorefrontViewProps {
    * permettant de le déduire côté client.
    */
   initialStoreSlug?: string;
+  /**
+   * Apparence publiée de la boutique ciblée, lue par le serveur sur sa fiche
+   * (fraîche : purgée à chaque publication). Prioritaire sur l'apparence du
+   * catalogue, qui peut avoir une heure de retard.
+   */
+  initialAppearance?: unknown;
   onMarketplaceCheckout: (
     ordersData: Record<string, CheckoutStoreOrderDraft>,
     customerData: CheckoutCustomerDraft,
@@ -331,6 +337,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   initialCategory,
   initialStoreId,
   initialStoreSlug,
+  initialAppearance,
   onMarketplaceCheckout,
   onNotifyCartInterest,
   onNotifyPostCheckout,
@@ -585,23 +592,28 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
    * ratio des cartes, blocs de contenu. Normalisée une seule fois — un objet
    * enregistré par une version antérieure reste toujours affichable.
    */
-  const storeAppearance = useMemo(
-    () => normalizeAppearance(selectedStore?.appearance),
-    [selectedStore?.appearance],
-  );
+  const storeAppearance = useMemo(() => {
+    // La fiche serveur de la boutique ciblée fait foi : elle est purgée à
+    // chaque publication, alors que la même apparence arrive aussi dans le
+    // catalogue, servi depuis un cache d'une heure. Sans cette priorité, une
+    // couleur fraîchement publiée n'apparaissait qu'au bout d'un moment.
+    const fromServer =
+      initialAppearance !== undefined && initialAppearance !== null &&
+      (!selectedStore || selectedStore.id === initialStoreId)
+        ? initialAppearance
+        : null;
+    return normalizeAppearance(fromServer ?? selectedStore?.appearance);
+  }, [initialAppearance, initialStoreId, selectedStore?.id, selectedStore?.appearance]);
 
   /**
-   * Accent de la boutique, et sa lisibilité sur du blanc.
+   * Accent de la boutique.
    *
-   * Les onglets Produits / Avis portent la couleur du vendeur (filet + libellé).
-   * Un accent clair — jaune, sable — deviendrait illisible en texte sur le fond
-   * blanc de la vitrine : dans ce cas le libellé reste en encre et seul le
-   * filet prend la couleur. Le bouton de recherche, lui, pose toujours le texte
-   * `--store-on-accent` sur l'aplat, donc il reste lisible quelle que soit la
-   * teinte choisie.
+   * Les onglets Produits / Avis portent la couleur du vendeur : le filet prend
+   * la teinte exacte (`--color-brand`), le libellé prend sa déclinaison lisible
+   * (`--store-accent-text`, calculée par `appearanceStyle`). Un accent clair
+   * reste donc utilisable : l'aplat garde la couleur choisie, le texte est
+   * assombri juste ce qu'il faut pour rester lisible sur le fond de la vitrine.
    */
-  const storeAccent = accentOf(storeAppearance);
-  const accentReadableOnWhite = contrastRatio(storeAccent.accent, "#ffffff") >= 4.5;
 
   /**
    * Barre de panier collante de la vitrine (téléphone).
@@ -4513,12 +4525,12 @@ const WHOLESALE_FILTER = "wholesale";
                                     <h3 className="text-sm md:text-base font-semibold text-gray-900 truncate">
                                       {section.title}
                                       {section.vertical === "food" && (
-                                        <span className="ml-2 align-middle text-[10px] font-semibold uppercase tracking-wide text-brand">
+                                        <span className="ml-2 align-middle text-[10px] font-semibold uppercase tracking-wide text-[color:var(--store-accent-text,var(--color-brand))]">
                                           Restauration
                                         </span>
                                       )}
                                       {section.vertical === "digital" && (
-                                        <span className="ml-2 align-middle text-[10px] font-semibold uppercase tracking-wide text-brand">
+                                        <span className="ml-2 align-middle text-[10px] font-semibold uppercase tracking-wide text-[color:var(--store-accent-text,var(--color-brand))]">
                                           Numérique
                                         </span>
                                       )}
@@ -4561,7 +4573,7 @@ const WHOLESALE_FILTER = "wholesale";
                                           link.href = catUrl;
                                           document.head.appendChild(link);
                                         }}
-                                        className="flex-shrink-0 flex items-center gap-0.5 text-[11px] md:text-xs font-semibold text-brand active:opacity-60 transition-opacity"
+                                        className="flex-shrink-0 flex items-center gap-0.5 text-[11px] md:text-xs font-semibold text-[color:var(--store-accent-text,var(--color-brand))] active:opacity-60 transition-opacity"
                                       >
                                         Voir tout
                                         <ChevronRight size={13} strokeWidth={3} />
@@ -4772,7 +4784,7 @@ const WHOLESALE_FILTER = "wholesale";
                     onClick={() => setStoreTab("products")}
                     aria-pressed={storeTab === "products"}
                     className={`flex min-h-12 items-center justify-center gap-2 border-b-2 px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40 ${storeTab === "products" ? "border-brand text-gray-900" : "border-transparent text-gray-500 hover:text-gray-900"}`}
-                    style={storeTab === "products" && accentReadableOnWhite ? { color: "var(--store-accent)" } : undefined}
+                    style={storeTab === "products" ? { color: "var(--store-accent-text)" } : undefined}
                   >
                     <ShoppingBasketIcon size={16} aria-hidden="true" /> Produits
                   </button>
@@ -4781,7 +4793,7 @@ const WHOLESALE_FILTER = "wholesale";
                     onClick={() => setStoreTab("reviews")}
                     aria-pressed={storeTab === "reviews"}
                     className={`flex min-h-12 items-center justify-center gap-2 border-b-2 px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40 ${storeTab === "reviews" ? "border-brand text-gray-900" : "border-transparent text-gray-500 hover:text-gray-900"}`}
-                    style={storeTab === "reviews" && accentReadableOnWhite ? { color: "var(--store-accent)" } : undefined}
+                    style={storeTab === "reviews" ? { color: "var(--store-accent-text)" } : undefined}
                   >
                     <Star size={16} aria-hidden="true" /> Avis
                   </button>
@@ -5009,7 +5021,7 @@ const WHOLESALE_FILTER = "wholesale";
                                     <h3 className="text-sm md:text-base font-semibold text-gray-900 truncate">
                                         {cat}
                                         {vertical === "food" && (
-                                          <span className="ml-2 align-middle text-[10px] font-semibold uppercase tracking-wide text-brand">
+                                          <span className="ml-2 align-middle text-[10px] font-semibold uppercase tracking-wide text-[color:var(--store-accent-text,var(--color-brand))]">
                                             Restauration
                                           </span>
                                         )}
@@ -5038,7 +5050,7 @@ const WHOLESALE_FILTER = "wholesale";
                                         link.href = catUrl;
                                         document.head.appendChild(link);
                                       }}
-                                      className="flex-shrink-0 flex items-center gap-0.5 text-[11px] md:text-xs font-semibold text-brand active:opacity-60 transition-opacity"
+                                      className="flex-shrink-0 flex items-center gap-0.5 text-[11px] md:text-xs font-semibold text-[color:var(--store-accent-text,var(--color-brand))] active:opacity-60 transition-opacity"
                                     >
                                       Voir tout
                                       <ChevronRight size={13} strokeWidth={3} />
@@ -5236,7 +5248,7 @@ const WHOLESALE_FILTER = "wholesale";
                               </p>
                               {review.sellerReply && (
                                 <div className="mb-3 ml-3 pl-2.5 border-l-2 border-brand/40 bg-[#f5f5f5]/40 rounded-r-lg px-2.5 py-1.5">
-                                  <p className="text-[10px] font-semibold uppercase tracking-widest text-brand mb-0.5">
+                                  <p className="text-[10px] font-semibold uppercase tracking-widest text-[color:var(--store-accent-text,var(--color-brand))] mb-0.5">
                                     Réponse du vendeur
                                   </p>
                                   <p className="text-[11px] text-gray-600 leading-relaxed">

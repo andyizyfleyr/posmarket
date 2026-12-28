@@ -151,6 +151,9 @@ export async function StorePageRoute({ slug, cat }: StorePageRouteProps) {
            `/store/login`) et affichait un catalogue vide au lieu de la place
            de marché. */
         initialStoreSlug={store ? store.slug || slug : undefined}
+        /* La couleur et le gabarit viennent de la fiche de la boutique, pas du
+           catalogue en cache : une publication est visible immédiatement. */
+        initialAppearance={(store as { appearance?: unknown } | null)?.appearance ?? null}
         initialCategory={store ? initialCategory : undefined}
         onBackToApp={async () => {
           'use server';

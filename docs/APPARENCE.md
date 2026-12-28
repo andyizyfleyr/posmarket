@@ -134,7 +134,7 @@ suivent eux aussi la couleur choisie par le vendeur (tâche 69) :
 
 | Élément | Avant | Après |
 |---|---|---|
-| Onglet actif | filet et libellé `#111` | filet `var(--color-brand)` (accent) ; libellé en accent si son contraste sur blanc ≥ 4,5:1, sinon en encre |
+| Onglet actif | filet et libellé `#111` | filet `var(--store-accent)` (teinte exacte) ; libellé `var(--store-accent-text)` (déclinaison lisible) |
 | Barre de recherche | bordure `#111` | bordure `var(--color-brand)` |
 | Bouton « Rechercher » | aplat `#111`, texte blanc | aplat `var(--color-brand)`, texte `--store-on-accent` |
 | Boutons « Acheter » / panier | texte blanc | texte `--store-on-accent` |
@@ -148,8 +148,34 @@ L'utilitaire, lui, est généré en même temps que les classes qui le portent.
 
 `--store-on-accent` est calculé par `appearanceStyle` : blanc quand l'accent est
 sombre, encre quand il est clair (jaune, sable). Un accent clair ne produit donc
-jamais de texte blanc illisible, et le libellé d'onglet reste en encre quand il
-serait trop pâle sur le fond blanc de la vitrine.
+jamais de texte blanc illisible.
+
+## La couleur publiée s'applique vraiment (tâche 72)
+
+Trois verrous faisaient qu'une couleur publiée pouvait ne jamais apparaître :
+
+1. **L'aplat était assombri.** Un accent libre (`customAccent`) était corrigé
+   par `ensureReadableAccent` avant d'être affiché : un jaune vif devenait un
+   moutarde sombre, donc « ma couleur ne change rien ». Désormais l'aplat garde
+   la **teinte exacte** choisie ; seule la variante texte (`--store-accent-text`)
+   est assombrie par pas jusqu'au seuil AA.
+2. **La publication pouvait être refusée.** `appearanceIsReadable` comparait
+   l'aplat au fond : un accent clair bloquait le bouton « Publier » avec un
+   simple avertissement. Le critère porte maintenant sur la variante texte,
+   toujours lisible — donc toute couleur est publiable.
+3. **La vitrine lisait l'apparence du catalogue.** Celui-ci sortait d'un cache
+   d'une heure (`unstable_cache`, tag `marketplace`) et le client gardait en plus
+   douze heures de données dans `localStorage`. La page boutique passe désormais
+   l'apparence **de la fiche de la boutique** (`getStoreSeo`, purgée à chaque
+   publication) — prioritaire sur le catalogue — et la version du cache client
+   est incrémentée à chaque changement de forme du payload.
+
+Reste la purge serveur : `publishStoreAppearanceAction` écrit `appearance`,
+`appearanceDraft`, `appearanceUpdatedAt` puis `revalidatePath('/')`,
+`revalidatePath('/{slug}')`, `refreshTag('marketplace')` et
+`refreshTag('store:{id}')`. Un visiteur qui n'a rien publié peut encore voir la
+page ISR jusqu'à cinq minutes (`revalidate = 300`) ; le vendeur, lui, voit sa
+publication tout de suite.
 
 Rappel : si la boutique n'a jamais publié d'apparence, l'accent est le
 **Graphite** par défaut — les onglets et la recherche restent donc sombres.

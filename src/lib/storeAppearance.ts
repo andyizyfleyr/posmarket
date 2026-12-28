@@ -1009,18 +1009,36 @@ export function normalizeAppearance(raw: unknown): StoreAppearance {
 
 export function accentOf(appearance: StoreAppearance): StoreAccent {
   if (appearance.accent === 'custom') {
-    const surfaceValue = surfaceOf(appearance);
-    const base = ensureReadableAccent(appearance.customAccent, surfaceValue);
+    // La couleur libre est utilisée **telle quelle** : un jaune reste un jaune.
+    // C'est le texte posé dessus qui s'adapte (blanc ou encre, au contraste le
+    // plus fort), et les libellés d'accent qui prennent la variante lisible
+    // (`accentTextOf`). Assombrir l'aplat donnait l'impression que le choix
+    // n'était jamais appliqué.
+    const base = hexColor(appearance.customAccent) ?? '#2e3236';
+    const white = contrastRatio(base, '#ffffff');
+    const ink = contrastRatio(base, '#2b2f33');
     return {
       key: 'custom',
       label: 'Personnalisée',
       accent: base,
       hover: mix(base, '#000000', 0.18),
       soft: mix(base, '#ffffff', 0.94),
-      on: contrastRatio(base, '#ffffff') >= 4.5 ? '#ffffff' : '#2b2f33',
+      on: white >= ink ? '#ffffff' : '#2b2f33',
     };
   }
   return STORE_ACCENTS.find((entry) => entry.key === appearance.accent) ?? STORE_ACCENTS[0];
+}
+
+/**
+ * Variante de l'accent utilisable en **texte** sur le fond de la boutique.
+ *
+ * Un aplat supporte toutes les teintes (le texte s'inverse dessus), mais un
+ * libellé coloré sur fond blanc devient illisible dès que la couleur est
+ * claire. On assombrit donc la teinte par pas jusqu'au seuil AA — sans jamais
+ * toucher à l'aplat, qui garde la couleur exacte choisie par le vendeur.
+ */
+export function accentTextOf(appearance: StoreAppearance): string {
+  return ensureReadableAccent(accentOf(appearance).accent, surfaceOf(appearance));
 }
 
 export function surfaceOf(appearance: StoreAppearance): string {
@@ -1063,6 +1081,7 @@ export function appearanceStyle(appearance: StoreAppearance): CSSProperties {
     '--store-accent-hover': accent.hover,
     '--store-accent-soft': accent.soft,
     '--store-on-accent': accent.on,
+    '--store-accent-text': accentTextOf(appearance),
     '--store-surface': surfaceOf(appearance),
     '--store-radius': radiusOf(appearance),
     '--store-gap': gapOf(appearance),
@@ -1080,9 +1099,16 @@ export function cardAspectClass(appearance: StoreAppearance | null | undefined):
   return STORE_CARD_RATIOS.find((entry) => entry.key === ratio)?.className ?? 'aspect-square';
 }
 
-/** Une apparence est-elle lisible ? (accent sur fond, seuil AA) */
+/**
+ * Une apparence est-elle lisible ?
+ *
+ * Le critère porte sur la **variante texte** de l'accent, pas sur l'aplat :
+ * un jaune vif est parfaitement lisible en fond de bouton (texte encre), et
+ * c'est la déclinaison assombrie qui sert aux libellés. Refuser la publication
+ * d'un accent clair empêchait le vendeur d'appliquer la couleur qu'il voulait.
+ */
 export function appearanceIsReadable(appearance: StoreAppearance): boolean {
-  return contrastRatio(accentOf(appearance).accent, surfaceOf(appearance)) >= 4.5;
+  return contrastRatio(accentTextOf(appearance), surfaceOf(appearance)) >= 4.5;
 }
 
 /** Fusionne une recette dans l'apparence courante, sans toucher aux contenus. */
