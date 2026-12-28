@@ -1779,7 +1779,10 @@ export async function quoteCartTotalsAction(
   const validatedCustomer = parsed.data.customer as CheckoutCustomer | undefined
 
   const ip = await getClientIp()
-  const limit = rateLimit(`checkout-totals:${ip}`, 120, 60_000)
+  // Le tunnel recalcule à chaque frappe (différée de 350 ms) : le quota doit
+  // laisser passer une saisie d'adresse normale sans jamais ouvrir la porte à
+  // un balayage de villes.
+  const limit = rateLimit(`checkout-totals:${ip}`, 300, 60_000)
   if (!limit.ok) {
     return { success: false, error: rateLimitMessage(limit.retryAfterSeconds) }
   }
