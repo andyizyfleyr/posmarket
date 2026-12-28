@@ -170,7 +170,13 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
   const status: DeliveryStatus = isDeliveryStatus(order.deliveryStatus)
     ? (order.deliveryStatus as DeliveryStatus)
     : 'PENDING';
-  const isPickup = order.fulfillment === 'PICKUP' || order.fulfillment === 'DIGITAL';
+  /*
+   * Trois remises, trois histoires. Un achat de fichier n'est ni un retrait ni
+   * une livraison : il affichait pourtant « Retrait en boutique » avec une
+   * chronologie de transport alors que rien ne se déplace.
+   */
+  const isDigital = order.fulfillment === 'DIGITAL';
+  const isPickup = order.fulfillment === 'PICKUP';
   const activeIndex = progressIndex(status);
   const failed = status === 'FAILED' || status === 'RETURNED' || status === 'CANCELLED';
   const address = (order.deliveryAddress || {}) as {
@@ -191,10 +197,10 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-market-muted-soft">
-            {isPickup ? 'Retrait en boutique' : 'Livraison'}
+            {isDigital ? 'Téléchargement' : isPickup ? 'Retrait en boutique' : 'Livraison'}
           </p>
           <h1 className="mt-1 break-words text-[21px] font-semibold leading-[1.25] tracking-[-0.02em] text-ink">
-            {DELIVERY_BUYER_LABELS[status]}
+            {isDigital ? (unpaid ? 'Paiement en attente' : 'Fichiers disponibles') : DELIVERY_BUYER_LABELS[status]}
           </h1>
           <p className="mt-1 text-[12px] leading-4 text-market-muted">
             <Link href={storeUrl(row.storeSlug)} className="hover:text-ink hover:underline">
@@ -220,7 +226,7 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
       </div>
 
       {/* Progression : quatre étapes, la dernière franchie reste verte. */}
-      {!isPickup && !failed && (
+      {!isPickup && !isDigital && !failed && (
         <ol className="mt-6 flex items-center gap-1.5">
           {STEPS.map((step, index) => {
             const reached = index <= activeIndex;
@@ -259,7 +265,7 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
 
       {/* Où et quand */}
       <div className="mt-5 space-y-2 rounded-2xl border border-line-soft bg-white p-3.5">
-        {!isPickup && (
+        {!isPickup && !isDigital && (
           <Row
             icon={<MapPin size={14} />}
             label="Adresse"
@@ -290,7 +296,7 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
          * mauvaises surprises à l'arrivée. Rien n'est affiché si le vendeur
          * livre lui-même sans l'avoir inscrit.
          */}
-        {order.deliveryCourierName && (
+        {!isDigital && order.deliveryCourierName && (
           <Row
             icon={<Truck size={14} />}
             label="Livreur"
@@ -307,7 +313,7 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
             icon={<Phone size={14} />}
             label="Téléphone"
             value={maskPhone(order.buyerPhone)}
-            hint="Le livreur vous appelle à l’arrivée."
+            hint={isDigital ? undefined : 'Le livreur vous appelle à l’arrivée.'}
           />
         )}
       </div>
@@ -318,7 +324,7 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
           <span>Articles</span>
           <span className="tabular-nums">{formatMoney(order.subtotal)}</span>
         </div>
-        {deliveryFee > 0 && (
+        {deliveryFee > 0 && !isDigital && (
           <div className="mt-1 flex items-baseline justify-between gap-3 text-[12px] text-market-muted">
             <span>Livraison</span>
             <span className="tabular-nums">{formatMoney(deliveryFee)}</span>
@@ -334,7 +340,9 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
         </div>
         {unpaid && (
           <p className="mt-1.5 text-[11px] leading-4 text-market-muted">
-            Le paiement se fait en espèces ou par mobile money, directement au vendeur.
+            {isDigital
+              ? 'Le téléchargement s’ouvre dès que le paiement est confirmé : aucun envoi à attendre.'
+              : 'Le paiement se fait en espèces ou par mobile money, directement au vendeur.'}
           </p>
         )}
       </div>

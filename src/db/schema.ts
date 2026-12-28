@@ -769,7 +769,20 @@ export const notificationOutbox = pgTable('notification_outbox', {
   scheduledAt: timestamp('scheduled_at'),
   sentAt: timestamp('sent_at'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
-});
+  /**
+   * Clé d'idempotence d'un envoi (événement + destinataire + objet daté).
+   * Unique quand elle existe : la base refuse un second envoi du même message,
+   * même si un job repasse demain. C'est ce qui empêchait les rappels
+   * d'abonnement de partir chaque jour pendant des semaines.
+   */
+  dedupeKey: text('dedupe_key'),
+}, (t) => ({
+  dedupeKeyIdx: {
+    columns: [t.dedupeKey],
+    name: 'notification_outbox_dedupe_key_key',
+    unique: true,
+  },
+}));
 
 export const adminUsers = pgTable('admin_users', {
   id: uuid('id').primaryKey().defaultRandom(),

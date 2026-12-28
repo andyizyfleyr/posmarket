@@ -46,7 +46,7 @@ import {
   type SystemState,
 } from '@/constants/marketing'
 import { addDays, clampMoney, daysBetween, renderMessage, roundMoney, shortCode } from '@/lib/marketing'
-import { notify } from '@/lib/notifications'
+import { notify, sendPaymentReceipt } from '@/lib/notifications'
 
 const numberFrom = (value: unknown): number => {
   const parsed = Number(value)
@@ -1472,6 +1472,13 @@ export async function afterOrderPaidByOrderId(
     .limit(1)
   if (!order) return
 
+  /*
+   * Le reçu part d'ici, et pas du webhook : ce point est traversé par tous les
+   * encaissements (mobile money vérifié, espèces au comptoir). La clé de
+   * déduplication du reçu empêche un second envoi si le statut repasse à PAYÉ.
+   */
+  await sendPaymentReceipt(clean).catch(() => {})
+
   const items = await db
     .select({ productId: orderItems.productId, quantity: orderItems.quantity })
     .from(orderItems)
@@ -1850,6 +1857,33 @@ export type MarketingJobResult = {
  * Chaque système est vérifié **boutique par boutique** : un vendeur qui a coupé
  * la relance ne reçoit aucun message, même si le job tourne pour les autres.
  */
+/**
+ * Plafond mensuel, par client et **toutes campagnes confondues**.
+ *
+ * Chaque système avait son propre compteur (relance dormante : 3/mois), mais
+ * rien ne regardait ce que les autres avaient déjà envoyé : un même client
+ * pouvait recevoir un rappel de panier, un second rappel avec remise, une
+ * demande d'avis et une annonce de vente flash dans la même semaine.
+ */
+const MONTHLY_MESSAGE_CAP = 4
+
+async function monthlyMessageCapReached(recipient: string | null | undefined): Promise<boolean> {
+  const key = String(recipient || '').trim()
+  if (!key) return false
+  const rows = await db
+    .select({ id: marketingEvents.id })
+    .from(marketingEvents)
+    .where(
+      and(
+        eq(marketingEvents.recipient, key),
+        inArray(marketingEvents.kind, ['message', 'invite']),
+        gte(marketingEvents.createdAt, new Date(Date.now() - 30 * 86_400_000)),
+      ),
+    )
+    .catch(() => [])
+  return rows.length >= MONTHLY_MESSAGE_CAP
+}
+
 export async function runMarketingJobs(): Promise<MarketingJobResult> {
   const result: MarketingJobResult = {
     reviewInvites: 0,
@@ -1959,6 +1993,7 @@ export async function runMarketingJobs(): Promise<MarketingJobResult> {
 
         for (const target of targets.slice(0, 50)) {
           if (await isMarketingOptedOut({ phone: target.phone })) continue
+          if (await monthlyMessageCapReached(target.phone || target.userId)) continue
           await notify({
             userId: target.userId,
             phone: target.phone,
@@ -2024,6 +2059,7 @@ export async function runMarketingJobs(): Promise<MarketingJobResult> {
         // Un client qui s'est désinscrit ne reçoit plus rien, même une demande
         // d'avis : le retrait est global, pas système par système.
         if (await isMarketingOptedOut({ phone: row.phone, email: row.email })) continue
+        if (await monthlyMessageCapReached(row.phone || row.email)) continue
         const already = await db
           .select({ id: marketingEvents.id })
           .from(marketingEvents)
@@ -2126,6 +2162,7 @@ export async function runMarketingJobs(): Promise<MarketingJobResult> {
             ),
           )
         if (sent.length >= config.maxPerMonth) continue
+        if (await monthlyMessageCapReached(phone)) continue
         if (await isMarketingOptedOut({ phone, email: row.email })) continue
         if (quiet) break
 
@@ -2255,6 +2292,7 @@ export async function runMarketingJobs(): Promise<MarketingJobResult> {
       if (config.abandoned24h && !quiet) {
         for (const trap of await dueTraps(24, '24h')) {
           if (await isMarketingOptedOut({ phone: trap.phone, email: trap.email })) continue
+          if (await monthlyMessageCapReached(trap.phone || trap.email)) continue
           await notify({
             phone: trap.phone,
             email: trap.email,
@@ -2299,6 +2337,7 @@ export async function runMarketingJobs(): Promise<MarketingJobResult> {
       if (config.abandoned72h && !quiet) {
         for (const trap of await dueTraps(72, '72h')) {
           if (await isMarketingOptedOut({ phone: trap.phone, email: trap.email })) continue
+          if (await monthlyMessageCapReached(trap.phone || trap.email)) continue
           // Remise du second rappel : en pourcentage, bornée par le réglage.
           const couponCode =
             config.couponPct > 0

@@ -7,6 +7,7 @@ import { getEffectiveWholesaleUnitPrice } from '@/utils/wholesale';
 import { updateOrderStatusAction, deleteOrderAction, bulkUpdateOrderStatusAction, bulkDeleteOrdersAction, getOrdersAction, setOrderDeliveryStatusAction, assignOrderCourierAction } from '@/app/actions/orders';
 import { DELIVERY_STATUS_LABELS, formatEtaRange, type DeliveryStatus } from '@/constants/delivery';
 import { exportOrdersCsvAction, exportDigitalAccessCsvAction } from '@/app/actions/export';
+import { SELLER_STEPS, verticalFromStore } from '@/lib/vertical-copy';
 import { resendDigitalAccessAction, setDigitalAccessRevokedAction, rotateDigitalTokenAction, extendDigitalAccessAction } from '@/app/actions/digital';
 import { downloadCsv } from '@/utils/csv-download';
 import { useRouter } from '@/components/RouterPolyfill';
@@ -19,7 +20,14 @@ interface OrdersViewProps {
     currentStoreId?: string;
     permissions?: StaffPermissions;
     userRole?: StaffRole;
-    store?: { id: string; name?: string | null; business_type?: string | null; settings?: { [key: string]: unknown } | null } | null;
+    store?: {
+        id: string;
+        name?: string | null;
+        /** `shopping` | `food` | `digital` — décide des libellés d'étapes. */
+        business_type?: string | null;
+        businessType?: string | null;
+        settings?: { [key: string]: unknown } | null;
+    } | null;
 }
 
 /** Libellés des moyens d'encaissement propres à une boutique. */
@@ -102,6 +110,15 @@ const OrdersView: React.FC<OrdersViewProps> = ({
     store,
 }) => {
     const router = useRouter();
+    /*
+     * Les étapes d'une commande ne s'appellent pas pareil selon le métier :
+     * on n'« emballe » pas un plat, et un fichier n'a rien à préparer. Les
+     * libellés viennent d'un seul endroit (`SELLER_STEPS`).
+     */
+    const vertical = verticalFromStore({
+        business_type: store?.business_type ?? store?.businessType ?? null,
+    });
+    const steps = SELLER_STEPS[vertical];
     const [searchTerm, setSearchTerm] = useState('');
     const [localOrders, setLocalOrders] = useState<Order[]>(initialOrders || []);
     const [offset, setOffset] = useState(initialOrders?.length || 0);
@@ -411,7 +428,7 @@ const OrdersView: React.FC<OrdersViewProps> = ({
      */
     const getDeliveryLabel = (status?: string) => {
         switch (status) {
-            case 'PREPARING': return 'Préparation';
+            case 'PREPARING': return vertical === 'food' ? 'En cuisine' : 'Préparation';
             case 'READY': return 'Prête';
             case 'ASSIGNED': return 'En route';
             case 'PICKED_UP': return 'En route';
@@ -420,7 +437,7 @@ const OrdersView: React.FC<OrdersViewProps> = ({
             case 'FAILED': return 'Échec';
             case 'RETURNED': return 'Retour';
             case 'CANCELLED': return 'Annulée';
-            default: return 'À livrer';
+            default: return steps.idle;
         }
     };
 
@@ -786,7 +803,9 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                                     const canReportFailure = !['DELIVERED', 'FAILED', 'RETURNED', 'CANCELLED'].includes(current);
                                     return (
                                         <div className="space-y-3 md:space-y-4">
-                                            <h3 className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest">Livraison</h3>
+                                            <h3 className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest">
+                                                {vertical === 'food' ? 'Livraison / retrait' : 'Livraison'}
+                                            </h3>
                                             <div className="space-y-2 rounded-2xl border border-gray-100 bg-gray-50 p-3 md:p-4">
                                                 <div className="flex items-start justify-between gap-2">
                                                     <div className="min-w-0 space-y-0.5">
@@ -1119,10 +1138,10 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                                 {updatingOrderId === selectedOrder.id
                                     ? 'Mise à jour...'
                                     : selectedOrder.status === 'PENDING'
-                                    ? 'Passer en cours'
+                                    ? steps.start
                                     : selectedOrder.status === 'READY'
-                                    ? 'Marquer livrée'
-                                    : 'Livrée'}
+                                    ? steps.finish
+                                    : steps.done}
                             </button>
                             )}
                         </div>

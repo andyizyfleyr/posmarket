@@ -76,6 +76,17 @@ if (!url) {
 const MIGRATIONS = [
   {
     /*
+     * Clé d'idempotence des envois (`notification_outbox.dedupe_key`).
+     * Sans elle, les rappels d'abonnement partaient chaque jour et les
+     * relances marketing pouvaient se cumuler sans plafond.
+     */
+    file: '0074_notification_dedupe.sql',
+    describe: 'anti-doublon des notifications : clé unique par message',
+    probe: `SELECT 1 FROM information_schema.columns
+            WHERE table_name = 'notification_outbox' AND column_name = 'dedupe_key'`,
+  },
+  {
+    /*
      * Suppression du portefeuille (décision du 16/12/2026). La sonde est
      * inversée : la migration est considérée comme faite quand les tables
      * n'existent plus. Elle ne touche à aucune autre table.

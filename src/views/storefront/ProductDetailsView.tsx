@@ -335,7 +335,7 @@ function ProductStockRow({
       label: "Préparation",
       value: prepTime,
     },
-    deliveryTime && {
+    deliveryTime && !isDigital && {
       icon: <Truck size={13} className="text-blue-500 flex-shrink-0" />,
       label: "Livraison",
       value: deliveryTime,
@@ -630,12 +630,14 @@ function ProductPageTabs({
   productName,
   images,
   isFood,
+  isDigital,
   product,
 }: {
   descriptionText: string;
   productName: string;
   images: string[];
   isFood: boolean;
+  isDigital?: boolean;
   product: StorefrontProduct;
 }) {
   const [tab, setTab] = React.useState<"description" | "delivery">("description");
@@ -654,7 +656,11 @@ function ProductPageTabs({
       <div role="tablist" aria-label="Détails du produit" className="flex gap-1 px-3 pt-3 lg:px-6 lg:pt-5 border-b border-gray-100">
         {([
           { key: "description" as const, label: "Description" },
-          { key: "delivery" as const, label: "Livraison" },
+          /*
+           * Un fichier ne se livre pas : l'onglet annonce l'accès au
+           * téléchargement, avec la même information (délai, format).
+           */
+          { key: "delivery" as const, label: isDigital ? "Téléchargement" : "Livraison" },
         ]).map((entry) => (
           <button
             key={entry.key}
@@ -689,7 +695,11 @@ function ProductPageTabs({
                 ))}
               </dl>
             ) : (
-              <p className="text-sm text-gray-500">Le vendeur n&apos;a pas précisé de conditions de livraison.</p>
+              <p className="text-sm text-gray-500">
+                {isDigital
+                  ? "Le fichier se télécharge immédiatement après le paiement, depuis votre compte."
+                  : "Le vendeur n'a pas précisé de conditions de livraison."}
+              </p>
             )}
           </div>
         )}
@@ -1982,6 +1992,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                     productName={product.name}
                     images={galleryImages}
                     isFood={isFood}
+                    isDigital={isDigital}
                     product={product}
                   />
                 ) : (
@@ -1999,6 +2010,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
               productName={product.name}
               images={galleryImages}
               isFood={isFood}
+              isDigital={isDigital}
               product={product}
             />
           </section>

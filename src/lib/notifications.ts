@@ -12,11 +12,22 @@ import {
   systemSettings,
 } from '@/db/schema';
 import { isWhatsAppConfigured, sendWhatsAppTemplate, sendWhatsAppText, toE164 } from '@/lib/whatsapp';
-import { isEmailConfigured, sendEmail, renderEmailEvent, type ProductEmailItem } from '@/lib/email';
+import {
+  isEmailConfigured,
+  sendEmail,
+  renderEmailEvent,
+  orderEmailProducts,
+  type ProductEmailItem,
+} from '@/lib/email';
 import { sendPush, getPushTokens } from '@/lib/push';
 import { buildPushContent } from '@/lib/push-templates';
 import { COUNTRIES } from '@/constants/countries';
 import { NotificationEvent } from '@/types';
+import {
+  eventAppliesToVertical,
+  normalizeVertical,
+  type Vertical,
+} from '@/lib/vertical-copy';
 
 // ---------------------------------------------------------------------------
 // Registre des événements de notification
@@ -45,14 +56,12 @@ export const NOTIFICATION_EVENTS: Record<NotificationEvent, EventDefinition> = {
   RUPTURE_STOCK: { label: 'Rupture de stock', templateName: 'out_of_stock_v2', lang: 'fr', optIn: false },
   VENTE_POS: { label: 'Vente en boutique', templateName: 'pos_sale_v2', lang: 'fr', optIn: false },
   FACTURE_PAYEE: { label: 'Facture payée', templateName: 'invoice_paid', lang: 'fr', optIn: false },
-  JALON_MILESTONE: { label: 'Jalon atteint', templateName: 'milestone_reached', lang: 'fr', optIn: true },
   BIENVENUE: { label: 'Bienvenue', templateName: 'welcome_v2', lang: 'fr', optIn: false },
   ABONNEMENT_ACTIVE: { label: 'Abonnement activé', templateName: 'subscription_active_v2', lang: 'fr', optIn: false },
   ABONNEMENT_EXPIRANT: { label: 'Abonnement expirant', templateName: 'subscription_expiring_v2', lang: 'fr', optIn: false },
   ABONNEMENT_EXPIRE: { label: 'Abonnement expiré', templateName: 'subscription_expired_v2', lang: 'fr', optIn: false },
   BOUTIQUE_APPROUVEE: { label: 'Boutique approuvée', templateName: 'store_approved_v2', lang: 'fr', optIn: false },
   BOUTIQUE_REJETEE: { label: 'Boutique rejetée', templateName: 'store_rejected_v2', lang: 'fr', optIn: false },
-  VERIFICATION_COMPTE_OK: { label: 'Compte vérifié', templateName: 'account_verified_v2', lang: 'fr', optIn: false },
   NOUVELLE_INSCRIPTION: { label: 'Nouvelle inscription', templateName: 'new_signup_v2', lang: 'fr', optIn: false },
   COMMANDE_A_PREPARER: { label: 'Commande à préparer', templateName: null, lang: 'fr', optIn: false },
   DEMANDE_AVIS: { label: 'Demande d\'avis', templateName: null, lang: 'fr', optIn: false },
@@ -61,7 +70,6 @@ export const NOTIFICATION_EVENTS: Record<NotificationEvent, EventDefinition> = {
   RAPPORT_VENDEUR_HEBDO: { label: 'Rapport hebdomadaire', templateName: null, lang: 'fr', optIn: false },
   RAPPORT_ADMIN: { label: 'Rapport hebdomadaire', templateName: null, lang: 'fr', optIn: false },
   RECAP_VENTES_JOUR: { label: 'Récap ventes du jour', templateName: null, lang: 'fr', optIn: false },
-  ALERTE_TECHNIQUE: { label: 'Alerte technique', templateName: null, lang: 'fr', optIn: false },
   PAIEMENT_INCIDENT: { label: 'Paiement en erreur', templateName: null, lang: 'fr', optIn: false },
   PAIEMENT_ECHOUE: { label: 'Paiement non abouti', templateName: null, lang: 'fr', optIn: false },
   ACCES_FICHIER: { label: 'Fichiers prêts à télécharger', templateName: null, lang: 'fr', optIn: false },
@@ -215,12 +223,74 @@ async function isPushEnabled(userId: string, eventType: NotificationEvent): Prom
   return rows[0].enabled !== false;
 }
 
+/**
+ * Type de boutique du message, résolu une seule fois par envoi.
+ *
+ * Les appelants passent rarement le type : ils passent le `storeSlug`, déjà
+ * présent dans presque tous les `emailData`. On le lit donc ici, avec un cache
+ * mémoire court — une commande déclenche deux à trois envois, il serait absurde
+ * de requêter trois fois la même boutique.
+ */
+const VERTICAL_CACHE_TTL_MS = 5 * 60_000;
+const verticalCache = new Map<string, { vertical: Vertical; at: number }>();
+
+export async function resolveVertical(input: {
+  storeSlug?: unknown;
+  businessType?: unknown;
+  fulfillment?: unknown;
+}): Promise<Vertical> {
+  const direct = normalizeVertical(input.businessType ?? input.fulfillment);
+  if (direct) return direct;
+
+  const slug = String(input.storeSlug ?? '').trim();
+  if (!slug) return 'shopping';
+
+  const cached = verticalCache.get(slug);
+  if (cached && Date.now() - cached.at < VERTICAL_CACHE_TTL_MS) return cached.vertical;
+
+  const [row] = await db
+    .select({ businessType: stores.businessType })
+    .from(stores)
+    .where(eq(stores.slug, slug))
+    .limit(1)
+    .catch(() => []);
+  const vertical = normalizeVertical(row?.businessType) ?? 'shopping';
+  verticalCache.set(slug, { vertical, at: Date.now() });
+  return vertical;
+}
+
+/** Clé d'idempotence : un message, un canal, un destinataire, une fois. */
+function buildDedupeKey(
+  eventType: string,
+  channel: string,
+  marker: string | null | undefined,
+  recipient: string | null | undefined,
+): string | null {
+  const clean = String(marker || '').trim();
+  if (!clean) return null;
+  return `${eventType}:${channel}:${clean}:${String(recipient || '').trim().slice(0, 80)}`;
+}
+
 export async function notify(input: NotifyInput): Promise<{ ok: boolean; skipped?: boolean }> {
   const phone = input.phoneE164 || toE164(input.phone || '');
   const email = String(input.email || '').trim();
   const eventType = input.eventType;
   const userId = input.userId || null;
   const def = NOTIFICATION_EVENTS[eventType];
+
+  /*
+   * Le type de boutique décide du texte **et** de l'existence du message : un
+   * produit numérique n'a ni expédition ni rupture de stock. Le filtre est ici,
+   * pas chez chaque appelant, pour qu'aucun futur envoi ne le contourne.
+   */
+  const vertical = await resolveVertical({
+    storeSlug: (input.emailData as Record<string, unknown> | undefined)?.storeSlug,
+    businessType: (input.emailData as Record<string, unknown> | undefined)?.vertical,
+  });
+  if (!eventAppliesToVertical(eventType, vertical)) return { ok: true, skipped: true };
+
+  // Le rendu (e-mail) et le push lisent le type ici : un seul point d'entrée.
+  const emailData = { ...(input.emailData || {}), vertical } as NotifyInput['emailData'];
 
   const wantWhatsapp = isWhatsAppConfigured() && !!phone;
   const wantEmail = (await isEmailConfigured()) && !!email;
@@ -261,7 +331,9 @@ export async function notify(input: NotifyInput): Promise<{ ok: boolean; skipped
         templateName: null,
         params: {},
         sentAt: new Date(),
+        dedupeKey: buildDedupeKey(eventType, 'inapp', input.marker, email || phone || userId),
       })
+      .onConflictDoNothing()
       .catch(() => {});
   }
 
@@ -282,9 +354,11 @@ export async function notify(input: NotifyInput): Promise<{ ok: boolean; skipped
           templateName: null,
           params: { url: pushContent.url, channelId: pushContent.channelId, marker: input.marker || null },
           scheduledAt,
+          dedupeKey: buildDedupeKey(eventType, 'push', input.marker, userId),
         })
+        .onConflictDoNothing()
         .returning();
-      if (!isFuture) await deliverOutboxRow(row.id);
+      if (row && !isFuture) await deliverOutboxRow(row.id);
     } catch (err) {
       console.error('[notify] push insert error:', err);
     }
@@ -335,11 +409,13 @@ export async function notify(input: NotifyInput): Promise<{ ok: boolean; skipped
           templateName,
           params: params,
           scheduledAt: input.scheduledAt || null,
+          dedupeKey: buildDedupeKey(eventType, 'wa', input.marker, phone),
         })
+        .onConflictDoNothing()
         .returning();
       const isFuture = input.scheduledAt && input.scheduledAt > new Date();
-      if (!isFuture) await deliverOutboxRow(row.id);
-      inserted++;
+      if (row && !isFuture) await deliverOutboxRow(row.id);
+      if (row) inserted++;
     }
 
     if (printEmail) {
@@ -355,16 +431,18 @@ export async function notify(input: NotifyInput): Promise<{ ok: boolean; skipped
           provider: 'email',
           status: input.scheduledAt && input.scheduledAt > new Date() ? 'SCHEDULED' : 'PENDING',
           templateName,
-          params: { marker: input.marker || null, d: input.emailData || {} },
+          params: { marker: input.marker || null, d: emailData || {} },
           scheduledAt: input.scheduledAt || null,
+          dedupeKey: buildDedupeKey(eventType, 'email', input.marker, email),
         })
+        .onConflictDoNothing()
         .returning();
       const isFuture = input.scheduledAt && input.scheduledAt > new Date();
-      if (!isFuture) await deliverOutboxRow(row.id);
-      inserted++;
+      if (row && !isFuture) await deliverOutboxRow(row.id);
+      if (row) inserted++;
     }
 
-    return { ok: inserted > 0 || true };
+    return { ok: true, skipped: inserted === 0 };
   } catch (err) {
     console.error('[notify] insert error:', err);
     return { ok: false };
@@ -631,7 +709,13 @@ export async function checkSubscriptionExpirations(): Promise<{ sent: number }> 
   const in7 = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
   const expiring = await db
-    .select({ id: profiles.id, phone: profiles.phone, email: profiles.email, tier: profiles.subscriptionTier })
+    .select({
+      id: profiles.id,
+      phone: profiles.phone,
+      email: profiles.email,
+      tier: profiles.subscriptionTier,
+      end: profiles.subscriptionEndDate,
+    })
     .from(profiles)
     .where(
       and(
@@ -642,25 +726,59 @@ export async function checkSubscriptionExpirations(): Promise<{ sent: number }> 
     );
 
   const expired = await db
-    .select({ id: profiles.id, phone: profiles.phone, email: profiles.email, tier: profiles.subscriptionTier })
+    .select({
+      id: profiles.id,
+      phone: profiles.phone,
+      email: profiles.email,
+      tier: profiles.subscriptionTier,
+      end: profiles.subscriptionEndDate,
+    })
     .from(profiles)
     .where(and(eq(profiles.subscriptionStatus, 'ACTIVE'), sql`${profiles.subscriptionEndDate} <= now()`));
 
   let sent = 0;
+
+  /*
+   * Deux rappels, pas sept.
+   *
+   * Jusqu'ici cette fonction n'avait aucun marqueur : « votre abonnement expire
+   * bientôt » partait chaque matin pendant toute la fenêtre de 7 jours, puis
+   * « votre abonnement a expiré » chaque matin tant que le statut restait
+   * ACTIVE — c'est-à-dire indéfiniment. On garde donc deux échéances utiles
+   * (J-7 et J-1) et un seul avis d'expiration, identifiés par la date de fin :
+   * un renouvellement crée une nouvelle date, donc de nouveaux rappels.
+   */
   for (const p of expiring) {
+    const endDate = p.end ? new Date(p.end) : null;
+    if (!endDate) continue;
+    const daysLeft = Math.ceil((endDate.getTime() - Date.now()) / 86_400_000);
+    // J-7 puis J-1, et rien entre les deux : le premier rappel suffit.
+    const milestone = daysLeft <= 1 ? 'j1' : daysLeft >= 7 ? 'j7' : null;
+    if (!milestone) continue;
+    const endKey = endDate.toISOString().slice(0, 10);
+
     const res = await notify({
       userId: p.id,
       phone: p.phone,
       email: p.email,
       eventType: 'ABONNEMENT_EXPIRANT',
       title: 'Abonnement expirant',
-      body: `Votre abonnement ${p.tier || 'PRO'} expire sous 7 jours. Rendez-vous dans votre compte pour le renouveler.`,
-      templateParams: [p.tier || '', '7'],
-      emailData: { tier: p.tier || '', days: '7' },
+      body:
+        milestone === 'j1'
+          ? `Votre abonnement ${p.tier || 'PRO'} expire demain. Rendez-vous dans votre compte pour le renouveler.`
+          : `Votre abonnement ${p.tier || 'PRO'} expire dans 7 jours. Rendez-vous dans votre compte pour le renouveler.`,
+      templateParams: [p.tier || '', milestone === 'j1' ? '1' : '7'],
+      emailData: { tier: p.tier || '', days: milestone === 'j1' ? '1' : '7' },
+      marker: `expiring-${endKey}-${milestone}`,
     });
-    if (res.ok) sent++;
+    if (res.ok && !res.skipped) sent++;
   }
+
   for (const p of expired) {
+    const endDate = p.end ? new Date(p.end) : null;
+    if (!endDate) continue;
+    const endKey = endDate.toISOString().slice(0, 10);
+
     const res = await notify({
       userId: p.id,
       phone: p.phone,
@@ -670,8 +788,11 @@ export async function checkSubscriptionExpirations(): Promise<{ sent: number }> 
       body: `Votre abonnement ${p.tier || 'PRO'} a expiré. Votre compte est en pause, choisissez une formule pour le réactiver.`,
       templateParams: [p.tier || ''],
       emailData: { tier: p.tier || '' },
+      // Une seule fois par échéance : l'ancien statut restait ACTIVE, donc la
+      // même alerte repartait tous les jours.
+      marker: `expired-${endKey}`,
     });
-    if (res.ok) sent++;
+    if (res.ok && !res.skipped) sent++;
   }
   return { sent };
 }
@@ -743,7 +864,13 @@ export async function sendPendingReviewRequests(): Promise<{ sent: number }> {
     if (order.storeId && configuredReviewStores.has(order.storeId)) continue;
     const email = order.buyerEmail || (order.buyerUserId ? await getProfileEmail(order.buyerUserId) : '');
     if (!email && !order.buyerUserId) continue;
-    const marker = `order-${order.id.slice(0, 8).toUpperCase()}`;
+    /*
+     * Un client, une demande par mois — pas une par commande. Celui qui achète
+     * trois fois dans la semaine recevait trois demandes d'avis identiques.
+     */
+    const monthKey = new Date().toISOString().slice(0, 7);
+    const clientKey = String(order.buyerUserId || order.buyerEmail || '').trim().toLowerCase();
+    const marker = clientKey ? `review-${clientKey}-${monthKey}` : `order-${order.id.slice(0, 8).toUpperCase()}`;
     if (await alreadyNotified('DEMANDE_AVIS', marker)) continue;
     const contact = order.storeId ? await getStoreContact(order.storeId) : null;
     const shortId = order.id.slice(0, 8).toUpperCase();
@@ -765,11 +892,29 @@ export async function sendPendingReviewRequests(): Promise<{ sent: number }> {
 /** Récap journalier des ventes par boutique → staff. */
 export async function sendStaffDailyRecap(): Promise<{ sent: number }> {
   if (!(await isEmailConfigured())) return { sent: 0 };
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const marker = `day-${today.toISOString().slice(0, 10)}`;
+  /*
+   * Journée de Cotonou (UTC+1, sans heure d'été) : le serveur est en UTC, donc
+   * `setHours(0)` coupait la journée à 1 h du matin locale. Et le récap part
+   * désormais le soir, quand la journée est terminée — à 9 h il annonçait
+   * « 2 commandes » sur une matinée qui ne faisait que commencer.
+   */
+  const COTONOU_OFFSET_MS = 60 * 60 * 1000;
+  const local = new Date(Date.now() + COTONOU_OFFSET_MS);
+  local.setUTCHours(0, 0, 0, 0);
+  const today = new Date(local.getTime() - COTONOU_OFFSET_MS);
+  const marker = `day-${local.toISOString().slice(0, 10)}`;
 
-  const storeRows = await db.select({ id: stores.id, name: stores.name, slug: stores.slug, userId: stores.userId }).from(stores).where(eq(stores.status, 'APPROVED'));
+  const storeRows = await db
+    .select({
+      id: stores.id,
+      name: stores.name,
+      slug: stores.slug,
+      userId: stores.userId,
+      email: stores.email,
+      businessType: stores.businessType,
+    })
+    .from(stores)
+    .where(eq(stores.status, 'APPROVED'));
   let sent = 0;
   for (const store of storeRows) {
     const [agg] = await db
@@ -781,39 +926,36 @@ export async function sendStaffDailyRecap(): Promise<{ sent: number }> {
       .where(and(eq(orders.storeId, store.id), sql`${orders.date} >= ${today}`));
     const count = Number(agg?.count || 0);
     const total = Number(agg?.total || 0);
+    // Aucune vente : aucun e-mail. Un récap vide n'apprend rien.
     if (count === 0) continue;
 
-    const emails = await getStaffEmails(store.id);
-    if (emails.length === 0 && !store.userId) continue;
+    const email =
+      (store.userId ? await getProfileEmail(store.userId) : '') ||
+      store.email ||
+      (await getStaffEmails(store.id))[0] ||
+      '';
+    if (!email && !store.userId) continue;
     if (await alreadyNotified('RECAP_VENTES_JOUR', `${marker}-${store.id.slice(0, 8)}`)) continue;
 
     const totalStr = new Intl.NumberFormat('fr-FR').format(total);
 
-    if (store.userId) {
-      const res = await notify({
-        userId: store.userId,
-        eventType: 'RECAP_VENTES_JOUR',
-        title: `Récap des ventes — ${store.name}`,
-        body: `Ventes du jour chez ${store.name} : ${count} commande(s) pour ${totalStr} FCFA.`,
-        templateParams: [store.name, String(count), totalStr],
-        emailData: { store: store.name, storeSlug: store.slug, count, total: totalStr },
-        marker: `${marker}-${store.id.slice(0, 8)}`,
-      });
-      if (res.ok) sent++;
-    }
-
-    for (const email of emails) {
-      const res = await notify({
-        email,
-        eventType: 'RECAP_VENTES_JOUR',
-        title: `Récap des ventes — ${store.name}`,
-        body: `Ventes du jour chez ${store.name} : ${count} commande(s) pour ${totalStr} FCFA.`,
-        templateParams: [store.name, String(count), totalStr],
-        emailData: { store: store.name, storeSlug: store.slug, count, total: totalStr },
-        marker: `${marker}-${store.id.slice(0, 8)}`,
-      });
-      if (res.ok) sent++;
-    }
+    /*
+     * Un seul e-mail par boutique. Il partait auparavant une fois pour le
+     * propriétaire **et** une fois par membre du staff : trois personnes, trois
+     * fois le même message, tous les jours. Le staff garde l'historique dans
+     * l'application, sans boîte mail encombrée.
+     */
+    const res = await notify({
+      userId: store.userId || null,
+      email,
+      eventType: 'RECAP_VENTES_JOUR',
+      title: `Récap des ventes — ${store.name}`,
+      body: `Ventes du jour chez ${store.name} : ${count} commande(s) pour ${totalStr} FCFA.`,
+      templateParams: [store.name, String(count), totalStr],
+      emailData: { store: store.name, storeSlug: store.slug, count, total: totalStr },
+      marker: `${marker}-${store.id.slice(0, 8)}`,
+    });
+    if (res.ok && !res.skipped) sent++;
   }
   return { sent };
 }
@@ -905,3 +1047,64 @@ export async function sendWeeklyAdminReport(): Promise<{ sent: number; skipped?:
 // ---------------------------------------------------------------------------
 
 export { COUNTRIES };
+
+/**
+ * Reçu de paiement (acheteur) — envoyé **une seule fois**, au passage à
+ * « payé », quel que soit le canal (mobile money vérifié, ou encaissement
+ * espèces au comptoir). Le gabarit existait mais aucun flux ne l'émettait :
+ * l'acheteur n'avait de reçu que s'il tombait sur la page de la commande.
+ *
+ * La clé `receipt-<commande>` rend l'envoi idempotent : un webhook rejoué,
+ * ou un statut repassé à PAID, ne produit pas un second reçu.
+ */
+export async function sendPaymentReceipt(orderId: string): Promise<{ ok: boolean; skipped?: boolean }> {
+  const clean = String(orderId || '').trim();
+  if (!clean) return { ok: false };
+
+  const [order] = await db
+    .select({
+      id: orders.id,
+      storeId: orders.storeId,
+      total: orders.total,
+      buyerEmail: orders.buyerEmail,
+      buyerPhone: orders.buyerPhone,
+      buyerUserId: orders.buyerUserId,
+      paymentStatus: orders.paymentStatus,
+      paymentProvider: orders.paymentProvider,
+      date: orders.date,
+    })
+    .from(orders)
+    .where(eq(orders.id, clean))
+    .limit(1)
+    .catch(() => []);
+  if (!order) return { ok: false };
+  if (String(order.paymentStatus || '').toUpperCase() !== 'PAID') return { ok: true, skipped: true };
+
+  const email = order.buyerEmail || (order.buyerUserId ? await getProfileEmail(order.buyerUserId) : '');
+  if (!email && !order.buyerUserId && !order.buyerPhone) return { ok: true, skipped: true };
+
+  const contact = await getStoreContact(order.storeId);
+  const products = await orderEmailProducts(order.id).catch(() => []);
+  const shortId = order.id.slice(0, 8).toUpperCase();
+
+  return notify({
+    userId: order.buyerUserId || null,
+    email,
+    phone: order.buyerPhone || null,
+    eventType: 'RECU_PAIEMENT',
+    title: 'Paiement reçu',
+    body: `Paiement confirmé pour la commande ${shortId}${contact ? ` chez ${contact.name}` : ''}.`,
+    templateParams: [shortId, String(Math.round(Number(order.total) || 0))],
+    emailData: {
+      order: shortId,
+      orderId: order.id,
+      store: contact?.name || '',
+      storeSlug: contact?.slug || '',
+      total: String(Math.round(Number(order.total) || 0)),
+      items: products.length || undefined,
+      products,
+      date: order.date ? new Date(order.date).toLocaleDateString('fr-FR') : undefined,
+    },
+    marker: `receipt-${order.id}`,
+  });
+}
