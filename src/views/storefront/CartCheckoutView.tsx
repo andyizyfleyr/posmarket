@@ -1,4 +1,5 @@
 import React from "react";
+import MarketingCartHints from '@/components/storefront/MarketingCartHints';
 import { ShoppingCart, ShieldCheck, ChevronLeft, Store, MapPin, CreditCard, User, Truck, Zap, CheckCircle2, ArrowRight, X, Check, ChevronUp, ChevronDown, Trash2, Tag, AlertTriangle, Loader2, Globe, Copy, Download } from "lucide-react";
 import SuccessCheckLottie from "@/components/storefront/SuccessCheckLottie";
 import { PAYMENT_PROVIDER_LOGOS } from "@/lib/payment-logos";
@@ -1284,6 +1285,17 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
         {checkoutStage !== "success" && cart.length > 0 && (
           <>
             <div className="px-2 pt-2 pb-[calc(60px+env(safe-area-inset-bottom))] md:px-3 md:pt-3 md:pb-3 bg-white border-t border-gray-100">
+              {/* Marketing vendeur : palier à atteindre, remises en cours.
+                  Les montants viennent du serveur (devis), jamais du panier. */}
+              <div className="mb-2">
+                <MarketingCartHints
+                  cart={cart}
+                  customerInfo={customerInfo}
+                  storeFulfillment={storeFulfillment}
+                  getEffectiveItemPrice={getEffectiveItemPrice}
+                  formatCurrency={formatCurrency}
+                />
+              </div>
               {/* Récapitulatif */}
               <div className="rounded-xl bg-gray-50/80 border border-gray-100 px-2.5 py-2 space-y-0.5 mb-2">
                 <div className="flex justify-between items-center text-[10px] md:text-[11px] font-semibold text-gray-500">

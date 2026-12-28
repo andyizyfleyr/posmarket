@@ -164,6 +164,44 @@ const TEMPLATES: Partial<Record<NotificationEvent, (d: PushData) => TemplateResu
     channelId: 'promos',
   }),
 
+  RELANCE_CLIENT_DORMANT: () => ({
+    title: 'Vous nous avez manqué',
+    body: 'De nouveaux articles sont arrivés dans votre boutique préférée.',
+    url: '/',
+    channelId: 'promos',
+  }),
+
+  PARRAINAGE_RECOMPENSE: (d) =>
+    d.code
+      ? {
+          title: 'Votre remise de parrainage est prête',
+          body: `Un ami a commandé grâce à vous${d.amount ? ` : ${money(d.amount)} FCFA de remise` : ''}. Code ${text(d.code)}.`,
+          url: '/',
+          channelId: 'promos',
+        }
+      : null,
+
+  OFFRE_RECUE: (d) => ({
+    title: 'Une offre à examiner',
+    body: `${text(d.product) || 'Un article'} : ${d.amount ? `un client propose ${money(d.amount)} FCFA` : 'un client a proposé un prix'}.`,
+    url: '/seller/marketing',
+    channelId: 'orders',
+  }),
+
+  OFFRE_ACCEPTEE: (d) => ({
+    title: 'Réponse à votre offre',
+    body: `${text(d.body) || 'Le vendeur a répondu à votre offre.'}`,
+    url: '/',
+    channelId: 'orders',
+  }),
+
+  ABONNEMENT_RAPPEL: (d) => ({
+    title: 'Votre commande habituelle',
+    body: `C’est bientôt l’heure de votre ${text(d.product) || 'commande'}${d.store ? ` chez ${text(d.store)}` : ''}.`,
+    url: '/',
+    channelId: 'orders',
+  }),
+
   DEMANDE_AVIS: (d) =>
     d.store || d.order
       ? {

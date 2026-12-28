@@ -85,6 +85,17 @@ const MIGRATIONS = [
     probe: `SELECT 1 WHERE to_regclass('public.wallet_accounts') IS NULL`,
   },
   {
+    /*
+     * Marketing vendeur : tables des dix systèmes + colonnes de coupon.
+     * Tout est idempotent (`IF NOT EXISTS`) : rejouer la migration ne casse
+     * rien, y compris si la colonne `discount_amount` existe déjà.
+     */
+    file: '0071_marketing.sql',
+    describe: 'marketing : parrainage, vitrine, paliers, flash, packs, offres, abonnements',
+    probe: `SELECT 1 FROM information_schema.tables
+             WHERE table_schema = 'public' AND table_name = 'store_marketing'`,
+  },
+  {
     file: '0068_order_courier.sql',
     describe: 'livraison : livreur affecté à une commande',
     probe: `SELECT 1 FROM information_schema.columns

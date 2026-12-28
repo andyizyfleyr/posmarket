@@ -389,7 +389,13 @@ export type NotificationEvent =
   | 'PAIEMENT_INCIDENT'
   | 'PAIEMENT_ECHOUE'
   | 'ACCES_FICHIER'
-  | 'LIVRAISON_ECHEC';
+  | 'LIVRAISON_ECHEC'
+  // Marketing vendeur (relances, avis, parrainage, offres, abonnements).
+  | 'RELANCE_CLIENT_DORMANT'
+  | 'PARRAINAGE_RECOMPENSE'
+  | 'OFFRE_RECUE'
+  | 'OFFRE_ACCEPTEE'
+  | 'ABONNEMENT_RAPPEL';
 
 export interface NotificationPreference {
   id: string;

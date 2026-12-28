@@ -1,6 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import ShareTracker from '@/components/storefront/ShareTracker';
 import { usePathname } from 'next/navigation';
 import { StoreData } from '@/types';
 import type { HomepageLayout } from '@/lib/homepage-layout';
@@ -64,6 +65,12 @@ export function StorefrontWrapper({ stores, homepageLayout, initialCategory, ini
   const pathname = usePathname();
 
   return (
+    <>
+    {/*
+      Codes d'arrivée (`?s=` vitrine, `?p=` parrainage) : mémorisés côté
+      navigateur, puis crédités par le serveur au moment de la commande.
+    */}
+    <ShareTracker />
     <StorefrontView
       key={pathname || '/'}
       stores={stores}
@@ -87,5 +94,6 @@ export function StorefrontWrapper({ stores, homepageLayout, initialCategory, ini
           if (process.env.NODE_ENV !== 'production') console.log(`${type}: ${msg}`);
       }}
     />
+    </>
   );
 }

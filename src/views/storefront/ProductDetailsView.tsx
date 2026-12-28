@@ -1,4 +1,5 @@
 import React from "react";
+import ProductMarketingActions from '@/components/storefront/ProductMarketingActions';
 import Image from "next/image";
 import { Package, ArrowRight, ChevronRight, Maximize2, Zap, Clock, Star, ShoppingCart, AlertCircle, Check, MessageCircle, ShieldCheck, RotateCcw, Truck, ChevronLeft, Loader2, Store, CheckCircle2, X, ChevronDown, Download, FileText } from "lucide-react";
 import Button from "@/components/Button";
@@ -1727,6 +1728,18 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                   </button>
                 </div>
                 )}
+
+                {/* Marketing vendeur : vente flash en cours, « proposer un
+                    prix », abonnement mensuel. Chaque bloc n'apparaît que si
+                    le vendeur a allumé le système correspondant. */}
+                {!isDigital && product.storeId ? (
+                  <ProductMarketingActions
+                    storeId={product.storeId}
+                    productId={product.id}
+                    price={Number(basePrice) || 0}
+
+                  />
+                ) : null}
 
                 {/* Reassurance: réassurance pure, la livraison vit dans ProductStockRow.
                     Deux éléments en ligne calme — une grille à 2 cases laissait un

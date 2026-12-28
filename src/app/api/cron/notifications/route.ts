@@ -8,9 +8,10 @@ import {
   sendWeeklyAdminReport,
 } from '@/lib/notifications';
 import { isAuthorizedCronRequest } from '@/lib/cron-auth';
+import { runMarketingJobs } from '@/lib/marketing-server';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 async function handleCron(request: NextRequest) {
   if (!isAuthorizedCronRequest(request)) {
@@ -24,6 +25,13 @@ async function handleCron(request: NextRequest) {
     const staffRecap = await sendStaffDailyRecap();
     const vendorReports = await sendWeeklyVendorReports();
     const adminReport = await sendWeeklyAdminReport();
+    /*
+     * Marketing vendeur (avis, relances, rappels d'abonnement, fermetures de
+     * ventes flash et d'offres). Le job ne touche QUE les boutiques dont le
+     * vendeur a activé le système concerné : couper un système suffit à
+     * arrêter les envois, sans redéploiement.
+     */
+    const marketing = await runMarketingJobs();
     // Chaque job est imbriqué sous son propre nom : un simple spread écrasait
     // les compteurs `sent` les uns par les autres (seul le dernier était lu).
     return NextResponse.json({
@@ -34,6 +42,7 @@ async function handleCron(request: NextRequest) {
       staffRecap,
       vendorReports,
       adminReport,
+      marketing,
     });
   } catch (e) {
     return NextResponse.json(

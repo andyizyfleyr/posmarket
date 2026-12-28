@@ -17,6 +17,7 @@ import {
 } from '@/db/schema'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
+import { cookies } from 'next/headers'
 import { getCurrentSession } from '@/app/actions/session'
 import { notify, getStorePhone } from '@/lib/notifications'
 import { orderEmailProducts } from '@/lib/email'
@@ -28,6 +29,19 @@ import { getClientIp, rateLimit, rateLimitMessage } from '@/lib/rate-limit'
 import { ensureVisitorId, hashIpAddress, ipRecognitionEnabled } from '@/lib/visitor'
 import { checkoutActionSchema } from '@/lib/schemas'
 import { quoteDelivery } from '@/lib/delivery'
+import {
+  afterOrderPaid,
+  loadAcceptedOfferForCart,
+  loadBundles,
+  loadFlashPrices,
+  loadMarketingSettings,
+  loadSubscriptionDiscounts,
+  registerReferral,
+  recordMarketingEvent,
+  resolveRefereeWelcome,
+} from '@/lib/marketing-server'
+import { computeMarketingDiscount, flashUnitPrice, roundMoney as roundMarketing } from '@/lib/marketing'
+import type { MarketingConfig } from '@/constants/marketing'
 import { DEFAULT_DELIVERY_RULES, loadDeliveryConfigs } from '@/lib/delivery-server'
 import { createTrackingToken } from '@/lib/delivery-tracking'
 import type { FulfillmentMode } from '@/constants/delivery'
@@ -66,6 +80,8 @@ type CheckoutStoreOrder = {
   shippingCost?: number | string
   total?: number | string
   promoCode?: string | null
+  /** Lien tracé (`?s=CODE`) d'où vient le client, pour mesurer le canal. */
+  shareCode?: string | null
   paymentMethod?: string
   /** Souhait de l'acheteur pour CETTE boutique (livraison ou retrait). */
   fulfillment?: 'PICKUP' | 'DELIVERY'
@@ -128,6 +144,15 @@ type StoreCheckout = {
   shipping: number
   total: number
   promoCode: string | null
+  shareCode: string | null
+  /** Remise marketing totale (hors coupon), et son détail par système. */
+  marketingDiscount: number
+  marketingLabels: string[]
+  marketingBreakdown: Record<string, number>
+  /** Palier à viser ensuite : sert la jauge du panier. */
+  tierNext: { min: number; pct: number } | null
+  tierMissing: number
+  freeDeliveryFrom: number
   paymentProvider: StorePaymentProvider
   paymentToken: string
   paymentId: string
@@ -494,6 +519,13 @@ const deliveryAddressPayload: CheckoutDeliveryAddress = {
 
 const storeCheckouts: StoreCheckout[] = []
 
+/*
+ * Codes d'arrivée : le tracker de vitrine dépose `pm_share` (canal) et
+ * `pm_ref` (parrainage) pour 60 jours. Le serveur seul décide de leur effet.
+ */
+const marketingCookies = await cookies().catch(() => null)
+const sharedCode = marketingCookies?.get('pm_share')?.value || null
+
 for (const [storeId, storeOrder] of storeEntries) {
   const items = Array.isArray(storeOrder.items) ? storeOrder.items : []
   if (items.length === 0) continue
@@ -705,12 +737,13 @@ for (const [storeId, storeOrder] of storeEntries) {
 
   const requestedPromoCode = toText(storeOrder.promoCode, 64)
   let promoLabel: string | null = null
-  let discount = 0
+  let couponDiscount = 0
   if (requestedPromoCode) {
     const [coupon] = await db
       .select({
         code: coupons.code,
         discountPct: coupons.discountPct,
+        discountAmount: coupons.discountAmount,
         active: coupons.active,
         expiresAt: coupons.expiresAt,
       })
@@ -723,10 +756,102 @@ for (const [storeId, storeOrder] of storeEntries) {
       (!coupon.expiresAt || new Date(coupon.expiresAt).getTime() > Date.now())
     if (usable && coupon) {
       const pct = Math.max(0, Math.min(Number(coupon.discountPct) || 0, 100))
-      discount = roundMoney(Math.min((subtotal * pct) / 100, subtotal))
+      // Un coupon peut porter un pourcentage, un montant fixe (parrainage,
+      // remerciement d'avis), ou les deux. Jamais plus que le panier.
+      const fixed = Math.max(0, Number(coupon.discountAmount) || 0)
+      couponDiscount = roundMoney(
+        Math.min(subtotal, Math.round((subtotal * pct) / 100) + fixed),
+      )
       promoLabel = coupon.code
     }
   }
+
+  /*
+   * Remise marketing — calculée après le sous-total, jamais reçue du navigateur.
+   *
+   * Chaque famille n'existe que si le vendeur a allumé son système. L'ordre est
+   * fixe : prix flash et abonnement d'abord (ils touchent les articles), puis
+   * paliers, pack, offre acceptée et parrainage.
+   */
+  const marketing = await loadMarketingSettings(storeId)
+  const flashPrices = marketing.flash.enabled
+    ? await loadFlashPrices(storeId, buyerPhone)
+    : new Map<string, number>()
+  const subscriptionDiscounts = marketing.subscription.enabled
+    ? await loadSubscriptionDiscounts(storeId, buyerPhone)
+    : new Map<string, number>()
+  const acceptedOffer = marketing.offer.enabled
+    ? await loadAcceptedOfferForCart(storeId, buyerPhone)
+    : null
+  const welcome = marketing.referral.enabled
+    ? await resolveRefereeWelcome(storeId, buyerPhone)
+    : null
+  const bundleDefs = marketing.bundle.enabled
+    ? (await loadBundles(storeId, true)).map((bundle) => ({
+        id: bundle.id,
+        name: bundle.name,
+        price: Number(bundle.price) || 0,
+        items: bundle.items.map((item) => ({
+          productId: item.productId,
+          quantity: Number(item.quantity) || 1,
+        })),
+      }))
+    : []
+
+  const cartLines = pricedItems.map((line) => ({
+    productId: line.productId,
+    unitPrice: line.unitPrice,
+    quantity: line.quantity,
+  }))
+
+  let flashDiscount = 0
+  let subscriptionDiscount = 0
+  for (const line of cartLines) {
+    const before = line.unitPrice * line.quantity
+    const flashPct = flashPrices.get(line.productId) || 0
+    if (flashPct > 0) {
+      flashDiscount += before - flashUnitPrice(line.unitPrice, flashPct) * line.quantity
+    }
+    const subscriptionPct = subscriptionDiscounts.get(line.productId) || 0
+    if (subscriptionPct > 0) {
+      subscriptionDiscount +=
+        before - flashUnitPrice(line.unitPrice, subscriptionPct) * line.quantity
+    }
+  }
+  flashDiscount = roundMarketing(flashDiscount)
+  subscriptionDiscount = roundMarketing(subscriptionDiscount)
+
+  const priceAfterLineOffers = roundMarketing(
+    Math.max(0, subtotal - flashDiscount - subscriptionDiscount),
+  )
+  const marketingResult = computeMarketingDiscount({
+    lines: cartLines,
+    subtotal: priceAfterLineOffers,
+    tierConfig: marketing.tiers.enabled
+      ? (marketing.tiers.config as MarketingConfig['tiers'])
+      : undefined,
+    bundles: bundleDefs,
+    offer: acceptedOffer,
+    referralWelcome: welcome?.amount || 0,
+  })
+
+  const marketingBreakdown: Record<string, number> = {}
+  if (flashDiscount > 0) marketingBreakdown.flash = flashDiscount
+  if (subscriptionDiscount > 0) marketingBreakdown.subscription = subscriptionDiscount
+  if (marketingResult.tier?.amount) marketingBreakdown.tiers = marketingResult.tier.amount
+  if (marketingResult.bundle?.discount) marketingBreakdown.bundle = marketingResult.bundle.discount
+  if (marketingResult.offer > 0) marketingBreakdown.offer = marketingResult.offer
+  if (marketingResult.referral > 0) marketingBreakdown.referral = marketingResult.referral
+
+  const marketingDiscount = roundMarketing(
+    Math.min(subtotal, flashDiscount + subscriptionDiscount + marketingResult.total),
+  )
+  const marketingLabels = [
+    ...(flashDiscount > 0 ? ['Vente flash'] : []),
+    ...(subscriptionDiscount > 0 ? ['Remise abonnement'] : []),
+    ...marketingResult.labels,
+  ]
+  const discount = roundMarketing(Math.min(subtotal, marketingDiscount + couponDiscount))
 
   /*
    * Frais de livraison — calcul serveur, jamais celui du navigateur.
@@ -793,7 +918,13 @@ for (const [storeId, storeOrder] of storeEntries) {
     : isDelivered
       ? 'SELLER_DELIVERY'
       : 'PICKUP'
-  const shipping = isDelivered ? roundMoney(quote.fee) : 0
+  /*
+   * Palier « livraison offerte » : la livraison est due par la boutique, pas
+   * par le client. Le vendeur l'annonce dans ses paliers ; on ne l'applique
+   * jamais à un retrait, qui ne coûte rien de toute façon.
+   */
+  const freeDeliveryByTier = Boolean(marketingResult.freeDelivery) && isDelivered
+  const shipping = isDelivered && !freeDeliveryByTier ? roundMoney(quote.fee) : 0
   const total = roundMoney(Math.max(0, subtotalAfterDiscount + shipping))
 
   const [existingCustomer] = phone
@@ -862,6 +993,17 @@ for (const [storeId, storeOrder] of storeEntries) {
     shipping,
     total,
     promoCode: promoLabel,
+    shareCode: toText(storeOrder.shareCode, 24) || sharedCode || null,
+    marketingDiscount,
+    marketingLabels,
+    marketingBreakdown,
+    tierNext: marketingResult.tier?.next
+      ? { min: marketingResult.tier.next.min, pct: marketingResult.tier.next.pct }
+      : null,
+    tierMissing: marketingResult.tier?.missingForNext || 0,
+    freeDeliveryFrom: marketing.tiers.enabled
+      ? (marketing.tiers.config as MarketingConfig['tiers']).freeDeliveryFrom
+      : 0,
     paymentProvider,
     paymentToken: createOrderPaymentToken(),
     paymentId: randomUUID(),
@@ -1001,6 +1143,27 @@ export async function submitCheckoutAction(
         }
       }
       ownsKey = true
+    }
+
+    /*
+     * Parrainage : un code présent dans le navigateur est enregistré AVANT le
+     * calcul. La remise de bienvenue du filleul peut alors s'appliquer, tandis
+     * que la récompense du parrain n'arrive qu'une fois la commande payée.
+     */
+    const referralCode = (await cookies().catch(() => null))?.get('pm_ref')?.value || ''
+    const referralPhone = String(validatedCustomer?.phone || '').replace(/\D/g, '')
+    if (referralCode && referralPhone) {
+      await Promise.all(
+        Object.keys(validatedOrder).map((storeId) =>
+          registerReferral({
+            storeId,
+            code: referralCode,
+            phone: referralPhone,
+            userId: user?.id || null,
+            email: validatedCustomer?.email || user?.email || null,
+          }).catch(() => ({ ok: false as const })),
+        ),
+      )
     }
 
     const {
@@ -1486,6 +1649,37 @@ export async function submitCheckoutAction(
       })
     }
 
+    /*
+     * Marketing : une commande déjà réglée (offerte ou prépayée) déclenche
+     * immédiatement ses conséquences — parrainage qualifié, lien de partage
+     * crédité, offre et stock flash consommés. Les paiements ultérieurs
+     * passent par `afterOrderPaidByOrderId` dans les webhooks.
+     */
+    for (const sc of storeCheckouts) {
+      const paidNow = roundMoney(sc.total) <= 0 || prepaidAmounts.has(sc.storeId)
+      if (!paidNow) continue
+      await afterOrderPaid({
+        storeId: sc.storeId,
+        orderId: sc.orderId,
+        phone: buyerPhone,
+        userId: user?.id || null,
+        total: sc.total,
+        linkCode: sc.shareCode,
+        items: sc.items.map((line) => ({ productId: line.productId, quantity: line.quantity })),
+      })
+      for (const [system, amount] of Object.entries(sc.marketingBreakdown)) {
+        if (amount <= 0) continue
+        await recordMarketingEvent({
+          storeId: sc.storeId,
+          system: system as 'flash' | 'tiers' | 'bundle' | 'offer' | 'referral' | 'subscription',
+          kind: 'order',
+          amount,
+          orderId: sc.orderId,
+          channel: sc.shareCode,
+        })
+      }
+    }
+
     // --- Ouverture des guichets fournisseurs (après le commit) -----------
     // Kkiapay/FedaPay s'ouvrent dans le navigateur avec leur clé publique ;
     // SasPay exige la création d'une session hébergée côté serveur.
@@ -1775,6 +1969,12 @@ export type CartTotalsQuote = {
   fulfillment: FulfillmentMode
   deliveryEtaMin: number | null
   deliveryEtaMax: number | null
+  /** Remise marketing (hors coupon), son libellé et le palier à viser. */
+  marketingDiscount: number
+  marketingLabels: string[]
+  tierNext: { min: number; pct: number } | null
+  tierMissing: number
+  freeDeliveryFrom: number
 }
 
 /**
@@ -1830,6 +2030,11 @@ export async function quoteCartTotalsAction(
         fulfillment: sc.fulfillment,
         deliveryEtaMin: sc.deliveryEtaMin,
         deliveryEtaMax: sc.deliveryEtaMax,
+        marketingDiscount: sc.marketingDiscount,
+        marketingLabels: sc.marketingLabels,
+        tierNext: sc.tierNext,
+        tierMissing: sc.tierMissing,
+        freeDeliveryFrom: sc.freeDeliveryFrom,
       })),
     }
   } catch (error) {

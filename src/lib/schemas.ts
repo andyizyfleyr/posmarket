@@ -123,6 +123,8 @@ const checkoutStoreOrderSchema = z.object({
   shippingCost: moneySchema.optional(),
   total: moneySchema.optional(),
   promoCode: z.string().trim().max(60).nullish(),
+  /** Code du lien de partage (`?s=CODE`) : mesuré, jamais facturé. */
+  shareCode: z.string().trim().max(24).nullish(),
   paymentMethod: z.string().trim().max(40).optional(),
   /** Choix livraison / retrait propre à cette boutique. */
   fulfillment: z.enum(['PICKUP', 'DELIVERY']).optional(),

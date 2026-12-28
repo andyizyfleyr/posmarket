@@ -1,0 +1,515 @@
+'use server'
+
+/**
+ * Marketing vendeur — actions serveur.
+ *
+ * Deux familles :
+ *  - côté vendeur : réglages, ventes flash, packs, réponses aux offres,
+ *    abonnements, liens de partage (toutes derrière `requireStoreAccess`) ;
+ *  - côté acheteur : proposer un prix, s'abonner, venir d'un lien de parrainage
+ *    (publiques, mais limitées en débit et bornées côté serveur).
+ *
+ * Aucune action n'accepte un montant de remise venant du navigateur : les
+ * valeurs sont des **paramètres de règle** (pourcentage, seuil), relus et
+ * bornés par `normalizeConfig`.
+ */
+
+import { revalidatePath } from 'next/cache'
+import { and, eq, inArray } from 'drizzle-orm'
+import { db } from '@/db'
+import { products, stores } from '@/db/schema'
+import { requireStoreAccess } from '@/lib/authorization'
+import { getCurrentSession } from '@/app/actions/session'
+import { getClientIp, rateLimit } from '@/lib/rate-limit'
+import {
+  answerProductOffer,
+  createBundle,
+  createFlashSale,
+  createProductOffer,
+  createProductSubscription,
+  ensureMarketingLink,
+  ensureReferralCode,
+  loadMarketingSettings,
+  loadMarketingSnapshot,
+  recordMarketingEvent,
+  recordMarketingVisit,
+  registerReferral,
+  saveMarketingSystem,
+  setBundleActive,
+  setFlashSaleStatus,
+  setSubscriptionStatus,
+  loadActiveFlashForProduct,
+  loadBundleSuggestions,
+} from '@/lib/marketing-server'
+import {
+  isMarketingSystem,
+  normalizeConfig,
+  type MarketingConfig,
+  type MarketingSystem,
+} from '@/constants/marketing'
+import { resolveCurrentStoreId } from '@/lib/current-store'
+
+const refresh = (storeId: string) => {
+  try {
+    revalidatePath('/settings')
+    revalidatePath('/dashboard')
+    revalidatePath('/orders')
+    revalidatePath(`/store`, 'page')
+    if (storeId) revalidatePath('/store', 'layout')
+  } catch {
+    // Un cache non purgé ne doit pas faire échouer un enregistrement réussi.
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Vendeur : lecture                                                          */
+/* -------------------------------------------------------------------------- */
+
+export async function getMarketingSnapshotAction(storeId?: string) {
+  const targetStoreId = storeId || (await resolveCurrentStoreId())
+  if (!targetStoreId) return { success: false as const, error: 'Aucune boutique sélectionnée.' }
+  const access = await requireStoreAccess(targetStoreId)
+  if (!access.ok) return { success: false as const, error: access.error }
+  const snapshot = await loadMarketingSnapshot(targetStoreId)
+  return { success: true as const, snapshot }
+}
+
+export async function getMarketingProductsAction(storeId?: string) {
+  const targetStoreId = storeId || (await resolveCurrentStoreId())
+  if (!targetStoreId) return { success: false as const, error: 'Aucune boutique sélectionnée.' }
+  const access = await requireStoreAccess(targetStoreId)
+  if (!access.ok) return { success: false as const, error: access.error }
+  const rows = await db
+    .select({ id: products.id, name: products.name, price: products.price })
+    .from(products)
+    .where(eq(products.storeId, targetStoreId))
+    .limit(200)
+  return {
+    success: true as const,
+    products: rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      price: Number(row.price) || 0,
+    })),
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Vendeur : réglages                                                         */
+/* -------------------------------------------------------------------------- */
+
+export async function saveMarketingSystemAction(input: {
+  storeId?: string
+  system: MarketingSystem
+  enabled: boolean
+  config: unknown
+}) {
+  const storeId = input.storeId || (await resolveCurrentStoreId())
+  if (!storeId) return { success: false as const, error: 'Aucune boutique sélectionnée.' }
+  if (!isMarketingSystem(input.system)) return { success: false as const, error: 'Système inconnu.' }
+  const access = await requireStoreAccess(storeId)
+  if (!access.ok) return { success: false as const, error: access.error }
+
+  try {
+    const state = await saveMarketingSystem({
+      storeId,
+      system: input.system,
+      enabled: Boolean(input.enabled),
+      config: normalizeConfig(input.system, input.config),
+    })
+    await recordMarketingEvent({
+      storeId,
+      system: input.system,
+      kind: input.enabled ? 'enabled' : 'disabled',
+    })
+    refresh(storeId)
+    return { success: true as const, state }
+  } catch (error) {
+    console.error('[marketing] enregistrement du réglage', error)
+    return { success: false as const, error: 'Impossible d’enregistrer ce réglage.' }
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Vendeur : vitrine partageable                                              */
+/* -------------------------------------------------------------------------- */
+
+export async function createShareLinkAction(input: { storeId?: string; channel: string }) {
+  const storeId = input.storeId || (await resolveCurrentStoreId())
+  if (!storeId) return { success: false as const, error: 'Aucune boutique sélectionnée.' }
+  const access = await requireStoreAccess(storeId)
+  if (!access.ok) return { success: false as const, error: access.error }
+
+  const [store] = await db
+    .select({ slug: stores.slug })
+    .from(stores)
+    .where(eq(stores.id, storeId))
+    .limit(1)
+  if (!store?.slug) return { success: false as const, error: 'Votre boutique n’a pas encore d’adresse.' }
+
+  try {
+    const link = await ensureMarketingLink(storeId, input.channel)
+    refresh(storeId)
+    return { success: true as const, link: { ...link, url: `/store/${store.slug}?s=${link.code}` } }
+  } catch {
+    return { success: false as const, error: 'Impossible de créer ce lien.' }
+  }
+}
+
+/** Lien de parrainage du client connecté (ou d'un numéro donné). */
+export async function createReferralLinkAction(input: { storeId?: string; phone?: string }) {
+  const storeId = input.storeId || (await resolveCurrentStoreId())
+  if (!storeId) return { success: false as const, error: 'Aucune boutique sélectionnée.' }
+  const access = await requireStoreAccess(storeId)
+  if (!access.ok) return { success: false as const, error: access.error }
+
+  const { user } = await getCurrentSession()
+  const [store] = await db
+    .select({ slug: stores.slug })
+    .from(stores)
+    .where(eq(stores.id, storeId))
+    .limit(1)
+  if (!store?.slug) return { success: false as const, error: 'Votre boutique n’a pas encore d’adresse.' }
+
+  try {
+    const code = await ensureReferralCode({
+      storeId,
+      phone: input.phone,
+      userId: user?.id || null,
+      name: null,
+    })
+    return {
+      success: true as const,
+      code: code.code,
+      url: `/store/${store.slug}?p=${code.code}`,
+    }
+  } catch (error) {
+    return {
+      success: false as const,
+      error: error instanceof Error ? error.message : 'Impossible de créer le code de parrainage.',
+    }
+  }
+}
+
+/** QR code de la vitrine, rendu côté serveur (aucun service externe). */
+export async function getShareQrAction(text: string) {
+  const { user } = await getCurrentSession()
+  if (!user) return { success: false as const, error: 'Session expirée.' }
+  const value = String(text || '').trim().slice(0, 400)
+  if (!value) return { success: false as const, error: 'Adresse manquante.' }
+  try {
+    const QRCode = (await import('qrcode')).default
+    const dataUrl = await QRCode.toDataURL(value, {
+      margin: 1,
+      width: 512,
+      color: { dark: '#1c1917', light: '#ffffff' },
+    })
+    return { success: true as const, dataUrl }
+  } catch (error) {
+    console.error('[marketing] QR code', error)
+    return { success: false as const, error: 'Impossible de générer le QR code.' }
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Vendeur : ventes flash                                                     */
+/* -------------------------------------------------------------------------- */
+
+export async function createFlashSaleAction(input: {
+  storeId?: string
+  title: string
+  discountPct: number
+  startsAt: string
+  endsAt: string
+  maxItems: number
+  productIds: string[]
+}) {
+  const storeId = input.storeId || (await resolveCurrentStoreId())
+  if (!storeId) return { success: false as const, error: 'Aucune boutique sélectionnée.' }
+  const access = await requireStoreAccess(storeId)
+  if (!access.ok) return { success: false as const, error: access.error }
+
+  const result = await createFlashSale({
+    storeId,
+    title: input.title,
+    discountPct: input.discountPct,
+    startsAt: new Date(input.startsAt),
+    endsAt: new Date(input.endsAt),
+    maxItems: input.maxItems,
+    productIds: input.productIds,
+  })
+  if (!result.ok) return { success: false as const, error: result.error }
+  refresh(storeId)
+  return { success: true as const, id: result.id }
+}
+
+export async function stopFlashSaleAction(input: { storeId?: string; flashId: string }) {
+  const storeId = input.storeId || (await resolveCurrentStoreId())
+  if (!storeId) return { success: false as const, error: 'Aucune boutique sélectionnée.' }
+  const access = await requireStoreAccess(storeId)
+  if (!access.ok) return { success: false as const, error: access.error }
+  await setFlashSaleStatus(storeId, input.flashId, 'ENDED')
+  refresh(storeId)
+  return { success: true as const }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Vendeur : packs                                                            */
+/* -------------------------------------------------------------------------- */
+
+export async function createBundleAction(input: {
+  storeId?: string
+  name: string
+  price: number
+  productIds: string[]
+}) {
+  const storeId = input.storeId || (await resolveCurrentStoreId())
+  if (!storeId) return { success: false as const, error: 'Aucune boutique sélectionnée.' }
+  const access = await requireStoreAccess(storeId)
+  if (!access.ok) return { success: false as const, error: access.error }
+
+  const result = await createBundle({
+    storeId,
+    name: input.name,
+    price: input.price,
+    productIds: input.productIds,
+  })
+  if (!result.ok) return { success: false as const, error: result.error }
+  refresh(storeId)
+  return { success: true as const, id: result.id }
+}
+
+export async function toggleBundleAction(input: {
+  storeId?: string
+  bundleId: string
+  active: boolean
+}) {
+  const storeId = input.storeId || (await resolveCurrentStoreId())
+  if (!storeId) return { success: false as const, error: 'Aucune boutique sélectionnée.' }
+  const access = await requireStoreAccess(storeId)
+  if (!access.ok) return { success: false as const, error: access.error }
+  await setBundleActive(storeId, input.bundleId, Boolean(input.active))
+  refresh(storeId)
+  return { success: true as const }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Vendeur : offres reçues                                                    */
+/* -------------------------------------------------------------------------- */
+
+export async function answerOfferAction(input: {
+  storeId?: string
+  offerId: string
+  action: 'ACCEPT' | 'REFUSE' | 'COUNTER'
+  counterAmount?: number
+}) {
+  const storeId = input.storeId || (await resolveCurrentStoreId())
+  if (!storeId) return { success: false as const, error: 'Aucune boutique sélectionnée.' }
+  const access = await requireStoreAccess(storeId)
+  if (!access.ok) return { success: false as const, error: access.error }
+  const result = await answerProductOffer({
+    storeId,
+    offerId: input.offerId,
+    action: input.action,
+    counterAmount: input.counterAmount,
+  })
+  if (!result.ok) return { success: false as const, error: result.error }
+  refresh(storeId)
+  return { success: true as const }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Vendeur : abonnements                                                      */
+/* -------------------------------------------------------------------------- */
+
+export async function setSubscriptionStatusAction(input: {
+  storeId?: string
+  subscriptionId: string
+  status: 'ACTIVE' | 'PAUSED' | 'CANCELLED'
+}) {
+  const storeId = input.storeId || (await resolveCurrentStoreId())
+  if (!storeId) return { success: false as const, error: 'Aucune boutique sélectionnée.' }
+  const access = await requireStoreAccess(storeId)
+  if (!access.ok) return { success: false as const, error: access.error }
+  await setSubscriptionStatus(storeId, input.subscriptionId, input.status)
+  refresh(storeId)
+  return { success: true as const }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Acheteur : lien de parrainage et offre                                     */
+/* -------------------------------------------------------------------------- */
+
+/** Un visiteur arrive avec un code de parrainage : on enregistre la piste. */
+export async function registerReferralAction(input: {
+  storeId: string
+  code: string
+  phone?: string
+  name?: string
+  email?: string
+}) {
+  const ip = await getClientIp()
+  const limit = rateLimit(`referral:${ip}`, 20, 60_000)
+  if (!limit.ok) return { success: false as const, error: 'Trop de tentatives. Réessayez dans un instant.' }
+
+  const { user } = await getCurrentSession()
+  const result = await registerReferral({
+    storeId: input.storeId,
+    code: input.code,
+    phone: input.phone,
+    userId: user?.id || null,
+    email: input.email || user?.email || null,
+  })
+  if (!result.ok) {
+    const messages: Record<string, string> = {
+      'auto-parrainage': 'Vous ne pouvez pas utiliser votre propre code.',
+      'code-inconnu': 'Ce code de parrainage n’existe pas.',
+      'code-ou-numero-absent': 'Indiquez votre numéro pour profiter du parrainage.',
+      'deja-parraine': 'Vous êtes déjà parrainé sur cette boutique.',
+      plafond: 'Ce code a atteint son plafond de parrainages pour ce mois.',
+    }
+    return {
+      success: false as const,
+      error: messages[result.reason || ''] || 'Parrainage impossible.',
+    }
+  }
+  return { success: true as const }
+}
+
+/** Suivi d'une visite venue d'un lien tracé (`?s=CODE`). */
+export async function trackShareVisitAction(code: string) {
+  const ip = await getClientIp()
+  const limit = rateLimit(`share:${ip}`, 60, 60_000)
+  if (!limit.ok) return { success: false as const }
+  const storeId = await recordMarketingVisit(code)
+  if (storeId) {
+    await recordMarketingEvent({ storeId, system: 'share', kind: 'visit', channel: 'lien', ref: code })
+  }
+  return { success: Boolean(storeId) }
+}
+
+/** « Proposer un prix » depuis la fiche produit. */
+export async function submitOfferAction(input: {
+  storeId: string
+  productId: string
+  amount: number
+  phone: string
+  name?: string
+}) {
+  const ip = await getClientIp()
+  const limit = rateLimit(`offer:${ip}`, 10, 60 * 60_000)
+  if (!limit.ok) return { success: false as const, error: 'Trop d’offres envoyées. Réessayez plus tard.' }
+
+  const { user } = await getCurrentSession()
+  const result = await createProductOffer({
+    storeId: input.storeId,
+    productId: input.productId,
+    amount: input.amount,
+    phone: input.phone,
+    userId: user?.id || null,
+  })
+  if (!result.ok) return { success: false as const, error: result.error }
+  refresh(input.storeId)
+  return { success: true as const, token: result.token }
+}
+
+/** « Tous les mois » depuis la fiche produit. */
+export async function subscribeToProductAction(input: {
+  storeId: string
+  productId: string
+  phone: string
+  name?: string
+  quantity?: number
+  intervalDays?: number
+}) {
+  const ip = await getClientIp()
+  const limit = rateLimit(`subscribe:${ip}`, 10, 60 * 60_000)
+  if (!limit.ok) return { success: false as const, error: 'Trop de demandes. Réessayez plus tard.' }
+
+  const { user } = await getCurrentSession()
+  const result = await createProductSubscription({
+    storeId: input.storeId,
+    productId: input.productId,
+    phone: input.phone,
+    userId: user?.id || null,
+    name: input.name || null,
+    quantity: input.quantity,
+    intervalDays: input.intervalDays,
+  })
+  if (!result.ok) return { success: false as const, error: result.error }
+  return { success: true as const }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Acheteur : ce que la fiche produit doit afficher                           */
+/* -------------------------------------------------------------------------- */
+
+export type ProductMarketingView = {
+  offerEnabled: boolean
+  offerMinAmount: number
+  offerMinPct: number
+  offerMaxDiscountPct: number
+  subscriptionEnabled: boolean
+  subscriptionPct: number
+  /** Articles d'un même pack : « souvent achetés ensemble ». */
+  bundleSuggestions: Array<{ productId: string; name: string; price: number }>
+  intervalDays: number
+  flashPct: number
+  flashEndsAt: string | null
+  flashTitle: string | null
+  vipEarlyAccess: boolean
+  tiers: Array<{ min: number; pct: number }>
+  freeDeliveryFrom: number
+}
+
+/**
+ * Lecture publique de ce qui est ouvert sur un article : offre, abonnement,
+ * vente flash. Ne révèle aucun secret : ni prix plancher interne du vendeur,
+ * ni configuration désactivée.
+ */
+export async function getProductMarketingAction(
+  storeId: string,
+  productId: string,
+): Promise<{ success: true; view: ProductMarketingView } | { success: false }> {
+  try {
+    const settings = await loadMarketingSettings(storeId)
+    const flash = settings.flash.enabled
+      ? await loadActiveFlashForProduct(storeId, productId)
+      : null
+    const offerConfig = settings.offer.config as MarketingConfig['offer']
+    const subConfig = settings.subscription.config as MarketingConfig['subscription']
+    const tierConfig = settings.tiers.config as MarketingConfig['tiers']
+
+    const [row] = await db
+      .select({ price: products.price })
+      .from(products)
+      .where(and(eq(products.storeId, storeId), eq(products.id, productId)))
+      .limit(1)
+
+    const bundleSuggestions = await loadBundleSuggestions(storeId, productId).catch(() => [])
+
+    return {
+      success: true,
+      view: {
+        offerEnabled:
+          settings.offer.enabled && Number(row?.price || 0) >= Number(offerConfig.minAmount),
+        offerMinAmount: Number(offerConfig.minAmount) || 0,
+        offerMinPct: Number(offerConfig.minPctOfPrice) || 60,
+        offerMaxDiscountPct: Number(offerConfig.maxDiscountPct) || 30,
+        subscriptionEnabled: settings.subscription.enabled,
+        subscriptionPct: Number(subConfig.discountPct) || 0,
+        bundleSuggestions,
+        intervalDays: Number(subConfig.defaultInterval) || 30,
+        flashPct: flash ? Number(flash.discountPct) : 0,
+        flashEndsAt: flash ? flash.endsAt.toISOString() : null,
+        flashTitle: flash ? flash.title : null,
+        vipEarlyAccess: settings.vip.enabled,
+        tiers: settings.tiers.enabled ? tierConfig.tiers : [],
+        freeDeliveryFrom: settings.tiers.enabled ? Number(tierConfig.freeDeliveryFrom) || 0 : 0,
+      },
+    }
+  } catch (error) {
+    console.error('[marketing] fiche produit', error)
+    return { success: false }
+  }
+}

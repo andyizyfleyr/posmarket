@@ -9,9 +9,10 @@ import { optimizeImage, fileToBase64 } from '@/utils/image-optimization';
 import Image from "next/image";
 import { PhoneInput } from '@/components/PhoneInput';
 import { CountrySelect } from '@/components/CountrySelect';
-import { Store, User, ShieldCheck, Building, Mail, Save, ChevronRight, Users, Trash2, Plus, CheckSquare, Square, X, Camera, Tag, Loader2, FileText, Info, Zap, CreditCard, Palette, Truck } from 'lucide-react';
+import { Store, User, ShieldCheck, Building, Mail, Save, ChevronRight, Users, Trash2, Plus, CheckSquare, Square, X, Camera, Tag, Loader2, FileText, Info, Zap, CreditCard, Palette, Truck, Megaphone } from 'lucide-react';
 import { StorePaymentsSettings } from '@/components/settings/StorePaymentsSettings';
 import { StoreDeliverySettings } from '@/components/settings/StoreDeliverySettings';
+import MarketingPanel from '@/components/seller/MarketingPanel';
 import { SOCIAL_NETWORKS, validateSocialLinks } from '@/lib/social-links';
 import { SocialIcon } from '@/components/store/SocialIcon';
 
@@ -115,8 +116,8 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 
     const activeTab = useMemo(() => {
         const tab = searchParams.get('tab');
-        const validTabs = ['store', 'appearance', 'user', 'staff', 'promos', 'payments', 'delivery', 'digital'];
-        return (tab && validTabs.includes(tab) ? tab : 'store') as 'store' | 'appearance' | 'user' | 'staff' | 'promos' | 'payments' | 'delivery' | 'digital';
+        const validTabs = ['store', 'appearance', 'user', 'staff', 'promos', 'marketing', 'payments', 'delivery', 'digital'];
+        return (tab && validTabs.includes(tab) ? tab : 'store') as 'store' | 'appearance' | 'user' | 'staff' | 'promos' | 'marketing' | 'payments' | 'delivery' | 'digital';
     }, [searchParams]);
 
     const setActiveTab = useCallback((tab: string) => {
@@ -411,12 +412,16 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                             { id: 'user', label: 'Profil', detail: 'Votre compte personnel', icon: <User size={18} /> },
                             { id: 'staff', label: 'Équipe', detail: 'Membres et accès', icon: <Users size={18} />, hidden: !permissions.canManageStaff },
                             { id: 'promos', label: 'Promotions', detail: 'Codes promotionnels', icon: <Tag size={18} /> },
+                            { id: 'marketing', label: 'Marketing', detail: '10 leviers activables', icon: <Megaphone size={18} /> },
                             { id: 'payments', label: 'Paiements', detail: 'Moyens de paiement', icon: <CreditCard size={18} /> },
                             { id: 'delivery', label: 'Livraison', detail: 'Villes, tarifs, délais', icon: <Truck size={18} /> },
                             { id: 'digital', label: 'Fichiers', detail: 'Livraison numérique', icon: <FileText size={18} />, hidden: currentStoreData?.business_type !== 'digital' },
                         ].filter(tab => !tab.hidden).map(tab => <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} aria-current={activeTab === tab.id ? 'page' : undefined} className={`flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-left sm:min-h-11 sm:gap-3 sm:rounded-xl sm:px-3 sm:py-2.5 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2e3236] lg:w-full ${activeTab === tab.id ? 'bg-stone-100 text-stone-900' : 'text-stone-500 hover:bg-stone-50 hover:text-stone-900'}`}><span className="shrink-0">{tab.icon}</span><span><span className="block whitespace-nowrap text-xs font-semibold sm:text-sm">{tab.label}</span><span className="mt-0.5 hidden text-[11px] font-medium text-stone-400 lg:block">{tab.detail}</span></span></button>)}
                     </nav>
                     <main className="min-w-0 rounded-xl border border-stone-200/80 bg-white p-2 shadow-[0_8px_28px_rgba(41,37,36,0.04)] sm:rounded-3xl sm:p-6 lg:p-8">
+                    {activeTab === 'marketing' && currentStoreId && (
+                        <MarketingPanel storeId={currentStoreId} />
+                    )}
                     {activeTab === 'store' && (
                         <div className="space-y-3 sm:space-y-8">
                             <div>

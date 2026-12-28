@@ -9,7 +9,8 @@ import {
 } from '@/db/schema';
 import { decryptPaymentSecret, encryptPaymentSecret } from '@/lib/payment-secrets';
 import { publicSaspayError } from '@/lib/saspay';
-import { refreshTag } from '@/lib/revalidate';
+import { refreshTag } from '@/lib/revalidate'
+import { afterOrderPaidByOrderId } from '@/lib/marketing-server';
 import { sendDigitalAccessEmail } from '@/lib/digital-delivery';
 
 /**
@@ -834,6 +835,15 @@ async function markStorePaymentPaid(row: StorePaymentRow, reference: string): Pr
   await sendDigitalAccessEmail(row.orderId).catch((error) => {
     console.error('[paiement] envoi des liens de téléchargement impossible', error);
   });
+
+  /*
+   * Marketing : c'est ici que le parrainage devient réellement dû (le filleul a
+   * payé), que le lien de partage est crédité et que l'offre acceptée est
+   * consommée. Best-effort : un compteur en erreur n'annule pas un encaissement.
+   */
+  await afterOrderPaidByOrderId(row.orderId).catch((error) => {
+    console.error('[paiement] conséquences marketing impossibles', error);
+  });
 }
 
 export async function markStorePaymentFailed(
@@ -1169,7 +1179,12 @@ export async function markOfflineStorePaymentCollected(orderId: string): Promise
         inArray(orders.paymentProvider, ['cod', 'ussd']),
       ),
     );
-  for (const row of rows) refreshTag(`orders:${row.storeId}`);
+  for (const row of rows) {
+    refreshTag(`orders:${row.storeId}`);
+    await afterOrderPaidByOrderId(cleanOrderId).catch((error) => {
+      console.error('[paiement] conséquences marketing impossibles', error);
+    });
+  }
 }
 
 /** Rapprochement côté webhook : retrouve le paiement par jeton ou référence. */
