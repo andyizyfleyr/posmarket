@@ -1,5 +1,5 @@
 import React from "react";
-import { ShoppingCart, ShieldCheck, ChevronLeft, Store, MapPin, CreditCard, User, Truck, Zap, CheckCircle2, ArrowRight, X, Check, ChevronUp, ChevronDown, Trash2, Tag, AlertTriangle, Loader2, Globe, Copy, Download } from "lucide-react";
+import { ShoppingCart, ShieldCheck, ChevronLeft, Store, MapPin, CreditCard, User, Truck, Zap, CheckCircle2, ArrowRight, X, Check, ChevronUp, ChevronDown, Trash2, Tag, AlertTriangle, Loader2, Globe, Copy, Download, Ticket } from "lucide-react";
 import SuccessCheckLottie from "@/components/storefront/SuccessCheckLottie";
 import { PAYMENT_PROVIDER_LOGOS } from "@/lib/payment-logos";
 import { isOnlineProvider, type StoreCheckoutPaymentView } from "@/components/storefront/StorePaymentPanel";
@@ -112,6 +112,15 @@ export interface CartCheckoutViewBundle {
   setIsPromoOpen: (b: boolean) => void;
   isApplyingPromo: boolean;
   setIsApplyingPromo: (b: boolean) => void;
+  /** Avoir vérifié côté serveur (aperçu : le montant final est recalculé). */
+  voucherQuote: { code: string; amount: number; storeId: string } | null;
+  setVoucherQuote: (v: { code: string; amount: number; storeId: string } | null) => void;
+  voucherCodeInput: string;
+  setVoucherCodeInput: (s: string) => void;
+  isVoucherOpen: boolean;
+  setIsVoucherOpen: (b: boolean) => void;
+  isApplyingVoucher: boolean;
+  handleVoucherApply: () => void;
   baseCartTotal: number;
   retailCartTotal: number;
   wholesaleSavings: number;
@@ -172,6 +181,8 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
     getEffectiveItemPrice, handleCheckoutSubmit, handleStageChange, removeFromCart,
     updateQuantity, handlePromoApply, promoApplied, setPromoApplied, promoCodeInput, setPromoCodeInput,
     isPromoOpen, setIsPromoOpen, isApplyingPromo,
+    voucherQuote, setVoucherQuote, voucherCodeInput, setVoucherCodeInput,
+    isVoucherOpen, setIsVoucherOpen, isApplyingVoucher, handleVoucherApply,
     retailCartTotal, wholesaleSavings, discountAmount, cartTotal,
     completedOrderStores, completedOrderItems, completedOrderTotal,
     isCheckoutSubmitting,
@@ -1388,6 +1399,63 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                   <button
                     onClick={() => setPromoApplied(null)}
                     aria-label="Retirer le code promo"
+                    className="p-2 -m-1 text-green-600/60 hover:text-red-500 transition-colors"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              )}
+
+              {/* Avoir (bon d'achat émis par une boutique) */}
+              {checkoutStage === "cart" && !voucherQuote && (
+                <div className="mb-2.5">
+                  {isVoucherOpen ? (
+                    <div>
+                      <div className="flex items-center h-11 bg-gray-50/70 border border-gray-200/80 rounded-2xl overflow-hidden focus-within:bg-white focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/15 transition-all">
+                        <Ticket size={14} className="ml-4 shrink-0 text-gray-400" />
+                        <input
+                          type="text"
+                          value={voucherCodeInput}
+                          onChange={(e) => setVoucherCodeInput(e.target.value)}
+                          placeholder="PM-XXXX-XXXX-XXXX"
+                          autoFocus
+                          className="flex-1 min-w-0 bg-transparent px-3 text-sm font-semibold uppercase text-gray-800 placeholder-gray-400 placeholder:normal-case outline-none no-global-border"
+                        />
+                        <button
+                          onClick={handleVoucherApply}
+                          disabled={!voucherCodeInput.trim() || isApplyingVoucher}
+                          className="m-1.5 flex items-center justify-center w-9 h-9 shrink-0 rounded-lg bg-brand text-[color:var(--store-on-accent,#fff)] shadow-sm hover:bg-brand-hover active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                          aria-label="Vérifier mon avoir"
+                        >
+                          {isApplyingVoucher ? <Loader2 size={15} className="animate-spin spinner-always" /> : <Check size={15} />}
+                        </button>
+                      </div>
+                      <button
+                        onClick={() => setIsVoucherOpen(false)}
+                        className="mt-1.5 ml-1 text-[10px] font-semibold uppercase tracking-widest text-gray-400 hover:text-gray-600 transition-colors"
+                      >
+                        Annuler
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => setIsVoucherOpen(true)}
+                      className="w-full flex items-center justify-center gap-2 py-2 rounded-xl border border-dashed border-gray-300/80 bg-gray-50/50 text-[10px] font-semibold uppercase tracking-widest text-gray-500 hover:text-brand hover:border-brand/40 hover:bg-[#f5f5f5]/30 transition-colors"
+                    >
+                      <Ticket size={11} /> J’ai un avoir
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {voucherQuote && (
+                <div className="mb-2.5 flex items-center justify-between gap-2 bg-green-50 px-3.5 py-2 rounded-xl border border-green-100">
+                  <span className="flex items-center gap-1.5 text-green-700 font-semibold text-xs">
+                    <CheckCircle2 size={12} /> Avoir {voucherQuote.code} · −{formatCurrency(voucherQuote.amount)}
+                  </span>
+                  <button
+                    onClick={() => setVoucherQuote(null)}
+                    aria-label="Retirer l’avoir"
                     className="p-2 -m-1 text-green-600/60 hover:text-red-500 transition-colors"
                   >
                     <X size={14} />

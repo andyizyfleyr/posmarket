@@ -113,6 +113,7 @@ const BulkOrderModal = dynamic(
   { ssr: false },
 );
 import { fetchBuyerAddressesAction } from "@/app/actions/marketplace";
+import { checkVoucherAction } from "@/app/actions/wallet";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useKeyboardOffset } from "@/hooks/useKeyboardOffset";
 import { digitalDownloadPath } from '@/lib/digital-link';
@@ -154,6 +155,8 @@ export type CheckoutStoreOrderDraft = {
   subtotal: number;
   discountAmount?: number;
   promoCode?: string | null;
+  /** Code d'avoir saisi par le client (le serveur recalcule la remise). */
+  voucherCode?: string | null;
   shippingCost?: number;
   paymentMethod?: string;
   /** Livraison ou retrait pour cette boutique (le serveur décide du prix). */
@@ -1500,6 +1503,18 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   }, [paymentCartStoreIdsKey]);
   const [promoCodeInput, setPromoCodeInput] = useState("");
   const [isPromoOpen, setIsPromoOpen] = useState(false);
+  /*
+   * Avoir (bon d'achat). Le code est vérifié côté serveur dès la saisie, puis
+   * revérifié au moment de la commande : l'écran n'envoie jamais de montant.
+   */
+  const [voucherCodeInput, setVoucherCodeInput] = useState("");
+  const [voucherQuote, setVoucherQuote] = useState<{
+    code: string;
+    amount: number;
+    storeId: string;
+  } | null>(null);
+  const [isVoucherOpen, setIsVoucherOpen] = useState(false);
+  const [isApplyingVoucher, setIsApplyingVoucher] = useState(false);
   const [expandedCartStores, setExpandedCartStores] = useState<Set<string>>(
     new Set(),
   );
@@ -2678,6 +2693,7 @@ const WHOLESALE_FILTER = "wholesale";
       },
       selections: provider ? { [target.storeId]: provider } : {},
       promo: null,
+      voucher: null,
       baseTotal: price,
       shipping: 0,
       idempotencyKey: directBuyKeyRef.current,
@@ -3197,6 +3213,50 @@ const WHOLESALE_FILTER = "wholesale";
   };
 
   /**
+   * Vérification d'un code d'avoir avant de valider la commande.
+   *
+   * Le code est contrôlé sur la boutique où il a été émis (et non sur tout le
+   * panier) : un avoir de 5 000 F ne peut pas servir à payer la boutique
+   * voisine. Le montant renvoyé n'est qu'un aperçu — le calcul qui compte est
+   * refait côté serveur au moment de la commande.
+   */
+  const handleVoucherApply = async () => {
+    const code = voucherCodeInput.trim().toUpperCase();
+    if (!code) return;
+    const targetStore = cart[0]?.product.storeId;
+    if (!targetStore) {
+      localNotify("Ajoutez d'abord un article au panier.", "error");
+      return;
+    }
+    const subtotal = cart
+      .filter((line) => line.product.storeId === targetStore)
+      .reduce((sum, line) => sum + getEffectiveItemPrice(line) * line.quantity, 0);
+
+    setIsApplyingVoucher(true);
+    try {
+      const res = await checkVoucherAction({
+        code,
+        storeId: targetStore,
+        subtotal,
+        // Le numéro saisi dans le tunnel : un avoir nominatif n'appartient qu'à lui.
+        phone: customerInfo.phone || null,
+      });
+      if (!res.success) {
+        localNotify(res.error || "Ce code d'avoir n'est pas valable.", "error");
+        return;
+      }
+      setVoucherQuote({ code, amount: res.amount || 0, storeId: targetStore });
+      setVoucherCodeInput("");
+      setIsVoucherOpen(false);
+      localNotify(`Avoir de ${formatCurrency(res.amount || 0)} appliqué.`, "success");
+    } catch {
+      localNotify("Impossible de vérifier ce code pour le moment.", "error");
+    } finally {
+      setIsApplyingVoucher(false);
+    }
+  };
+
+  /**
    * Cœur commun des deux tunnels : devis serveur, guichet du fournisseur, puis
    * création de la commande avec la preuve de paiement.
    *
@@ -3214,6 +3274,8 @@ const WHOLESALE_FILTER = "wholesale";
     };
     selections: Record<string, string>;
     promo: Coupon | null;
+    /** Avoir appliqué, s'il y en a un (un seul code par commande). */
+    voucher?: { code: string; amount: number; storeId: string } | null;
     baseTotal: number;
     shipping: number;
     idempotencyKey: string;
@@ -3225,7 +3287,7 @@ const WHOLESALE_FILTER = "wholesale";
       }
     | { success: false; error: string }
   > => {
-    const { items, customer, selections, promo, baseTotal, shipping } = params;
+    const { items, customer, selections, promo, voucher, baseTotal, shipping } = params;
     if (!isOnline) {
       return {
         success: false,
@@ -3266,6 +3328,9 @@ const WHOLESALE_FILTER = "wholesale";
         promo && promo.store_id === storeId
           ? promo.code
           : undefined;
+      // L'avoir ne part que vers la boutique pour laquelle il a été vérifié.
+      storeOrder.voucherCode =
+        voucher && voucher.storeId === storeId ? voucher.code : undefined;
       const discountedSubtotal =
         storeOrder.subtotal - storeOrder.discountAmount;
       const proportionalShipping =
@@ -3589,6 +3654,7 @@ const WHOLESALE_FILTER = "wholesale";
               customer: customerInfo,
               selections: storePaymentSelections,
               promo: promoApplied,
+              voucher: voucherQuote,
               baseTotal: checkoutBaseTotal,
               shipping: shippingCost,
               idempotencyKey: checkoutIdempotencyKey,
@@ -3900,6 +3966,14 @@ const WHOLESALE_FILTER = "wholesale";
       setIsPromoOpen={setIsPromoOpen}
       isApplyingPromo={isApplyingPromo}
       setIsApplyingPromo={setIsApplyingPromo}
+      voucherQuote={voucherQuote}
+      setVoucherQuote={setVoucherQuote}
+      voucherCodeInput={voucherCodeInput}
+      setVoucherCodeInput={setVoucherCodeInput}
+      isVoucherOpen={isVoucherOpen}
+      setIsVoucherOpen={setIsVoucherOpen}
+      isApplyingVoucher={isApplyingVoucher}
+      handleVoucherApply={handleVoucherApply}
       baseCartTotal={checkoutBaseTotal}
       retailCartTotal={checkoutRetailTotal}
       wholesaleSavings={checkoutWholesaleSavings}

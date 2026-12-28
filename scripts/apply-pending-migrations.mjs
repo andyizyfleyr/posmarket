@@ -75,6 +75,12 @@ if (!url) {
  */
 const MIGRATIONS = [
   {
+    file: '0069_wallet.sql',
+    describe: 'portefeuille : comptes, écritures, avoirs, remboursements, reversements',
+    probe: `SELECT 1 FROM information_schema.tables
+             WHERE table_schema = 'public' AND table_name = 'wallet_accounts'`,
+  },
+  {
     file: '0068_order_courier.sql',
     describe: 'livraison : livreur affecté à une commande',
     probe: `SELECT 1 FROM information_schema.columns

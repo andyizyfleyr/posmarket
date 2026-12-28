@@ -11,6 +11,7 @@ import { decryptPaymentSecret, encryptPaymentSecret } from '@/lib/payment-secret
 import { publicSaspayError } from '@/lib/saspay';
 import { refreshTag } from '@/lib/revalidate';
 import { sendDigitalAccessEmail } from '@/lib/digital-delivery';
+import { creditSaleToSeller } from '@/lib/wallet-server';
 
 /**
  * Moyens de paiement par boutique.
@@ -800,7 +801,48 @@ export function verifyFeexpayStoreWebhookSignature(
   );
 }
 
-export type StorePaymentRow = typeof orderPayments.$inferSelect;
+export type StorePaymentRow = typeof orderPayments.$inferSelect
+
+/**
+ * Inscrit une vente au grand livre du vendeur.
+ *
+ * Ne fait rien tant que la boutique est en mode « le vendeur encaisse »
+ * (`direct`, le défaut) : c'est `creditSaleToSeller` qui tranche en lisant le
+ * réglage de la boutique. L'appel est donc sans effet visible pour la quasi
+ * totalité des boutiques, et c'est voulu : la caisse tourne en **mode ombre**,
+ * aucun retrait n'est possible.
+ *
+ * Best-effort assumé : le fournisseur a déjà pris l'argent, un registre
+ * indisponible ne doit jamais transformer un paiement réussi en échec. Une
+ * vente manquante se rattrape par le rapprochement nocturne (`adminRunWalletChecksAction`).
+ */
+async function creditWalletForOrder(input: {
+  storeId: string
+  orderId: string
+  paymentId: string
+}): Promise<void> {
+  try {
+    const [order] = await db
+      .select({ total: orders.total, deliveryFee: orders.deliveryFee })
+      .from(orders)
+      .where(eq(orders.id, input.orderId))
+      .limit(1)
+    if (!order) return
+    await creditSaleToSeller({
+      storeId: input.storeId,
+      orderId: input.orderId,
+      orderTotal: Number(order.total) || 0,
+      deliveryFee: Number(order.deliveryFee) || 0,
+      paymentId: input.paymentId,
+    })
+  } catch (error) {
+    console.error('[wallet] vente non inscrite au grand livre', {
+      storeId: input.storeId,
+      orderId: input.orderId,
+      error,
+    })
+  }
+};
 
 async function markStorePaymentPaid(row: StorePaymentRow, reference: string): Promise<void> {
   await db
@@ -834,6 +876,9 @@ async function markStorePaymentPaid(row: StorePaymentRow, reference: string): Pr
   await sendDigitalAccessEmail(row.orderId).catch((error) => {
     console.error('[paiement] envoi des liens de téléchargement impossible', error);
   });
+
+  // Caisse du vendeur (mode « PosMarket encaisse » uniquement).
+  await creditWalletForOrder({ storeId: row.storeId, orderId: row.orderId, paymentId: row.id });
 }
 
 export async function markStorePaymentFailed(
@@ -1157,7 +1202,7 @@ export async function markOfflineStorePaymentCollected(orderId: string): Promise
         inArray(orderPayments.provider, ['cod', 'ussd']),
       ),
     )
-    .returning({ storeId: orderPayments.storeId });
+    .returning({ id: orderPayments.id, storeId: orderPayments.storeId });
   if (rows.length === 0) return;
   await db
     .update(orders)
@@ -1170,6 +1215,14 @@ export async function markOfflineStorePaymentCollected(orderId: string): Promise
       ),
     );
   for (const row of rows) refreshTag(`orders:${row.storeId}`);
+  /*
+   * Paiement en espèces ou par USSD confirmé : l'argent est bien entré, il
+   * entre donc aussi au livre du vendeur (uniquement si la boutique a basculé
+   * en mode « PosMarket encaisse »).
+   */
+  for (const row of rows) {
+    await creditWalletForOrder({ storeId: row.storeId, orderId: cleanOrderId, paymentId: row.id });
+  }
 }
 
 /** Rapprochement côté webhook : retrouve le paiement par jeton ou référence. */

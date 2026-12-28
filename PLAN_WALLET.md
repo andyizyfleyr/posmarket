@@ -676,3 +676,29 @@ Dans `/mon-compte` :
 - **Ce qu'on ne fait pas** : promettre un retrait sans argent détenu, détenir l'argent d'un client, toucher une commission (0 %, décision D3), ou forcer une boutique à changer de mode.
 
 **Exemple à retenir** : panier 5 000 F + livraison 1 000 F = 6 000 F payés. Le relevé affiche **5 000 F de ventes** et **1 000 F de livraison à part**. Un litige ? Le client prend un **avoir de 6 000 F** (immédiat) ou demande les **espèces** : la boutique a 48 h pour rendre l'argent et coller la référence MTN. Aucune commission n'est prélevée : le vendeur garde **6 000 F**, et PosMarket gagne son abonnement — comme aujourd'hui.
+
+---
+
+## 16. État livré (16/12/2026)
+
+Tout le lot est en place, en un seul passage : rien n'est à moitié branché.
+
+| Brique | Où | État |
+|---|---|---|
+| Migration (7 tables, index partiels) | `drizzle/0069_wallet.sql` | écrite, jouée au déploiement par `scripts/apply-pending-migrations.mjs` |
+| Grand livre (partie double, idempotence, refus de solde négatif) | `src/lib/wallet-server.ts` | fait |
+| Relevé vendeur (ventes, livraison, espèces à encaisser, abonnement) | `WalletView` onglet « Résumé » | fait |
+| Remboursements (avoir immédiat **ou** espèces + référence) | `WalletView` onglet « Remboursements » + `/suivi/<jeton>` | fait |
+| Avoirs : plafond 25 000 F, budget 200 000 F/mois, expiration 90 j | `src/lib/wallet.ts`, `server.ts` | fait |
+| Utilisation d'un avoir au paiement | tunnel panier (« J'ai un avoir ») + `checkout.ts` | fait |
+| Bascule d'encaissement par boutique (`direct` par défaut) | `/wallet` (propriétaire) et `/pam/portefeuilles` (admin) | fait |
+| Vente créditée au vendeur en mode `platform` | `markStorePaymentPaid`, `markOfflineStorePaymentCollected` | fait |
+| Notifications (demande, décision, avoir) | e-mail + push | fait |
+| Admin : anomalies, dossiers, avoirs | `/pam/portefeuilles` | fait |
+| Retraits | bloqués (`WALLET_PAYOUTS_ENABLED` absent = `0`) | conforme à D1 |
+
+Ce qui n'est **pas** ouvert, et pourquoi :
+
+- **Aucun retrait** : le compte n'est pas encore alimenté par un PSP qui sache payer par API (FedaPay le sait mais l'option est à activer auprès de leur support). Tant que ce n'est pas fait, la caisse reste un miroir : on compte, on n'envoie rien.
+- **Aucune commission** : le paramètre existe, il vaut 0 (D3).
+- **Aucune boutique basculée** : le défaut reste `direct`. Une boutique en `direct` ne voit jamais d'écriture de grand livre, seulement son relevé.

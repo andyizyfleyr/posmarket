@@ -47,6 +47,7 @@ import {
 } from '@/lib/store-payments'
 import type { Product, ProductOption, WholesaleTier } from '@/types'
 import { refreshTag } from '@/lib/revalidate'
+import { quoteVoucher, redeemVoucher } from '@/lib/wallet-server'
 
 type CheckoutItemInput = {
   product?: { id?: string; price?: number | string } | null
@@ -66,6 +67,8 @@ type CheckoutStoreOrder = {
   shippingCost?: number | string
   total?: number | string
   promoCode?: string | null
+  /** Code d'avoir (bon d'achat). Le serveur vérifie à quelle boutique il appartient. */
+  voucherCode?: string | null
   paymentMethod?: string
   /** Souhait de l'acheteur pour CETTE boutique (livraison ou retrait). */
   fulfillment?: 'PICKUP' | 'DELIVERY'
@@ -128,6 +131,9 @@ type StoreCheckout = {
   shipping: number
   total: number
   promoCode: string | null
+  /** Avoir appliqué à cette commande (montant réellement déduit). */
+  voucherId: string | null
+  voucherAmount: number
   paymentProvider: StorePaymentProvider
   paymentToken: string
   paymentId: string
@@ -734,6 +740,34 @@ for (const [storeId, storeOrder] of storeEntries) {
    * ne peut donc pas servir à payer la livraison d'un panier vide de marge.
    * Une boutique qui ne vend que des fichiers n'a rien à livrer.
    */
+  /*
+   * Avoir (bon d'achat). Il se cumule avec un code promo, mais reste plafonné
+   * par le sous-total remisé : une commande ne peut pas devenir négative.
+   *
+   * Un avoir émis pour une autre boutique ne bloque pas la commande : on
+   * l'ignore simplement, sinon un panier multi-boutiques deviendrait
+   * impossible à finaliser dès qu'un code traîne dans le formulaire.
+   */
+  let voucherId: string | null = null
+  let voucherAmount = 0
+  const requestedVoucher = toText(storeOrder.voucherCode, 32)
+  if (requestedVoucher) {
+    const quote = await quoteVoucher({
+      code: requestedVoucher,
+      storeId,
+      subtotal: Math.max(0, subtotal - discount),
+      userId: user?.id || null,
+      phone,
+    })
+    if (quote.ok) {
+      voucherId = quote.voucher.id
+      voucherAmount = quote.amount
+      discount = roundMoney(discount + voucherAmount)
+    } else if (!/autre boutique/i.test(quote.error)) {
+      reject(quote.error)
+    }
+  }
+
   const subtotalAfterDiscount = roundMoney(Math.max(0, subtotal - discount))
   const onlyDigital = pricedItems.every((line) => line.businessType === 'digital')
   const deliveryConfig =
@@ -861,7 +895,9 @@ for (const [storeId, storeOrder] of storeEntries) {
     discount,
     shipping,
     total,
-    promoCode: promoLabel,
+    promoCode: promoLabel || (voucherId ? 'AVOIR' : null),
+    voucherId,
+    voucherAmount,
     paymentProvider,
     paymentToken: createOrderPaymentToken(),
     paymentId: randomUUID(),
@@ -1464,6 +1500,28 @@ export async function submitCheckoutAction(
 
     await db.batch(batch as [BatchItem<'pg'>, ...BatchItem<'pg'>[]])
     completed = true
+
+    /*
+     * Consommation des avoirs, juste après l'écriture de la commande.
+     *
+     * Volontairement après : si la commande échoue (stock, prix, paiement), le
+     * client n'a pas perdu son avoir. Si l'avoir a été consommé entre-temps
+     * (deux onglets ouverts), on le signale sans annuler la commande : le
+     * montant a déjà été déduit, et un remboursement partiel se règle par un
+     * avoir de remplacement plutôt qu'en cassant une vente valide.
+     */
+    for (const sc of storeCheckouts) {
+      if (!sc.voucherId) continue
+      const ok = await redeemVoucher({
+        voucherId: sc.voucherId,
+        amount: sc.voucherAmount,
+        orderId: sc.orderId,
+        storeId: sc.storeId,
+      }).catch(() => false)
+      if (!ok) {
+        console.warn('[checkout] avoir déjà consommé', { storeId: sc.storeId, orderId: sc.orderId })
+      }
+    }
     // Chaque boutique impactée : purge le bundle produits rendu en cache
     // (le stock vient d'être décrémenté atomiquement ci-dessus).
     for (const sc of storeCheckouts) {

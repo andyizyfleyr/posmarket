@@ -221,7 +221,7 @@ export interface Invoice {
   notes?: string;
 }
 
-export type ViewType = 'dashboard' | 'pos' | 'orders' | 'inventory' | 'customers' | 'settings' | 'storefront' | 'subscription' | 'admin'; // Core application views
+export type ViewType = 'dashboard' | 'pos' | 'orders' | 'wallet' | 'inventory' | 'customers' | 'settings' | 'storefront' | 'subscription' | 'admin'; // Core application views
 
 export interface StoreSettings {
    businessType?: BusinessVertical;
@@ -389,7 +389,10 @@ export type NotificationEvent =
   | 'PAIEMENT_INCIDENT'
   | 'PAIEMENT_ECHOUE'
   | 'ACCES_FICHIER'
-  | 'LIVRAISON_ECHEC';
+  | 'LIVRAISON_ECHEC'
+  | 'REMBOURSEMENT_DEMANDE'
+  | 'REMBOURSEMENT_DECIDE'
+  | 'AVOIR_RECU';
 
 export interface NotificationPreference {
   id: string;

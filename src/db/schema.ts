@@ -911,3 +911,207 @@ export const notificationPreferencesRelations = relations(notificationPreference
 export const notificationOutboxRelations = relations(notificationOutbox, ({ one }) => ({
   recipient: one(profiles, { fields: [notificationOutbox.recipientUserId], references: [profiles.id] }),
 }));
+
+/* ========================================================================== */
+/* Portefeuille                                                              */
+/* ========================================================================== */
+
+/**
+ * Compte de portefeuille.
+ *
+ * Le solde affiché (`balance`) n'est qu'un **cache** : la vérité est la somme
+ * des écritures de `wallet_entries`. Un recalcul nocturne compare les deux et
+ * alerte en cas d'écart — c'est le seul garde-fou qui attrape un bug d'argent.
+ */
+export const walletAccounts = pgTable('wallet_accounts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  /** STORE | USER | PLATFORM */
+  ownerType: text('owner_type').notNull(),
+  ownerId: uuid('owner_id'),
+  /** BALANCE | CREDIT | REVENUE */
+  purpose: text('purpose').default('BALANCE').notNull(),
+  currency: text('currency').default('XOF').notNull(),
+  /** Cache du solde, en FCFA entiers. */
+  balance: bigint('balance', { mode: 'number' }).default(0).notNull(),
+  /** Seul le compte plateforme peut passer sous zéro (miroir de l'argent PSP). */
+  allowNegative: boolean('allow_negative').default(false).notNull(),
+  status: text('status').default('ACTIVE').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  /*
+   * `COALESCE(owner_id, 0…)` et non `owner_id` seul : le compte plateforme n'a
+   * pas de propriétaire, et Postgres considère deux NULL comme distincts.
+   * Sans cette expression, deux comptes plateforme pourraient être créés et
+   * fausser tous les totaux (voir `drizzle/0069_wallet.sql`).
+   */
+  uniqueIndex('wallet_accounts_owner_purpose_key').on(
+    t.ownerType,
+    sql`COALESCE(${t.ownerId}, '00000000-0000-0000-0000-000000000000'::uuid)`,
+    t.purpose,
+    t.currency,
+  ),
+]);
+
+/**
+ * Écriture du journal. **Immuable** : jamais d'UPDATE, jamais de DELETE.
+ *
+ * Deux lignes (au moins) partagent le même `transferId` : la somme des débits
+ * égale la somme des crédits. `availableAt` porte la fenêtre de réclamation :
+ * avant cette date, la somme n'est pas retirable.
+ */
+export const walletEntries = pgTable('wallet_entries', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  transferId: uuid('transfer_id').notNull(),
+  accountId: uuid('account_id').references(() => walletAccounts.id, { onDelete: 'restrict' }).notNull(),
+  /** DEBIT | CREDIT */
+  side: text('side').notNull(),
+  amount: bigint('amount', { mode: 'number' }).notNull(),
+  kind: text('kind').notNull(),
+  /** ORDER | PAYMENT | PAYOUT | VOUCHER | REFUND | SUBSCRIPTION | MANUAL */
+  sourceType: text('source_type').notNull(),
+  sourceId: text('source_id').notNull(),
+  /** Rejouer le même événement ne crédite qu'une fois. */
+  idempotencyKey: text('idempotency_key').notNull(),
+  availableAt: timestamp('available_at', { withTimezone: true }),
+  memo: text('memo'),
+  createdBy: uuid('created_by'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  { idempotency: { columns: [t.idempotencyKey, t.accountId], name: 'wallet_entries_idempotency_unique', unique: true } as const },
+  { accountCreatedIdx: index('wallet_entries_account_created_idx').on(t.accountId, t.createdAt) },
+  { sourceIdx: index('wallet_entries_source_idx').on(t.sourceType, t.sourceId) },
+  { transferIdx: index('wallet_entries_transfer_idx').on(t.transferId) },
+]);
+
+/**
+ * Avoir (bon d'achat). Une promesse, jamais de la monnaie : pas de retrait.
+ *
+ * `issuerType = 'PLATFORM'` : c'est PosMarket qui paie la marchandise au
+ * vendeur. `issuerType = 'STORE'` : c'est le vendeur qui paie — l'avoir devient
+ * une dette dans son relevé.
+ */
+export const vouchers = pgTable('vouchers', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  code: text('code').notNull().unique(),
+  amount: bigint('amount', { mode: 'number' }).notNull(),
+  remaining: bigint('remaining', { mode: 'number' }).notNull(),
+  currency: text('currency').default('XOF').notNull(),
+  /** USER | PHONE | ANONYM */
+  ownerType: text('owner_type').default('PHONE').notNull(),
+  ownerId: text('owner_id'),
+  storeId: uuid('store_id').references(() => stores.id, { onDelete: 'set null' }),
+  /** PLATFORM | STORE */
+  issuerType: text('issuer_type').default('PLATFORM').notNull(),
+  issuerId: uuid('issuer_id'),
+  /** GOODWILL | REFUND | CAMPAIGN */
+  source: text('source').default('GOODWILL').notNull(),
+  reason: text('reason'),
+  expiresAt: timestamp('expires_at', { withTimezone: true }),
+  /** ACTIVE | USED | EXPIRED | CANCELLED */
+  status: text('status').default('ACTIVE').notNull(),
+  createdBy: uuid('created_by'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  { ownerIdx: index('vouchers_owner_idx').on(t.ownerType, t.ownerId, t.status) },
+  { storeIdx: index('vouchers_store_idx').on(t.storeId, t.status) },
+]);
+
+/** Journal d'utilisation d'un avoir (traçabilité : quel avoir, quelle commande, combien). */
+export const voucherUses = pgTable('voucher_uses', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  voucherId: uuid('voucher_id').references(() => vouchers.id, { onDelete: 'cascade' }).notNull(),
+  orderId: uuid('order_id').references(() => orders.id, { onDelete: 'cascade' }),
+  storeId: uuid('store_id').references(() => stores.id, { onDelete: 'cascade' }),
+  amount: bigint('amount', { mode: 'number' }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  { voucherIdx: index('voucher_uses_voucher_idx').on(t.voucherId, t.createdAt) },
+]);
+
+/**
+ * Dossier de remboursement.
+ *
+ * `channel = 'CREDIT'` : avoir immédiat, réglé en quelques secondes.
+ * `channel = 'CASH'` : le vendeur rend l'argent depuis son propre compte de
+ * paiement et saisit la référence — PosMarket ne paie rien, il garde la preuve.
+ */
+export const refundRequests = pgTable('refund_requests', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orderId: uuid('order_id').references(() => orders.id, { onDelete: 'cascade' }).notNull(),
+  storeId: uuid('store_id').references(() => stores.id, { onDelete: 'cascade' }).notNull(),
+  buyerUserId: uuid('buyer_user_id').references(() => profiles.id, { onDelete: 'set null' }),
+  buyerPhone: text('buyer_phone'),
+  amount: bigint('amount', { mode: 'number' }).notNull(),
+  currency: text('currency').default('XOF').notNull(),
+  reason: text('reason').notNull(),
+  /** CREDIT | CASH */
+  channel: text('channel').notNull(),
+  /** REQUESTED | ACCEPTED | REFUSED | REFUNDED | ESCALATED | CANCELLED */
+  status: text('status').default('REQUESTED').notNull(),
+  providerRef: text('provider_ref'),
+  refundedAt: timestamp('refunded_at', { withTimezone: true }),
+  voucherId: uuid('voucher_id').references(() => vouchers.id, { onDelete: 'set null' }),
+  sellerNote: text('seller_note'),
+  handledBy: uuid('handled_by'),
+  escalatedAt: timestamp('escalated_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  { storeStatusIdx: index('refund_requests_store_status_idx').on(t.storeId, t.status, t.createdAt) },
+  { orderIdx: index('refund_requests_order_idx').on(t.orderId) },
+  {
+    openIdx: index('refund_requests_open_idx')
+      .on(t.status, t.createdAt)
+      .where(sql`${t.status} IN ('REQUESTED', 'ACCEPTED', 'ESCALATED')`),
+  },
+  /* Un seul dossier ouvert par commande (deux onglets ouverts ≠ deux dossiers). */
+  uniqueIndex('refund_requests_one_open_per_order_idx')
+    .on(t.orderId)
+    .where(sql`${t.status} IN ('REQUESTED', 'ACCEPTED', 'ESCALATED')`),
+]);
+
+/** Destination de reversement (numéro mobile money vérifié par code). */
+export const walletDestinations = pgTable('wallet_destinations', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  storeId: uuid('store_id').references(() => stores.id, { onDelete: 'cascade' }).notNull(),
+  /** MOMO | BANK */
+  type: text('type').default('MOMO').notNull(),
+  operator: text('operator'),
+  number: text('number').notNull(),
+  holderName: text('holder_name'),
+  /** NULL = non vérifié : aucun reversement ne part vers un numéro non vérifié. */
+  verifiedAt: timestamp('verified_at', { withTimezone: true }),
+  isDefault: boolean('is_default').default(false).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  { storeIdx: index('wallet_destinations_store_idx').on(t.storeId, t.isDefault) },
+]);
+
+/** Demande de reversement du solde vendeur (vague 3, désactivée par défaut). */
+export const walletPayouts = pgTable('wallet_payouts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  storeId: uuid('store_id').references(() => stores.id, { onDelete: 'cascade' }).notNull(),
+  accountId: uuid('account_id').references(() => walletAccounts.id, { onDelete: 'set null' }),
+  destinationId: uuid('destination_id').references(() => walletDestinations.id, { onDelete: 'set null' }),
+  amount: bigint('amount', { mode: 'number' }).notNull(),
+  fee: bigint('fee', { mode: 'number' }).default(0).notNull(),
+  /** REQUESTED | APPROVED | SENT | FAILED | CANCELLED */
+  status: text('status').default('REQUESTED').notNull(),
+  provider: text('provider'),
+  providerRef: text('provider_ref'),
+  idempotencyKey: text('idempotency_key').notNull().unique(),
+  requestedBy: uuid('requested_by'),
+  approvedBy: uuid('approved_by'),
+  sentAt: timestamp('sent_at', { withTimezone: true }),
+  failureReason: text('failure_reason'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  { storeIdx: index('wallet_payouts_store_idx').on(t.storeId, t.createdAt) },
+  {
+    openIdx: index('wallet_payouts_open_idx')
+      .on(t.status, t.createdAt)
+      .where(sql`${t.status} IN ('REQUESTED', 'APPROVED')`),
+  },
+]);
