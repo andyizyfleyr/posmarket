@@ -126,11 +126,11 @@ const MainLayout: React.FC<MainLayoutProps> = ({
           <div className="w-20 h-20 bg-red-50 text-red-500 rounded-full flex items-center justify-center mx-auto mb-6 shadow-inner">
             <Lock size={36} />
           </div>
-          <h2 className="text-2xl font-bold text-slate-800 mb-3 tracking-tight">Abonnement Requis</h2>
+          <h2 className="text-2xl font-semibold text-slate-800 mb-3 tracking-tight">Abonnement Requis</h2>
           <p className="text-slate-500 mb-8 font-normal">Un abonnement est désormais <span className="text-red-500 font-semibold">obligatoire</span> pour utiliser le Point de Vente et gérer votre commerce. Veuillez choisir une formule pour activer votre compte.</p>
           <button
             onClick={() => { window.location.href = '/subscription'; }}
-            className="w-full bg-brand hover:bg-[#000000] text-white font-bold py-4 px-6 rounded-xl transition-all shadow-lg shadow-black/10 active:scale-[0.98] flex items-center justify-center gap-2"
+            className="w-full bg-brand hover:bg-[#000000] text-white font-semibold py-4 px-6 rounded-xl transition-all shadow-lg shadow-black/10 active:scale-[0.98] flex items-center justify-center gap-2"
           >
             Voir les offres <ArrowRight size={20} />
           </button>
@@ -399,7 +399,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({
         <div className="fixed inset-0 z-[9999] bg-slate-900/20 backdrop-blur-[1px] flex items-center justify-center animate-in fade-in duration-200">
           <div className="bg-white p-6 rounded-3xl shadow-2xl flex flex-col items-center gap-4">
             <Loader size="lg" />
-            <p className="text-sm font-bold text-slate-800 uppercase tracking-widest">Enregistrement...</p>
+            <p className="text-sm font-semibold text-slate-800 uppercase tracking-widest">Enregistrement...</p>
           </div>
         </div>
       )}

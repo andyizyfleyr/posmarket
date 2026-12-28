@@ -157,8 +157,8 @@ export function BulkOrderModal({
                 <Package size={18} />
               </div>
               <div>
-                <h2 className="text-sm font-bold text-gray-900">Commande Rapide Grossiste</h2>
-                <p className="text-[9px] font-semibold text-gray-400 uppercase tracking-widest">
+                <h2 className="text-sm font-semibold text-gray-900">Commande Rapide Grossiste</h2>
+                <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest">
                   {wholesaleProducts.length} produit{wholesaleProducts.length > 1 ? 's' : ''} éligibles
                 </p>
               </div>
@@ -192,8 +192,8 @@ export function BulkOrderModal({
               <div className="w-14 h-14 rounded-full bg-gray-50 flex items-center justify-center mb-3">
                 <Package size={24} className="text-gray-300" />
               </div>
-              <p className="text-xs font-bold text-gray-500">Aucun produit trouvé</p>
-              <p className="text-[9px] font-semibold text-gray-400 mt-1">
+              <p className="text-xs font-semibold text-gray-500">Aucun produit trouvé</p>
+              <p className="text-[10px] font-semibold text-gray-400 mt-1">
                 {searchFilter ? 'Essayez un autre terme' : 'Aucun produit en vente en gros disponible'}
               </p>
             </div>
@@ -231,19 +231,19 @@ export function BulkOrderModal({
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <h4 className="text-[10px] font-bold text-gray-900 leading-tight truncate">
+                          <h4 className="text-[10px] font-semibold text-gray-900 leading-tight truncate">
                             {product.name}
                           </h4>
-                          <p className="text-[8px] font-semibold text-gray-400 truncate mt-0.5">
+                          <p className="text-[10px] font-semibold text-gray-400 truncate mt-0.5">
                             {product.storeName} · Stock: {product.stock}
                           </p>
                         </div>
                         <div className="text-right flex-shrink-0">
-                          <div className="text-[10px] font-bold text-gray-900">
+                          <div className="text-[10px] font-semibold text-gray-900">
                             {formatCurrency(product.price)}
                           </div>
                           {activeTier && (
-                            <div className="text-[9px] font-bold text-green-600">
+                            <div className="text-[10px] font-semibold text-green-600">
                               → {formatCurrency(effectivePrice)} / u
                             </div>
                           )}
@@ -257,7 +257,7 @@ export function BulkOrderModal({
                             key={i}
                             onClick={() => !isStockTooLow && setQty(product.id, tier.minQty)}
                             disabled={isStockTooLow}
-                            className={`text-[8px] font-bold px-2 py-0.5 rounded-full border transition-all active:scale-95 ${
+                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border transition-all active:scale-95 ${
                               activeTier && activeTier.minQty === tier.minQty
                                 ? 'bg-brand text-white border-brand shadow-sm'
                                 : isStockTooLow
@@ -275,7 +275,7 @@ export function BulkOrderModal({
                         {isStockTooLow ? (
                           <div className="flex items-center gap-1.5 text-red-500 bg-red-50 border border-red-100 px-2 py-1 rounded-lg">
                             <AlertCircle size={12} />
-                            <span className="text-[9px] font-bold uppercase">
+                            <span className="text-[10px] font-semibold uppercase">
                               Stock bas ({product.stock} dispo.)
                             </span>
                           </div>
@@ -297,7 +297,7 @@ export function BulkOrderModal({
                               setQty(product.id, Math.min(val, product.stock));
                             }}
                             placeholder="0"
-                            className="w-14 h-7 text-center text-xs font-bold text-gray-900 bg-white border border-gray-200 rounded-lg outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand/30 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            className="w-14 h-7 text-center text-xs font-semibold text-gray-900 bg-white border border-gray-200 rounded-lg outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand/30 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                           />
                           <button
                             onClick={() => updateQty(product.id, 1)}
@@ -310,11 +310,11 @@ export function BulkOrderModal({
 
                         {qty > 0 && (
                           <div className="text-right">
-                            <span className="text-[10px] font-bold text-gray-900">
+                            <span className="text-[10px] font-semibold text-gray-900">
                               {formatCurrency(effectivePrice * qty)}
                             </span>
                             {savings > 0 && (
-                              <span className="text-[8px] font-bold text-green-600 ml-1">
+                              <span className="text-[10px] font-semibold text-green-600 ml-1">
                                 -{formatCurrency(savings)}
                               </span>
                             )}
@@ -322,7 +322,7 @@ export function BulkOrderModal({
                         )}
 
                         {qty > 0 && nextTier && (
-                          <div className="hidden md:block text-[8px] font-semibold text-brand bg-[#f5f5f5] px-2 py-0.5 rounded-full border border-[#e5e5e5]">
+                          <div className="hidden md:block text-[10px] font-semibold text-brand bg-[#f5f5f5] px-2 py-0.5 rounded-full border border-[#e5e5e5]">
                             +{nextTier.minQty - qty} pour {formatCurrency(nextTier.unitPrice)}/u
                           </div>
                         )}
@@ -345,16 +345,16 @@ export function BulkOrderModal({
           {selectedItems.length > 0 && (
             <div className="flex items-center justify-between mb-2.5">
               <div>
-                <span className="text-[9px] font-semibold text-gray-400 uppercase tracking-widest">
+                <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest">
                   {totalItems} article{totalItems > 1 ? 's' : ''} sélectionné{totalItems > 1 ? 's' : ''}
                 </span>
                 {totalSavings > 0 && (
-                  <span className="ml-2 text-[9px] font-bold text-green-600 bg-green-50 px-1.5 py-0.5 rounded-full border border-green-100">
+                  <span className="ml-2 text-[10px] font-semibold text-green-600 bg-green-50 px-1.5 py-0.5 rounded-full border border-green-100">
                     Économie: {formatCurrency(totalSavings)}
                   </span>
                 )}
               </div>
-              <span className="text-sm font-bold text-gray-900">{formatCurrency(totalAmount)}</span>
+              <span className="text-sm font-semibold text-gray-900">{formatCurrency(totalAmount)}</span>
             </div>
           )}
           <Button

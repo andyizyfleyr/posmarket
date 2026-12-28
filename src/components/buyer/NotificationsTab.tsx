@@ -103,7 +103,7 @@ function ChannelToggle({ row, channel, icon: Icon, label, saving, onToggle }: Ch
       ) : (
         <Icon size={14} className="shrink-0" aria-hidden="true" />
       )}
-      <span className="text-xs font-bold uppercase tracking-tight leading-tight flex-1">{label}</span>
+      <span className="text-xs font-semibold uppercase tracking-tight leading-tight flex-1">{label}</span>
       <span
         aria-hidden="true"
         className={`w-8 h-5 rounded-full relative p-0.5 transition-colors ${conf.enabled ? 'bg-emerald-500' : 'bg-gray-300'}`}
@@ -206,7 +206,7 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = ({ notify }) =>
               <BellRing size={22} aria-hidden="true" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-ink">Notifications</h3>
+              <h3 className="text-sm font-semibold text-ink">Notifications</h3>
               <p className="text-xs text-gray-500 font-medium">
                 Choisissez comment être prévenu (WhatsApp et/ou e-mail)
               </p>
@@ -234,7 +234,7 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = ({ notify }) =>
                 className="rounded-2xl border border-line p-4 bg-gray-50/50"
               >
                 <div className="flex items-center justify-between gap-2 mb-3">
-                  <p className="text-sm font-bold text-ink">{row.label}</p>
+                  <p className="text-sm font-semibold text-ink">{row.label}</p>
                   {row.optIn && (
                     <span className="text-xs font-semibold text-gray-600 px-2 py-0.5 rounded-full bg-gray-200">
                       Marketing
@@ -269,7 +269,7 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = ({ notify }) =>
             type="button"
             aria-pressed={showInactive}
             onClick={() => setShowInactive((v) => !v)}
-            className="px-4 py-2.5 bg-brand-soft border border-brand/20 text-brand rounded-xl text-xs font-bold transition-colors"
+            className="px-4 py-2.5 bg-brand-soft border border-brand/20 text-brand rounded-xl text-xs font-semibold transition-colors"
           >
             {showInactive ? 'Masquer les inactives' : 'Tout afficher'}
           </button>
@@ -278,7 +278,7 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = ({ notify }) =>
             aria-expanded={historyOpen}
             aria-controls="notifications-history"
             onClick={() => setHistoryOpen((v) => !v)}
-            className="px-4 py-2.5 bg-gray-50 border border-line text-gray-600 rounded-xl text-xs font-bold transition-colors flex items-center gap-2"
+            className="px-4 py-2.5 bg-gray-50 border border-line text-gray-600 rounded-xl text-xs font-semibold transition-colors flex items-center gap-2"
           >
             <Inbox size={14} aria-hidden="true" />
             Historique ({outbox.length})
@@ -288,7 +288,7 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = ({ notify }) =>
 
       {historyOpen && (
         <section id="notifications-history" className="bg-white rounded-card border border-line shadow-sm p-5 md:p-6 space-y-3">
-          <h3 className="text-sm font-bold text-ink">Dernières notifications</h3>
+          <h3 className="text-sm font-semibold text-ink">Dernières notifications</h3>
           {outbox.length === 0 ? (
             <p className="text-sm font-medium text-gray-500 text-center py-6">Aucune notification envoyée pour le moment.</p>
           ) : (
@@ -302,7 +302,7 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = ({ notify }) =>
                     {item.provider === 'email' ? <Mail size={14} aria-hidden="true" /> : <MessageCircle size={14} aria-hidden="true" />}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-bold text-ink truncate">{item.title || item.eventType}</p>
+                    <p className="text-sm font-semibold text-ink truncate">{item.title || item.eventType}</p>
                     <p className="text-xs text-gray-500 font-medium truncate">{item.body}</p>
                   </div>
                   <StatusBadge status={item.status} />

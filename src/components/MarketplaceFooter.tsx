@@ -109,7 +109,7 @@ export const MarketplaceFooter: React.FC<{ reserveCartBar?: boolean }> = ({
             <nav key={column.title} aria-labelledby={`footer-${column.title}`}>
               <h2
                 id={`footer-${column.title}`}
-                className="mb-2.5 text-[12px] font-bold uppercase tracking-wide text-[#222222]"
+                className="mb-2.5 text-[12px] font-semibold uppercase tracking-wide text-[#222222]"
               >
                 {column.title}
               </h2>

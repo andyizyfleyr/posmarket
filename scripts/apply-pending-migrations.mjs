@@ -75,6 +75,12 @@ if (!url) {
  */
 const MIGRATIONS = [
   {
+    file: '0064_store_appearance.sql',
+    describe: 'apparence de boutique personnalisable (couleurs, en-tête, blocs)',
+    probe: `SELECT 1 FROM information_schema.columns
+            WHERE table_name = 'stores' AND column_name = 'appearance_updated_at'`,
+  },
+  {
     file: '0063_buyer_recognition.sql',
     describe: 'reconnaissance d’un acheteur invité (appareil + empreinte IP)',
     probe: `SELECT 1 WHERE to_regclass('digital_buyer_devices') IS NOT NULL

@@ -113,7 +113,7 @@ export function AllStoresPage({ stores, loading = false, onOpenStore, onBack }: 
           </button>
 
           <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
-            <h1 className="text-[22px] font-bold leading-tight text-[#222222] lg:text-[30px]">
+            <h1 className="text-[22px] font-semibold leading-tight text-[#222222] lg:text-[30px]">
               {`Toutes les boutiques`}
             </h1>
             <p className="text-[11.5px] text-[#767676] lg:text-[14px]">

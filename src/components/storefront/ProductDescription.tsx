@@ -30,7 +30,7 @@ export function ProductDescription({
   let headingNumber = 0;
   return (
     <div className="text-[#201c18]">
-      <h2 className="text-lg font-bold tracking-tight text-[#201c18] lg:text-xl">
+      <h2 className="text-lg font-semibold tracking-tight text-[#201c18] lg:text-xl">
         {heading || (isFood ? 'Détails du plat' : 'Description du produit')}
       </h2>
       <div aria-hidden="true" className="mt-2.5 h-1 w-9 rounded-full bg-gradient-to-r from-[#333333] to-[#111111]" />
@@ -76,9 +76,9 @@ export function ProductDescription({
                 </div>;
               }
               if (block.type === 'paragraph') return <p key={index} className="whitespace-pre-line break-words">{block.text}</p>;
-              if (block.type === 'label') return <p key={index} className="break-words"><strong className="font-bold text-[#201c18]">{block.label} :</strong> {block.value}</p>;
+              if (block.type === 'label') return <p key={index} className="break-words"><strong className="font-semibold text-[#201c18]">{block.label} :</strong> {block.value}</p>;
               const list = block.items.map((item, itemIndex) => <li key={itemIndex} className="flex items-start gap-3 border-b border-[#f1ece4] py-2.5 last:border-0">
-                {block.ordered ? <span className="shrink-0 font-bold text-[#111111]">{itemIndex + 1}.</span> : <span aria-hidden="true" className="mt-[11px] h-[3px] w-2.5 shrink-0 rounded-full bg-gradient-to-r from-[#333333] to-[#111111]" />}
+                {block.ordered ? <span className="shrink-0 font-semibold text-[#111111]">{itemIndex + 1}.</span> : <span aria-hidden="true" className="mt-[11px] h-[3px] w-2.5 shrink-0 rounded-full bg-gradient-to-r from-[#333333] to-[#111111]" />}
                 <span className="min-w-0 break-words">{item}</span>
               </li>);
               return block.ordered ? <ol key={index}>{list}</ol> : <ul key={index}>{list}</ul>;

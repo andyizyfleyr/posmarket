@@ -256,17 +256,17 @@ export function StorePaymentsSettings({ storeId, notify }: Props) {
             <CreditCard size={16} className="md:size-5" />
           </div>
           <div className="min-w-0">
-            <h3 className="text-xs md:text-sm font-bold text-gray-900 uppercase tracking-widest leading-tight">
+            <h3 className="text-xs md:text-sm font-semibold text-gray-900 uppercase tracking-widest leading-tight">
               Moyens de paiement
             </h3>
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0 pl-11 sm:pl-0">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#f5f5f5] border border-[#e5e5e5] text-[9px] md:text-[10px] font-bold text-brand uppercase tracking-wider">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#f5f5f5] border border-[#e5e5e5] text-[10px] md:text-[10px] font-semibold text-brand uppercase tracking-wider">
             <ShieldCheck size={12} />
             Production par défaut
           </span>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-gray-50 border border-gray-100 text-[9px] md:text-[10px] font-bold text-gray-600 uppercase tracking-wider">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-gray-50 border border-gray-100 text-[10px] md:text-[10px] font-semibold text-gray-600 uppercase tracking-wider">
             {enabledCount} actif{enabledCount > 1 ? 's' : ''}
           </span>
         </div>
@@ -301,30 +301,30 @@ export function StorePaymentsSettings({ storeId, notify }: Props) {
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-[11px] md:text-[13px] font-bold text-gray-900 break-words sm:truncate">{method.label}</p>
+                  <p className="text-[11px] md:text-[13px] font-semibold text-gray-900 break-words sm:truncate">{method.label}</p>
                   {method.config.env === 'sandbox' && (
-                    <span className="inline-flex items-center gap-1 text-[8px] md:text-[9px] font-bold uppercase tracking-wider text-amber-700 bg-amber-100 border border-amber-200 rounded-full px-1.5 py-0.5">
+                    <span className="inline-flex items-center gap-1 text-[10px] md:text-[10px] font-semibold uppercase tracking-wider text-amber-700 bg-amber-100 border border-amber-200 rounded-full px-1.5 py-0.5">
                       Sandbox
                     </span>
                   )}
                   {isActive ? (
-                    <span className="inline-flex items-center gap-1 text-[8px] md:text-[9px] font-bold uppercase tracking-wider text-green-700 bg-green-100 border border-green-200 rounded-full px-1.5 py-0.5">
+                    <span className="inline-flex items-center gap-1 text-[10px] md:text-[10px] font-semibold uppercase tracking-wider text-green-700 bg-green-100 border border-green-200 rounded-full px-1.5 py-0.5">
                       <CheckCircle2 size={9} /> Actif
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 text-[8px] md:text-[9px] font-bold uppercase tracking-wider text-gray-500 bg-gray-100 border border-gray-200 rounded-full px-1.5 py-0.5">
+                    <span className="inline-flex items-center gap-1 text-[10px] md:text-[10px] font-semibold uppercase tracking-wider text-gray-500 bg-gray-100 border border-gray-200 rounded-full px-1.5 py-0.5">
                       Inactif
                     </span>
                   )}
                 </div>
-                <p className="text-[9px] md:text-[10px] text-gray-400 md:text-gray-500 font-medium leading-snug mt-1">
+                <p className="text-[10px] md:text-[10px] text-gray-400 md:text-gray-500 font-medium leading-snug mt-1">
                   {meta.shortLabel}
                   {online && (method.hasSecret
                     ? <> · <span className="text-green-600">Clés{method.keyHint ? ` ${method.keyHint}` : ''}</span></>
                     : ' · Aucune clé')}
                 </p>
               </div>
-              <span className="flex items-center gap-1 text-[9px] md:text-[10px] font-bold text-gray-400 group-hover:text-brand uppercase tracking-wider shrink-0">
+              <span className="flex items-center gap-1 text-[10px] md:text-[10px] font-semibold text-gray-400 group-hover:text-brand uppercase tracking-wider shrink-0">
                 <span className="hidden sm:inline">Configurer</span>
                 <ChevronRight size={16} className="transition-transform group-hover:translate-x-0.5" />
               </span>
@@ -360,7 +360,7 @@ export function StorePaymentsSettings({ storeId, notify }: Props) {
                 {activeMeta.icon}
               </div>
               <div className="min-w-0 flex-1">
-                <h2 className="text-sm md:text-base font-bold text-gray-900 break-words sm:truncate">{activeMethod.label}</h2>
+                <h2 className="text-sm md:text-base font-semibold text-gray-900 break-words sm:truncate">{activeMethod.label}</h2>
               </div>
               <button
                 onClick={() => setOpenProvider(null)}
@@ -376,7 +376,7 @@ export function StorePaymentsSettings({ storeId, notify }: Props) {
               {/* Interrupteur Activer */}
               <label className="flex items-center justify-between gap-4 p-3 md:p-4 rounded-2xl border border-gray-100 bg-gray-50/60 cursor-pointer select-none">
                 <div className="min-w-0">
-                  <p className="text-[11px] md:text-xs font-bold text-gray-900">Activer ce moyen</p>
+                  <p className="text-[11px] md:text-xs font-semibold text-gray-900">Activer ce moyen</p>
                 </div>
                 <span className="relative inline-flex items-center shrink-0">
                   <input
@@ -392,7 +392,7 @@ export function StorePaymentsSettings({ storeId, notify }: Props) {
               {activeDraft.enabled && isOnline && (
                 <div className="grid grid-cols-1 gap-3 md:gap-4">
                   <div>
-                    <label className="block text-[9px] md:text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 md:mb-1.5">Mode</label>
+                    <label className="block text-[10px] md:text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-1 md:mb-1.5">Mode</label>
                     <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-gray-100 border border-gray-100">
                       {(['live', 'sandbox'] as const).map((mode) => {
                         const selected = (activeDraft.env || 'live') === mode;
@@ -401,7 +401,7 @@ export function StorePaymentsSettings({ storeId, notify }: Props) {
                             key={mode}
                             type="button"
                             onClick={() => update(openProvider, { env: mode })}
-                            className={`py-2 rounded-xl text-[10px] md:text-[11px] font-bold transition-all active:scale-95 ${
+                            className={`py-2 rounded-xl text-[10px] md:text-[11px] font-semibold transition-all active:scale-95 ${
                               selected
                                 ? mode === 'live'
                                   ? 'bg-white text-gray-900 shadow-sm border border-gray-200'
@@ -414,7 +414,7 @@ export function StorePaymentsSettings({ storeId, notify }: Props) {
                         );
                       })}
                     </div>
-                    <p className="mt-1 text-[9px] md:text-[10px] font-semibold leading-snug text-gray-400">
+                    <p className="mt-1 text-[10px] md:text-[10px] font-semibold leading-snug text-gray-400">
                       {activeDraft.env === 'sandbox'
                         ? 'Aucune vraie transaction. Clés de test requises ; clés live refusées.'
                         : 'Encaissements réels. Clés live requises ; clés de test refusées.'}
@@ -426,7 +426,7 @@ export function StorePaymentsSettings({ storeId, notify }: Props) {
                 <div className="grid grid-cols-1 gap-3 md:gap-4">
                   {needsPublicKey && (
                     <div>
-                      <label className="block text-[9px] md:text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 md:mb-1.5">Clé publique</label>
+                      <label className="block text-[10px] md:text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-1 md:mb-1.5">Clé publique</label>
                       <input
                         className={inputCls}
                         value={activeDraft.publicKey}
@@ -438,7 +438,7 @@ export function StorePaymentsSettings({ storeId, notify }: Props) {
                   )}
                   {needsShopId && (
                     <div>
-                      <label className="block text-[9px] md:text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 md:mb-1.5">Identifiant boutique (Shop ID)</label>
+                      <label className="block text-[10px] md:text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-1 md:mb-1.5">Identifiant boutique (Shop ID)</label>
                       <input
                         className={inputCls}
                         value={activeDraft.shopId}
@@ -450,7 +450,7 @@ export function StorePaymentsSettings({ storeId, notify }: Props) {
                   )}
                   {activeMeta.secretFields.map((field) => (
                     <div key={field.key}>
-                      <label className="block text-[9px] md:text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 md:mb-1.5">
+                      <label className="block text-[10px] md:text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-1 md:mb-1.5">
                         {field.label}
                         {activeMethod.hasSecret && (
                           <span className="normal-case font-semibold text-green-600"> · enregistré{activeMethod.keyHint ? ` (${activeMethod.keyHint})` : ''}</span>
@@ -476,7 +476,7 @@ export function StorePaymentsSettings({ storeId, notify }: Props) {
                   ))}
                   {isOnline && (
                     <div>
-                      <label className="block text-[9px] md:text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 md:mb-1.5">
+                      <label className="block text-[10px] md:text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-1 md:mb-1.5">
                         Secret webhook <span className="normal-case font-semibold text-gray-400">(facultatif)</span>
                       </label>
                       <input
@@ -494,7 +494,7 @@ export function StorePaymentsSettings({ storeId, notify }: Props) {
                     </div>
                   )}
                   {openProvider === 'feexpay' && (
-                    <div className="flex items-start gap-2 p-3 rounded-2xl bg-amber-50 border border-amber-100 text-amber-800 text-[9px] md:text-[10px] font-semibold leading-snug">
+                    <div className="flex items-start gap-2 p-3 rounded-2xl bg-amber-50 border border-amber-100 text-amber-800 text-[10px] md:text-[10px] font-semibold leading-snug">
                       <Info size={13} className="shrink-0 mt-0.5" />
                       Le SDK FeexPay officiel reçoit la clé API côté navigateur (flux recommandé par
                       FeexPay, comme pour l’abonnement plateforme). Vos versements restent protégés
@@ -504,7 +504,7 @@ export function StorePaymentsSettings({ storeId, notify }: Props) {
                   )}
                   {openProvider === 'cod' && (
                     <div>
-                      <label className="block text-[9px] md:text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 md:mb-1.5">Instructions (optionnel)</label>
+                      <label className="block text-[10px] md:text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-1 md:mb-1.5">Instructions (optionnel)</label>
                       <input
                         className={inputCls}
                         value={activeDraft.instructions}
@@ -526,7 +526,7 @@ export function StorePaymentsSettings({ storeId, notify }: Props) {
 
             {/* Pied de la popup */}
             <div className="p-3 md:p-4 border-t border-gray-100 bg-white flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-[8px] md:text-[9px] font-semibold text-gray-400 min-w-0">
+              <span className="flex items-center gap-1.5 text-[10px] md:text-[10px] font-semibold text-gray-400 min-w-0">
                 <KeyRound size={11} className="shrink-0 text-green-500" />
                 <span className="break-words sm:truncate">Secrets chiffrés</span>
               </span>
@@ -534,7 +534,7 @@ export function StorePaymentsSettings({ storeId, notify }: Props) {
                 <button
                   type="button"
                   onClick={() => setOpenProvider(null)}
-                  className="px-4 py-2.5 md:px-5 md:py-3 border border-gray-200 rounded-xl font-bold text-[10px] md:text-xs text-gray-500 hover:bg-gray-50 hover:text-gray-700 transition-all active:scale-95"
+                  className="px-4 py-2.5 md:px-5 md:py-3 border border-gray-200 rounded-xl font-semibold text-[10px] md:text-xs text-gray-500 hover:bg-gray-50 hover:text-gray-700 transition-all active:scale-95"
                 >
                   Annuler
                 </button>
@@ -542,7 +542,7 @@ export function StorePaymentsSettings({ storeId, notify }: Props) {
                   type="button"
                   onClick={() => void save()}
                   disabled={saving === openProvider}
-                  className="flex items-center gap-1.5 px-4 py-2.5 md:px-5 md:py-3 bg-brand text-white rounded-xl text-[10px] md:text-xs font-bold shadow-lg shadow-black/10 hover:bg-[#000000] disabled:opacity-50 transition-all active:scale-95"
+                  className="flex items-center gap-1.5 px-4 py-2.5 md:px-5 md:py-3 bg-brand text-white rounded-xl text-[10px] md:text-xs font-semibold shadow-lg shadow-black/10 hover:bg-[#000000] disabled:opacity-50 transition-all active:scale-95"
                 >
                   {saving === openProvider ? <Loader2 size={14} className="animate-spin spinner-always" /> : <Save size={14} />}
                   Enregistrer

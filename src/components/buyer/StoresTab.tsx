@@ -148,7 +148,7 @@ export const StoresTab: React.FC<StoresTabProps> = ({ orders, loading }) => {
                 )}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[13px] font-bold tracking-[-0.1px] text-gray-900">
+                <p className="truncate text-[13px] font-semibold tracking-[-0.1px] text-gray-900">
                   {store.name}
                 </p>
                 <p className="mt-0.5 truncate text-[10px] font-medium text-gray-500">

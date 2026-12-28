@@ -3,6 +3,8 @@
 import ProductCard from '@/components/ProductCard';
 import { isDigitalProduct } from '@/utils';
 import type { Product } from '@/types';
+import { useStoreAppearance } from '@/components/store/StoreAppearanceContext';
+import { cardAspectClass } from '@/lib/storeAppearance';
 
 /** Largeur d'affichage annoncée au navigateur (grille 2 → 6 colonnes). */
 export const PRODUCT_TILE_SIZES = '(max-width: 640px) 45vw, (max-width: 1024px) 30vw, 16vw';
@@ -40,8 +42,18 @@ export function ProductTile({
   imageSizes,
   className,
 }: ProductTileProps) {
+  /*
+   * L'apparence vient du contexte de la boutique : hors vitrine (accueil de la
+   * place de marché), `useStoreAppearance()` renvoie `null` et la tuile garde
+   * exactement son rendu historique.
+   */
+  const appearance = useStoreAppearance();
+  const aspectClassName = appearance ? cardAspectClass(appearance) : undefined;
+  const actionVisibility = appearance?.card.cta ?? 'always';
+
   return (
     <article
+      data-store-card={appearance ? '' : undefined}
       className={`h-full rounded-xl border border-[#efefef] bg-white p-1.5 transition-shadow duration-200 hover:shadow-[0_10px_24px_-16px_rgba(0,0,0,0.35)] ${
         /*
          * Un fichier numérique occupe toute la largeur sur mobile : son aperçu
@@ -58,6 +70,10 @@ export function ProductTile({
         onPrefetch={onPrefetch}
         eager={eager}
         imageMode="auto"
+        {...(aspectClassName ? { aspectClassName } : {})}
+        actionVisibility={actionVisibility}
+        showStrikePrice={appearance ? appearance.card.strikePrice : true}
+        showMeta={appearance ? appearance.card.meta : true}
         imageSizes={imageSizes ?? PRODUCT_TILE_SIZES}
         className="h-full"
       />

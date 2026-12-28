@@ -87,7 +87,7 @@ export function FilesTab() {
         <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f5f5f5] text-brand">
           <AlertTriangle size={22} aria-hidden="true" />
         </div>
-        <p className="mt-3 text-sm font-bold text-ink">{error}</p>
+        <p className="mt-3 text-sm font-semibold text-ink">{error}</p>
         <p className="mt-1 text-xs text-gray-500">Réessayez dans un instant, ou ouvrez le lien reçu par e-mail.</p>
       </div>
     );
@@ -99,13 +99,13 @@ export function FilesTab() {
         <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f5f5f5] text-brand">
           <FileText size={22} aria-hidden="true" />
         </div>
-        <p className="mt-3 text-sm font-bold text-ink">Aucun fichier pour le moment</p>
+        <p className="mt-3 text-sm font-semibold text-ink">Aucun fichier pour le moment</p>
         <p className="mt-1 max-w-sm text-xs text-gray-500">
           Vos achats de fichiers apparaîtront ici, avec leur lien de téléchargement et le nombre de téléchargements restants.
         </p>
         <Link
           href="/"
-          className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-xl bg-brand px-4 text-xs font-bold text-white hover:bg-[#111111]"
+          className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-xl bg-brand px-4 text-xs font-semibold text-white hover:bg-[#111111]"
         >
           Découvrir les boutiques
         </Link>
@@ -117,7 +117,7 @@ export function FilesTab() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-bold tracking-tight text-ink">Mes fichiers</h2>
+          <h2 className="text-sm font-semibold tracking-tight text-ink">Mes fichiers</h2>
           <p className="mt-0.5 text-xs text-gray-500">
             {totals.count} fichier{totals.count > 1 ? 's' : ''} · {totals.downloads} téléchargement
             {totals.downloads > 1 ? 's' : ''} effectué{totals.downloads > 1 ? 's' : ''}
@@ -144,7 +144,7 @@ export function FilesTab() {
                   <FileText size={18} aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-ink">{file.productName}</p>
+                  <p className="truncate text-sm font-semibold text-ink">{file.productName}</p>
                   <p className="mt-0.5 truncate text-xs text-gray-500">
                     {file.storeName}
                     {file.fileName ? ` · ${file.fileName}` : ''}
@@ -175,7 +175,7 @@ export function FilesTab() {
                 ) : (
                   <a
                     href={digitalDownloadPath(file.token)}
-                    className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-brand px-4 text-xs font-bold text-white hover:bg-[#111111]"
+                    className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-brand px-4 text-xs font-semibold text-white hover:bg-[#111111]"
                   >
                     <Download size={14} aria-hidden="true" /> Télécharger
                   </a>

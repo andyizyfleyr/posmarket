@@ -34,7 +34,7 @@ export function DescriptionBlocksEditor({ value, onChange }: Props) {
   return <div className="space-y-4">
     <div className="flex items-start gap-3 rounded-2xl border border-[#e5e5e5] bg-[#f5f5f5]/60 p-4">
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#111111] shadow-sm"><Sparkles size={17} /></span>
-      <div><p className="text-sm font-bold text-stone-800">Racontez votre produit</p><p className="mt-1 text-xs leading-relaxed text-stone-600">Ajoutez des textes et des images, puis organisez-les dans l’ordre qui vous plaît.</p></div>
+      <div><p className="text-sm font-semibold text-stone-800">Racontez votre produit</p><p className="mt-1 text-xs leading-relaxed text-stone-600">Ajoutez des textes et des images, puis organisez-les dans l’ordre qui vous plaît.</p></div>
     </div>
     {value.length === 0 && <div className="rounded-2xl border border-dashed border-stone-300 bg-stone-50/60 px-5 py-7 text-center"><p className="text-sm font-semibold text-stone-700">Votre présentation commence ici</p><p className="mt-1 text-xs text-stone-500">Choisissez un élément ci-dessous pour l’ajouter.</p></div>}
     <div className="space-y-3">
@@ -44,7 +44,7 @@ export function DescriptionBlocksEditor({ value, onChange }: Props) {
           <div className="flex items-center justify-between gap-2 border-b border-stone-100 bg-stone-50/70 px-3 py-3 sm:px-4">
             <div className="flex min-w-0 items-center gap-2.5">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#ededed] text-[#111111]"><Icon size={17} /></span>
-              <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-wider text-stone-400">Bloc {String(i + 1).padStart(2, '0')}</p><p className="break-words text-xs font-bold text-stone-800 sm:truncate sm:text-sm">{label}</p></div>
+              <div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-wider text-stone-400">Bloc {String(i + 1).padStart(2, '0')}</p><p className="break-words text-xs font-semibold text-stone-800 sm:truncate sm:text-sm">{label}</p></div>
             </div>
             <div className="flex shrink-0 gap-1.5">
               <button type="button" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Monter le bloc ${i + 1}`} title="Monter" className={iconButtonClass}><ArrowUp size={15} /></button>
@@ -63,7 +63,7 @@ export function DescriptionBlocksEditor({ value, onChange }: Props) {
               </div>}
               <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-[#e5e5e5] bg-[#f5f5f5]/40 p-4 transition hover:border-[#d4d4d4] hover:bg-[#f5f5f5]">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#111111] shadow-sm"><ImagePlus size={19} /></span>
-                <span className="min-w-0"><span className="block text-sm font-bold text-stone-800">{block.src ? 'Remplacer l’image ou le GIF' : 'Choisir une image ou un GIF'}</span><span className="mt-0.5 block text-xs text-stone-500">JPG, PNG, WebP, GIF ou AVIF · 2 Mo maximum</span></span>
+                <span className="min-w-0"><span className="block text-sm font-semibold text-stone-800">{block.src ? 'Remplacer l’image ou le GIF' : 'Choisir une image ou un GIF'}</span><span className="mt-0.5 block text-xs text-stone-500">JPG, PNG, WebP, GIF ou AVIF · 2 Mo maximum</span></span>
                 <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" className="sr-only" onChange={async e => {
                   const input = e.currentTarget;
                   const file = input.files?.[0];
@@ -82,14 +82,14 @@ export function DescriptionBlocksEditor({ value, onChange }: Props) {
     </div>
     {imageError && <p role="alert" className="text-sm font-medium text-red-700">{imageError}</p>}
     <div className="rounded-2xl border border-stone-200 bg-stone-50/60 p-4">
-      <p className="mb-3 text-xs font-bold uppercase tracking-wider text-stone-500">Ajouter un élément</p>
+      <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-stone-500">Ajouter un élément</p>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {([
           [{ type: 'heading', text: '' }, types.heading],
           [{ type: 'paragraph', text: '' }, types.paragraph],
           [{ type: 'list', items: [''] }, types.list],
           [{ type: 'image', src: '', alt: '' }, types.image],
-        ] as [ProductDescriptionBlock, typeof types[keyof typeof types]][]).map(([block, { label, icon: Icon }]) => <button key={label} type="button" disabled={value.length >= MAX_DESCRIPTION_BLOCKS} onClick={() => add(block)} className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-stone-200 bg-white px-2 py-2.5 text-xs font-bold text-stone-700 shadow-sm transition hover:border-[#d4d4d4] hover:bg-[#f5f5f5] hover:text-[#111111] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] disabled:cursor-not-allowed disabled:opacity-40"><Icon size={15} /><span>{label}</span><Plus size={13} className="text-[#333333]" /></button>)}
+        ] as [ProductDescriptionBlock, typeof types[keyof typeof types]][]).map(([block, { label, icon: Icon }]) => <button key={label} type="button" disabled={value.length >= MAX_DESCRIPTION_BLOCKS} onClick={() => add(block)} className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-stone-200 bg-white px-2 py-2.5 text-xs font-semibold text-stone-700 shadow-sm transition hover:border-[#d4d4d4] hover:bg-[#f5f5f5] hover:text-[#111111] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] disabled:cursor-not-allowed disabled:opacity-40"><Icon size={15} /><span>{label}</span><Plus size={13} className="text-[#333333]" /></button>)}
       </div>
       {value.length >= MAX_DESCRIPTION_BLOCKS && <p className="mt-2 text-xs text-stone-500">Limite de {MAX_DESCRIPTION_BLOCKS} blocs atteinte.</p>}
     </div>

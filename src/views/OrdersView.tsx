@@ -543,59 +543,59 @@ const OrdersView: React.FC<OrdersViewProps> = ({
         <div className="flex flex-grow min-h-0 flex-col overflow-y-auto bg-[#f8f7f4] px-0 py-0 sm:p-6 xl:p-8">
             <div className="mx-auto w-full max-w-[1440px] space-y-3 sm:space-y-5 pb-20">
                 <header className="hidden sm:flex sm:flex-wrap sm:items-end sm:justify-between sm:gap-4">
-                    <div><p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-[#111111]"><span className="h-px w-5 bg-[#444444]" /> Gestion des ventes</p><h1 className="text-xl font-extrabold tracking-tight text-stone-900 sm:text-3xl">Commandes</h1><p className="mt-1.5 text-sm text-stone-500">Suivez vos ventes et leur progression au même endroit.</p></div>
+                    <div><p className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#111111]"><span className="h-px w-5 bg-[#444444]" /> Gestion des ventes</p><h1 className="text-xl font-semibold tracking-tight text-stone-900 sm:text-3xl">Commandes</h1><p className="mt-1.5 text-sm text-stone-500">Suivez vos ventes et leur progression au même endroit.</p></div>
                     <div className="flex flex-wrap gap-2">
-                        <button onClick={handleExportAccessCsv} disabled={isExportingAccess} title="Liste des fichiers vendus, avec les téléchargements et les liens" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-200 bg-white px-4 text-sm font-bold text-stone-700 shadow-sm transition hover:border-[#e5e5e5] hover:text-[#111111] disabled:opacity-50">{isExportingAccess ? <Loader2 size={16} className="animate-spin spinner-always" /> : <FileDown size={16} />} Accès numériques</button>
-                        <button onClick={handleExportOrdersCsv} disabled={isExportingCsv} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-200 bg-white px-4 text-sm font-bold text-stone-700 shadow-sm transition hover:border-[#e5e5e5] hover:text-[#111111] disabled:opacity-50">{isExportingCsv ? <Loader2 size={16} className="animate-spin spinner-always" /> : <Download size={16} />} Exporter en CSV</button>
+                        <button onClick={handleExportAccessCsv} disabled={isExportingAccess} title="Liste des fichiers vendus, avec les téléchargements et les liens" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-200 bg-white px-4 text-sm font-semibold text-stone-700 shadow-sm transition hover:border-[#e5e5e5] hover:text-[#111111] disabled:opacity-50">{isExportingAccess ? <Loader2 size={16} className="animate-spin spinner-always" /> : <FileDown size={16} />} Accès numériques</button>
+                        <button onClick={handleExportOrdersCsv} disabled={isExportingCsv} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-200 bg-white px-4 text-sm font-semibold text-stone-700 shadow-sm transition hover:border-[#e5e5e5] hover:text-[#111111] disabled:opacity-50">{isExportingCsv ? <Loader2 size={16} className="animate-spin spinner-always" /> : <Download size={16} />} Exporter en CSV</button>
                     </div>
                 </header>
                 <section aria-label="Liste des commandes" className="overflow-hidden bg-[#f8f7f4] sm:bg-white sm:rounded-3xl sm:border sm:border-stone-200/80 sm:shadow-[0_8px_28px_rgba(41,37,36,0.04)]">
                     <div className="space-y-2 border-0 bg-[#f8f7f4] px-3 pb-1 pt-3 sm:space-y-4 sm:border-b sm:border-stone-100 sm:bg-white sm:p-6">
-                        <div className="hidden flex-wrap items-center justify-between gap-3 sm:flex"><div><h2 className="text-base font-extrabold text-stone-900">Vos commandes</h2><p className="mt-1 text-xs text-stone-500">Consultez les détails et mettez à jour leur statut.</p></div><span className="rounded-full bg-stone-100 px-3 py-1.5 text-xs font-semibold text-stone-600">{filteredOrders.length} affichée{filteredOrders.length > 1 ? 's' : ''}</span></div>
+                        <div className="hidden flex-wrap items-center justify-between gap-3 sm:flex"><div><h2 className="text-base font-semibold text-stone-900">Vos commandes</h2><p className="mt-1 text-xs text-stone-500">Consultez les détails et mettez à jour leur statut.</p></div><span className="rounded-full bg-stone-100 px-3 py-1.5 text-xs font-semibold text-stone-600">{filteredOrders.length} affichée{filteredOrders.length > 1 ? 's' : ''}</span></div>
                         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
                             <div className="relative min-w-0 flex-1"><Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" /><input type="search" aria-label="Rechercher une commande" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} placeholder="Rechercher une commande" className="h-11 w-full rounded-full border-0 bg-white pl-10 pr-10 text-xs sm:rounded-xl sm:border sm:border-stone-200 sm:bg-stone-50 sm:text-sm text-stone-900 outline-none placeholder:text-stone-400 focus:border-[#d4d4d4] focus:ring-2 focus:ring-black/10" />{isSearching && <Loader2 size={16} className="absolute right-3 top-3.5 animate-spin spinner-always text-[#111111]" />}</div>
                             {!storeVertical && <><label htmlFor="orders-vertical" className="sr-only">Type de catalogue</label><select id="orders-vertical" value={selectedVertical} onChange={e => setSelectedVertical(e.target.value as 'all' | 'shopping' | 'food' | 'digital')} className="h-11 rounded-xl border border-stone-200 bg-white px-3 text-sm font-semibold text-stone-700 outline-none focus:border-[#d4d4d4]"><option value="all">Tous les flux</option><option value="shopping">Shop</option><option value="food">Resto</option><option value="digital">Numérique</option></select></>}
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
-                            <button type="button" aria-pressed={onlyDigital} onClick={() => setOnlyDigital(value => !value)} className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[11px] font-bold transition sm:min-h-10 sm:rounded-xl sm:text-xs ${onlyDigital ? 'bg-[#111111] text-white' : 'bg-white text-stone-600 ring-1 ring-stone-200 hover:text-stone-800 sm:bg-stone-50'}`}>
+                            <button type="button" aria-pressed={onlyDigital} onClick={() => setOnlyDigital(value => !value)} className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold transition sm:min-h-10 sm:rounded-xl sm:text-xs ${onlyDigital ? 'bg-[#111111] text-white' : 'bg-white text-stone-600 ring-1 ring-stone-200 hover:text-stone-800 sm:bg-stone-50'}`}>
                                 <FileText size={13} /> Fichiers
                             </button>
                         </div>
-                        <div className="grid grid-cols-4 gap-1 rounded-full bg-white p-1 sm:flex sm:gap-2 sm:overflow-x-auto sm:rounded-none sm:bg-transparent sm:p-0 sm:pb-1" aria-label="Filtrer par statut">{([{ id: 'ALL', label: 'Toutes' }, { id: 'PENDING', label: 'Commandées' }, { id: 'READY', label: 'En cours' }, { id: 'COMPLETED', label: 'Livrées' }] as const).map(filter => <button key={filter.id} type="button" aria-pressed={filterStatus === filter.id} onClick={() => setFilterStatus(filter.id)} className={`min-h-9 min-w-0 rounded-full px-1 text-[11px] font-bold leading-tight transition sm:min-h-10 sm:whitespace-nowrap sm:rounded-xl sm:px-4 sm:text-xs ${filterStatus === filter.id ? 'bg-[#111111] text-white sm:bg-stone-900' : 'text-stone-600 hover:text-stone-800 sm:bg-stone-50 sm:hover:bg-stone-100'}`}>{filter.label}</button>)}</div>
+                        <div className="grid grid-cols-4 gap-1 rounded-full bg-white p-1 sm:flex sm:gap-2 sm:overflow-x-auto sm:rounded-none sm:bg-transparent sm:p-0 sm:pb-1" aria-label="Filtrer par statut">{([{ id: 'ALL', label: 'Toutes' }, { id: 'PENDING', label: 'Commandées' }, { id: 'READY', label: 'En cours' }, { id: 'COMPLETED', label: 'Livrées' }] as const).map(filter => <button key={filter.id} type="button" aria-pressed={filterStatus === filter.id} onClick={() => setFilterStatus(filter.id)} className={`min-h-9 min-w-0 rounded-full px-1 text-[11px] font-semibold leading-tight transition sm:min-h-10 sm:whitespace-nowrap sm:rounded-xl sm:px-4 sm:text-xs ${filterStatus === filter.id ? 'bg-[#111111] text-white sm:bg-stone-900' : 'text-stone-600 hover:text-stone-800 sm:bg-stone-50 sm:hover:bg-stone-100'}`}>{filter.label}</button>)}</div>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2 bg-[#f8f7f4] px-4 py-2 sm:gap-3 sm:border-b sm:border-stone-100 sm:bg-white sm:px-6 sm:py-3">
                         <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-stone-500"><input type="checkbox" aria-label="Sélectionner les commandes affichées" checked={filteredOrders.length > 0 && filteredOrders.every(order => selectedOrderIds.includes(order.id))} onChange={e => setSelectedOrderIds(prev => e.target.checked ? Array.from(new Set([...prev, ...filteredOrders.map(o => o.id)])) : prev.filter(id => !filteredOrders.some(order => order.id === id)))} className="h-4 w-4 rounded border-stone-300 accent-[#111111]" />{selectedOrderIds.length ? `${selectedOrderIds.length} sélectionnée${selectedOrderIds.length > 1 ? 's' : ''}` : 'Sélectionner les commandes affichées'}</label>
-                        {selectedOrderIds.length > 0 && <div className="flex flex-wrap gap-1.5">{([{ id: 'PENDING', label: 'Commandées' }, { id: 'READY', label: 'En cours' }, { id: 'COMPLETED', label: 'Livrées' }] as const).map(action => <button key={action.id} onClick={() => handleBulkUpdateStatus(action.id)} disabled={!!bulkUpdatingStatus} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-stone-200 px-3 text-xs font-bold text-stone-700 hover:bg-stone-50 disabled:opacity-50">{bulkUpdatingStatus === action.id && <Loader2 size={12} className="animate-spin spinner-always" />}{action.label}</button>)}<button onClick={handleBulkDelete} disabled={!!bulkUpdatingStatus} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-red-100 bg-red-50 px-3 text-xs font-bold text-red-600 hover:bg-red-100 disabled:opacity-50"><Trash2 size={14} /> Supprimer</button></div>}
+                        {selectedOrderIds.length > 0 && <div className="flex flex-wrap gap-1.5">{([{ id: 'PENDING', label: 'Commandées' }, { id: 'READY', label: 'En cours' }, { id: 'COMPLETED', label: 'Livrées' }] as const).map(action => <button key={action.id} onClick={() => handleBulkUpdateStatus(action.id)} disabled={!!bulkUpdatingStatus} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-stone-200 px-3 text-xs font-semibold text-stone-700 hover:bg-stone-50 disabled:opacity-50">{bulkUpdatingStatus === action.id && <Loader2 size={12} className="animate-spin spinner-always" />}{action.label}</button>)}<button onClick={handleBulkDelete} disabled={!!bulkUpdatingStatus} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-red-100 bg-red-50 px-3 text-xs font-semibold text-red-600 hover:bg-red-100 disabled:opacity-50"><Trash2 size={14} /> Supprimer</button></div>}
                     </div>
-                    {filteredOrders.length === 0 ? <div className="flex flex-col items-center px-6 py-20 text-center"><div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-stone-100 text-stone-400">{isSearching ? <Loader2 size={24} className="animate-spin spinner-always" /> : <ShoppingBag size={24} />}</div><p className="mt-4 text-sm font-bold text-stone-800">{isSearching ? 'Recherche en cours…' : 'Aucune commande trouvée'}</p><p className="mt-1 text-sm text-stone-500">{isSearching ? 'Chargement de vos commandes.' : 'Essayez une autre recherche ou modifiez vos filtres.'}</p></div> : <div className="space-y-2 bg-[#f8f7f4] px-3 pb-3 sm:space-y-0 sm:px-0 sm:divide-y sm:divide-stone-100 sm:bg-white sm:pb-0">{filteredOrders.map(order => <div key={order.id} className={`relative flex items-start gap-0 rounded-2xl px-3 py-3 transition sm:items-center sm:gap-4 sm:rounded-none sm:px-6 sm:py-4 ${selectedOrderIds.includes(order.id) ? 'bg-stone-100/70' : 'bg-white hover:bg-stone-50/70'}`}>
+                    {filteredOrders.length === 0 ? <div className="flex flex-col items-center px-6 py-20 text-center"><div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-stone-100 text-stone-400">{isSearching ? <Loader2 size={24} className="animate-spin spinner-always" /> : <ShoppingBag size={24} />}</div><p className="mt-4 text-sm font-semibold text-stone-800">{isSearching ? 'Recherche en cours…' : 'Aucune commande trouvée'}</p><p className="mt-1 text-sm text-stone-500">{isSearching ? 'Chargement de vos commandes.' : 'Essayez une autre recherche ou modifiez vos filtres.'}</p></div> : <div className="space-y-2 bg-[#f8f7f4] px-3 pb-3 sm:space-y-0 sm:px-0 sm:divide-y sm:divide-stone-100 sm:bg-white sm:pb-0">{filteredOrders.map(order => <div key={order.id} className={`relative flex items-start gap-0 rounded-2xl px-3 py-3 transition sm:items-center sm:gap-4 sm:rounded-none sm:px-6 sm:py-4 ${selectedOrderIds.includes(order.id) ? 'bg-stone-100/70' : 'bg-white hover:bg-stone-50/70'}`}>
                         <label className="absolute left-3 top-4 z-10 shrink-0 sm:static sm:mt-0"><span className="sr-only">Sélectionner la commande {order.id.slice(-6).toUpperCase()}</span><input type="checkbox" checked={selectedOrderIds.includes(order.id)} onChange={e => setSelectedOrderIds(prev => e.target.checked ? [...prev, order.id] : prev.filter(id => id !== order.id))} className="h-4 w-4 rounded border-stone-300 accent-[#111111]" /></label>
                         <button type="button" onClick={() => setSelectedOrder(order)} className="min-w-0 flex-1 text-left sm:hidden" aria-label={`Voir la commande ${order.id.slice(-6).toUpperCase()}`}>
                             <div className="flex items-start justify-between gap-2 pl-7">
                                 <div className="min-w-0 flex-1">
-                                    <p className="break-words text-[13px] font-bold leading-5 text-stone-900">{order.items?.[0]?.product?.name || order.customer?.name || 'Acheteur invité'}</p>
+                                    <p className="break-words text-[13px] font-semibold leading-5 text-stone-900">{order.items?.[0]?.product?.name || order.customer?.name || 'Acheteur invité'}</p>
                                     <p className="mt-0.5 text-[11px] leading-4 text-stone-500">#{order.id.slice(-6).toUpperCase()} · {new Date(order.date).toLocaleDateString('fr-FR')} à {new Date(order.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</p>
                                 </div>
-                                <div className="shrink-0 text-right"><p className="text-[13px] font-extrabold leading-5 text-stone-900">{formatCurrency(order.total)}</p><p className="mt-0.5 text-[11px] leading-4 text-stone-500">{formatPaymentMethod(order.paymentMethod)}</p></div>
+                                <div className="shrink-0 text-right"><p className="text-[13px] font-semibold leading-5 text-stone-900">{formatCurrency(order.total)}</p><p className="mt-0.5 text-[11px] leading-4 text-stone-500">{formatPaymentMethod(order.paymentMethod)}</p></div>
                             </div>
                             <div className="mt-2.5">{renderMobileOrderStatus(order)}</div>
-                            <span className="mt-2.5 flex min-h-9 w-full items-center justify-center rounded-lg bg-stone-100 text-xs font-bold text-stone-700">Voir les détails</span>
+                            <span className="mt-2.5 flex min-h-9 w-full items-center justify-center rounded-lg bg-stone-100 text-xs font-semibold text-stone-700">Voir les détails</span>
                         </button>
                         <button type="button" onClick={() => setSelectedOrder(order)} className="group hidden min-w-0 flex-1 items-start justify-between gap-2 text-left sm:flex sm:items-center sm:gap-4" aria-label={`Voir la commande ${order.id.slice(-6).toUpperCase()}`}>
                             <div className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-stone-600 sm:flex"><ShoppingBag size={20} /></div>
                             <div className="min-w-0 flex-1">
-                                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1"><span className="text-sm font-extrabold text-stone-900">#{order.id.slice(-6).toUpperCase()}</span><span className="break-words text-xs text-stone-600 sm:truncate sm:text-sm">{order.customer?.name || 'Acheteur invité'}</span></div>
+                                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1"><span className="text-sm font-semibold text-stone-900">#{order.id.slice(-6).toUpperCase()}</span><span className="break-words text-xs text-stone-600 sm:truncate sm:text-sm">{order.customer?.name || 'Acheteur invité'}</span></div>
                                 <p className="mt-1 flex items-center gap-1 text-xs text-stone-400"><Calendar size={12} /> {new Date(order.date).toLocaleDateString('fr-FR')} · {new Date(order.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</p>
                             </div>
                             <div className="flex w-[44%] min-w-0 shrink-0 items-start justify-end gap-1 sm:w-[310px] sm:items-center sm:gap-3 lg:w-[360px]">
                                 <div className="flex min-w-0 flex-1 flex-col items-end gap-2 text-right">
-                                    <div><p className="break-words text-xs font-extrabold text-stone-900 sm:whitespace-nowrap sm:text-sm">{formatCurrency(order.total)}</p><p className="mt-1 text-xs text-stone-400">{formatPaymentMethod(order.paymentMethod)}</p></div>
+                                    <div><p className="break-words text-xs font-semibold text-stone-900 sm:whitespace-nowrap sm:text-sm">{formatCurrency(order.total)}</p><p className="mt-1 text-xs text-stone-400">{formatPaymentMethod(order.paymentMethod)}</p></div>
                                     {renderOrderBadges(order)}
                                 </div>
                                 <ChevronRight size={18} className="mt-0.5 shrink-0 text-stone-300 group-hover:text-[#111111] sm:mt-0" />
                             </div>
                         </button>
                     </div>)}</div>}
-                    {hasMore && <div className="flex justify-center border-t border-stone-100 p-5"><button onClick={handleLoadMore} disabled={isLoadingMore} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-200 px-5 text-sm font-bold text-stone-700 hover:border-[#d4d4d4] hover:text-[#111111] disabled:opacity-50">{isLoadingMore ? <Loader2 size={16} className="animate-spin spinner-always" /> : <Plus size={16} />}{isLoadingMore ? 'Chargement...' : 'Voir plus de commandes'}</button></div>}
+                    {hasMore && <div className="flex justify-center border-t border-stone-100 p-5"><button onClick={handleLoadMore} disabled={isLoadingMore} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-200 px-5 text-sm font-semibold text-stone-700 hover:border-[#d4d4d4] hover:text-[#111111] disabled:opacity-50">{isLoadingMore ? <Loader2 size={16} className="animate-spin spinner-always" /> : <Plus size={16} />}{isLoadingMore ? 'Chargement...' : 'Voir plus de commandes'}</button></div>}
                 </section>
             </div>
 
@@ -609,12 +609,12 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                             <div className="flex items-center gap-3 md:gap-4 mt-2 md:mt-0">
                                 <button onClick={() => setSelectedOrder(null)} className="md:hidden p-1.5 -ml-1 text-gray-400 hover:text-gray-600"><ArrowLeft size={20} /></button>
                                 <div>
-                                    <h2 className="text-lg md:text-xl font-bold text-gray-900 tracking-tight whitespace-nowrap">Commande #{selectedOrder.id.slice(-6).toUpperCase()}</h2>
+                                    <h2 className="text-lg md:text-xl font-semibold text-gray-900 tracking-tight whitespace-nowrap">Commande #{selectedOrder.id.slice(-6).toUpperCase()}</h2>
                                     <div className="flex items-center flex-wrap gap-1.5 md:gap-2 mt-1">
-                                        <div className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] md:text-[10px] font-bold uppercase tracking-wider whitespace-nowrap ${getStatusColor(selectedOrder.status || 'READY')}`}>
+                                        <div className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] md:text-[10px] font-semibold uppercase tracking-wider whitespace-nowrap ${getStatusColor(selectedOrder.status || 'READY')}`}>
                                             {getStatusLabel(selectedOrder.status || 'READY')}
                                         </div>
-                                        <div className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] md:text-[10px] font-bold uppercase tracking-wider whitespace-nowrap ${selectedOrder.type === 'PICKUP' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-600'}`}>
+                                        <div className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] md:text-[10px] font-semibold uppercase tracking-wider whitespace-nowrap ${selectedOrder.type === 'PICKUP' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-600'}`}>
                                             {selectedOrder.type === 'PICKUP' ? 'Marketplace' : 'Boutique'}
                                         </div>
                                         <div className="flex items-center gap-1 text-[10px] md:text-xs font-semibold text-gray-500 whitespace-nowrap">
@@ -642,13 +642,13 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                             <div className="space-y-6 md:space-y-8">
                                 {/* Client Info */}
                                 <div className="space-y-3 md:space-y-4">
-                                    <h3 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Client</h3>
+                                    <h3 className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest">Client</h3>
                                     <div className="flex items-center gap-3 md:gap-4 p-3 md:p-4 bg-gray-50 rounded-2xl border border-gray-100">
-                                        <div className="w-10 h-10 md:w-12 md:h-12 rounded-xl md:rounded-2xl bg-brand text-white flex items-center justify-center font-bold text-lg md:text-xl">
+                                        <div className="w-10 h-10 md:w-12 md:h-12 rounded-xl md:rounded-2xl bg-brand text-white flex items-center justify-center font-semibold text-lg md:text-xl">
                                             {selectedOrder.customer?.name?.charAt(0) || '?'}
                                         </div>
                                         <div className="min-w-0">
-                                            <div className="font-bold text-gray-900 break-words sm:truncate">{selectedOrder.customer?.name || 'Acheteur invité'}</div>
+                                            <div className="font-semibold text-gray-900 break-words sm:truncate">{selectedOrder.customer?.name || 'Acheteur invité'}</div>
                                             <div className="text-[10px] md:text-xs text-gray-500 break-all sm:truncate">{selectedOrder.customer?.email || 'Sans email'}</div>
                                             {selectedOrder.customer?.phone && <div className="text-[10px] md:text-xs text-gray-500 mt-0.5">{selectedOrder.customer.phone}</div>}
                                         </div>
@@ -659,7 +659,7 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                                 {accessOf(selectedOrder).length > 0 && (
                                     <div className="space-y-3 md:space-y-4">
                                         <div className="flex items-center justify-between gap-2">
-                                            <h3 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Accès numérique</h3>
+                                            <h3 className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest">Accès numérique</h3>
                                             <span className="text-[10px] font-semibold text-stone-500">{accessOf(selectedOrder).length} fichier{accessOf(selectedOrder).length > 1 ? 's' : ''}</span>
                                         </div>
                                         <div className="space-y-2">
@@ -670,7 +670,7 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                                                     <div key={entry.id} className="space-y-2.5 rounded-2xl border border-stone-200 bg-stone-50/70 p-3 md:p-4">
                                                         <div className="flex items-start justify-between gap-2">
                                                             <div className="min-w-0">
-                                                                <p className="break-words text-xs font-bold text-stone-900 md:text-sm">{entry.productName}</p>
+                                                                <p className="break-words text-xs font-semibold text-stone-900 md:text-sm">{entry.productName}</p>
                                                                 <p className="break-all text-[10px] text-stone-500 md:text-xs">
                                                                     {entry.fileName || 'Fichier retiré du produit'}
                                                                     {entry.fileSize ? ` · ${(Number(entry.fileSize) / 1048576).toFixed(1)} Mo` : ''}
@@ -679,24 +679,24 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                                                             <DigitalStateBadge state={state} />
                                                         </div>
                                                         <div className="grid grid-cols-2 gap-1.5 text-[10px] text-stone-600 md:text-xs">
-                                                            <p>Téléchargements : <span className="font-bold text-stone-900">{entry.downloadCount}{entry.maxDownloads ? ` / ${entry.maxDownloads}` : ''}</span></p>
-                                                            <p>Dernier accès : <span className="font-bold text-stone-900">{entry.lastDownloadAt ? new Date(entry.lastDownloadAt).toLocaleDateString('fr-FR') : 'jamais'}</span></p>
-                                                            <p className="col-span-2">Expiration : <span className="font-bold text-stone-900">{entry.expiresAt ? new Date(entry.expiresAt).toLocaleDateString('fr-FR') : 'sans'}</span></p>
+                                                            <p>Téléchargements : <span className="font-semibold text-stone-900">{entry.downloadCount}{entry.maxDownloads ? ` / ${entry.maxDownloads}` : ''}</span></p>
+                                                            <p>Dernier accès : <span className="font-semibold text-stone-900">{entry.lastDownloadAt ? new Date(entry.lastDownloadAt).toLocaleDateString('fr-FR') : 'jamais'}</span></p>
+                                                            <p className="col-span-2">Expiration : <span className="font-semibold text-stone-900">{entry.expiresAt ? new Date(entry.expiresAt).toLocaleDateString('fr-FR') : 'sans'}</span></p>
                                                         </div>
                                                         <div className="flex flex-wrap gap-1.5">
-                                                            <button type="button" onClick={() => handleCopyLink(entry.token)} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 text-[11px] font-bold text-stone-700 hover:border-[#d4d4d4] hover:text-[#111111]">
+                                                            <button type="button" onClick={() => handleCopyLink(entry.token)} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 text-[11px] font-semibold text-stone-700 hover:border-[#d4d4d4] hover:text-[#111111]">
                                                                 <Link2 size={13} /> Copier le lien
                                                             </button>
-                                                            <button type="button" onClick={() => handleResendAccess(entry.id)} disabled={busy} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[#e5e5e5] bg-[#f5f5f5] px-2.5 text-[11px] font-bold text-[#111111] hover:bg-[#ededed] disabled:opacity-50">
+                                                            <button type="button" onClick={() => handleResendAccess(entry.id)} disabled={busy} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[#e5e5e5] bg-[#f5f5f5] px-2.5 text-[11px] font-semibold text-[#111111] hover:bg-[#ededed] disabled:opacity-50">
                                                                 {busy ? <Loader2 size={13} className="animate-spin spinner-always" /> : <Mail size={13} />} Renvoyer
                                                             </button>
-                                                            <button type="button" onClick={() => handleRotateToken(entry.id)} disabled={busy} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 text-[11px] font-bold text-stone-700 hover:border-stone-300 disabled:opacity-50">
+                                                            <button type="button" onClick={() => handleRotateToken(entry.id)} disabled={busy} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 text-[11px] font-semibold text-stone-700 hover:border-stone-300 disabled:opacity-50">
                                                                 <RefreshCw size={13} /> Nouveau lien
                                                             </button>
-                                                            <button type="button" onClick={() => handleExtendAccess(entry.id, entry.expiresAt ? 0 : 90)} disabled={busy} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 text-[11px] font-bold text-stone-700 hover:border-stone-300 disabled:opacity-50">
+                                                            <button type="button" onClick={() => handleExtendAccess(entry.id, entry.expiresAt ? 0 : 90)} disabled={busy} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 text-[11px] font-semibold text-stone-700 hover:border-stone-300 disabled:opacity-50">
                                                                 <Clock size={13} /> {entry.expiresAt ? 'Sans expiration' : 'Prolonger 90 j'}
                                                             </button>
-                                                            <button type="button" onClick={() => handleToggleRevoked(entry.id, !entry.revokedAt)} disabled={busy} className={`inline-flex min-h-9 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-bold disabled:opacity-50 ${entry.revokedAt ? 'border-stone-200 bg-white text-stone-700 hover:border-stone-300' : 'border-red-100 bg-red-50 text-red-600 hover:bg-red-100'}`}>
+                                                            <button type="button" onClick={() => handleToggleRevoked(entry.id, !entry.revokedAt)} disabled={busy} className={`inline-flex min-h-9 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-semibold disabled:opacity-50 ${entry.revokedAt ? 'border-stone-200 bg-white text-stone-700 hover:border-stone-300' : 'border-red-100 bg-red-50 text-red-600 hover:bg-red-100'}`}>
                                                                 {entry.revokedAt ? <RotateCcw size={13} /> : <Ban size={13} />} {entry.revokedAt ? 'Rétablir' : 'Révoquer'}
                                                             </button>
                                                         </div>
@@ -711,7 +711,7 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                                 {/* Items */}
                                 <div className="space-y-3 md:space-y-4">
                                     <div className="flex items-center justify-between">
-                                        <h3 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Articles ({loadingOrderItems ? '...' : selectedOrderItems.length})</h3>
+                                        <h3 className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest">Articles ({loadingOrderItems ? '...' : selectedOrderItems.length})</h3>
                                     </div>
                                     {loadingOrderItems ? (
                                         <div className="flex items-center justify-center py-8">
@@ -732,29 +732,29 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                                                     {product?.image ? <img src={product.image} alt="" className="w-full h-full object-cover" loading="lazy" decoding="async" /> : <div className="w-full h-full bg-gray-100" />}
                                                 </div>
                                                 <div className="flex-grow min-w-0">
-                                                    <div className="text-xs md:text-sm font-bold text-gray-900 break-words sm:truncate">{product?.name || 'Article'}</div>
+                                                    <div className="text-xs md:text-sm font-semibold text-gray-900 break-words sm:truncate">{product?.name || 'Article'}</div>
                                                     {item.variantLabel && (
-                                                        <div className="text-[9px] md:text-[10px] text-gray-500 italic break-words sm:truncate">
+                                                        <div className="text-[10px] md:text-[10px] text-gray-500 italic break-words sm:truncate">
                                                             {item.variantLabel}
                                                             {item.variantSku ? ` · SKU ${item.variantSku}` : ''}
                                                         </div>
                                                     )}
-                                                    <div className="text-[9px] md:text-[10px] text-gray-400 font-semibold uppercase mt-0.5 flex items-center flex-wrap gap-1">
+                                                    <div className="text-[10px] md:text-[10px] text-gray-400 font-semibold uppercase mt-0.5 flex items-center flex-wrap gap-1">
                                                         {unitQty} {product?.unit || 'unité(s)'}
                                                         {isWholesale && (
-                                                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[8px] md:text-[9px] font-bold uppercase">
+                                                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] md:text-[10px] font-semibold uppercase">
                                                                 Gros
                                                             </span>
                                                         )}
                                                     </div>
-                                                    <div className="text-[9px] md:text-[10px] text-gray-500 font-semibold mt-0.5">
+                                                    <div className="text-[10px] md:text-[10px] text-gray-500 font-semibold mt-0.5">
                                                         {formatCurrency(effUnit)} / {product?.unit || 'unité'}
                                                     </div>
                                                 </div>
                                                 <div className="text-right">
-                                                    <div className="text-xs md:text-sm font-bold text-gray-900">{formatCurrency(lineTotal)}</div>
+                                                    <div className="text-xs md:text-sm font-semibold text-gray-900">{formatCurrency(lineTotal)}</div>
                                                     {isWholesale && (
-                                                        <div className="text-[9px] md:text-[10px] font-semibold text-gray-400 line-through">{formatCurrency(baseUnit * unitQty)}</div>
+                                                        <div className="text-[10px] md:text-[10px] font-semibold text-gray-400 line-through">{formatCurrency(baseUnit * unitQty)}</div>
                                                     )}
                                                 </div>
                                             </div>
@@ -766,19 +766,19 @@ const OrdersView: React.FC<OrdersViewProps> = ({
 
                                 {/* Payment Info */}
                                 <div className="space-y-3 md:space-y-4">
-                                    <h3 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Paiement</h3>
+                                    <h3 className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest">Paiement</h3>
                                     <div className="bg-gray-50 p-4 md:p-6 rounded-2xl border border-gray-100 space-y-3 md:space-y-4">
                                         <div className="flex justify-between items-center text-xs md:text-sm pt-3 md:pt-4 border-t border-gray-200">
                                             <span className="font-semibold text-gray-400 uppercase tracking-widest text-[10px]">Total</span>
-                                            <span className="text-xl md:text-2xl font-bold text-brand">{formatCurrency(selectedOrder.total)}</span>
+                                            <span className="text-xl md:text-2xl font-semibold text-brand">{formatCurrency(selectedOrder.total)}</span>
                                         </div>
                                         { (selectedOrder.discountAmount || 0) > 0 && (
                                             <div className="flex justify-between items-center text-xs md:text-sm text-green-600 bg-green-50/50 p-2 rounded-lg">
                                                 <span className="font-semibold text-[10px] uppercase">Remise appliquée</span>
-                                                <span className="font-bold">-{formatCurrency(selectedOrder.discountAmount || 0)}</span>
+                                                <span className="font-semibold">-{formatCurrency(selectedOrder.discountAmount || 0)}</span>
                                             </div>
                                         )}
-                                        <div className="flex items-center gap-1.5 mt-3 md:mt-4 text-[9px] md:text-[10px] font-bold text-gray-400 uppercase tracking-wider">
+                                        <div className="flex items-center gap-1.5 mt-3 md:mt-4 text-[10px] md:text-[10px] font-semibold text-gray-400 uppercase tracking-wider">
                                             <CreditCard size={12} className="md:w-[14px] md:h-[14px]" /> Mode: <span className="text-gray-900">{formatPaymentMethod(selectedOrder.paymentMethod)}</span>
                                         </div>
                                         {selectedOrder.paymentProvider && (
@@ -790,12 +790,12 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                                                     <PaymentStatusBadge status={selectedOrder.paymentStatus} provider={selectedOrder.paymentProvider} />
                                                 </div>
                                                 {selectedOrder.paymentReference && (
-                                                    <p className="text-[9px] md:text-[10px] text-gray-400 font-mono break-all">
+                                                    <p className="text-[10px] md:text-[10px] text-gray-400 font-mono break-all">
                                                         Réf. : {selectedOrder.paymentReference}
                                                     </p>
                                                 )}
                                                 {String(selectedOrder.paymentStatus || '').toUpperCase() !== 'PAID' && (selectedOrder.paymentProvider === 'kkiapay' || selectedOrder.paymentProvider === 'fedapay' || selectedOrder.paymentProvider === 'feexpay' || selectedOrder.paymentProvider === 'saspay') && (
-                                                    <p className="text-[9px] md:text-[10px] text-amber-700 bg-amber-50 border border-amber-100 rounded-lg px-2 py-1.5 font-semibold leading-snug">
+                                                    <p className="text-[10px] md:text-[10px] text-amber-700 bg-amber-50 border border-amber-100 rounded-lg px-2 py-1.5 font-semibold leading-snug">
                                                         Ne remettez pas la commande tant que le paiement n’est pas confirmé par le fournisseur.
                                                     </p>
                                                 )}
@@ -809,7 +809,7 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                         <div className="p-4 md:p-6 bg-white border-t border-gray-100 grid grid-cols-2 gap-3 md:gap-4">
                             <button
                                 onClick={() => setSelectedOrder(null)}
-                                className="py-3 md:py-4 px-4 md:px-6 bg-white border border-gray-200 rounded-xl md:rounded-2xl font-bold text-gray-600 hover:bg-gray-50 transition-all flex items-center justify-center gap-2 text-xs md:text-sm shadow-sm whitespace-nowrap"
+                                className="py-3 md:py-4 px-4 md:px-6 bg-white border border-gray-200 rounded-xl md:rounded-2xl font-semibold text-gray-600 hover:bg-gray-50 transition-all flex items-center justify-center gap-2 text-xs md:text-sm shadow-sm whitespace-nowrap"
                             >
                                 <AlertCircle size={16} className="md:w-[18px] md:h-[18px]" /> Fermer
                             </button>
@@ -817,7 +817,7 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                                 <button
                                     disabled={!!busyAccessId}
                                     onClick={() => handleResendAccess(accessOf(selectedOrder)[0].id)}
-                                    className="py-3 md:py-4 px-4 md:px-6 flex items-center justify-center gap-2 text-xs md:text-sm font-bold rounded-xl md:rounded-2xl bg-brand text-white shadow-xl shadow-black/10 hover:bg-[#000000] transition-all whitespace-nowrap disabled:opacity-50"
+                                    className="py-3 md:py-4 px-4 md:px-6 flex items-center justify-center gap-2 text-xs md:text-sm font-semibold rounded-xl md:rounded-2xl bg-brand text-white shadow-xl shadow-black/10 hover:bg-[#000000] transition-all whitespace-nowrap disabled:opacity-50"
                                 >
                                     {busyAccessId ? <Loader2 size={16} className="animate-spin spinner-always md:w-[18px] md:h-[18px]" /> : <Mail size={16} className="md:w-[18px] md:h-[18px]" />}
                                     Renvoyer le lien
@@ -830,7 +830,7 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                                     handleUpdateStatus(selectedOrder.id, nextStatus as Order['status']);
                                     if (nextStatus === 'COMPLETED') setSelectedOrder(null);
                                 }}
-                                className={`py-3 md:py-4 px-4 md:px-6 flex items-center justify-center gap-2 text-xs md:text-sm font-bold rounded-xl md:rounded-2xl shadow-xl shadow-black/10 transition-all whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed ${
+                                className={`py-3 md:py-4 px-4 md:px-6 flex items-center justify-center gap-2 text-xs md:text-sm font-semibold rounded-xl md:rounded-2xl shadow-xl shadow-black/10 transition-all whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed ${
                                     selectedOrder.status === 'PENDING'
                                         ? 'bg-blue-500 text-white hover:bg-blue-600 shadow-blue-100'
                                         : selectedOrder.status === 'READY'
@@ -864,7 +864,7 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                     toast.type === 'error' ? 'bg-red-600 text-white border-red-500' : 'bg-gray-800 text-white border-gray-700'
                 }`}>
                     {toast.type === 'success' ? <CheckCircle2 size={16} /> : toast.type === 'error' ? <AlertCircle size={16} /> : <ShoppingBag size={16} />}
-                    <span className="text-xs md:text-sm font-bold tracking-tight whitespace-nowrap">{toast.message}</span>
+                    <span className="text-xs md:text-sm font-semibold tracking-tight whitespace-nowrap">{toast.message}</span>
                 </div>
             )}
 

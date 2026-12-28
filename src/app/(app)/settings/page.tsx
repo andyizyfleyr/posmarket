@@ -1,11 +1,11 @@
 import SettingsView from '@/views/SettingsView';
 import { db } from '@/db';
-import { coupons, profiles, stores, storeStaff } from '@/db/schema';
+import { coupons, products, profiles, stores, storeStaff } from '@/db/schema';
 import { eq, inArray } from 'drizzle-orm';
 import { FULL_PERMISSIONS } from '@/utils/permissions';
 import { resolveCurrentStoreId, resolveStorePermissions } from '@/lib/current-store';
 import { getAccountAccess, getSessionUser } from '@/lib/request-cache';
-import { StoreSettings, StoreData, Staff, StaffRole, StaffPermissions, Coupon } from '@/types';
+import { StoreSettings, StoreData, Staff, StaffRole, StaffPermissions, Coupon, Product } from '@/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -46,8 +46,14 @@ export default async function SettingsPage() {
     phone: s.phone || '',
     address: s.address || '',
     description: s.description || '',
+    // Apparence : publiée + brouillon (l'éditeur reprend le travail en cours).
+    appearance: (s.appearance ?? null) as StoreData['appearance'],
+    appearanceDraft: (s.appearanceDraft ?? null) as StoreData['appearanceDraft'],
+    createdAt: s.createdAt ? new Date(s.createdAt).toISOString() : undefined,
   }));
 
+  /** Six produits suffisent pour un aperçu fidèle des cartes. */
+  let previewProducts: Product[] = [];
   let currentStore: StoreRowLite | null = null;
   let staff: Staff[] = [];
   let couponsList: Coupon[] = [];
@@ -56,12 +62,20 @@ export default async function SettingsPage() {
 
   if (storeId) {
     // Tout part en parallèle : boutique, équipe, coupons et permissions.
-    const [storeRows, staffRows, couponRows, perms] = await Promise.all([
+    const [storeRows, staffRows, couponRows, perms, productRows] = await Promise.all([
       db.select().from(stores).where(eq(stores.id, storeId)).limit(1),
       db.select().from(storeStaff).where(eq(storeStaff.storeId, storeId)),
       db.select().from(coupons).where(eq(coupons.storeId, storeId)),
       resolveStorePermissions(storeId, FULL_PERMISSIONS),
+      db
+        .select()
+        .from(products)
+        .where(eq(products.storeId, storeId))
+        .limit(6)
+        .catch(() => []),
     ]);
+
+    previewProducts = productRows as unknown as Product[];
 
     currentStore = (storeRows[0] as unknown as StoreRowLite) ?? null;
 
@@ -125,6 +139,7 @@ export default async function SettingsPage() {
       userRole={role}
       permissions={permissions}
       stores={storesData}
+      appearancePreviewProducts={previewProducts}
       currentStoreId={storeId || ''}
       currentUserId={user.id}
       userName={user.user_metadata.full_name || user.email?.split('@')[0] || ''}

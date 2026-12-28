@@ -114,6 +114,9 @@ function toSnakeStore(store: StoreRow | null) {
     status: store.status,
     views: store.views,
     settings: store.settings || {},
+    // Apparence publiée : lue par la vitrine, jamais le brouillon.
+    appearance: store.appearance || {},
+    appearance_updated_at: store.appearanceUpdatedAt ?? null,
     created_at: store.createdAt,
   };
 }

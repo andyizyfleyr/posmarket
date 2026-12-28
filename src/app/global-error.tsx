@@ -19,7 +19,7 @@ export default function GlobalRootError({ error, reset }: GlobalErrorProps) {
             <AlertCircle className="w-7 h-7 stroke-[1.75]" aria-hidden="true" />
           </div>
 
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight mb-2">
+          <h1 className="text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight mb-2">
             Interruption temporaire
           </h1>
 

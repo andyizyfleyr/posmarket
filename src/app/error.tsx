@@ -59,7 +59,7 @@ export default function GlobalErrorPage({ error, reset }: ErrorProps) {
             <ShoppingBag className="w-4.5 h-4.5" />
           </div>
           <div className="flex flex-col">
-            <span className="font-bold text-lg tracking-tight text-slate-900 leading-none">
+            <span className="font-semibold text-lg tracking-tight text-slate-900 leading-none">
               Pos<span className="text-brand">Market</span>
             </span>
             <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wider mt-0.5">
@@ -88,7 +88,7 @@ export default function GlobalErrorPage({ error, reset }: ErrorProps) {
             </div>
 
             {/* Title & Description */}
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight mb-2">
+            <h1 className="text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight mb-2">
               Page temporairement indisponible
             </h1>
 

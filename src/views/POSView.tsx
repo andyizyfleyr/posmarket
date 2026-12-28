@@ -123,7 +123,7 @@ const POSProductCard = React.memo(({
           ${isOutOfStock ? 'hidden' : ''}
         `}>
           {bulkAdd ? (
-            <span className="flex items-center gap-0.5 text-[7px] md:text-[8px] font-bold leading-none">
+            <span className="flex items-center gap-0.5 text-[7px] md:text-[10px] font-semibold leading-none">
               <BadgePercent size={11} strokeWidth={2.5} /> {firstWholesaleTier?.minQty}
             </span>
           ) : (
@@ -132,32 +132,32 @@ const POSProductCard = React.memo(({
         </div>
         {/* Low stock badge (top-left) */}
         {isLowStock && (
-          <div className="absolute top-1.5 left-1.5 bg-amber-500 text-white px-1.5 py-0.5 rounded-md text-[7px] md:text-[8px] font-bold uppercase flex items-center gap-0.5 shadow-md">
+          <div className="absolute top-1.5 left-1.5 bg-amber-500 text-white px-1.5 py-0.5 rounded-md text-[7px] md:text-[10px] font-semibold uppercase flex items-center gap-0.5 shadow-md">
             <AlertTriangle size={8} /> {stock} restant{stock > 1 ? 's' : ''}
           </div>
         )}
         {/* Remaining stock badge (top-right, synced) */}
-        <div className={`absolute top-1.5 right-1.5 z-10 flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[7px] md:text-[8px] font-bold text-white shadow-md
+        <div className={`absolute top-1.5 right-1.5 z-10 flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[7px] md:text-[10px] font-semibold text-white shadow-md
           ${stock === 0 ? 'bg-red-500' : isLowStock ? 'bg-amber-500' : 'bg-gray-900/70'}`}>
           <Package size={8} /> {stock}
         </div>
         {isOutOfStock && (
           <div className="absolute inset-0 bg-white/60 backdrop-blur-[1px] flex items-center justify-center">
-            <span className="bg-gray-900/80 text-white px-3 py-1 rounded-lg text-[9px] font-bold uppercase tracking-wider">Rupture</span>
+            <span className="bg-gray-900/80 text-white px-3 py-1 rounded-lg text-[10px] font-semibold uppercase tracking-wider">Rupture</span>
           </div>
         )}
       </div>
       {/* Info */}
       <div className="p-1.5 md:p-2 flex-1 flex flex-col justify-between min-h-0">
-        <h4 className="text-[9px] md:text-[11px] font-semibold text-gray-800 leading-tight line-clamp-1 mb-0.5">{product.name}</h4>
-        <span className="text-[11px] md:text-sm font-bold text-gray-900">{formatCurrency(product.price)}</span>
+        <h4 className="text-[10px] md:text-[11px] font-semibold text-gray-800 leading-tight line-clamp-1 mb-0.5">{product.name}</h4>
+        <span className="text-[11px] md:text-sm font-semibold text-gray-900">{formatCurrency(product.price)}</span>
         {hasVariants && (
-          <span className="text-[7px] md:text-[8px] font-bold text-gray-400 uppercase tracking-wide">
+          <span className="text-[7px] md:text-[10px] font-semibold text-gray-400 uppercase tracking-wide">
             {(product.variants?.length ?? 0)} variante{(product.variants?.length ?? 0) > 1 ? 's' : ''}
           </span>
         )}
         {hasWholesale && firstWholesaleTier && (
-          <span className={`flex items-center gap-1 mt-0.5 text-[7px] md:text-[8px] font-bold ${bulkAdd ? 'text-[#111111]' : 'text-brand'}`}>
+          <span className={`flex items-center gap-1 mt-0.5 text-[7px] md:text-[10px] font-semibold ${bulkAdd ? 'text-[#111111]' : 'text-brand'}`}>
             <BadgePercent size={8} /> Dès {firstWholesaleTier.minQty} : {formatCurrency(firstWholesaleTier.unitPrice)}
           </span>
         )}
@@ -204,14 +204,14 @@ const POSCartItem = React.memo(({
       <div className="flex-1 min-w-0">
         <h4 className="text-[11px] md:text-xs font-semibold text-gray-800 truncate leading-tight">{item.product.name}</h4>
         {item.variantLabel && (
-          <p className="text-[9px] md:text-[10px] text-gray-500 italic truncate leading-tight">{item.variantLabel}</p>
+          <p className="text-[10px] md:text-[10px] text-gray-500 italic truncate leading-tight">{item.variantLabel}</p>
         )}
         <div className="flex items-center gap-1.5 mt-0.5">
           <span className={`text-[10px] ${isWholesale ? 'text-brand font-semibold' : 'text-gray-400 font-medium'}`}>
             {formatCurrency(unitPrice)}
           </span>
           {isWholesale && (
-            <span className="text-[7.5px] bg-[#ededed] text-brand font-bold px-1 rounded uppercase">Gros</span>
+            <span className="text-[7.5px] bg-[#ededed] text-brand font-semibold px-1 rounded uppercase">Gros</span>
           )}
           <span className="text-[10px] text-gray-300">×</span>
           <span className="text-[10px] font-semibold text-gray-600">{item.quantity}</span>
@@ -225,7 +225,7 @@ const POSCartItem = React.memo(({
         >
           <Minus size={10} strokeWidth={2.5} />
         </button>
-        <span className="px-1.5 text-[11px] font-bold text-gray-800 min-w-[1.2rem] text-center tabular-nums">{item.quantity}</span>
+        <span className="px-1.5 text-[11px] font-semibold text-gray-800 min-w-[1.2rem] text-center tabular-nums">{item.quantity}</span>
         <button
           onClick={() => onUpdate(lineKey, 1)}
           className="w-6 h-6 flex items-center justify-center rounded-md bg-white text-gray-500 shadow-sm active:scale-90 transition-transform hover:text-gray-800"
@@ -235,7 +235,7 @@ const POSCartItem = React.memo(({
       </div>
       {/* Total + remove */}
       <div className="flex flex-col items-end gap-0.5 flex-shrink-0">
-        <span className="text-xs font-bold text-gray-900 tabular-nums">{formatCurrency(unitPrice * item.quantity)}</span>
+        <span className="text-xs font-semibold text-gray-900 tabular-nums">{formatCurrency(unitPrice * item.quantity)}</span>
         <button
           onClick={() => onRemove(lineKey)}
           className="text-gray-300 hover:text-red-500 transition-colors p-0.5"
@@ -704,14 +704,14 @@ return [...prev, {
             <Receipt size={16} />
           </div>
           <div>
-            <h2 className="text-sm font-bold text-gray-900 leading-none">{cartWord}</h2>
-            <span className="text-[9px] font-semibold text-gray-400 uppercase tracking-widest">{totalItems} article{totalItems > 1 ? 's' : ''}</span>
+            <h2 className="text-sm font-semibold text-gray-900 leading-none">{cartWord}</h2>
+            <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest">{totalItems} article{totalItems > 1 ? 's' : ''}</span>
           </div>
         </div>
         {cart.length > 0 && (
           <button
             onClick={clearCart}
-            className="text-[9px] font-semibold text-gray-400 hover:text-red-500 px-2 py-1 hover:bg-red-50 rounded-lg transition-all uppercase tracking-wider"
+            className="text-[10px] font-semibold text-gray-400 hover:text-red-500 px-2 py-1 hover:bg-red-50 rounded-lg transition-all uppercase tracking-wider"
           >
             Vider
           </button>
@@ -722,7 +722,7 @@ return [...prev, {
       <div className="flex-1 overflow-y-auto px-4 custom-scrollbar">
         {/* Customer section */}
         <div className="py-3 border-b border-gray-50">
-          <label className="text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1.5 block">Client</label>
+          <label className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-1.5 block">Client</label>
           {!selectedCustomer ? (
             <div className="relative">
               <input
@@ -752,12 +752,12 @@ return [...prev, {
           ) : (
             <div className="flex items-center justify-between p-2 bg-[#f5f5f5]/60 border border-[#e5e5e5]/50 rounded-xl">
               <div className="flex items-center gap-2">
-                <div className="bg-gradient-to-br from-brand to-[#000000] w-7 h-7 rounded-lg text-white flex items-center justify-center text-[10px] font-bold shadow-sm">
+                <div className="bg-gradient-to-br from-brand to-[#000000] w-7 h-7 rounded-lg text-white flex items-center justify-center text-[10px] font-semibold shadow-sm">
                   {selectedCustomer.name[0].toUpperCase()}
                 </div>
                 <div>
                   <div className="text-[11px] font-semibold text-gray-800">{selectedCustomer.name}</div>
-                  <div className="text-[9px] text-brand font-medium">{selectedCustomer.phone}</div>
+                  <div className="text-[10px] text-brand font-medium">{selectedCustomer.phone}</div>
                 </div>
               </div>
               <button onClick={() => setSelectedCustomer(null)} className="p-1 hover:bg-[#ededed] rounded-lg transition-colors">
@@ -796,7 +796,7 @@ return [...prev, {
           <div className="pb-3 space-y-2.5">
             {/* Order type */}
             <div>
-              <label className="text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1.5 block">Commande</label>
+              <label className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-1.5 block">Commande</label>
               <div className="grid grid-cols-2 gap-1.5">
                 {([
                   { id: 'IN_STORE' as const, label: 'Magasin', icon: <Store size={13} /> },
@@ -805,7 +805,7 @@ return [...prev, {
                   <button
                     key={t.id}
                     onClick={() => setOrderType(t.id)}
-                    className={`flex items-center justify-center gap-1.5 py-2 rounded-xl text-[10px] font-bold transition-all border active:scale-95
+                    className={`flex items-center justify-center gap-1.5 py-2 rounded-xl text-[10px] font-semibold transition-all border active:scale-95
                       ${orderType === t.id
                         ? 'bg-brand border-brand text-white shadow-md shadow-black/50'
                         : 'bg-white border-gray-100 text-gray-500 hover:border-gray-200'
@@ -818,7 +818,7 @@ return [...prev, {
             </div>
             {/* Payment */}
             <div>
-              <label className="text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1.5 block">Paiement</label>
+              <label className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-1.5 block">Paiement</label>
               <div className="grid grid-cols-2 gap-1.5">
                 {([
                   { id: PaymentMethod.CASH, label: 'Espèces', icon: <Banknote size={13} /> },
@@ -830,7 +830,7 @@ return [...prev, {
                       setPaymentMethod(pm.id);
                       if (pm.id !== PaymentMethod.CASH) setTendered('');
                     }}
-                    className={`flex items-center justify-center gap-1.5 py-2 rounded-xl text-[10px] font-bold transition-all border active:scale-95
+                    className={`flex items-center justify-center gap-1.5 py-2 rounded-xl text-[10px] font-semibold transition-all border active:scale-95
                       ${paymentMethod === pm.id
                         ? 'bg-brand border-brand text-white shadow-md shadow-black/50'
                         : 'bg-white border-gray-100 text-gray-500 hover:border-gray-200'
@@ -854,7 +854,7 @@ return [...prev, {
                 />
                 <button
                   onClick={() => promoInput && handlePromoApply(promoInput)}
-                  className="px-3 py-1.5 bg-gray-50 border border-gray-100 rounded-xl text-[10px] font-bold text-gray-500 hover:bg-gray-100 transition-all active:scale-95"
+                  className="px-3 py-1.5 bg-gray-50 border border-gray-100 rounded-xl text-[10px] font-semibold text-gray-500 hover:bg-gray-100 transition-all active:scale-95"
                 >
                   OK
                 </button>
@@ -875,7 +875,7 @@ return [...prev, {
         {cart.length > 0 && paymentMethod === PaymentMethod.CASH && (
           <div className="mb-2.5 bg-[#f5f5f5]/60 border border-[#e5e5e5] rounded-2xl p-2.5 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <label htmlFor="tendered-input" className="text-[9px] font-bold text-gray-500 uppercase tracking-widest">Montant reçu</label>
+              <label htmlFor="tendered-input" className="text-[10px] font-semibold text-gray-500 uppercase tracking-widest">Montant reçu</label>
               <div className="flex items-center gap-1.5">
                 <input
                   id="tendered-input"
@@ -884,16 +884,16 @@ return [...prev, {
                   value={tendered}
                   onChange={(e) => setTendered(e.target.value.replace(/\D/g, ''))}
                   placeholder="0"
-                  className="w-28 md:w-32 text-right px-2 py-1.5 bg-white border-2 border-[#e5e5e5] focus:border-brand rounded-xl text-base md:text-lg font-black text-gray-900 tabular-nums outline-none transition-colors"
+                  className="w-28 md:w-32 text-right px-2 py-1.5 bg-white border-2 border-[#e5e5e5] focus:border-brand rounded-xl text-base md:text-lg font-semibold text-gray-900 tabular-nums outline-none transition-colors"
                 />
-                <span className="text-[10px] font-bold text-gray-400">XOF</span>
+                <span className="text-[10px] font-semibold text-gray-400">XOF</span>
               </div>
             </div>
             <div className="flex items-center gap-1.5 flex-wrap">
               <button
                 type="button"
                 onClick={() => setTendered(String(totals.total))}
-                className="px-2.5 py-1 rounded-lg bg-brand/10 border border-brand/30 text-[10px] font-bold text-brand hover:bg-brand hover:text-white active:scale-95 transition-all"
+                className="px-2.5 py-1 rounded-lg bg-brand/10 border border-brand/30 text-[10px] font-semibold text-brand hover:bg-brand hover:text-white active:scale-95 transition-all"
               >
                 Exact
               </button>
@@ -902,7 +902,7 @@ return [...prev, {
                   key={billet}
                   type="button"
                   onClick={() => setTendered(String(billet))}
-                  className="px-2.5 py-1 rounded-lg bg-white border border-gray-200 text-[10px] font-bold text-gray-600 hover:border-brand hover:text-brand active:scale-95 transition-all tabular-nums"
+                  className="px-2.5 py-1 rounded-lg bg-white border border-gray-200 text-[10px] font-semibold text-gray-600 hover:border-brand hover:text-brand active:scale-95 transition-all tabular-nums"
                 >
                   {billet >= 1000 ? `${billet / 1000}k` : billet}
                 </button>
@@ -910,10 +910,10 @@ return [...prev, {
             </div>
             {tenderedNumber > 0 && (
               <div className="flex items-center justify-between border-t border-[#e5e5e5] pt-1.5">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">
                   {changeDue >= 0 ? 'Monnaie à rendre' : 'Manque'}
                 </span>
-                <span className={`text-lg md:text-xl font-black tabular-nums ${changeDue >= 0 ? 'text-green-600' : 'text-red-500'}`}>
+                <span className={`text-lg md:text-xl font-semibold tabular-nums ${changeDue >= 0 ? 'text-green-600' : 'text-red-500'}`}>
                   {changeDue >= 0 ? formatCurrency(changeDue) : `−${formatCurrency(-changeDue)}`}
                 </span>
               </div>
@@ -934,8 +934,8 @@ return [...prev, {
                 </div>
               )}
               <div className="flex justify-between items-baseline pt-1.5 border-t border-gray-50">
-                <span className="text-sm font-bold text-gray-900">Total</span>
-                <span className="text-xl md:text-2xl font-bold text-brand tabular-nums">{formatCurrency(totals.total)}</span>
+                <span className="text-sm font-semibold text-gray-900">Total</span>
+                <span className="text-xl md:text-2xl font-semibold text-brand tabular-nums">{formatCurrency(totals.total)}</span>
               </div>
             </div>
           </>
@@ -950,7 +950,7 @@ return [...prev, {
           <button
             onClick={handleCheckout}
             disabled={cart.length === 0 || isProcessing || !cashReady}
-            className="w-full bg-gradient-to-r from-brand to-[#000000] text-white font-bold text-sm md:text-base py-3.5 md:py-4 rounded-2xl flex items-center justify-center gap-2.5 disabled:from-gray-200 disabled:to-gray-200 disabled:text-gray-400 shadow-xl shadow-black/40 transition-all active:scale-[0.98] hover:shadow-2xl hover:shadow-black/60"
+            className="w-full bg-gradient-to-r from-brand to-[#000000] text-white font-semibold text-sm md:text-base py-3.5 md:py-4 rounded-2xl flex items-center justify-center gap-2.5 disabled:from-gray-200 disabled:to-gray-200 disabled:text-gray-400 shadow-xl shadow-black/40 transition-all active:scale-[0.98] hover:shadow-2xl hover:shadow-black/60"
           >
             {isProcessing ? (
               <Loader color="text-white" size="sm" />
@@ -980,8 +980,8 @@ return [...prev, {
               <Sparkles size={16} className="md:w-[18px] md:h-[18px]" />
             </div>
             <div className="hidden sm:block">
-              <h1 className="text-sm md:text-base font-bold text-gray-900 leading-none">{storeSettings?.name || 'Point de Vente'}</h1>
-              <span className="text-[9px] font-semibold text-gray-400 uppercase tracking-widest">{liveTime} • POS</span>
+              <h1 className="text-sm md:text-base font-semibold text-gray-900 leading-none">{storeSettings?.name || 'Point de Vente'}</h1>
+              <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest">{liveTime} • POS</span>
             </div>
           </div>
 
@@ -1012,7 +1012,7 @@ return [...prev, {
           {/* Mode gros toggle */}
           <button
             onClick={() => setBulkMode(v => !v)}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl font-bold text-[10px] transition-all border flex-shrink-0 active:scale-95
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl font-semibold text-[10px] transition-all border flex-shrink-0 active:scale-95
               ${bulkMode
                 ? 'bg-brand border-brand text-white shadow-md shadow-black/10'
                 : 'bg-gray-50 border-gray-100 text-gray-500 hover:text-brand hover:border-[#e5e5e5]'
@@ -1026,7 +1026,7 @@ return [...prev, {
           {/* Product count badge */}
           <div className="hidden md:flex items-center gap-1.5 bg-gray-50 rounded-xl px-3 py-2 border border-gray-100 flex-shrink-0">
             <Package size={14} className="text-gray-400" />
-            <span className="text-xs font-bold text-gray-600">{filteredProducts.length}</span>
+            <span className="text-xs font-semibold text-gray-600">{filteredProducts.length}</span>
           </div>
         </div>
 
@@ -1040,7 +1040,7 @@ return [...prev, {
               <button
                 key={cat}
                 onClick={() => setSelectedCategory(cat)}
-                className={`flex-shrink-0 px-3 md:px-4 py-1.5 md:py-2 rounded-xl font-bold text-[9px] md:text-[10px] uppercase tracking-wider transition-all border active:scale-95 whitespace-nowrap
+                className={`flex-shrink-0 px-3 md:px-4 py-1.5 md:py-2 rounded-xl font-semibold text-[10px] md:text-[10px] uppercase tracking-wider transition-all border active:scale-95 whitespace-nowrap
                   ${selectedCategory === cat
                     ? 'bg-brand border-brand text-white shadow-md shadow-black/10'
                     : 'bg-gray-50 border-gray-100 text-gray-500 hover:bg-gray-100 hover:text-gray-700'
@@ -1057,7 +1057,7 @@ return [...prev, {
           {bulkMode && (
             <div className="mb-2.5 flex items-center gap-2 bg-[#f5f5f5] border border-[#e5e5e5] rounded-xl px-3 py-2">
               <BadgePercent size={14} className="text-brand flex-shrink-0" />
-              <p className="text-[10px] font-bold text-[#7a3c14] leading-snug">
+              <p className="text-[10px] font-semibold text-[#7a3c14] leading-snug">
                 Mode gros actif : un tap ajoute la quantité du palier « Dès N », ou ouvre le choix des paliers si le produit en a plusieurs.
               </p>
             </div>
@@ -1094,13 +1094,13 @@ return [...prev, {
           <div className="flex items-center gap-2.5">
             <div className="relative">
               <ShoppingBasket size={18} />
-              <span className="absolute -top-1.5 -right-2 bg-white text-brand text-[8px] font-bold w-4 h-4 rounded-full flex items-center justify-center shadow-sm">
+              <span className="absolute -top-1.5 -right-2 bg-white text-brand text-[10px] font-semibold w-4 h-4 rounded-full flex items-center justify-center shadow-sm">
                 {totalItems}
               </span>
             </div>
-            <span className="font-bold text-sm">{formatCurrency(totals.total)}</span>
+            <span className="font-semibold text-sm">{formatCurrency(totals.total)}</span>
           </div>
-          <div className="flex items-center gap-1.5 text-sm font-bold">
+          <div className="flex items-center gap-1.5 text-sm font-semibold">
             Voir le panier <ArrowRight size={16} />
           </div>
         </button>
@@ -1135,7 +1135,7 @@ return [...prev, {
               <div className="w-16 h-16 bg-green-100 text-green-600 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-green-100/50" style={{ animation: 'bounceIn 0.5s cubic-bezier(0.36, 0.07, 0.19, 0.97)' }}>
                 <CheckCircle2 size={36} />
               </div>
-              <h2 className="text-xl md:text-2xl font-bold text-gray-900">Vente enregistrée !</h2>
+              <h2 className="text-xl md:text-2xl font-semibold text-gray-900">Vente enregistrée !</h2>
               <p className="text-xs text-gray-400 font-semibold mt-1 uppercase tracking-wider">#{currentOrderId.slice(-8).toUpperCase()}</p>
             </div>
 
@@ -1153,8 +1153,8 @@ return [...prev, {
                   </div>
                 )}
                 <div className="flex justify-between items-baseline pt-2 border-t border-gray-200">
-                  <span className="text-sm font-bold text-gray-900">Total payé</span>
-                  <span className="text-xl font-bold text-brand">{formatCurrency(totals.total)}</span>
+                  <span className="text-sm font-semibold text-gray-900">Total payé</span>
+                  <span className="text-xl font-semibold text-brand">{formatCurrency(totals.total)}</span>
                 </div>
                 {paymentMethod === PaymentMethod.CASH && tenderedNumber > 0 && (
                   <>
@@ -1164,7 +1164,7 @@ return [...prev, {
                     </div>
                     <div className="flex justify-between text-xs">
                       <span className="text-gray-500 font-normal">Monnaie rendue</span>
-                      <span className="font-bold text-green-600 tabular-nums">{formatCurrency(tenderedNumber - totals.total)}</span>
+                      <span className="font-semibold text-green-600 tabular-nums">{formatCurrency(tenderedNumber - totals.total)}</span>
                     </div>
                   </>
                 )}
@@ -1216,7 +1216,7 @@ return [...prev, {
               <button
                 type="button"
                 onClick={closeCheckout}
-                className="w-full py-3.5 bg-gradient-to-r from-brand to-[#000000] text-white font-bold text-sm rounded-2xl active:scale-[0.98] transition-transform shadow-lg shadow-black/30"
+                className="w-full py-3.5 bg-gradient-to-r from-brand to-[#000000] text-white font-semibold text-sm rounded-2xl active:scale-[0.98] transition-transform shadow-lg shadow-black/30"
               >
                 Nouvelle Vente
               </button>
@@ -1257,7 +1257,7 @@ return [...prev, {
                   />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <h3 className="text-sm font-bold text-gray-800 truncate">{p.name}</h3>
+                  <h3 className="text-sm font-semibold text-gray-800 truncate">{p.name}</h3>
                   <p className="text-[10px] text-gray-400 font-medium">Prix unitaire : {formatCurrency(p.price)}</p>
                 </div>
                 <button
@@ -1272,7 +1272,7 @@ return [...prev, {
               <div className="p-3.5">
                 {hasVariants ? (
                   <>
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-2.5">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 mb-2.5">
                       Choisir la variante · {bulkQty} u
                     </p>
                     <div className="flex flex-col gap-1.5">
@@ -1294,13 +1294,13 @@ return [...prev, {
                               }`}
                           >
                             <div className="min-w-0">
-                              <p className="text-[11px] font-bold text-gray-800 truncate">{v.name}</p>
-                              {v.sku && <p className="text-[9px] text-gray-400 font-medium">SKU {v.sku}</p>}
+                              <p className="text-[11px] font-semibold text-gray-800 truncate">{v.name}</p>
+                              {v.sku && <p className="text-[10px] text-gray-400 font-medium">SKU {v.sku}</p>}
                             </div>
                             <div className="text-right flex-shrink-0">
-                              <p className="text-[11px] font-bold text-brand">{formatCurrency(Number(v.price) || 0)}</p>
+                              <p className="text-[11px] font-semibold text-brand">{formatCurrency(Number(v.price) || 0)}</p>
                               {!canAdd && (
-                                <p className="text-[8px] font-bold text-gray-400 uppercase">Stock insuffisant</p>
+                                <p className="text-[10px] font-semibold text-gray-400 uppercase">Stock insuffisant</p>
                               )}
                             </div>
                           </button>
@@ -1310,7 +1310,7 @@ return [...prev, {
                   </>
                 ) : (
                   <>
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-2.5">Choisir la quantité gros</p>
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 mb-2.5">Choisir la quantité gros</p>
                     <div className="flex flex-col gap-1.5">
                       {tiers.map((tier) => {
                         const available = room(null);
@@ -1331,19 +1331,19 @@ return [...prev, {
                               }`}
                           >
                             <div className="flex items-center gap-2 min-w-0">
-                              <span className="bg-brand text-white text-[10px] font-bold px-2 py-1 rounded-lg flex-shrink-0">Dès {tier.minQty}</span>
+                              <span className="bg-brand text-white text-[10px] font-semibold px-2 py-1 rounded-lg flex-shrink-0">Dès {tier.minQty}</span>
                               <div className="min-w-0">
-                                <p className="text-[11px] font-bold text-gray-800">
+                                <p className="text-[11px] font-semibold text-gray-800">
                                   {formatCurrency(tier.unitPrice)}
-                                  <span className="text-[9px] text-gray-400 font-semibold ml-1">/u (total {formatCurrency(tier.packagePrice)})</span>
+                                  <span className="text-[10px] text-gray-400 font-semibold ml-1">/u (total {formatCurrency(tier.packagePrice)})</span>
                                 </p>
                                 {tier.discountPct > 0 && (
-                                  <p className="text-[8px] font-bold text-green-600">Économie {formatCurrency(tier.savings)} (-{tier.discountPct}%)</p>
+                                  <p className="text-[10px] font-semibold text-green-600">Économie {formatCurrency(tier.savings)} (-{tier.discountPct}%)</p>
                                 )}
                               </div>
                             </div>
                             {!canAdd && (
-                              <span className="text-[8px] font-bold text-gray-400 uppercase">
+                              <span className="text-[10px] font-semibold text-gray-400 uppercase">
                                 {available === 0 ? 'Rupture' : 'Stock insuffisant'}
                               </span>
                             )}
@@ -1356,7 +1356,7 @@ return [...prev, {
                 <button
                   type="button"
                   onClick={() => setBulkPickerProduct(null)}
-                  className="mt-3 w-full py-2 rounded-xl border border-gray-200 text-[11px] font-bold text-gray-500 hover:bg-gray-50 active:scale-[0.98] transition-all"
+                  className="mt-3 w-full py-2 rounded-xl border border-gray-200 text-[11px] font-semibold text-gray-500 hover:bg-gray-50 active:scale-[0.98] transition-all"
                 >
                   Annuler
                 </button>
@@ -1385,7 +1385,7 @@ return [...prev, {
                   />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <h3 className="text-sm font-bold text-gray-800 truncate">{p.name}</h3>
+                  <h3 className="text-sm font-semibold text-gray-800 truncate">{p.name}</h3>
                   <p className="text-[10px] text-gray-400 font-medium">
                     Prix unitaire : {formatCurrency(selected ? Number(selected.price) || 0 : p.price)}
                   </p>
@@ -1401,7 +1401,7 @@ return [...prev, {
               </div>
 
               <div className="p-3.5 max-h-[55vh] overflow-y-auto">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-2.5">Choisir la variante</p>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 mb-2.5">Choisir la variante</p>
                 <div className="flex flex-col gap-1.5">
                   {list.map((v) => {
                     const vStock = Math.max(0, Number(v.stock) || 0);
@@ -1422,12 +1422,12 @@ return [...prev, {
                           }`}
                       >
                         <div className="min-w-0">
-                          <p className="text-[11px] font-bold text-gray-800 truncate">{v.name}</p>
-                          {v.sku && <p className="text-[9px] text-gray-400 font-medium">SKU {v.sku}</p>}
+                          <p className="text-[11px] font-semibold text-gray-800 truncate">{v.name}</p>
+                          {v.sku && <p className="text-[10px] text-gray-400 font-medium">SKU {v.sku}</p>}
                         </div>
                         <div className="text-right flex-shrink-0">
-                          <p className="text-[11px] font-bold text-brand">{formatCurrency(Number(v.price) || 0)}</p>
-                          <p className={`text-[8px] font-bold uppercase ${out ? 'text-red-500' : vStock <= 5 ? 'text-amber-600' : 'text-gray-400'}`}>
+                          <p className="text-[11px] font-semibold text-brand">{formatCurrency(Number(v.price) || 0)}</p>
+                          <p className={`text-[10px] font-semibold uppercase ${out ? 'text-red-500' : vStock <= 5 ? 'text-amber-600' : 'text-gray-400'}`}>
                             {out ? 'Rupture' : `${vStock} en stock`}
                           </p>
                         </div>
@@ -1440,7 +1440,7 @@ return [...prev, {
                   type="button"
                   disabled={!selected || (Number(selected.stock) || 0) === 0}
                   onClick={() => selected && confirmVariantAdd(p, selected.id)}
-                  className={`mt-3 w-full py-2.5 rounded-xl text-[12px] font-bold transition-all active:scale-[0.98]
+                  className={`mt-3 w-full py-2.5 rounded-xl text-[12px] font-semibold transition-all active:scale-[0.98]
                     ${selected && (Number(selected.stock) || 0) > 0
                       ? 'bg-brand text-white shadow-md shadow-black/10 hover:bg-[#000000]'
                       : 'bg-gray-100 text-gray-400 cursor-not-allowed'
@@ -1451,7 +1451,7 @@ return [...prev, {
                 <button
                   type="button"
                   onClick={() => setVariantPickerProduct(null)}
-                  className="mt-1.5 w-full py-2 rounded-xl border border-gray-200 text-[11px] font-bold text-gray-500 hover:bg-gray-50 active:scale-[0.98] transition-all"
+                  className="mt-1.5 w-full py-2 rounded-xl border border-gray-200 text-[11px] font-semibold text-gray-500 hover:bg-gray-50 active:scale-[0.98] transition-all"
                 >
                   Annuler
                 </button>

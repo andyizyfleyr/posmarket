@@ -56,6 +56,51 @@
   --z-tooltip: 1300;
 }
 
+/* ------------------------------------------------------------------ *
+ * Thème de boutique (personnalisation vendeur)                        *
+ *                                                                     *
+ * Le vendeur choisit des presets ; ce bloc les traduit en variables    *
+ * CSS posées sur le conteneur `.store-theme`. Aucune feuille de style  *
+ * n'est générée par boutique : le coût est nul à l'exécution.          *
+ * ------------------------------------------------------------------ */
+.store-theme {
+  --store-radius: 16px;
+  --store-gap: 16px;
+  --store-heading-weight: 600;
+  --store-heading-tracking: -0.01em;
+  background-color: var(--store-surface, #ffffff);
+}
+
+.store-theme[data-radius='sharp'] { --store-radius: 8px; }
+.store-theme[data-radius='square'] { --store-radius: 0px; }
+.store-theme[data-density='compact'] { --store-gap: 10px; }
+
+/* Surfaces arrondies selon le preset (en-tête, cartes, encarts). */
+.store-theme .store-surface { border-radius: var(--store-radius); }
+.store-theme [data-store-card] { border-radius: calc(var(--store-radius) * 0.75); }
+
+/* Espacement de la grille produit. */
+.store-theme [data-store-grid] { gap: var(--store-gap); }
+
+/* Titres : la graisse vient du preset typographique, jamais de 700+. */
+.store-theme :is(h1, h2, h3) {
+  font-weight: var(--store-heading-weight, 600);
+}
+.store-theme h1 { letter-spacing: var(--store-heading-tracking, -0.01em); }
+
+/* Colonnes produit : le vendeur choisit 1 ou 2 sur téléphone, 3 à 5 ailleurs. */
+@media (max-width: 1023px) {
+  .store-theme[data-columns-mobile='1'] [data-store-grid] {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .store-theme[data-columns='3'] [data-store-grid] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .store-theme[data-columns='4'] [data-store-grid] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .store-theme[data-columns='5'] [data-store-grid] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+
 /* Geometry shared by informational badges; colors and corner shapes remain local. */
 @layer components {
   .site-badge {

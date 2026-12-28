@@ -64,6 +64,9 @@ import { ProductTile } from "@/components/storefront/ProductTile";
 import { ProductRail } from "@/components/storefront/ProductRail";
 import { trackOnceForSession, VIEWED_PRODUCTS_KEY, VIEWED_STORES_KEY } from "@/lib/view-tracking";
 import StoreProfileHeader from "@/components/store/StoreProfileHeader";
+import StoreBlocks from "@/components/store/StoreBlocks";
+import { StoreAppearanceProvider } from "@/components/store/StoreAppearanceContext";
+import { normalizeAppearance } from "@/lib/storeAppearance";
 import Toast from "../components/Toast";
 import Button from "../components/Button";
 import { BottomSheet } from "../components/BottomSheet";
@@ -134,7 +137,7 @@ const NAV_LOADER_MAX_MS = 8_000;
  * pas (réseau lent, hors-ligne) — il ne doit donc jamais être trop vieux.
  */
 const MARKETPLACE_CACHE_KEY = "marketplace_data_cache";
-const MARKETPLACE_CACHE_VERSION = 2;
+const MARKETPLACE_CACHE_VERSION = 3;
 const MARKETPLACE_CACHE_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 
 export type CheckoutStoreOrderDraft = {
@@ -576,6 +579,16 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const selectedStore = useMemo(() => {
     return activeStores.find((s) => s.id === selectedStoreId) || null;
   }, [selectedStoreId, activeStores]);
+
+  /**
+   * Apparence de la boutique courante : couleur d'accent, gabarit d'en-tête,
+   * ratio des cartes, blocs de contenu. Normalisée une seule fois — un objet
+   * enregistré par une version antérieure reste toujours affichable.
+   */
+  const storeAppearance = useMemo(
+    () => normalizeAppearance(selectedStore?.appearance),
+    [selectedStore?.appearance],
+  );
 
   /**
    * Le serveur a résolu la boutique (`initialStoreId`) mais la liste reçue ne
@@ -3480,7 +3493,7 @@ const WHOLESALE_FILTER = "wholesale";
             <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mb-4 text-gray-400">
               <Store size={30} />
             </div>
-            <p className="text-base font-bold text-gray-900">
+            <p className="text-base font-semibold text-gray-900">
               Boutique introuvable
             </p>
             <p className="text-xs text-gray-500 font-semibold mt-1 max-w-[280px]">
@@ -3590,6 +3603,7 @@ const WHOLESALE_FILTER = "wholesale";
           const url = normalizeSocialUrl(network.key, selectedStore.settings.socialLinks?.[network.key] ?? '');
           return url ? [{ key: network.key, label: network.label, url }] : [];
         })}
+        appearance={storeAppearance}
         stats={[
           { label: `Produit${onlineProductsCount > 1 ? 's' : ''}`, value: onlineProductsCount },
           { label: 'Vues', value: totalViews },
@@ -3986,13 +4000,13 @@ const WHOLESALE_FILTER = "wholesale";
     <div className="flex flex-col bg-gray-50 font-sans md:min-h-screen md:pb-0 overflow-x-hidden w-full max-w-[100vw]">
       {/* Global Connectivity Banner */}
       {!isOnline && (
-        <div className="bg-red-500 text-white text-[10px] font-bold uppercase tracking-widest py-2 text-center   duration-300 z-[10001]">
+        <div className="bg-red-500 text-white text-[10px] font-semibold uppercase tracking-widest py-2 text-center   duration-300 z-[10001]">
           Vous êtes hors ligne • Reconnexion en cours...
         </div>
       )}
       {/* Country Gate Banner — pays non desservi : navigation libre, achat bloqué */}
       {!countryGate.allowed && (
-        <div className="bg-amber-500 text-white text-[9px] md:text-[10px] font-bold uppercase tracking-widest py-2 px-3 text-center z-[10001]">
+        <div className="bg-amber-500 text-white text-[10px] md:text-[10px] font-semibold uppercase tracking-widest py-2 px-3 text-center z-[10001]">
           Livraison & commande indisponibles depuis votre pays
           {countryGate.countryName ? ` (${countryGate.countryName})` : ""}. Nous
           livrons uniquement au {COUNTRIES.map((c) => c.name).join(", ")}.
@@ -4051,7 +4065,7 @@ const WHOLESALE_FILTER = "wholesale";
               </div>
             </div>
             <div className="flex flex-col items-center gap-2">
-              <span className="text-[11px] font-bold text-gray-900 uppercase tracking-[0.3em] animate-pulse">
+              <span className="text-[11px] font-semibold text-gray-900 uppercase tracking-[0.3em] animate-pulse">
                 Chargement
               </span>
               <div className="flex gap-1.5">
@@ -4108,8 +4122,8 @@ const WHOLESALE_FILTER = "wholesale";
               <div className="flex items-center gap-2 min-w-0 flex-1">
                 <AlertTriangle size={15} className="text-white flex-shrink-0" />
                 <div className="min-w-0">
-                  <p className="text-[11px] font-bold text-white leading-snug">{stockNotice.message}</p>
-                  <p className="text-[9px] font-semibold text-amber-100 mt-0.5">Quantité limitée par le stock disponible.</p>
+                  <p className="text-[11px] font-semibold text-white leading-snug">{stockNotice.message}</p>
+                  <p className="text-[10px] font-semibold text-amber-100 mt-0.5">Quantité limitée par le stock disponible.</p>
                 </div>
               </div>
               <button
@@ -4152,14 +4166,14 @@ const WHOLESALE_FILTER = "wholesale";
                       className="text-green-500"
                       strokeWidth={3}
                     />
-                    <span className="text-[9px] font-bold text-green-600 uppercase tracking-widest leading-none">
+                    <span className="text-[10px] font-semibold text-green-600 uppercase tracking-widest leading-none">
                       Ajouté au panier
                     </span>
                   </div>
                   <p className="text-[11px] font-semibold text-gray-900 truncate leading-snug">
                     {lastAddedProduct.name}
                   </p>
-                  <p className="text-[11px] font-bold text-brand mt-0.5">
+                  <p className="text-[11px] font-semibold text-brand mt-0.5">
                     {formatPriceLabel(Number(lastAddedProduct.price) || 0)}
                   </p>
                 </div>
@@ -4225,10 +4239,10 @@ const WHOLESALE_FILTER = "wholesale";
                         <span className="mr-1 h-6 w-[3px] shrink-0 rounded-full bg-brand" aria-hidden="true" />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
-                            <h2 className="text-[16px] font-extrabold tracking-[-0.35px] text-gray-900 md:text-xl">
+                            <h2 className="text-[16px] font-semibold tracking-[-0.35px] text-gray-900 md:text-xl">
                               Boutiques partenaires
                             </h2>
-                            <span className="overflow-hidden rounded-full bg-brand-soft px-[7px] py-0.5 text-[9px] font-bold text-brand">
+                            <span className="overflow-hidden rounded-full bg-brand-soft px-[7px] py-0.5 text-[10px] font-semibold text-brand">
                               {partnerStores.length}
                             </span>
                           </div>
@@ -4263,7 +4277,7 @@ const WHOLESALE_FILTER = "wholesale";
                 {/* Résultats boutiques (Mode recherche) */}
                 {searchTerm && globalSearchStores.length > 0 && (
                   <div className="mb-12    duration-500">
-                    <h2 className="text-lg font-bold text-gray-900 mb-6 tracking-tight flex items-center gap-2">
+                    <h2 className="text-lg font-semibold text-gray-900 mb-6 tracking-tight flex items-center gap-2">
                       <Store className="text-brand" size={20} /> Boutiques
                       trouvées ({globalSearchStores.length})
                     </h2>
@@ -4294,7 +4308,7 @@ const WHOLESALE_FILTER = "wholesale";
                             {store.settings?.name || "Boutique"}
                           </h3>
                           <div className="flex flex-col gap-0.5">
-                            <p className="text-[9px] text-gray-600 font-bold uppercase tracking-tighter">
+                            <p className="text-[10px] text-gray-600 font-semibold uppercase tracking-tight">
                               {
                                 (store.products || []).filter(
                                   (p) => p.isOnline !== false && p.image,
@@ -4302,7 +4316,7 @@ const WHOLESALE_FILTER = "wholesale";
                               }{" "}
                               PROD.
                             </p>
-                            <p className="text-[9px] text-brand font-bold tracking-wider">
+                            <p className="text-[10px] text-brand font-semibold tracking-wider">
                               @{(store.slug || "boutique").toLowerCase()}
                             </p>
                           </div>
@@ -4316,13 +4330,13 @@ const WHOLESALE_FILTER = "wholesale";
                     car le header « ← Catégorie · N produits » fait déjà foi */}
                 {!activeHomeCategory && (searchTerm || selectedCategory !== "all") && (
                   <div className="flex items-center justify-between mb-6">
-                    <h2 className="text-lg font-bold text-gray-900 tracking-tight flex items-center gap-2">
+                    <h2 className="text-lg font-semibold text-gray-900 tracking-tight flex items-center gap-2">
                       {searchTerm ? (
                         <>
                           <ShoppingCart className="text-brand" size={20} />{" "}
                           Résultats produits
                           {searchActive && ftsResults.length > 0 && (
-                            <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-bold text-brand">
+                            <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand">
                               {formatNumber(ftsResults.length)}
                               {ftsResults.length >= searchLimit ? '+' : ''}
                             </span>
@@ -4383,7 +4397,7 @@ const WHOLESALE_FILTER = "wholesale";
                           <span className="w-9 h-9 rounded-full bg-gray-50 border border-gray-100 flex items-center justify-center flex-shrink-0">
                             <ChevronLeft size={18} strokeWidth={3} />
                           </span>
-                          <span className="text-base md:text-xl font-bold text-gray-900 truncate max-w-[55vw]">
+                          <span className="text-base md:text-xl font-semibold text-gray-900 truncate max-w-[55vw]">
                             {activeHomeCategory}
                           </span>
                         </Link>
@@ -4401,13 +4415,13 @@ const WHOLESALE_FILTER = "wholesale";
                               <Zap size={24} className="text-white fill-white" />
                             </div>
                             <div>
-                              <h3 className="text-base md:text-lg font-bold tracking-tight">Espace Vente en Gros & Dégressif</h3>
+                              <h3 className="text-base md:text-lg font-semibold tracking-tight">Espace Vente en Gros & Dégressif</h3>
                               <p className="text-xs text-[#f5f5f5] font-normal">Tarifs dégressifs automatiques dès les quantités minimales atteintes</p>
                             </div>
                           </div>
                           <button
                             onClick={() => setIsBulkOrderOpen(true)}
-                            className="px-4 py-2.5 bg-white text-[#111111] hover:bg-[#f5f5f5] rounded-xl text-xs font-bold uppercase tracking-wider shadow-md active:scale-95 transition-all flex items-center gap-2 shrink-0"
+                            className="px-4 py-2.5 bg-white text-[#111111] hover:bg-[#f5f5f5] rounded-xl text-xs font-semibold uppercase tracking-wider shadow-md active:scale-95 transition-all flex items-center gap-2 shrink-0"
                           >
                             <Zap size={14} fill="currentColor" />
                             Tableau Commande Rapide
@@ -4470,15 +4484,15 @@ const WHOLESALE_FILTER = "wholesale";
                               return (
                                 <div key={section.key} className="duration-500">
                                   <div className="flex items-center justify-between gap-3 mb-4">
-                                    <h3 className="text-sm md:text-base font-bold text-gray-900 truncate">
+                                    <h3 className="text-sm md:text-base font-semibold text-gray-900 truncate">
                                       {section.title}
                                       {section.vertical === "food" && (
-                                        <span className="ml-2 align-middle text-[10px] font-bold uppercase tracking-wide text-brand">
+                                        <span className="ml-2 align-middle text-[10px] font-semibold uppercase tracking-wide text-brand">
                                           Restauration
                                         </span>
                                       )}
                                       {section.vertical === "digital" && (
-                                        <span className="ml-2 align-middle text-[10px] font-bold uppercase tracking-wide text-brand">
+                                        <span className="ml-2 align-middle text-[10px] font-semibold uppercase tracking-wide text-brand">
                                           Numérique
                                         </span>
                                       )}
@@ -4521,7 +4535,7 @@ const WHOLESALE_FILTER = "wholesale";
                                           link.href = catUrl;
                                           document.head.appendChild(link);
                                         }}
-                                        className="flex-shrink-0 flex items-center gap-0.5 text-[11px] md:text-xs font-bold text-brand active:opacity-60 transition-opacity"
+                                        className="flex-shrink-0 flex items-center gap-0.5 text-[11px] md:text-xs font-semibold text-brand active:opacity-60 transition-opacity"
                                       >
                                         Voir tout
                                         <ChevronRight size={13} strokeWidth={3} />
@@ -4601,7 +4615,7 @@ const WHOLESALE_FILTER = "wholesale";
                 ) : activeStores.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-20 text-gray-600">
                     <AlertCircle size={64} className="opacity-20 mb-4" aria-hidden="true" />
-                    <p className="text-xl font-bold text-gray-600 text-center">
+                    <p className="text-xl font-semibold text-gray-600 text-center">
                       Aucune boutique à afficher pour le moment.
                     </p>
                     <p className="text-sm text-gray-500 mt-2 mb-6">
@@ -4632,7 +4646,7 @@ const WHOLESALE_FILTER = "wholesale";
                     <Search size={64} className="opacity-20 mb-4" aria-hidden="true" />
                     {searchTerm || selectedCategory !== "all" ? (
                       <>
-                        <p className="text-xl font-bold text-gray-600">
+                        <p className="text-xl font-semibold text-gray-600">
                           Aucun produit ne correspond à cette recherche.
                         </p>
                         <p className="text-sm text-gray-500 mt-2 mb-6">
@@ -4650,7 +4664,7 @@ const WHOLESALE_FILTER = "wholesale";
                         </Button>
                       </>
                     ) : (
-                      <p className="text-xl font-bold text-gray-600">
+                      <p className="text-xl font-semibold text-gray-600">
                         Aucune boutique ne publie encore de produit.
                       </p>
                     )}
@@ -4688,8 +4702,17 @@ const WHOLESALE_FILTER = "wholesale";
               );
             }}
             element={
+              <StoreAppearanceProvider
+                value={selectedStore?.appearance}
+                className="min-h-full"
+              >
               <>
                 {renderStoreProfile()}
+                {storeAppearance.blocks.length > 0 && (
+                  <div className="mb-4 md:mb-5">
+                    <StoreBlocks blocks={storeAppearance.blocks} />
+                  </div>
+                )}
 
                 {/* Navigation de la boutique : onglets sobres comme un profil. */}
                 <div className={`sticky top-0 z-30 -mx-4 mb-5 grid grid-cols-2 border-b border-gray-200 bg-white md:static md:mx-0 ${tabsHidden ? "-translate-y-full opacity-0 pointer-events-none" : "translate-y-0 opacity-100"} transition-all duration-300`}>
@@ -4786,7 +4809,7 @@ const WHOLESALE_FILTER = "wholesale";
                           <span className="w-9 h-9 rounded-full bg-gray-50 border border-gray-100 flex items-center justify-center flex-shrink-0">
                             <ChevronLeft size={18} strokeWidth={3} />
                           </span>
-                          <span className="text-base md:text-xl font-bold text-gray-900 truncate max-w-[55vw]">
+                          <span className="text-base md:text-xl font-semibold text-gray-900 truncate max-w-[55vw]">
                             {activeStoreCategory}
                           </span>
                         </a>
@@ -4812,7 +4835,7 @@ const WHOLESALE_FILTER = "wholesale";
                       ) : pagedProducts.length > 0 ? (
                         activeStoreCategory ? (
                           /* Full category grid */
-                          <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 md:gap-3">
+                          <div data-store-grid="" className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 md:gap-3">
                             {pagedProducts.map((product, index) => (
                               <ProductTile
                                 key={`${product.storeId}-${product.id}`}
@@ -4903,10 +4926,10 @@ const WHOLESALE_FILTER = "wholesale";
                               >
                                 {showGroupHeader && (
                                   <div className={`flex items-center justify-between gap-3 mb-4`}>
-                                    <h3 className="text-sm md:text-base font-bold text-gray-900 truncate">
+                                    <h3 className="text-sm md:text-base font-semibold text-gray-900 truncate">
                                         {cat}
                                         {vertical === "food" && (
-                                          <span className="ml-2 align-middle text-[10px] font-bold uppercase tracking-wide text-brand">
+                                          <span className="ml-2 align-middle text-[10px] font-semibold uppercase tracking-wide text-brand">
                                             Restauration
                                           </span>
                                         )}
@@ -4935,7 +4958,7 @@ const WHOLESALE_FILTER = "wholesale";
                                         link.href = catUrl;
                                         document.head.appendChild(link);
                                       }}
-                                      className="flex-shrink-0 flex items-center gap-0.5 text-[11px] md:text-xs font-bold text-brand active:opacity-60 transition-opacity"
+                                      className="flex-shrink-0 flex items-center gap-0.5 text-[11px] md:text-xs font-semibold text-brand active:opacity-60 transition-opacity"
                                     >
                                       Voir tout
                                       <ChevronRight size={13} strokeWidth={3} />
@@ -4945,7 +4968,7 @@ const WHOLESALE_FILTER = "wholesale";
                                 <ProductRail
                                   items={sectionItems}
                                   ariaLabel={cat}
-                                  desktopColumns={5}
+                                  desktopColumns={storeAppearance.layout.desktopColumns}
                                   keyOf={(product) => `${product.storeId}-${product.id}`}
                                   renderItem={(product, index) => renderCard(product, index)}
                                   fullWidthItem={(product) => isDigitalProduct(product)}
@@ -4983,7 +5006,7 @@ const WHOLESALE_FILTER = "wholesale";
                             size={32}
                             className="text-brand animate-spin spinner-always"
                           />
-                          <p className="text-[10px] font-bold text-gray-600 uppercase tracking-widest">
+                          <p className="text-[10px] font-semibold text-gray-600 uppercase tracking-widest">
                             Chargement des produits...
                           </p>
                         </div>
@@ -4998,7 +5021,7 @@ const WHOLESALE_FILTER = "wholesale";
                           size={32}
                           className="text-brand animate-spin mb-4 spinner-always"
                         />
-                        <p className="text-xs font-bold text-gray-600 uppercase tracking-widest">
+                        <p className="text-xs font-semibold text-gray-600 uppercase tracking-widest">
                           Chargement des avis...
                         </p>
                       </div>
@@ -5020,7 +5043,7 @@ const WHOLESALE_FILTER = "wholesale";
                           return (
                             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 md:p-5 flex items-center gap-5">
                               <div className="text-center flex-shrink-0">
-                                <p className="text-3xl md:text-4xl font-bold text-gray-900 leading-none">
+                                <p className="text-3xl md:text-4xl font-semibold text-gray-900 leading-none">
                                   {avg.toFixed(1)}
                                 </p>
                                 <div className="flex gap-0.5 justify-center mt-1.5">
@@ -5041,7 +5064,7 @@ const WHOLESALE_FILTER = "wholesale";
                                     />
                                   ))}
                                 </div>
-                                <p className="text-[9px] font-bold text-gray-400 uppercase tracking-wider mt-1">
+                                <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mt-1">
                                   {storeReviews.length} avis
                                 </p>
                               </div>
@@ -5051,7 +5074,7 @@ const WHOLESALE_FILTER = "wholesale";
                                     key={n}
                                     className="flex items-center gap-2"
                                   >
-                                    <span className="text-[9px] font-bold text-gray-400 w-6 text-right flex items-center justify-end gap-0.5">
+                                    <span className="text-[10px] font-semibold text-gray-400 w-6 text-right flex items-center justify-end gap-0.5">
                                       {n}<Star size={8} fill="currentColor" />
                                     </span>
                                     <div className="flex-grow h-1.5 bg-gray-100 rounded-full overflow-hidden">
@@ -5062,7 +5085,7 @@ const WHOLESALE_FILTER = "wholesale";
                                         }}
                                       />
                                     </div>
-                                    <span className="text-[9px] font-semibold text-gray-400 w-4">
+                                    <span className="text-[10px] font-semibold text-gray-400 w-4">
                                       {count}
                                     </span>
                                   </div>
@@ -5083,7 +5106,7 @@ const WHOLESALE_FILTER = "wholesale";
                             >
                               <div className="flex justify-between items-start mb-3">
                                 <div className="min-w-0 overflow-hidden">
-                                    <p className="font-bold text-gray-900 text-xs leading-none mb-1 truncate max-w-[120px]">
+                                    <p className="font-semibold text-gray-900 text-xs leading-none mb-1 truncate max-w-[120px]">
                                       {maskName(review.author)}
                                     </p>
                                     <div className="flex gap-0.5">
@@ -5106,10 +5129,10 @@ const WHOLESALE_FILTER = "wholesale";
                                     </div>
                                 </div>
                                 <div className="text-right flex flex-col items-end gap-0.5 shrink-0">
-                                  <span className="text-[9px] font-semibold text-gray-400">
+                                  <span className="text-[10px] font-semibold text-gray-400">
                                     {new Date(review.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })}
                                   </span>
-                                  <div className="flex items-center gap-1 text-[9px] text-emerald-600 font-medium">
+                                  <div className="flex items-center gap-1 text-[10px] text-emerald-600 font-medium">
                                     <CheckCircle2 size={9} className="text-emerald-500" />
                                     <span>Avis vérifié</span>
                                   </div>
@@ -5120,7 +5143,7 @@ const WHOLESALE_FILTER = "wholesale";
                               </p>
                               {review.sellerReply && (
                                 <div className="mb-3 ml-3 pl-2.5 border-l-2 border-brand/40 bg-[#f5f5f5]/40 rounded-r-lg px-2.5 py-1.5">
-                                  <p className="text-[9px] font-bold uppercase tracking-widest text-brand mb-0.5">
+                                  <p className="text-[10px] font-semibold uppercase tracking-widest text-brand mb-0.5">
                                     Réponse du vendeur
                                   </p>
                                   <p className="text-[11px] text-gray-600 leading-relaxed">
@@ -5150,12 +5173,12 @@ const WHOLESALE_FILTER = "wholesale";
                                     />
                                   </div>
                                   <div className="flex-grow min-w-0">
-                                    <p className="text-[10px] font-bold text-gray-900 truncate">
+                                    <p className="text-[10px] font-semibold text-gray-900 truncate">
                                       {allProducts.find(
                                         (p) => p.id === review.productId,
                                       )?.name || "Produit"}
                                     </p>
-                                    <p className="text-[9px] font-semibold text-gray-600 uppercase tracking-wider">
+                                    <p className="text-[10px] font-semibold text-gray-600 uppercase tracking-wider">
                                       Voir le produit
                                     </p>
                                   </div>
@@ -5172,7 +5195,7 @@ const WHOLESALE_FILTER = "wholesale";
                         {storeReviews.length > 5 && !showAllStoreReviews && (
                           <button
                             onClick={() => setShowAllStoreReviews(true)}
-                            className="w-full py-4 bg-gray-900 text-white rounded-2xl font-bold text-sm shadow-xl transition-all hover:bg-brand flex items-center justify-center gap-2"
+                            className="w-full py-4 bg-gray-900 text-white rounded-2xl font-semibold text-sm shadow-xl transition-all hover:bg-brand flex items-center justify-center gap-2"
                           >
                             Voir plus d&apos;avis ({storeReviews.length - 5})
                             <ChevronRight size={16} className="rotate-90" />
@@ -5184,7 +5207,7 @@ const WHOLESALE_FILTER = "wholesale";
                         <div className="w-16 h-16 rounded-2xl bg-gray-50 flex items-center justify-center mb-6">
                           <Star size={32} className="text-gray-200" />
                         </div>
-                        <p className="text-sm font-bold text-gray-600 uppercase tracking-widest text-center">
+                        <p className="text-sm font-semibold text-gray-600 uppercase tracking-widest text-center">
                           Aucun avis pour le moment
                         </p>
                         <p className="text-[11px] text-gray-500 mt-2 text-center max-w-[200px]">
@@ -5196,6 +5219,7 @@ const WHOLESALE_FILTER = "wholesale";
                   </div>
                 )}
               </>
+              </StoreAppearanceProvider>
             }
           />
           <Route
@@ -5262,7 +5286,7 @@ const WHOLESALE_FILTER = "wholesale";
               safeNavigate("/cart");
             }}
             disabled={isCartButtonLoading}
-            className="pointer-events-auto w-full h-12 px-4 rounded-full bg-brand active:bg-[#000000] text-white font-bold text-[13px] shadow-sm shadow-black/25 flex items-center justify-center gap-1.5 transition-colors disabled:opacity-70 disabled:active:bg-brand"
+            className="pointer-events-auto w-full h-12 px-4 rounded-full bg-brand active:bg-[#000000] text-white font-semibold text-[13px] shadow-sm shadow-black/25 flex items-center justify-center gap-1.5 transition-colors disabled:opacity-70 disabled:active:bg-brand"
           >
             {isCartButtonLoading ? (
               <>
@@ -5275,7 +5299,7 @@ const WHOLESALE_FILTER = "wholesale";
                   <ShoppingCart size={15} strokeWidth={2.5} />
                   <span
                     key={cartItemsCount}
-                    className="absolute -top-2 -right-2.5 bg-gray-900 text-white text-[9px] min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full border-2 border-brand font-bold tabular-nums"
+                    className="absolute -top-2 -right-2.5 bg-gray-900 text-white text-[10px] min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full border-2 border-brand font-semibold tabular-nums"
                   >
                     {cartItemsCount > 99 ? "99+" : cartItemsCount}
                   </span>
@@ -5315,13 +5339,13 @@ const WHOLESALE_FILTER = "wholesale";
                   <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-green-100 text-green-600 mb-4">
                     <MailCheck size={28} />
                   </div>
-                  <h2 className="text-xl md:text-2xl font-bold text-gray-900 mb-1 leading-tight">
+                  <h2 className="text-xl md:text-2xl font-semibold text-gray-900 mb-1 leading-tight">
                     Vérifiez votre email
                   </h2>
                   <p className="text-gray-500 font-normal text-sm mb-6 leading-relaxed">
                     Un lien {authMode === "login" ? "de connexion" : "d’activation"} a été
                     envoyé à{" "}
-                    <span className="font-bold text-gray-700">{authForm.email}</span>. Cliquez
+                    <span className="font-semibold text-gray-700">{authForm.email}</span>. Cliquez
                     dessus pour{" "}
                     {authMode === "login" ? "vous connecter" : "activer votre compte"}.
                   </p>
@@ -5360,7 +5384,7 @@ const WHOLESALE_FILTER = "wholesale";
                             setAuthMode(mode);
                             setAuthSent(false);
                           }}
-                          className={`flex-1 py-2.5 rounded-xl text-sm font-bold transition-all ${
+                          className={`flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all ${
                             authMode === mode
                               ? "bg-white text-ink shadow-sm"
                               : "text-gray-500 hover:text-gray-700"
@@ -5373,7 +5397,7 @@ const WHOLESALE_FILTER = "wholesale";
                   </div>
 
                   <div className="text-center mb-6">
-                    <h2 className="text-xl md:text-2xl font-bold text-gray-900 mb-1 leading-tight">
+                    <h2 className="text-xl md:text-2xl font-semibold text-gray-900 mb-1 leading-tight">
                       {authMode === "login"
                         ? "Ravi de vous revoir !"
                         : "Bienvenue parmi nous"}
@@ -5388,7 +5412,7 @@ const WHOLESALE_FILTER = "wholesale";
                   <form onSubmit={handleAuthSubmit} className="space-y-4">
                     {authMode === "register" && (
                       <div>
-                        <label className="block text-xs font-bold text-gray-600 mb-1.5 uppercase tracking-wide">
+                        <label className="block text-xs font-semibold text-gray-600 mb-1.5 uppercase tracking-wide">
                           Nom complet
                         </label>
                         <div className="relative">
@@ -5411,7 +5435,7 @@ const WHOLESALE_FILTER = "wholesale";
                       </div>
                     )}
                     <div>
-                      <label className="block text-xs font-bold text-gray-600 mb-1.5 uppercase tracking-wide">
+                      <label className="block text-xs font-semibold text-gray-600 mb-1.5 uppercase tracking-wide">
                         Adresse email
                       </label>
                       <div className="relative">
@@ -5517,7 +5541,7 @@ const WHOLESALE_FILTER = "wholesale";
                     >
                       <ChevronRight size={22} strokeWidth={2.5} />
                     </button>
-                    <span className="absolute bottom-3 left-1/2 -translate-x-1/2 bg-black/50 text-white text-[10px] font-bold px-2.5 py-1 rounded-full tabular-nums">
+                    <span className="absolute bottom-3 left-1/2 -translate-x-1/2 bg-black/50 text-white text-[10px] font-semibold px-2.5 py-1 rounded-full tabular-nums">
                       {zoomIdx + 1}/{zoomGallery.length}
                     </span>
                   </>
@@ -5541,14 +5565,14 @@ const WHOLESALE_FILTER = "wholesale";
               <ShoppingBasketIcon size={18} />
             </div>
             <div className="flex-grow min-w-0">
-              <p className="text-xs font-bold">Installer PosMarket</p>
+              <p className="text-xs font-semibold">Installer PosMarket</p>
               <p className="text-[10px] text-white/60 font-semibold">
                 Accès rapide depuis ton écran d&apos;accueil
               </p>
             </div>
             <button
               onClick={installPwa}
-              className="px-3 py-2 bg-white text-gray-900 rounded-xl text-[10px] font-bold uppercase shrink-0 active:scale-95 transition-transform"
+              className="px-3 py-2 bg-white text-gray-900 rounded-xl text-[10px] font-semibold uppercase shrink-0 active:scale-95 transition-transform"
             >
               Installer
             </button>
@@ -5649,12 +5673,12 @@ const WHOLESALE_FILTER = "wholesale";
           >
             <div className="mb-3 flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-brand">
+                <p className="text-[10px] font-semibold uppercase tracking-widest text-brand">
                   Achat direct
                 </p>
                 <h2
                   id="digital-buy-title"
-                  className="mt-0.5 truncate text-[15px] font-bold text-gray-900"
+                  className="mt-0.5 truncate text-[15px] font-semibold text-gray-900"
                 >
                   {digitalBuyTarget.name}
                 </h2>
@@ -5677,12 +5701,12 @@ const WHOLESALE_FILTER = "wholesale";
                 <div className="mx-auto mb-2 grid h-12 w-12 place-items-center rounded-full bg-emerald-50 text-emerald-600">
                   <CheckCircle2 size={26} />
                 </div>
-                <p className="text-[15px] font-bold text-gray-900">
+                <p className="text-[15px] font-semibold text-gray-900">
                   {free ? "Fichier obtenu" : "Paiement confirmé"}
                 </p>
                 <p className="mt-1 text-[11px] font-semibold leading-relaxed text-gray-500">
                   Le lien de téléchargement a été envoyé à{" "}
-                  <span className="font-bold text-gray-800">
+                  <span className="font-semibold text-gray-800">
                     {digitalBuyEmail.trim()}
                   </span>
                   .
@@ -5696,7 +5720,7 @@ const WHOLESALE_FILTER = "wholesale";
                     >
                       <Download size={14} className="shrink-0 text-brand" />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[12px] font-bold text-gray-900">
+                        <span className="block truncate text-[12px] font-semibold text-gray-900">
                           {download.productName}
                         </span>
                         {download.fileName && (
@@ -5722,7 +5746,7 @@ const WHOLESALE_FILTER = "wholesale";
               <>
                 <label
                   htmlFor="digital-buy-email"
-                  className="mb-1.5 block text-[10px] font-bold uppercase tracking-widest text-gray-400"
+                  className="mb-1.5 block text-[10px] font-semibold uppercase tracking-widest text-gray-400"
                 >
                   E-mail pour recevoir le fichier
                 </label>
@@ -5752,7 +5776,7 @@ const WHOLESALE_FILTER = "wholesale";
 
                 {!free && (
                   <>
-                    <p className="mb-1.5 mt-3 text-[10px] font-bold uppercase tracking-widest text-gray-400">
+                    <p className="mb-1.5 mt-3 text-[10px] font-semibold uppercase tracking-widest text-gray-400">
                       Moyen de paiement
                     </p>
                     {digitalBuyLoading ? (
@@ -5779,7 +5803,7 @@ const WHOLESALE_FILTER = "wholesale";
                               }`}
                             >
                               <span className="min-w-0 flex-1">
-                                <span className="block text-[12px] font-bold text-gray-900">
+                                <span className="block text-[12px] font-semibold text-gray-900">
                                   {method.label}
                                 </span>
                                 <span className="block text-[10px] font-semibold text-gray-500">
@@ -5850,14 +5874,14 @@ const WHOLESALE_FILTER = "wholesale";
               <div className="mb-2 grid h-12 w-12 place-items-center rounded-full bg-[#f5f5f5] text-brand">
                 <Store size={22} />
               </div>
-              <h3 id="store-switch-title" className="text-base font-extrabold text-gray-900">
+              <h3 id="store-switch-title" className="text-base font-semibold text-gray-900">
                 Une seule boutique par panier
               </h3>
               <p className="mt-1 text-[12px] font-medium leading-snug text-gray-500">
                 Votre panier contient déjà des articles de la boutique{" "}
-                <span className="font-bold text-gray-800">{pendingStoreSwitch.currentStore}</span>.
+                <span className="font-semibold text-gray-800">{pendingStoreSwitch.currentStore}</span>.
                 Le vider pour ajouter des articles de{" "}
-                <span className="font-bold text-gray-800">{pendingStoreSwitch.targetStore}</span> ?
+                <span className="font-semibold text-gray-800">{pendingStoreSwitch.targetStore}</span> ?
               </p>
             </div>
             <div className="mt-4 flex flex-col gap-2">
@@ -5868,14 +5892,14 @@ const WHOLESALE_FILTER = "wholesale";
                   setPendingStoreSwitch(null);
                   apply();
                 }}
-                className="h-11 w-full rounded-2xl bg-brand text-[13px] font-extrabold uppercase tracking-wide text-white transition-all hover:bg-[#000000] active:scale-[0.98]"
+                className="h-11 w-full rounded-2xl bg-brand text-[13px] font-semibold uppercase tracking-wide text-white transition-all hover:bg-[#000000] active:scale-[0.98]"
               >
                 Vider et ajouter
               </button>
               <button
                 type="button"
                 onClick={() => setPendingStoreSwitch(null)}
-                className="h-11 w-full rounded-2xl border border-gray-200 bg-white text-[13px] font-bold text-gray-700 transition-all hover:bg-gray-50 active:scale-[0.98]"
+                className="h-11 w-full rounded-2xl border border-gray-200 bg-white text-[13px] font-semibold text-gray-700 transition-all hover:bg-gray-50 active:scale-[0.98]"
               >
                 Garder mon panier
               </button>

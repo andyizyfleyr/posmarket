@@ -62,7 +62,7 @@ export const StatusBadge: React.FC<{
   const info = getStatusInfo(status, businessType);
   return (
     <span
-      className={`site-badge rounded-full text-[10px] font-bold ${info.color}`}
+      className={`site-badge rounded-full text-[10px] font-semibold ${info.color}`}
     >
       {info.icon}
       {info.label}
@@ -104,7 +104,7 @@ export const PaymentBadge: React.FC<{
   }
   return (
     <span
-      className={`site-badge rounded-full text-[10px] font-bold ${cls}`}
+      className={`site-badge rounded-full text-[10px] font-semibold ${cls}`}
     >
       {label}
     </span>
@@ -194,7 +194,7 @@ export const EmptyState: React.FC<{
     <div className="w-20 h-20 bg-gray-50 rounded-full flex items-center justify-center mb-5 text-gray-300">
       {icon}
     </div>
-    <p className="text-sm font-bold text-gray-600 tracking-tight">{title}</p>
+    <p className="text-sm font-semibold text-gray-600 tracking-tight">{title}</p>
     {subtitle && (
       <p className="text-[11px] font-normal text-gray-400 mt-1.5 max-w-[260px] leading-relaxed">
         {subtitle}

@@ -231,7 +231,7 @@ function ProductSeller({
  */
 function ProductTitle({ product }: { product: StorefrontProduct }) {
   return (
-    <h1 className="text-[17px] lg:text-[22px] font-bold text-gray-950 leading-[1.25] tracking-[-0.01em]">
+    <h1 className="text-[17px] lg:text-[22px] font-semibold text-gray-950 leading-[1.25] tracking-[-0.01em]">
       {product.name}
     </h1>
   );
@@ -450,7 +450,7 @@ function OptionsPicker({
     <>
       {selectedCount > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 mb-3 bg-gray-50 border border-gray-100 rounded-xl px-2 py-1.5">
-          <span className="text-[8px] font-bold uppercase tracking-wider text-gray-400">Sélection :</span>
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-400">Sélection :</span>
           {options.map((o) => {
             const v = selectedOptions[o.id];
             if (!v) return null;
@@ -484,7 +484,7 @@ function OptionsPicker({
                 {selectedVal ? (
                   <span className="text-[11px] font-semibold text-brand">{selectedVal}</span>
                 ) : (
-                  <span className="text-[9px] font-medium text-gray-300">Choisissez...</span>
+                  <span className="text-[10px] font-medium text-gray-300">Choisissez...</span>
                 )}
               </div>
               <div className="flex flex-wrap gap-2">
@@ -580,7 +580,7 @@ export function ProductDetailsView(props: ProductDetailsProps) {
           <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mb-4 text-gray-400">
             <Package size={30} />
           </div>
-          <p className="text-base font-bold text-gray-900">Produit introuvable</p>
+          <p className="text-base font-semibold text-gray-900">Produit introuvable</p>
           <p className="text-xs text-gray-500 font-semibold mt-1 max-w-[280px]">
             Ce produit n&apos;existe plus ou n&apos;est pas disponible actuellement.
           </p>
@@ -691,7 +691,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
         <div className="min-w-0">
           <div className="flex items-start justify-between gap-2 mb-1">
             <div>
-              <h4 className="text-xs font-bold text-gray-900 truncate">
+              <h4 className="text-xs font-semibold text-gray-900 truncate">
                 {maskName(review.author)}
               </h4>
               <div className="flex items-center gap-0.5 mt-1">
@@ -724,7 +724,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
           </p>
           {review.sellerReply && (
             <div className="mt-2 ml-3 pl-2.5 border-l-2 border-brand/40 bg-[#f5f5f5]/40 rounded-r-lg px-2.5 py-1.5">
-              <p className="text-[9px] font-bold uppercase tracking-widest text-brand mb-0.5">
+              <p className="text-[10px] font-semibold uppercase tracking-widest text-brand mb-0.5">
                 Réponse du vendeur
               </p>
               <p className="text-[11px] text-gray-600 leading-relaxed">{review.sellerReply}</p>
@@ -1206,14 +1206,14 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                 <div className="absolute top-3 left-3 flex flex-col items-start gap-2 z-10 max-w-[calc(100%-24px)]">
                   {/* Discount badge */}
                   {discountPct > 0 && (
-                    <div className="site-badge bg-red-500 text-white text-[9px] font-bold uppercase tracking-widest rounded-full shadow-lg shadow-red-500/30">
+                    <div className="site-badge bg-red-500 text-white text-[10px] font-semibold uppercase tracking-widest rounded-full shadow-lg shadow-red-500/30">
                       <Zap size={10} fill="currentColor" /> -{discountPct}%
                     </div>
                   )}
 
                   {/* Freshness strip (food) */}
                   {isFood && (
-                    <div className="site-badge bg-white/95 backdrop-blur-md border border-green-50 text-green-700 text-[8px] font-bold uppercase tracking-widest rounded-full shadow-sm">
+                    <div className="site-badge bg-white/95 backdrop-blur-md border border-green-50 text-green-700 text-[10px] font-semibold uppercase tracking-widest rounded-full shadow-sm">
                       <Clock size={10} className="flex-shrink-0" />
                       <span className="min-w-0 break-words text-left">
                         Fraîchement préparé · {product.preparationTime || product.deliveryTime || "Délai non précisé"}
@@ -1224,7 +1224,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
 
                 {/* Counter badge */}
                 {galleryImages.length > 1 && (
-                  <div className="absolute bottom-3 right-3 bg-black/60 backdrop-blur-sm text-white text-[9px] font-bold px-2.5 py-1 rounded-full z-10">
+                  <div className="absolute bottom-3 right-3 bg-black/60 backdrop-blur-sm text-white text-[10px] font-semibold px-2.5 py-1 rounded-full z-10">
                     {productSwipeIdx + 1}/{galleryImages.length}
                   </div>
                 )}
@@ -1291,7 +1291,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                   <div className="absolute inset-0 bg-black/0 group-hover/main:bg-black/5 transition-colors duration-300 pointer-events-none" />
 
                   {discountPct > 0 && (
-                    <div className="absolute top-3.5 left-3.5 bg-red-500 text-white text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-lg shadow-md shadow-red-500/20 flex items-center gap-1 z-10">
+                    <div className="absolute top-3.5 left-3.5 bg-red-500 text-white text-[10px] font-semibold uppercase tracking-wider px-2 py-1 rounded-lg shadow-md shadow-red-500/20 flex items-center gap-1 z-10">
                       <Zap size={11} fill="currentColor" /> -{discountPct}%
                     </div>
                   )}
@@ -1316,7 +1316,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
 
                   {/* Image counter */}
                   {galleryImages.length > 1 && (
-                    <div className="absolute bottom-3.5 right-3.5 bg-black/60 backdrop-blur-sm text-white text-[9px] font-semibold px-2 py-0.5 rounded-md z-10">
+                    <div className="absolute bottom-3.5 right-3.5 bg-black/60 backdrop-blur-sm text-white text-[10px] font-semibold px-2 py-0.5 rounded-md z-10">
                       {(galleryImages.indexOf(currentImage) !== -1 ? galleryImages.indexOf(currentImage) : 0) + 1} / {galleryImages.length}
                     </div>
                   )}
@@ -1384,7 +1384,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                       </span>
                     )}
                     <div className="flex items-baseline gap-2 flex-wrap">
-                      <span className={`text-[28px] leading-none font-bold tracking-tight ${isDigital && basePrice <= 0 ? 'text-emerald-600' : 'text-gray-950'}`}>
+                      <span className={`text-[28px] leading-none font-semibold tracking-tight ${isDigital && basePrice <= 0 ? 'text-emerald-600' : 'text-gray-950'}`}>
                         {formatPriceLabel(basePrice)}
                       </span>
                       {product.unit && !hasOptions && !isDigital && (
@@ -1401,7 +1401,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                   </div>
                   {product.originalPrice && product.originalPrice > basePrice && (
                     <div className="flex flex-col items-end gap-0.5 flex-shrink-0">
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-100/70 border border-emerald-200 px-2 py-0.5 rounded-md">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-100/70 border border-emerald-200 px-2 py-0.5 rounded-md">
                         <Zap size={10} fill="currentColor" /> -{discountPct}%
                       </span>
                       <span className="text-[10px] font-normal text-gray-500 whitespace-nowrap">
@@ -1435,8 +1435,8 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                 {hasOptions && variants.length > 0 && (
                   <div className="bg-white border border-gray-100 rounded-2xl p-3.5 space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-bold text-gray-900">Choisir vos options</span>
-                      <span className="text-[9px] font-semibold text-brand">
+                      <span className="text-[11px] font-semibold text-gray-900">Choisir vos options</span>
+                      <span className="text-[10px] font-semibold text-brand">
                         {selectedOptionCount}/{options.length} sélectionné{options.length > 1 ? "s" : ""}
                       </span>
                     </div>
@@ -1476,7 +1476,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                         Tarifs Grossiste (B2B)
                       </div>
                       <span className="flex items-center gap-2">
-                        <span className="text-[9px] font-semibold uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
+                        <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
                           B2B
                         </span>
                         <ChevronDown size={14} className={`transition-transform duration-300 text-amber-700 ${isWholesaleExpanded ? "rotate-180" : ""}`} />
@@ -1681,7 +1681,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                         Dès
                       </span>
                     )}
-                    <span className={`text-[22px] font-bold tracking-tight leading-none ${isDigital && basePrice <= 0 ? 'text-emerald-600' : 'text-gray-950'}`}>
+                    <span className={`text-[22px] font-semibold tracking-tight leading-none ${isDigital && basePrice <= 0 ? 'text-emerald-600' : 'text-gray-950'}`}>
                       {formatPriceLabel(basePrice)}
                     </span>
                     {product.unit && !hasOptions && !isDigital && (
@@ -1696,7 +1696,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                     )}
                   </div>
                   {product.originalPrice && product.originalPrice > basePrice && (
-                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100/70 border border-emerald-200 px-1.5 py-0.5 rounded-md flex-shrink-0">
+                    <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-100/70 border border-emerald-200 px-1.5 py-0.5 rounded-md flex-shrink-0">
                       -{discountPct}% Éco
                     </span>
                   )}
@@ -1732,12 +1732,12 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                       aria-expanded={isWholesaleExpanded}
                       className="w-full px-3 py-2.5 bg-amber-50/50 flex items-center justify-between active:bg-amber-100/60 transition-colors cursor-pointer select-none"
                     >
-                        <span className="text-[10px] font-bold text-amber-950 flex items-center gap-1.5">
+                        <span className="text-[10px] font-semibold text-amber-950 flex items-center gap-1.5">
                             <Zap size={12} className="text-brand fill-brand" />
                             PRIX DE GROS
                         </span>
                         <span className="flex items-center gap-1.5">
-                            <span className="text-[9px] font-semibold text-[#000000] uppercase">Dégressif</span>
+                            <span className="text-[10px] font-semibold text-[#000000] uppercase">Dégressif</span>
                             <ChevronDown size={14} className={`transition-transform duration-300 text-amber-700 ${isWholesaleExpanded ? "rotate-180" : ""}`} />
                         </span>
                     </button>
@@ -1755,22 +1755,22 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                           className="flex items-center justify-between px-3 py-2 bg-white cursor-not-allowed"
                         >
                           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
-                            <span className="text-[10px] font-bold text-gray-700">
+                            <span className="text-[10px] font-semibold text-gray-700">
                                 Qté Min : {tier.minQty} pièces
                             </span>
-                            <span className="text-gray-300 font-bold">•</span>
-                            <span className="text-xs font-bold text-brand">
+                            <span className="text-gray-300 font-semibold">•</span>
+                            <span className="text-xs font-semibold text-brand">
                               Prix total : {Math.floor(tier.packagePrice).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ")} F
                             </span>
                           </div>
 
                           <div className="flex items-center gap-2">
                              {tier.discountPct > 0 && (
-                              <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-md">
+                              <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-md">
                                 -{tier.discountPct}%
                               </span>
                              )}
-                            <div className="min-w-[44px] justify-center px-1.5 py-0.5 rounded-md bg-red-50 border border-red-200 text-red-500 text-[9px] font-bold uppercase flex items-center gap-1">
+                            <div className="min-w-[44px] justify-center px-1.5 py-0.5 rounded-md bg-red-50 border border-red-200 text-red-500 text-[10px] font-semibold uppercase flex items-center gap-1">
                               <AlertCircle size={10} />
                               Stock bas
                             </div>
@@ -1784,23 +1784,23 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                           className="flex items-center justify-between px-3 py-2 bg-white hover:bg-amber-50 active:bg-amber-100 transition-colors cursor-pointer group"
                         >
                           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
-                            <span className="text-[10px] font-bold text-gray-700">
+                            <span className="text-[10px] font-semibold text-gray-700">
                                 Qté Min : {tier.minQty} pièces
                             </span>
-                            <span className="text-gray-300 font-bold">•</span>
-                            <span className="text-xs font-bold text-brand">
+                            <span className="text-gray-300 font-semibold">•</span>
+                            <span className="text-xs font-semibold text-brand">
                               Prix total : {Math.floor(tier.packagePrice).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ")} F
                             </span>
                           </div>
 
                           <div className="flex items-center gap-2">
                              {tier.discountPct > 0 && (
-                              <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-md">
+                              <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-md">
                                 -{tier.discountPct}%
                               </span>
                              )}
                             <div
-                              className={`min-w-[44px] justify-center px-1.5 py-0.5 rounded-md text-white text-[9px] font-bold uppercase flex items-center gap-1 transition-colors ${
+                              className={`min-w-[44px] justify-center px-1.5 py-0.5 rounded-md text-white text-[10px] font-semibold uppercase flex items-center gap-1 transition-colors ${
                                 isAdded ? "bg-emerald-600" : "bg-gray-900"
                               }`}
                             >
@@ -1860,7 +1860,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
           <div className="flex items-center justify-between mb-4 lg:mb-6 flex-wrap gap-3">
             <div className="flex items-center gap-2.5">
               <div className="hidden md:block w-1 h-5 bg-amber-400 rounded-full" />
-              <h3 className="text-[9px] md:text-sm font-bold text-gray-900 uppercase tracking-[0.12em]">
+              <h3 className="text-[10px] md:text-sm font-semibold text-gray-900 uppercase tracking-[0.12em]">
                 Avis {isFood ? 'sur le repas' : 'sur le produit'}
               </h3>
             </div>
@@ -1871,10 +1871,10 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
             <div className="flex md:flex-col items-center md:items-center gap-3 md:min-w-[180px] md:border-r md:border-gray-100 md:pr-12">
               <div className="text-center">
                 <div className="flex items-baseline gap-1 justify-center">
-                  <span className="text-xl md:text-6xl font-bold text-gray-900 tracking-tighter leading-none">
+                  <span className="text-xl md:text-6xl font-semibold text-gray-900 tracking-tight leading-none">
                     {(product.rating || 0).toFixed(1)}
                   </span>
-                  <span className="text-xs md:text-lg font-bold text-gray-300">/5</span>
+                  <span className="text-xs md:text-lg font-semibold text-gray-300">/5</span>
                 </div>
                 <div className="flex text-amber-400 mt-2 justify-center gap-0.5">
                   {[1, 2, 3, 4, 5].map((s) => (
@@ -1889,7 +1889,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                     />
                   ))}
                 </div>
-                <p className="text-[8px] md:text-[10px] font-semibold text-gray-400 mt-2 uppercase tracking-wider">
+                <p className="text-[10px] md:text-[10px] font-semibold text-gray-400 mt-2 uppercase tracking-wider">
                   {formatNumber(reviewTotal)} {isFood ? 'avis clients' : 'notes et avis'}
                 </p>
               </div>
@@ -1906,7 +1906,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                     const pct = Math.round((count / total) * 100);
                     return (
                       <div key={star} className="flex items-center gap-3">
-                        <span className="text-[9px] font-bold text-gray-500 w-8 flex items-center gap-0.5">
+                        <span className="text-[10px] font-semibold text-gray-500 w-8 flex items-center gap-0.5">
                           {star}{" "}
                           <Star size={8} className="text-yellow-400" fill="currentColor" />
                         </span>
@@ -1916,7 +1916,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                             style={{ width: `${pct}%` }}
                           />
                         </div>
-                        <span className="text-[9px] font-bold text-gray-400 w-9 text-right">
+                        <span className="text-[10px] font-semibold text-gray-400 w-9 text-right">
                           {pct}%
                         </span>
                       </div>
@@ -1949,7 +1949,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                     {reviews.length > 3 && !showAllProductReviews && (
                       <button
                         onClick={() => setShowAllProductReviews(true)}
-                        className="w-full py-2.5 mt-2 bg-gray-50 text-gray-900 text-[8px] md:text-[10px] font-bold uppercase tracking-wider rounded-xl border border-gray-100 hover:bg-gray-100 transition-all flex items-center justify-center gap-1.5"
+                        className="w-full py-2.5 mt-2 bg-gray-50 text-gray-900 text-[10px] md:text-[10px] font-semibold uppercase tracking-wider rounded-xl border border-gray-100 hover:bg-gray-100 transition-all flex items-center justify-center gap-1.5"
                       >
                         Voir les {reviews.length - 3} autres avis
                         <ChevronRight size={12} className="rotate-90" />
@@ -1959,10 +1959,10 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                 ) : (
                   <div className="text-center py-6 bg-gray-50/60 rounded-xl border border-dashed border-gray-200">
                     <MessageCircle size={18} className="mx-auto mb-2 text-gray-300" />
-                    <p className="text-xs font-bold text-gray-600">
+                    <p className="text-xs font-semibold text-gray-600">
                       Aucun avis rédigé
                     </p>
-                    <p className="text-[9px] text-gray-400 mt-0.5 font-normal">
+                    <p className="text-[10px] text-gray-400 mt-0.5 font-normal">
                       {isFood ? 'Soyez le premier à donner votre avis !' : 'Partagez votre avis pour aider la communauté !'}
                     </p>
                   </div>
@@ -1988,10 +1988,10 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                       <Star size={16} fill="currentColor" />
                     </div>
                     <div>
-                      <h4 className="text-sm font-bold text-gray-900">
+                      <h4 className="text-sm font-semibold text-gray-900">
                         {reviews.length} avis
                       </h4>
-                      <p className="text-[9px] font-semibold text-gray-400 uppercase tracking-widest">
+                      <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest">
                         {isFood ? "Sur le repas" : "Sur le produit"} ·{" "}
                         {(product.rating || 0).toFixed(1)}/5
                       </p>
@@ -2020,7 +2020,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
           <section id="pd-similaires" className="mt-3.5 lg:mt-14 px-4 lg:px-0 scroll-mt-14">
             <div className="flex items-center gap-2.5 mb-4 lg:mb-6 px-1">
               <div className="hidden md:block w-1 h-5 bg-brand rounded-full" />
-              <h3 className="text-[9px] md:text-sm font-bold text-gray-900 uppercase tracking-[0.12em]">
+              <h3 className="text-[10px] md:text-sm font-semibold text-gray-900 uppercase tracking-[0.12em]">
                 Dans la même boutique
               </h3>
             </div>
@@ -2077,7 +2077,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                   type="button"
                   onClick={goToCart}
                   aria-label={`Voir le panier, ${cartItemsCount} article(s)`}
-                  className="h-12 w-full px-4 rounded-full bg-gray-900 active:bg-gray-800 text-white font-bold text-[13px] flex items-center justify-center gap-1.5 transition-colors"
+                  className="h-12 w-full px-4 rounded-full bg-gray-900 active:bg-gray-800 text-white font-semibold text-[13px] flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <ShoppingCart size={15} strokeWidth={2.5} className="flex-shrink-0" />
                   <span className="truncate">Voir mon panier</span>
@@ -2096,7 +2096,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                       canDownload ? openDownload : isDigital ? handleBuyNow : handleAddToCart
                     }
                     disabled={!canDownload && isBuyDisabled}
-                    className={`h-12 min-w-0 px-4 rounded-full ${canDownload ? 'bg-emerald-600 active:bg-emerald-700 shadow-emerald-600/25' : 'bg-brand active:bg-[#000000] shadow-black/25'} text-white font-bold text-[13px] shadow-sm flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex-1`}
+                    className={`h-12 min-w-0 px-4 rounded-full ${canDownload ? 'bg-emerald-600 active:bg-emerald-700 shadow-emerald-600/25' : 'bg-brand active:bg-[#000000] shadow-black/25'} text-white font-semibold text-[13px] shadow-sm flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex-1`}
                   >
                     {canDownload ? (
                       <Download size={15} className="flex-shrink-0" />
@@ -2116,7 +2116,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                       className="relative h-12 w-12 shrink-0 rounded-full bg-gray-900 active:bg-gray-800 text-white flex items-center justify-center transition-colors"
                     >
                       <ShoppingCart size={18} strokeWidth={2.5} />
-                      <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-brand text-white text-[10px] font-bold flex items-center justify-center tabular-nums border-2 border-white">
+                      <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-brand text-white text-[10px] font-semibold flex items-center justify-center tabular-nums border-2 border-white">
                         {cartItemsCount > 99 ? '99+' : cartItemsCount}
                       </span>
                     </button>
@@ -2146,7 +2146,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
               <div className="flex flex-col items-center pt-2.5 pb-1 shrink-0">
                 <span className="w-9 h-1 rounded-full bg-gray-300 lg:hidden" />
                 <div className="w-full flex items-center justify-between px-4 pt-2 pb-1">
-                  <h2 className="text-sm font-bold text-gray-900">Choisir les options</h2>
+                  <h2 className="text-sm font-semibold text-gray-900">Choisir les options</h2>
                   <button
                     type="button"
                     onClick={closeOptionsSheet}
@@ -2194,7 +2194,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                     {/* D4 : stock de la combinaison choisie */}
                     {matchedVariant && !isDigital && (
                       <span
-                        className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ${
+                        className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${
                           (Number(matchedVariant.stock) || 0) > 0
                             ? "bg-emerald-50 text-emerald-700 border border-emerald-100"
                             : "bg-rose-50 text-rose-600 border border-rose-100"
@@ -2206,7 +2206,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                       </span>
                     )}
                   </div>
-                  <span className="text-base font-bold text-gray-950 tracking-tight">
+                  <span className="text-base font-semibold text-gray-950 tracking-tight">
                     {formatPriceLabel(matchedVariant ? matchedVariant.price : basePrice)}
                   </span>
                 </div>
@@ -2231,7 +2231,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                     setIsOptionsSheetOpen(false);
                   }}
                   disabled={isBuyDisabled || pendingWholesaleStockMissing}
-                  className="w-full h-12 rounded-full bg-brand active:bg-[#000000] text-white font-bold text-[13px] shadow-sm shadow-black/25 flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full h-12 rounded-full bg-brand active:bg-[#000000] text-white font-semibold text-[13px] shadow-sm shadow-black/25 flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <ShoppingCart size={15} strokeWidth={2.5} className="flex-shrink-0" />
                   <span className="truncate">

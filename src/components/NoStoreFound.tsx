@@ -182,11 +182,11 @@ export default function NoStoreFound() {
 
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-1.5">
-                          <span className="text-[12.5px] font-bold tracking-[0.08em] text-ink">
+                          <span className="text-[12.5px] font-semibold tracking-[0.08em] text-ink">
                             {type.label}
                           </span>
                           {selected && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-brand/12 px-1.5 py-0.5 text-[9.5px] font-bold text-brand">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-brand/12 px-1.5 py-0.5 text-[10px] font-semibold text-brand">
                               <Check size={9} strokeWidth={3.5} /> CHOISI
                             </span>
                           )}

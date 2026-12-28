@@ -67,12 +67,12 @@ export const AuthView: React.FC<AuthViewProps> = ({ notify }) => {
                 <div className="max-w-[400px] w-full mx-auto lg:mx-0">
                     {/* Header Logo for Mobile */}
                     <div className="mb-10 lg:hidden text-center">
-                        <h1 className="text-3xl font-bold tracking-tight text-ink">
+                        <h1 className="text-3xl font-semibold tracking-tight text-ink">
                             lebon<span className="text-brand">coin</span>
                         </h1>
                     </div>
 
-                    <h1 className="text-[28px] md:text-[34px] font-bold text-ink leading-tight mb-12">
+                    <h1 className="text-[28px] md:text-[34px] font-semibold text-ink leading-tight mb-12">
                         {isLogin ? 'Connectez-vous' : 'Créez votre compte'}
                     </h1>
 
@@ -82,7 +82,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ notify }) => {
                                 <MailCheck className="w-10 h-10 text-green-600" />
                                 <p className="text-sm font-semibold">Lien de connexion envoyé</p>
                                 <p className="text-xs text-green-600">
-                                    Cliquez sur le lien reçu à <span className="font-bold">{sentEmail}</span> pour
+                                    Cliquez sur le lien reçu à <span className="font-semibold">{sentEmail}</span> pour
                                     {isLogin ? ' vous connecter' : ' activer votre compte commerçant'}.
                                 </p>
                             </div>

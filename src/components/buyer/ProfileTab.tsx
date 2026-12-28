@@ -163,7 +163,7 @@ if (res?.success) {
     <div className="space-y-4">
       <div className="bg-white rounded-[24px] border border-gray-100 shadow-sm p-5 space-y-5">
         <div className="flex items-center gap-4">
-<div className="w-14 h-14 bg-gradient-to-tr from-brand to-[#444444] rounded-2xl flex items-center justify-center text-white text-xl font-bold shadow-lg shadow-black/50 overflow-hidden shrink-0">
+<div className="w-14 h-14 bg-gradient-to-tr from-brand to-[#444444] rounded-2xl flex items-center justify-center text-white text-xl font-semibold shadow-lg shadow-black/50 overflow-hidden shrink-0">
             {avatarUrl ? (
               <img src={avatarUrl} alt="" className="w-full h-full object-cover" loading="lazy" decoding="async" />
             ) : (
@@ -171,7 +171,7 @@ if (res?.success) {
             )}
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-bold text-ink truncate">{user.name}</p>
+            <p className="text-sm font-semibold text-ink truncate">{user.name}</p>
             <p className="text-[10px] text-gray-400 font-semibold">Membre Marketplace</p>
           </div>
         </div>
@@ -180,7 +180,7 @@ if (res?.success) {
         <div className="space-y-1">
           <label className="text-[10px] font-semibold text-gray-400 px-1">Photo de profil</label>
           <div className="flex items-center gap-3 px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl">
-            <div className="w-12 h-12 rounded-full overflow-hidden bg-gradient-to-tr from-brand to-[#444444] flex items-center justify-center text-white text-base font-bold shrink-0">
+            <div className="w-12 h-12 rounded-full overflow-hidden bg-gradient-to-tr from-brand to-[#444444] flex items-center justify-center text-white text-base font-semibold shrink-0">
               {avatarUrl ? (
                 <img src={avatarUrl} alt="" className="w-full h-full object-cover" loading="lazy" decoding="async" />
               ) : (
@@ -196,7 +196,7 @@ if (res?.success) {
                   type="button"
                   onClick={() => fileRef.current?.click()}
                   disabled={avatarBusy || saving}
-                  className="px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-[11px] font-bold text-ink hover:border-brand disabled:opacity-50"
+                  className="px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-[11px] font-semibold text-ink hover:border-brand disabled:opacity-50"
                 >
                   {avatarBusy ? 'Envoi...' : avatarUrl ? 'Changer' : 'Choisir une photo'}
                 </button>
@@ -205,7 +205,7 @@ if (res?.success) {
                     type="button"
                     onClick={() => setAvatarUrl(null)}
                     disabled={avatarBusy || saving}
-                    className="px-3 py-1.5 rounded-lg text-[11px] font-bold text-red-500 hover:bg-red-50 disabled:opacity-50"
+                    className="px-3 py-1.5 rounded-lg text-[11px] font-semibold text-red-500 hover:bg-red-50 disabled:opacity-50"
                   >
                     Retirer
                   </button>
@@ -267,7 +267,7 @@ if (res?.success) {
           <button
             type="submit"
             disabled={saving || loadingProfile}
-            className="w-full flex items-center justify-center gap-2 py-3.5 bg-brand text-white rounded-2xl font-bold text-xs shadow-md shadow-black/10 hover:bg-[#000000] active:scale-[0.98] transition-all disabled:opacity-60"
+            className="w-full flex items-center justify-center gap-2 py-3.5 bg-brand text-white rounded-2xl font-semibold text-xs shadow-md shadow-black/10 hover:bg-[#000000] active:scale-[0.98] transition-all disabled:opacity-60"
           >
             {saving ? <Loader2 size={16} className="animate-spin spinner-always" /> : <Save size={16} />}
             Enregistrer mes informations
@@ -285,7 +285,7 @@ if (res?.success) {
             <MapPin size={16} aria-hidden="true" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-xs font-bold text-ink">Adresses de livraison</span>
+            <span className="block text-xs font-semibold text-ink">Adresses de livraison</span>
             <span className="block text-[10px] font-medium text-gray-500">
               Gérez vos contacts de livraison
             </span>

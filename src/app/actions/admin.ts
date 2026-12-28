@@ -173,6 +173,9 @@ export async function getAllStores() {
         views: stores.views,
         boostedViews: stores.boostedViews,
         settings: stores.settings,
+        appearance: stores.appearance,
+        appearanceDraft: stores.appearanceDraft,
+        appearanceUpdatedAt: stores.appearanceUpdatedAt,
         createdAt: stores.createdAt,
         storefrontEnabledAt: stores.storefrontEnabledAt,
       })

@@ -172,7 +172,7 @@ export function ProductListPage({
       <div className="bg-[#f5f5f5] pb-10">
         <div className="bg-white">
           <div className={`${HOME_CONTAINER} py-10 text-center`}>
-            <h1 className="text-[20px] font-bold text-[#222222] lg:text-[26px]">
+            <h1 className="text-[20px] font-semibold text-[#222222] lg:text-[26px]">
               Cette liste n’existe pas
             </h1>
             <p className="mt-1 text-[12.5px] text-[#767676]">
@@ -217,7 +217,7 @@ export function ProductListPage({
           </button>
 
           <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
-            <h1 className="text-[22px] font-bold leading-tight text-[#222222] lg:text-[30px]">
+            <h1 className="text-[22px] font-semibold leading-tight text-[#222222] lg:text-[30px]">
               {definition.title}
             </h1>
             <p className="text-[11.5px] text-[#767676] lg:text-[14px]">

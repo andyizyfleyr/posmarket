@@ -148,7 +148,7 @@ export default function OfflineView() {
             <ShieldCheck className="w-5 h-5" />
           </div>
           <div className="flex flex-col">
-            <span className="font-bold text-xl tracking-tight text-gray-950">
+            <span className="font-semibold text-xl tracking-tight text-gray-950">
               Pos<span className="text-brand">Market</span>
             </span>
             <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest -mt-1">
@@ -197,7 +197,7 @@ export default function OfflineView() {
             </div>
 
             <span
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wider border ${
                 isOnline
                   ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
                   : isChecking
@@ -221,7 +221,7 @@ export default function OfflineView() {
                   : 'Hors ligne'}
             </span>
 
-            <h1 className="mt-4 text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">
+            <h1 className="mt-4 text-2xl sm:text-3xl font-semibold text-gray-900 tracking-tight">
               {title}
             </h1>
             <p className="mt-2 text-sm sm:text-base text-gray-500 leading-relaxed max-w-md mx-auto">
@@ -237,7 +237,7 @@ export default function OfflineView() {
                 type="button"
                 onClick={() => void verifyConnection(true)}
                 disabled={isChecking}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 py-3.5 bg-gradient-to-r from-brand to-[#333333] hover:from-[#e45a19] hover:to-brand text-white text-sm font-bold rounded-2xl shadow-lg shadow-brand/30 hover:shadow-xl hover:shadow-brand/40 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-all disabled:opacity-70 disabled:cursor-wait cursor-pointer"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 py-3.5 bg-gradient-to-r from-brand to-[#333333] hover:from-[#e45a19] hover:to-brand text-white text-sm font-semibold rounded-2xl shadow-lg shadow-brand/30 hover:shadow-xl hover:shadow-brand/40 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-all disabled:opacity-70 disabled:cursor-wait cursor-pointer"
               >
                 <RefreshCw
                   className={`w-4 h-4 ${isChecking ? 'animate-spin spinner-always' : ''}`}
@@ -254,7 +254,7 @@ export default function OfflineView() {
               <button
                 type="button"
                 onClick={handleBack}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-gray-50 hover:bg-gray-100 text-gray-800 text-sm font-bold rounded-2xl border border-gray-200/80 hover:border-gray-300 hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-gray-50 hover:bg-gray-100 text-gray-800 text-sm font-semibold rounded-2xl border border-gray-200/80 hover:border-gray-300 hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer"
               >
                 <ArrowLeft className="w-4 h-4 text-gray-500" />
                 <span>
@@ -275,7 +275,7 @@ export default function OfflineView() {
             )}
 
             <div className="mt-8 pt-6 border-t border-gray-100 text-left">
-              <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+              <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1.5">
                 <WifiZero className="w-3.5 h-3.5 text-brand" />
                 Que faire maintenant ?
               </p>

@@ -53,7 +53,7 @@ export default function Pagination({ total, page, pageSize, onPageChange }: Pagi
             <button
               key={n}
               onClick={() => onPageChange(n)}
-              className={`min-w-[36px] h-9 px-2 rounded-xl text-sm font-bold transition-all ${
+              className={`min-w-[36px] h-9 px-2 rounded-xl text-sm font-semibold transition-all ${
                 n === page
                   ? 'bg-brand text-white shadow-md shadow-black/10'
                   : 'bg-white text-gray-600 border border-gray-200 hover:border-[#e5e5e5] hover:text-brand'

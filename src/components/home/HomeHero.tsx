@@ -187,7 +187,7 @@ export function HomeHero({ slides, onNavigate }: HomeHeroProps) {
                       </div>
 
                       <div className="relative max-w-[60%] sm:max-w-[56%]">
-                        <p className="text-[18px] font-extrabold leading-[1.15] tracking-[-0.01em] text-[#002f34] sm:text-[26px]">
+                        <p className="text-[18px] font-semibold leading-[1.15] tracking-[-0.01em] text-[#002f34] sm:text-[26px]">
                           {slide.title}
                           <br />
                           <span className="text-[#111111]">{slide.accent}</span>

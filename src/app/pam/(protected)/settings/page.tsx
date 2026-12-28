@@ -213,7 +213,7 @@ export default function AdminSettingsPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-8">
       <div>
-        <h1 className="text-2xl md:text-3xl font-bold text-gray-900 uppercase tracking-tighter">Paramètres Système</h1>
+        <h1 className="text-2xl md:text-3xl font-semibold text-gray-900 uppercase tracking-tight">Paramètres Système</h1>
         <p className="text-xs text-gray-400 font-semibold uppercase tracking-widest mt-1">Niveau d&apos;Administration : Suprême</p>
       </div>
 
@@ -224,7 +224,7 @@ export default function AdminSettingsPage() {
             <Shield size={28} />
           </div>
           <div>
-            <h3 className="text-lg font-bold text-gray-900">Protocoles Système</h3>
+            <h3 className="text-lg font-semibold text-gray-900">Protocoles Système</h3>
             <p className="text-[10px] text-gray-400 font-semibold uppercase tracking-widest mt-0.5">Configurations persistées en base de données</p>
           </div>
         </div>
@@ -233,7 +233,7 @@ export default function AdminSettingsPage() {
           {SETTINGS_DEFS.map((item) => (
             <div key={item.key} className="flex items-center justify-between p-5 rounded-2xl bg-gray-50 border border-gray-100 group cursor-pointer hover:bg-[#f5f5f5]/20 transition-all">
               <div className="flex-1 mr-4">
-                <p className="text-xs font-bold text-gray-900 uppercase tracking-tight group-hover:text-brand transition-colors">{item.title}</p>
+                <p className="text-xs font-semibold text-gray-900 uppercase tracking-tight group-hover:text-brand transition-colors">{item.title}</p>
                 <p className="text-[10px] text-gray-400 font-normal mt-0.5">{item.description}</p>
               </div>
               <button
@@ -256,7 +256,7 @@ export default function AdminSettingsPage() {
             <CreditCard size={28} />
           </div>
           <div>
-            <h3 className="text-lg font-bold text-gray-900">Passerelle de Paiement</h3>
+            <h3 className="text-lg font-semibold text-gray-900">Passerelle de Paiement</h3>
             <p className="text-[10px] text-gray-400 font-semibold uppercase tracking-widest mt-0.5">Configuration manuelle des clés et du fournisseur actif</p>
           </div>
         </div>
@@ -267,7 +267,7 @@ export default function AdminSettingsPage() {
             <button
               type="button"
               onClick={() => updateField('payment_provider', 'kkiapay')}
-              className={`p-5 rounded-2xl border text-xs font-bold uppercase tracking-tight transition-all text-left ${settings.payment_provider === 'kkiapay' ? 'bg-brand/10 border-brand text-brand' : 'bg-gray-50 border-gray-100 text-gray-500 hover:bg-gray-100'}`}
+              className={`p-5 rounded-2xl border text-xs font-semibold uppercase tracking-tight transition-all text-left ${settings.payment_provider === 'kkiapay' ? 'bg-brand/10 border-brand text-brand' : 'bg-gray-50 border-gray-100 text-gray-500 hover:bg-gray-100'}`}
             >
               <div className="flex items-center gap-2 mb-2">
                 <CreditCard size={16} />
@@ -278,7 +278,7 @@ export default function AdminSettingsPage() {
             <button
               type="button"
               onClick={() => updateField('payment_provider', 'fedapay')}
-              className={`p-5 rounded-2xl border text-xs font-bold uppercase tracking-tight transition-all text-left ${settings.payment_provider === 'fedapay' ? 'bg-blue-600/10 border-blue-600 text-blue-600' : 'bg-gray-50 border-gray-100 text-gray-500 hover:bg-gray-100'}`}
+              className={`p-5 rounded-2xl border text-xs font-semibold uppercase tracking-tight transition-all text-left ${settings.payment_provider === 'fedapay' ? 'bg-blue-600/10 border-blue-600 text-blue-600' : 'bg-gray-50 border-gray-100 text-gray-500 hover:bg-gray-100'}`}
             >
               <div className="flex items-center gap-2 mb-2">
                 <CreditCard size={16} />
@@ -289,7 +289,7 @@ export default function AdminSettingsPage() {
             <button
               type="button"
               onClick={() => updateField('payment_provider', 'feexpay')}
-              className={`p-5 rounded-2xl border text-xs font-bold uppercase tracking-tight transition-all text-left ${settings.payment_provider === 'feexpay' ? 'bg-emerald-600/10 border-emerald-600 text-emerald-600' : 'bg-gray-50 border-gray-100 text-gray-500 hover:bg-gray-100'}`}
+              className={`p-5 rounded-2xl border text-xs font-semibold uppercase tracking-tight transition-all text-left ${settings.payment_provider === 'feexpay' ? 'bg-emerald-600/10 border-emerald-600 text-emerald-600' : 'bg-gray-50 border-gray-100 text-gray-500 hover:bg-gray-100'}`}
             >
               <div className="flex items-center gap-2 mb-2">
                 <CreditCard size={16} />
@@ -301,7 +301,7 @@ export default function AdminSettingsPage() {
               type="button"
               onClick={() => updateField('payment_provider', 'saspay')}
               aria-pressed={settings.payment_provider === 'saspay'}
-              className={`p-5 rounded-2xl border text-xs font-bold uppercase tracking-tight transition-all text-left ${settings.payment_provider === 'saspay' ? 'bg-violet-600/10 border-violet-600 text-violet-600' : 'bg-gray-50 border-gray-100 text-gray-500 hover:bg-gray-100'}`}
+              className={`p-5 rounded-2xl border text-xs font-semibold uppercase tracking-tight transition-all text-left ${settings.payment_provider === 'saspay' ? 'bg-violet-600/10 border-violet-600 text-violet-600' : 'bg-gray-50 border-gray-100 text-gray-500 hover:bg-gray-100'}`}
             >
               <div className="flex items-center gap-2 mb-2">
                 <CreditCard size={16} />
@@ -313,7 +313,7 @@ export default function AdminSettingsPage() {
 
           {/* Kkiapay config */}
           <div className={`rounded-2xl border p-5 transition-colors ${settings.payment_provider === 'kkiapay' ? 'bg-[#f5f5f5]/30 border-[#e5e5e5]' : 'bg-gray-50/50 border-gray-100'}`}>
-            <h4 className="text-xs font-bold text-gray-900 uppercase tracking-tight mb-4 flex items-center gap-2">Kkiapay</h4>
+            <h4 className="text-xs font-semibold text-gray-900 uppercase tracking-tight mb-4 flex items-center gap-2">Kkiapay</h4>
             <div className="grid md:grid-cols-2 gap-3">
               <div>
                 <label className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1 block">Public Key</label>
@@ -361,7 +361,7 @@ export default function AdminSettingsPage() {
 
           {/* Fedapay config */}
           <div className={`rounded-2xl border p-5 transition-colors ${settings.payment_provider === 'fedapay' ? 'bg-blue-50/30 border-blue-200' : 'bg-gray-50/50 border-gray-100'}`}>
-            <h4 className="text-xs font-bold text-gray-900 uppercase tracking-tight mb-4 flex items-center gap-2">FedaPay</h4>
+            <h4 className="text-xs font-semibold text-gray-900 uppercase tracking-tight mb-4 flex items-center gap-2">FedaPay</h4>
             <div className="grid md:grid-cols-2 gap-3">
               <div>
                 <label className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1 block">Public Key</label>
@@ -414,7 +414,7 @@ export default function AdminSettingsPage() {
           </div>
           {/* Feexpay config */}
           <div className={`rounded-2xl border p-5 transition-colors ${settings.payment_provider === 'feexpay' ? 'bg-emerald-50/30 border-emerald-200' : 'bg-gray-50/50 border-gray-100'}`}>
-            <h4 className="text-xs font-bold text-gray-900 uppercase tracking-tight mb-4 flex items-center gap-2">FeexPay</h4>
+            <h4 className="text-xs font-semibold text-gray-900 uppercase tracking-tight mb-4 flex items-center gap-2">FeexPay</h4>
             <div className="grid md:grid-cols-2 gap-3">
               <div>
                 <label className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1 block">Shop ID</label>
@@ -482,7 +482,7 @@ export default function AdminSettingsPage() {
 
           {/* SasPay : secrets en écriture seule et mode déduit de la clé. */}
           <div className={`rounded-2xl border p-5 transition-colors ${settings.payment_provider === 'saspay' ? 'bg-violet-50/30 border-violet-200' : 'bg-gray-50/50 border-gray-100'}`}>
-            <h4 className="text-xs font-bold text-gray-900 uppercase tracking-tight mb-2">SasPay</h4>
+            <h4 className="text-xs font-semibold text-gray-900 uppercase tracking-tight mb-2">SasPay</h4>
             <p className="text-xs text-gray-500 mb-4">
               Checkout hébergé mobile money et carte. Le mode est défini par la clé : sk_test_ pour les tests, sk_live_ pour la production.
               {settings.saspay_mode && <strong> Mode actuel : {settings.saspay_mode === 'live' ? 'production' : 'test'}.</strong>}
@@ -531,7 +531,7 @@ export default function AdminSettingsPage() {
             <Mail size={28} />
           </div>
           <div>
-            <h3 className="text-lg font-bold text-gray-900">Notifications Email (SMTP)</h3>
+            <h3 className="text-lg font-semibold text-gray-900">Notifications Email (SMTP)</h3>
             <p className="text-[10px] text-gray-400 font-semibold uppercase tracking-widest mt-0.5">Serveur SMTP — Gmail recommandé (mot de passe d&apos;application)</p>
           </div>
         </div>
@@ -681,7 +681,7 @@ export default function AdminSettingsPage() {
             <Send size={28} />
           </div>
           <div>
-            <h3 className="text-lg font-bold text-gray-900">Test des emails</h3>
+            <h3 className="text-lg font-semibold text-gray-900">Test des emails</h3>
             <p className="text-[10px] text-gray-400 font-semibold uppercase tracking-widest mt-0.5">Envoi d&apos;un échantillon de chaque notification</p>
           </div>
         </div>
@@ -724,7 +724,7 @@ export default function AdminSettingsPage() {
           <button
             onClick={handleSendTest}
             disabled={sendingTest || !selectedEvent || !testEmail}
-            className="flex-1 py-3.5 text-white font-bold text-[10px] uppercase tracking-[0.18em] rounded-2xl transition-all bg-brand hover:bg-[#000000] shadow-xl shadow-black/10 disabled:opacity-50 flex items-center justify-center gap-2"
+            className="flex-1 py-3.5 text-white font-semibold text-[10px] uppercase tracking-[0.18em] rounded-2xl transition-all bg-brand hover:bg-[#000000] shadow-xl shadow-black/10 disabled:opacity-50 flex items-center justify-center gap-2"
           >
             {sendingTest ? <RefreshCcw size={15} className="animate-spin spinner-always" /> : <Send size={15} />}
             {sendingTest ? 'Envoi en cours...' : 'Envoyer ce test'}
@@ -732,7 +732,7 @@ export default function AdminSettingsPage() {
           <button
             onClick={handleSendAll}
             disabled={sendingAll || !testEmail}
-            className="flex-1 py-3.5 text-white font-bold text-[10px] uppercase tracking-[0.18em] rounded-2xl transition-all bg-violet-600 hover:bg-violet-500 shadow-xl shadow-violet-100 disabled:opacity-50 flex items-center justify-center gap-2"
+            className="flex-1 py-3.5 text-white font-semibold text-[10px] uppercase tracking-[0.18em] rounded-2xl transition-all bg-violet-600 hover:bg-violet-500 shadow-xl shadow-violet-100 disabled:opacity-50 flex items-center justify-center gap-2"
           >
             {sendingAll ? <RefreshCcw size={15} className="animate-spin spinner-always" /> : <ClipboardList size={15} />}
             {sendingAll ? 'Envoi en cours...' : `Tout envoyer (${testEvents.length})`}
@@ -764,7 +764,7 @@ export default function AdminSettingsPage() {
       <button
         onClick={handleSave}
         disabled={saving || !dirty}
-        className={`w-full max-w-md mx-auto block py-4 text-white font-bold text-[10px] uppercase tracking-[0.2em] rounded-2xl transition-all flex items-center justify-center gap-3 disabled:opacity-50 ${
+        className={`w-full max-w-md mx-auto block py-4 text-white font-semibold text-[10px] uppercase tracking-[0.2em] rounded-2xl transition-all flex items-center justify-center gap-3 disabled:opacity-50 ${
           saved ? 'bg-emerald-500 shadow-lg shadow-emerald-100' : 'bg-brand hover:bg-[#000000] shadow-xl shadow-black/10'
         }`}
       >

@@ -78,10 +78,10 @@ export default function AdminOrdersPage() {
 
   const statusBadge = (status?: string | null) => {
     switch (status) {
-      case 'PENDING': return <span className="px-2 py-0.5 bg-yellow-50 text-yellow-600 text-[8px] font-bold rounded-md border border-yellow-100 uppercase">En attente</span>;
-      case 'READY': return <span className="px-2 py-0.5 bg-blue-50 text-blue-600 text-[8px] font-bold rounded-md border border-blue-100 uppercase">Prête</span>;
-      case 'COMPLETED': return <span className="px-2 py-0.5 bg-emerald-50 text-emerald-600 text-[8px] font-bold rounded-md border border-emerald-100 uppercase">Validée</span>;
-      default: return <span className="px-2 py-0.5 bg-gray-50 text-gray-500 text-[8px] font-bold rounded-md border border-gray-100 uppercase">{status || '—'}</span>;
+      case 'PENDING': return <span className="px-2 py-0.5 bg-yellow-50 text-yellow-600 text-[10px] font-semibold rounded-md border border-yellow-100 uppercase">En attente</span>;
+      case 'READY': return <span className="px-2 py-0.5 bg-blue-50 text-blue-600 text-[10px] font-semibold rounded-md border border-blue-100 uppercase">Prête</span>;
+      case 'COMPLETED': return <span className="px-2 py-0.5 bg-emerald-50 text-emerald-600 text-[10px] font-semibold rounded-md border border-emerald-100 uppercase">Validée</span>;
+      default: return <span className="px-2 py-0.5 bg-gray-50 text-gray-500 text-[10px] font-semibold rounded-md border border-gray-100 uppercase">{status || '—'}</span>;
     }
   };
 
@@ -92,7 +92,7 @@ export default function AdminOrdersPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl md:text-3xl font-bold text-gray-900 uppercase tracking-tighter">Transactions</h1>
+        <h1 className="text-2xl md:text-3xl font-semibold text-gray-900 uppercase tracking-tight">Transactions</h1>
         <p className="text-xs text-gray-400 font-semibold uppercase tracking-widest mt-1">Toutes les commandes de la plateforme ({orders.length})</p>
       </div>
 
@@ -110,7 +110,7 @@ export default function AdminOrdersPage() {
         <select
           value={statusFilter}
           onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
-          className="px-4 py-3 bg-white border border-gray-100 rounded-2xl outline-none text-xs font-bold uppercase tracking-widest text-gray-600 cursor-pointer shadow-sm"
+          className="px-4 py-3 bg-white border border-gray-100 rounded-2xl outline-none text-xs font-semibold uppercase tracking-widest text-gray-600 cursor-pointer shadow-sm"
         >
           <option value="ALL">Tous les statuts</option>
           <option value="PENDING">En attente</option>
@@ -120,7 +120,7 @@ export default function AdminOrdersPage() {
         <select
           value={originFilter}
           onChange={(e) => { setOriginFilter(e.target.value as 'ALL' | 'REAL' | 'BOOSTED'); setPage(1); }}
-          className="px-4 py-3 bg-white border border-gray-100 rounded-2xl outline-none text-xs font-bold uppercase tracking-widest text-gray-600 cursor-pointer shadow-sm"
+          className="px-4 py-3 bg-white border border-gray-100 rounded-2xl outline-none text-xs font-semibold uppercase tracking-widest text-gray-600 cursor-pointer shadow-sm"
         >
           <option value="ALL">Toutes origines</option>
           <option value="REAL">Réelles</option>
@@ -147,20 +147,20 @@ export default function AdminOrdersPage() {
                     <Wallet size={18} />
                   </div>
                   <div>
-                    <p className="text-xs font-bold text-gray-900">#{o.id.split('-')[0]?.toUpperCase()}</p>
+                    <p className="text-xs font-semibold text-gray-900">#{o.id.split('-')[0]?.toUpperCase()}</p>
                     <p className="text-[10px] font-semibold text-gray-400 uppercase mt-0.5">
                       {store?.name || 'Boutique inconnue'} • {date && new Date(date).toLocaleDateString('fr-FR')}
                     </p>
                     {o.buyer_email && (
-                      <p className="text-[9px] font-semibold text-gray-300 lowercase mt-0.5">{o.buyer_email}</p>
+                      <p className="text-[10px] font-semibold text-gray-300 lowercase mt-0.5">{o.buyer_email}</p>
                     )}
                   </div>
                 </div>
                 <div className="text-right space-y-1">
-                  <p className="text-xs font-bold text-gray-900">{formatCurrency(parseFloat(o.total ?? '') || 0)}</p>
+                  <p className="text-xs font-semibold text-gray-900">{formatCurrency(parseFloat(o.total ?? '') || 0)}</p>
                   <div className="flex items-center justify-end gap-1.5">
                     {o.boosted && (
-                      <span className="px-2 py-0.5 bg-purple-50 text-purple-600 text-[8px] font-bold rounded-md border border-purple-100 uppercase">Boostée</span>
+                      <span className="px-2 py-0.5 bg-purple-50 text-purple-600 text-[10px] font-semibold rounded-md border border-purple-100 uppercase">Boostée</span>
                     )}
                     {statusBadge(o.status)}
                   </div>

@@ -75,7 +75,7 @@ export const OrderCard: React.FC<OrderCardProps> = ({
   const body = (
     <>
       <div className="flex items-center gap-2.5">
-        <p className="min-w-0 flex-1 truncate text-[13px] font-bold tracking-[-0.1px] text-gray-900">
+        <p className="min-w-0 flex-1 truncate text-[13px] font-semibold tracking-[-0.1px] text-gray-900">
           {storeName}
         </p>
         <StatusBadge status={order.status} businessType={businessType} />
@@ -157,8 +157,8 @@ export const OrderCard: React.FC<OrderCardProps> = ({
 
       <div className="flex items-center justify-between gap-3 bg-gray-50/60 px-3.5 py-3">
         <div className="min-w-0 shrink">
-          <p className="text-[9px] font-bold uppercase tracking-[0.6px] text-gray-400">Total</p>
-          <p className="mt-0.5 text-[15px] font-extrabold tabular-nums tracking-[-0.2px] text-gray-900">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.6px] text-gray-400">Total</p>
+          <p className="mt-0.5 text-[15px] font-semibold tabular-nums tracking-[-0.2px] text-gray-900">
             {formatCurrency(order.total)}
           </p>
         </div>
@@ -167,7 +167,7 @@ export const OrderCard: React.FC<OrderCardProps> = ({
             type="button"
             onClick={onReorder}
             disabled={reorderDisabled}
-            className="shrink-0 rounded-full border border-brand px-2.5 py-1 text-[9px] font-bold tracking-[-0.1px] text-brand transition-colors hover:bg-brand hover:text-white active:scale-95 disabled:opacity-60"
+            className="shrink-0 rounded-full border border-brand px-2.5 py-1 text-[10px] font-semibold tracking-[-0.1px] text-brand transition-colors hover:bg-brand hover:text-white active:scale-95 disabled:opacity-60"
             aria-label="Remettre cette commande au panier"
           >
             {reorderDisabled ? 'Ajout…' : reorderLabel}

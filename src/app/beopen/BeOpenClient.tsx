@@ -63,11 +63,11 @@ export default function BeOpenClient() {
       <header className="bg-white/95 backdrop-blur-md border-b border-slate-200 sticky top-0 z-40">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 sm:h-20 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-brand flex items-center justify-center shadow-md shadow-black/20 text-white font-bold shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-brand flex items-center justify-center shadow-md shadow-black/20 text-white font-semibold shrink-0">
               <Store size={22} />
             </div>
             <div className="flex flex-col">
-              <span className="font-bold text-xl tracking-tight text-slate-900 leading-none">
+              <span className="font-semibold text-xl tracking-tight text-slate-900 leading-none">
                 Pos<span className="text-brand">Market</span>
               </span>
               <span className="text-[10px] font-semibold text-[#111111] mt-0.5">
@@ -108,7 +108,7 @@ export default function BeOpenClient() {
                 <span>Pour les commerçants qui veulent avoir l&apos;esprit tranquille</span>
               </div>
 
-              <h1 className="text-2xl sm:text-4xl md:text-5xl font-bold text-slate-900 leading-tight mb-4 tracking-tight">
+              <h1 className="text-2xl sm:text-4xl md:text-5xl font-semibold text-slate-900 leading-tight mb-4 tracking-tight">
                 Fini le cahier et les erreurs de caisse.
                 <span className="text-brand block mt-1">
                   Vendez en boutique et en ligne sans prise de tête.
@@ -199,7 +199,7 @@ export default function BeOpenClient() {
             <span className="text-xs font-semibold text-brand bg-[#f5f5f5] border border-[#e5e5e5] px-3.5 py-1.5 rounded-full">
               Ce que PosMarket fait pour votre quotidien
             </span>
-            <h2 className="text-2xl sm:text-4xl font-bold text-slate-900 mt-4 mb-2 tracking-tight">
+            <h2 className="text-2xl sm:text-4xl font-semibold text-slate-900 mt-4 mb-2 tracking-tight">
               Votre commerce géré simplement, sans fatigue ni stress
             </h2>
             <p className="text-slate-500 text-xs sm:text-sm font-normal">
@@ -215,7 +215,7 @@ export default function BeOpenClient() {
                 <div className="w-10 h-10 rounded-xl bg-[#ededed] text-brand flex items-center justify-center mb-3 sm:mb-4 font-semibold">
                   <Zap size={20} />
                 </div>
-                <h3 className="text-lg sm:text-2xl font-bold text-slate-900 mb-2 sm:mb-3">
+                <h3 className="text-lg sm:text-2xl font-semibold text-slate-900 mb-2 sm:mb-3">
                   1. Une caisse facile sur votre téléphone et reçus sur WhatsApp
                 </h3>
                 <p className="text-slate-600 text-xs sm:text-sm leading-relaxed mb-4 sm:mb-5 font-normal">
@@ -266,7 +266,7 @@ export default function BeOpenClient() {
                 <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center mb-3 sm:mb-4 font-semibold">
                   <ShoppingBag size={20} />
                 </div>
-                <h3 className="text-lg sm:text-2xl font-bold text-slate-900 mb-2 sm:mb-3">
+                <h3 className="text-lg sm:text-2xl font-semibold text-slate-900 mb-2 sm:mb-3">
                   2. Votre boutique en ligne ouverte même pendant votre sommeil
                 </h3>
                 <p className="text-slate-600 text-xs sm:text-sm leading-relaxed mb-4 sm:mb-5 font-normal">
@@ -299,7 +299,7 @@ export default function BeOpenClient() {
                 <div className="w-10 h-10 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center mb-3 sm:mb-4 font-semibold">
                   <BarChart3 size={20} />
                 </div>
-                <h3 className="text-lg sm:text-2xl font-bold text-slate-900 mb-2 sm:mb-3">
+                <h3 className="text-lg sm:text-2xl font-semibold text-slate-900 mb-2 sm:mb-3">
                   3. Suivi de vos ventes en direct et articles les plus vendus
                 </h3>
                 <p className="text-slate-600 text-xs sm:text-sm leading-relaxed mb-4 sm:mb-5 font-normal">
@@ -347,7 +347,7 @@ export default function BeOpenClient() {
             <span className="text-xs font-semibold text-brand bg-[#ededed] border border-[#e5e5e5] px-3.5 py-1.5 rounded-full">
               Toutes les fonctionnalités expliquées simplement
             </span>
-            <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-slate-900 mt-4 mb-2 tracking-tight">
+            <h2 className="text-2xl sm:text-3xl md:text-4xl font-semibold text-slate-900 mt-4 mb-2 tracking-tight">
               Tout ce dont votre commerce a besoin, sans jargon technique
             </h2>
             <p className="text-slate-500 text-xs sm:text-sm font-normal">
@@ -486,7 +486,7 @@ export default function BeOpenClient() {
             <span className="text-xs font-semibold text-brand bg-[#f5f5f5] border border-[#e5e5e5] px-3.5 py-1.5 rounded-full">
               Cas d&apos;étude en conditions réelles
             </span>
-            <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-slate-900 mt-4 mb-2 tracking-tight">
+            <h2 className="text-2xl sm:text-3xl md:text-4xl font-semibold text-slate-900 mt-4 mb-2 tracking-tight">
               Comment ça se passe concrètement ?
             </h2>
             <p className="text-slate-500 text-xs sm:text-sm font-normal">
@@ -733,7 +733,7 @@ export default function BeOpenClient() {
       <section id="comparatif" className="py-10 sm:py-16 bg-slate-50 border-b border-slate-200">
         <div className="max-w-4xl mx-auto px-4 sm:px-6">
           <div className="text-center mb-8">
-            <h2 className="text-xl sm:text-3xl font-bold text-slate-900 mb-2 tracking-tight">
+            <h2 className="text-xl sm:text-3xl font-semibold text-slate-900 mb-2 tracking-tight">
               Le choix entre le stress et la sérénité
             </h2>
             <p className="text-slate-500 text-xs sm:text-sm font-normal">
@@ -784,7 +784,7 @@ export default function BeOpenClient() {
             <span className="text-xs font-semibold text-brand bg-[#f5f5f5] border border-[#e5e5e5] px-3 py-1 rounded-full">
               Tarification simple
             </span>
-            <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 mt-3 mb-2 tracking-tight">
+            <h2 className="text-2xl sm:text-3xl font-semibold text-slate-900 mt-3 mb-2 tracking-tight">
               Des tarifs clairs, rentabilisés dès le premier jour
             </h2>
             <p className="text-slate-500 text-xs sm:text-sm font-normal">
@@ -823,7 +823,7 @@ export default function BeOpenClient() {
 
                 <div className="mb-5">
                   <div className="flex items-baseline gap-1">
-                    <span className="text-2xl sm:text-3xl font-bold text-slate-900">
+                    <span className="text-2xl sm:text-3xl font-semibold text-slate-900">
                       {formatCurrency(getPrice(SUBSCRIPTION_PLANS.STARTER)).replace(/\s*FCFA/i, '').trim()}
                     </span>
                     <span className="text-xs font-medium text-slate-500">FCFA par mois</span>
@@ -868,7 +868,7 @@ export default function BeOpenClient() {
 
                 <div className="mb-5">
                   <div className="flex items-baseline gap-1">
-                    <span className="text-2xl sm:text-3xl font-bold text-slate-900">
+                    <span className="text-2xl sm:text-3xl font-semibold text-slate-900">
                       {formatCurrency(getPrice(SUBSCRIPTION_PLANS.PRO)).replace(/\s*FCFA/i, '').trim()}
                     </span>
                     <span className="text-xs font-medium text-slate-500">FCFA par mois</span>
@@ -911,7 +911,7 @@ export default function BeOpenClient() {
 
                 <div className="mb-5">
                   <div className="flex items-baseline gap-1">
-                    <span className="text-2xl sm:text-3xl font-bold text-slate-900">
+                    <span className="text-2xl sm:text-3xl font-semibold text-slate-900">
                       {formatCurrency(getPrice(SUBSCRIPTION_PLANS.ENTERPRISE)).replace(/\s*FCFA/i, '').trim()}
                     </span>
                     <span className="text-xs font-medium text-slate-500">FCFA par mois</span>
@@ -951,7 +951,7 @@ export default function BeOpenClient() {
             <span className="text-xs font-semibold text-brand bg-[#f5f5f5] border border-[#e5e5e5] px-3 py-1 rounded-full">
               Foire aux questions
             </span>
-            <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 mt-3 mb-2">
+            <h2 className="text-2xl sm:text-3xl font-semibold text-slate-900 mt-3 mb-2">
               Toutes vos questions, des réponses simples
             </h2>
             <p className="text-slate-500 text-xs sm:text-sm font-normal">Tout ce que vous devez savoir pour démarrer sereinement.</p>

@@ -43,7 +43,7 @@ export function RichDescription({
           return (
             <h4
               key={i}
-              className="pt-2.5 first:pt-0 font-bold text-gray-900 uppercase tracking-wide text-[11px] flex items-center gap-2"
+              className="pt-2.5 first:pt-0 font-semibold text-gray-900 uppercase tracking-wide text-[11px] flex items-center gap-2"
             >
               <span className={`w-1 h-3.5 rounded-full flex-shrink-0 ${toBgClass(accentClass)}`} />
               {b.text}
@@ -107,7 +107,7 @@ export function AutoHighlights({
   if (!items || items.length === 0) return null;
   return (
     <div className={`pt-3.5 mt-3.5 border-t border-gray-100 ${className}`}>
-      <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">
+      <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-2">
         Points forts
       </p>
       <ul className="space-y-1.5">
@@ -173,7 +173,7 @@ export function AutoSpecsGrid({
     <div className={className}>
       {specs.map((s, i) => (
         <div key={`${s.label}-${i}`} className="bg-gray-50/70 p-2 rounded-lg border border-gray-100">
-          <span className="block text-[9px] text-gray-400 uppercase font-medium">
+          <span className="block text-[10px] text-gray-400 uppercase font-medium">
             {s.label}
           </span>
           <span

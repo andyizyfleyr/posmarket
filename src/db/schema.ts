@@ -66,6 +66,16 @@ export const stores = pgTable('stores', {
   // sans jamais ramener le compteur sous la valeur réelle.
   boostedViews: integer('boosted_views').default(0).notNull(),
   settings: jsonb('settings').default({}),
+  /**
+   * Apparence de la vitrine choisie par le vendeur (couleur d'accent, gabarit
+   * d'en-tête, cartes produit, blocs). Objet versionné, validé à l'écriture
+   * par `normalizeAppearance` — voir `src/lib/storeAppearance.ts`.
+   */
+  appearance: jsonb('appearance').default({}).notNull(),
+  /** Brouillon : ce que le vendeur prépare sans que les clients le voient. */
+  appearanceDraft: jsonb('appearance_draft'),
+  /** Sert de signature au cache client : un thème publié s'affiche aussitôt. */
+  appearanceUpdatedAt: timestamp('appearance_updated_at', { withTimezone: true }),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 }, (t) => [
   { userIdIdx: { columns: [t.userId], name: 'stores_user_id_idx' } as const },

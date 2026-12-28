@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 };
 
 const step =
-  "w-7 h-7 shrink-0 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center shadow-md shadow-blue-100";
+  "w-7 h-7 shrink-0 rounded-full bg-blue-600 text-white text-xs font-semibold flex items-center justify-center shadow-md shadow-blue-100";
 
 function Section({
   number,
@@ -22,10 +22,10 @@ function Section({
   return (
     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 md:p-6 space-y-3">
       <div className="flex items-center gap-3">
-        <span className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 text-xs font-bold flex items-center justify-center">
+        <span className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 text-xs font-semibold flex items-center justify-center">
           {number}
         </span>
-        <h2 className="text-sm font-bold text-gray-900">{title}</h2>
+        <h2 className="text-sm font-semibold text-gray-900">{title}</h2>
       </div>
       {children}
     </div>
@@ -49,7 +49,7 @@ export default function VendeurPage() {
           <Store size={20} />
         </div>
         <div>
-          <h1 className="text-xl md:text-2xl font-bold text-gray-900 tracking-tight">
+          <h1 className="text-xl md:text-2xl font-semibold text-gray-900 tracking-tight">
             Espace Vendeur
           </h1>
           <p className="text-xs font-normal text-gray-500">
@@ -122,12 +122,12 @@ export default function VendeurPage() {
               }`}
             >
               {plan.highlight && (
-                <span className="absolute -top-2.5 right-4 px-2.5 py-0.5 rounded-full bg-blue-600 text-white text-[9px] font-bold uppercase tracking-widest">
+                <span className="absolute -top-2.5 right-4 px-2.5 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-semibold uppercase tracking-widest">
                   Populaire
                 </span>
               )}
-              <p className="text-xs font-bold text-gray-900">{plan.name}</p>
-              <p className="mt-1 text-xl font-bold text-gray-900">
+              <p className="text-xs font-semibold text-gray-900">{plan.name}</p>
+              <p className="mt-1 text-xl font-semibold text-gray-900">
                 {plan.price}{" "}
                 <span className="text-[10px] font-semibold text-gray-400">{plan.per}</span>
               </p>
@@ -257,7 +257,7 @@ export default function VendeurPage() {
           ].map((s) => (
             <div key={s.code} className="flex items-center gap-3">
               <span
-                className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${s.color}`}
+                className={`px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase ${s.color}`}
               >
                 {s.status}
               </span>
@@ -355,11 +355,11 @@ export default function VendeurPage() {
                   <Icon size={16} />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-xs font-bold text-gray-900">{fn.title}</p>
+                  <p className="text-xs font-semibold text-gray-900">{fn.title}</p>
                   <p className="text-[10px] font-normal text-gray-500 leading-snug mt-0.5">
                     {fn.desc}
                   </p>
-                  <span className="text-[9px] font-bold text-blue-500 uppercase tracking-wider mt-1 inline-block">
+                  <span className="text-[10px] font-semibold text-blue-500 uppercase tracking-wider mt-1 inline-block">
                     {fn.route}
                   </span>
                 </div>
@@ -373,13 +373,13 @@ export default function VendeurPage() {
       <div className="flex justify-between pt-4 pb-4">
         <Link
           to="/docs/utilisation/acheteur"
-          className="inline-flex items-center gap-2 text-xs font-bold text-gray-400 hover:text-brand transition-colors"
+          className="inline-flex items-center gap-2 text-xs font-semibold text-gray-400 hover:text-brand transition-colors"
         >
           Espace Acheteur
         </Link>
         <Link
           to="/docs/utilisation/fonctionnalites"
-          className="inline-flex items-center gap-2 text-xs font-bold text-brand hover:underline"
+          className="inline-flex items-center gap-2 text-xs font-semibold text-brand hover:underline"
         >
           Fonctionnalités <ArrowRight size={12} />
         </Link>

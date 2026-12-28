@@ -125,7 +125,7 @@ export default function AdminUsersPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl md:text-3xl font-bold text-gray-900 uppercase tracking-tighter">Utilisateurs</h1>
+        <h1 className="text-2xl md:text-3xl font-semibold text-gray-900 uppercase tracking-tight">Utilisateurs</h1>
         <p className="text-xs text-gray-400 font-semibold uppercase tracking-widest mt-1">Gestion des comptes de la plateforme</p>
       </div>
 
@@ -148,7 +148,7 @@ export default function AdminUsersPage() {
 
       {selected.size > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 bg-[#f5f5f5]/60 border border-[#e5e5e5] rounded-2xl px-4 py-3">
-          <p className="text-sm font-bold text-gray-700">
+          <p className="text-sm font-semibold text-gray-700">
             {selected.size} élément{selected.size > 1 ? 's' : ''} sélectionné{selected.size > 1 ? 's' : ''}
           </p>
           <div className="flex items-center gap-2">
@@ -161,7 +161,7 @@ export default function AdminUsersPage() {
             <button
               onClick={() => setConfirm({ id: '', name: `${selected.size} utilisateur${selected.size > 1 ? 's' : ''}`, action: 'deleteBulk' })}
               disabled={bulkBusy}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold text-white transition-all disabled:opacity-60 ${bulkBusy ? 'bg-red-400' : 'bg-red-500 hover:bg-red-600'}`}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white transition-all disabled:opacity-60 ${bulkBusy ? 'bg-red-400' : 'bg-red-500 hover:bg-red-600'}`}
             >
               {bulkBusy ? <RefreshCcw size={15} className="animate-spin spinner-always" /> : <Trash2 size={15} />}
               Supprimer
@@ -184,10 +184,10 @@ export default function AdminUsersPage() {
                     aria-label="Tout sélectionner"
                   />
                 </th>
-                <th className="px-6 py-5 text-[10px] font-bold uppercase tracking-widest">Utilisateur</th>
-                <th className="px-8 py-5 text-[10px] font-bold uppercase tracking-widest">Rôle</th>
-                <th className="px-8 py-5 text-[10px] font-bold uppercase tracking-widest">Abonnement</th>
-                <th className="px-8 py-5 text-[10px] font-bold uppercase tracking-widest text-right">Actions</th>
+                <th className="px-6 py-5 text-[10px] font-semibold uppercase tracking-widest">Utilisateur</th>
+                <th className="px-8 py-5 text-[10px] font-semibold uppercase tracking-widest">Rôle</th>
+                <th className="px-8 py-5 text-[10px] font-semibold uppercase tracking-widest">Abonnement</th>
+                <th className="px-8 py-5 text-[10px] font-semibold uppercase tracking-widest text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
@@ -204,20 +204,20 @@ export default function AdminUsersPage() {
                   </td>
                   <td className="px-6 py-6">
                     <div className="flex items-center gap-4">
-                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-sm ${u.is_super_admin ? 'bg-brand text-white shadow-lg shadow-black/10' : 'bg-gray-100 text-gray-400'}`}>
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-semibold text-sm ${u.is_super_admin ? 'bg-brand text-white shadow-lg shadow-black/10' : 'bg-gray-100 text-gray-400'}`}>
                         {u.email?.[0]?.toUpperCase() || 'U'}
                       </div>
                       <div>
-                        <p className="text-xs font-bold text-gray-900">{u.full_name || 'Utilisateur'}</p>
+                        <p className="text-xs font-semibold text-gray-900">{u.full_name || 'Utilisateur'}</p>
                         <p className="text-[10px] font-semibold text-gray-400 lowercase">{u.email}</p>
                       </div>
                     </div>
                   </td>
                   <td className="px-8 py-6">
                     {u.is_super_admin ? (
-                      <span className="px-2 py-1 bg-[#f5f5f5] text-brand text-[9px] font-bold rounded-lg uppercase tracking-tighter border border-[#e5e5e5]">Super Admin</span>
+                      <span className="px-2 py-1 bg-[#f5f5f5] text-brand text-[10px] font-semibold rounded-lg uppercase tracking-tight border border-[#e5e5e5]">Super Admin</span>
                     ) : (
-                      <span className="px-2 py-1 bg-gray-50 text-gray-400 text-[9px] font-bold rounded-lg uppercase tracking-tighter border border-gray-100">Utilisateur</span>
+                      <span className="px-2 py-1 bg-gray-50 text-gray-400 text-[10px] font-semibold rounded-lg uppercase tracking-tight border border-gray-100">Utilisateur</span>
                     )}
                   </td>
                   <td className="px-8 py-6">
@@ -241,7 +241,7 @@ export default function AdminUsersPage() {
                           }
                         }}
                         disabled={processing.has(`sub-${u.id}`)}
-                        className={`text-[10px] font-bold uppercase px-3 py-1.5 rounded-xl border outline-none appearance-none cursor-pointer transition-all disabled:opacity-50 ${
+                        className={`text-[10px] font-semibold uppercase px-3 py-1.5 rounded-xl border outline-none appearance-none cursor-pointer transition-all disabled:opacity-50 ${
                           (u.subscription_tier ?? u.subscriptionTier) === 'STARTER' ? 'bg-green-50 border-green-200 text-green-600' :
                           (u.subscription_tier ?? u.subscriptionTier) === 'PRO' ? 'bg-[#f5f5f5] border-[#e5e5e5] text-brand' :
                           (u.subscription_tier ?? u.subscriptionTier) === 'ENTERPRISE' ? 'bg-purple-50 border-purple-200 text-purple-600' :
@@ -309,7 +309,7 @@ export default function AdminUsersPage() {
               ${confirm.action === 'admin' ? 'bg-[#f5f5f5] text-brand' : confirm.action === 'revoke' ? 'bg-gray-50 text-gray-500' : 'bg-red-50 text-red-500'}">
               {confirm.action === 'delete' || confirm.action === 'deleteBulk' ? <Trash2 size={24} /> : confirm.action === 'revoke' ? <Shield size={24} /> : <Shield size={24} />}
             </div>
-            <h3 className="text-lg font-bold text-gray-900 text-center mb-2">
+            <h3 className="text-lg font-semibold text-gray-900 text-center mb-2">
               {confirm.action === 'admin' ? 'Promouvoir super admin ?' : confirm.action === 'revoke' ? 'Révoquer les droits admin ?' : confirm.action === 'deleteBulk' ? `Supprimer ${confirm.name} ?` : 'Supprimer ce compte ?'}
             </h3>
             <p className="text-sm text-gray-500 font-normal text-center mb-6">
@@ -324,7 +324,7 @@ export default function AdminUsersPage() {
             <div className="flex gap-3">
               <button
                 onClick={() => setConfirm(null)}
-                className="flex-1 py-3 rounded-xl text-sm font-bold text-gray-500 border border-gray-200 hover:bg-gray-50 transition-all"
+                className="flex-1 py-3 rounded-xl text-sm font-semibold text-gray-500 border border-gray-200 hover:bg-gray-50 transition-all"
               >
                 Annuler
               </button>
@@ -343,7 +343,7 @@ export default function AdminUsersPage() {
                     await fetchData();
                   }
                 }}
-                className={`flex-1 py-3 rounded-xl text-sm font-bold text-white transition-all ${
+                className={`flex-1 py-3 rounded-xl text-sm font-semibold text-white transition-all ${
                   confirm.action === 'delete' || confirm.action === 'deleteBulk' ? 'bg-red-500 hover:bg-red-600' : 'bg-brand hover:bg-[#000000]'
                 }`}
               >

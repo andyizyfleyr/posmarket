@@ -86,6 +86,9 @@ async function fetchMarketplaceDataUncached(): Promise<StoreData[]> {
             Record<string, unknown> | null
           >`${stores.settings} - 'logo'`,
           hasLogo: sql<boolean>`TRIM(COALESCE(${stores.settings}->>'logo','')) <> ''`,
+          // Apparence publiée + signature de cache (thème de la vitrine).
+          appearance: stores.appearance,
+          appearanceUpdatedAt: stores.appearanceUpdatedAt,
           // Abonnement du propriétaire : utilisé pour masquer la vitrine
           // publique des boutiques Starter hors grâce.
           subTier: profiles.subscriptionTier,
@@ -243,6 +246,13 @@ async function fetchMarketplaceDataUncached(): Promise<StoreData[]> {
         slug: s.slug,
         ownerId: s.userId,
         description: description,
+        // Objet brut : la validation (et les valeurs par défaut) se fait dans
+        // `normalizeAppearance`, partagé avec l'éditeur du vendeur.
+        appearance: (s.appearance ?? null) as StoreData['appearance'],
+        appearanceUpdatedAt:
+          s.appearanceUpdatedAt instanceof Date
+            ? s.appearanceUpdatedAt.toISOString()
+            : (s.appearanceUpdatedAt ?? null),
         views: s.views || 0,
         rating: storeReviewsMap[s.id]?.rating || 0,
         reviewCount: storeReviewsMap[s.id]?.reviewCount || 0,

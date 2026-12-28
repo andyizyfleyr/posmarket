@@ -19,7 +19,7 @@ export default function NotFound() {
             <ShoppingBag className="w-5 h-5" />
           </div>
           <div className="flex flex-col">
-            <span className="font-bold text-xl tracking-tight text-gray-950 flex items-center gap-1">
+            <span className="font-semibold text-xl tracking-tight text-gray-950 flex items-center gap-1">
               Pos<span className="text-brand">Market</span>
             </span>
             <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest -mt-1">
@@ -42,18 +42,18 @@ export default function NotFound() {
         <div className="w-full max-w-xl mx-auto text-center">
           {/* Animated 404 Badge */}
           <div className="relative inline-flex items-center justify-center mb-6">
-            <div className="text-8xl sm:text-9xl font-bold tracking-tighter bg-gradient-to-r from-[#111111] via-[#444444] to-[#8a8a8a] bg-clip-text text-transparent select-none">
+            <div className="text-8xl sm:text-9xl font-semibold tracking-tight bg-gradient-to-r from-[#111111] via-[#444444] to-[#8a8a8a] bg-clip-text text-transparent select-none">
               404
             </div>
             <div className="absolute inset-0 flex items-center justify-center">
-              <div className="px-4 py-1.5 rounded-full bg-white/90 border border-[#e5e5e5] shadow-md flex items-center gap-2 text-xs font-bold text-brand uppercase tracking-wider backdrop-blur-sm">
+              <div className="px-4 py-1.5 rounded-full bg-white/90 border border-[#e5e5e5] shadow-md flex items-center gap-2 text-xs font-semibold text-brand uppercase tracking-wider backdrop-blur-sm">
                 <Compass className="w-4 h-4 animate-spin spinner-always" style={{ animationDuration: '10s' }} />
                 Page introuvable
               </div>
             </div>
           </div>
 
-          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight mb-3">
+          <h1 className="text-2xl sm:text-3xl font-semibold text-gray-900 tracking-tight mb-3">
             Oups ! Cet article ou cette page n&apos;existe pas
           </h1>
           <p className="text-sm sm:text-base text-gray-500 font-normal leading-relaxed max-w-md mx-auto mb-8">
@@ -64,7 +64,7 @@ export default function NotFound() {
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mb-10">
             <Link
               href="/"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 bg-gradient-to-r from-brand to-[#333333] hover:from-[#000000] hover:to-[#111111] text-white text-sm font-bold rounded-2xl shadow-lg shadow-brand/30 hover:shadow-xl hover:shadow-brand/40 hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 bg-gradient-to-r from-brand to-[#333333] hover:from-[#000000] hover:to-[#111111] text-white text-sm font-semibold rounded-2xl shadow-lg shadow-brand/30 hover:shadow-xl hover:shadow-brand/40 hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer"
             >
               <Search className="w-4 h-4" />
               <span>Explorer le catalogue</span>
@@ -73,7 +73,7 @@ export default function NotFound() {
 
           {/* Popular Categories Shortcut */}
           <div className="bg-white/80 rounded-3xl border border-gray-100 p-6 shadow-sm">
-            <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-4 flex items-center justify-center gap-1.5">
+            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-4 flex items-center justify-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-brand" />
               Catégories populaires
             </p>

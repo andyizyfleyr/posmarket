@@ -256,7 +256,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
   return (
 ﻿      <div className="max-w-4xl mx-auto bg-white w-full rounded-2xl shadow-md md:shadow-xl border border-gray-100 md:border-0 overflow-hidden flex flex-col">
         <div className="px-2 py-1.5 md:px-3 md:py-2 border-b border-gray-100 flex items-center justify-between bg-white text-gray-900 z-10 shrink-0">
-          <h2 className="text-[12px] md:text-sm font-bold flex items-center gap-1.5 leading-tight min-w-0">
+          <h2 className="text-[12px] md:text-sm font-semibold flex items-center gap-1.5 leading-tight min-w-0">
             {checkoutStage === "cart" ? (
               <ShoppingCart className="text-brand shrink-0" size={16} />
             ) : (
@@ -276,7 +276,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                       : "Commande Validée"}
             </span>
             {checkoutStage === "cart" && cartItemsCount > 0 && (
-              <span className="shrink-0 px-2 py-0.5 rounded-full bg-[#f5f5f5] text-brand text-[10px] font-bold tabular-nums">
+              <span className="shrink-0 px-2 py-0.5 rounded-full bg-[#f5f5f5] text-brand text-[10px] font-semibold tabular-nums">
                 {cartItemsCount}
               </span>
             )}
@@ -293,7 +293,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                 },
               });
             }}
-            className="px-2 py-1 md:px-3 md:py-1.5 -mr-1 hover:bg-gray-100 rounded-full transition-colors text-gray-500 font-bold text-[9px] uppercase tracking-tight flex items-center gap-1 whitespace-nowrap"
+            className="px-2 py-1 md:px-3 md:py-1.5 -mr-1 hover:bg-gray-100 rounded-full transition-colors text-gray-500 font-semibold text-[10px] uppercase tracking-tight flex items-center gap-1 whitespace-nowrap"
           >
             <ChevronLeft size={12} /> Continuer les achats
           </button>
@@ -332,7 +332,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                         )}
                       </div>
                       <span
-                        className={`text-[8px] md:text-[10px] font-bold uppercase tracking-widest ${isActive ? "text-gray-900" : isPast ? "text-green-600" : "text-gray-500"}`}
+                        className={`text-[10px] md:text-[10px] font-semibold uppercase tracking-widest ${isActive ? "text-gray-900" : isPast ? "text-green-600" : "text-gray-500"}`}
                       >
                         {stage.label}
                       </span>
@@ -397,11 +397,11 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                     <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-gray-50/70 border-b border-gray-100">
                       <div className="flex items-center gap-2 min-w-0">
                         <Store size={12} className="text-brand shrink-0" />
-                        <span className="text-[9px] md:text-[11px] font-bold text-gray-900 truncate">
+                        <span className="text-[10px] md:text-[11px] font-semibold text-gray-900 truncate">
                           {storeName}
                         </span>
                       </div>
-                      <span className="shrink-0 text-[9px] font-semibold text-gray-400 uppercase tracking-widest">
+                      <span className="shrink-0 text-[10px] font-semibold text-gray-400 uppercase tracking-widest">
                         {storeCount} article{storeCount > 1 ? "s" : ""}
                       </span>
                     </div>
@@ -446,7 +446,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                                     aria-label="Supprimer"
                                   >
                                     <Trash2 size={16} />
-                                    <span className="text-[9px] font-bold uppercase">Retirer</span>
+                                    <span className="text-[10px] font-semibold uppercase">Retirer</span>
                                   </button>
                                 </div>
                                 {/* Contenu glissant */}
@@ -519,11 +519,11 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                                       )
                                     }
                                     aria-label="Diminuer la quantité"
-                                    className="w-6 h-6 grid place-items-center rounded-full font-bold text-[13px] leading-none text-gray-500 hover:bg-white hover:text-gray-900 hover:shadow-sm transition-all"
+                                    className="w-6 h-6 grid place-items-center rounded-full font-semibold text-[13px] leading-none text-gray-500 hover:bg-white hover:text-gray-900 hover:shadow-sm transition-all"
                                   >
                                     −
                                   </button>
-                                  <span className="w-5 text-center text-[10px] font-bold text-gray-900 tabular-nums">
+                                  <span className="w-5 text-center text-[10px] font-semibold text-gray-900 tabular-nums">
                                     {qty}
                                   </span>
                                   <button
@@ -536,18 +536,18 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                                       )
                                     }
                                     aria-label="Augmenter la quantité"
-                                    className="w-6 h-6 grid place-items-center rounded-full font-bold text-[13px] leading-none text-brand hover:bg-[#f5f5f5] active:bg-[#ededed] transition-all"
+                                    className="w-6 h-6 grid place-items-center rounded-full font-semibold text-[13px] leading-none text-brand hover:bg-[#f5f5f5] active:bg-[#ededed] transition-all"
                                   >
                                     +
                                   </button>
                                 </div>
                                 <div className="flex flex-col items-end gap-0.5">
-                                  <span className="text-[11px] font-bold text-gray-900 whitespace-nowrap tabular-nums">
+                                  <span className="text-[11px] font-semibold text-gray-900 whitespace-nowrap tabular-nums">
                                     {unitPrice * qty > 0 ? formatCurrency(unitPrice * qty) : "Gratuit"}
                                   </span>
                                   {hasWholesale && (
                                     <span
-                                      className={`flex items-center gap-1 text-[8px] font-bold uppercase tracking-wide ${wholesaleActive ? "text-green-600" : "text-brand"}`}
+                                      className={`flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide ${wholesaleActive ? "text-green-600" : "text-brand"}`}
                                     >
                                       {wholesaleActive ? (
                                         <>
@@ -577,7 +577,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                                 {promoApplied &&
                                   promoApplied.store_id ===
                                     item.product.storeId && (
-                                    <span className="inline-flex items-center gap-1 text-[9px] font-bold text-green-600 uppercase tracking-wider">
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-green-600 uppercase tracking-wider">
                                       <CheckCircle2 size={9} /> Coupon
                                     </span>
                                   )}
@@ -599,7 +599,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                           })
                         }
                         aria-expanded={isStoreExpanded}
-                        className="w-full flex items-center justify-center gap-1 py-1.5 border-t border-gray-50 text-[9px] font-bold uppercase tracking-widest text-brand hover:bg-[#f5f5f5]/50 active:bg-[#ededed]/60 transition-colors"
+                        className="w-full flex items-center justify-center gap-1 py-1.5 border-t border-gray-50 text-[10px] font-semibold uppercase tracking-widest text-brand hover:bg-[#f5f5f5]/50 active:bg-[#ededed]/60 transition-colors"
                       >
                         {isStoreExpanded ? (
                           <>
@@ -621,7 +621,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                         <div className="text-[11px] text-amber-800 leading-tight">
                           <span className="font-semibold">Minimum de commande de gros :</span> {formatCurrency(storeMinOrder)}.
                           <span className="block text-amber-700 mt-0.5">
-                            Il vous manque <strong className="font-bold text-amber-900">{formatCurrency(missingForMinOrder)}</strong> pour atteindre le seuil de commande auprès de {storeName}.
+                            Il vous manque <strong className="font-semibold text-amber-900">{formatCurrency(missingForMinOrder)}</strong> pour atteindre le seuil de commande auprès de {storeName}.
                           </span>
                         </div>
                       </div>
@@ -640,7 +640,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                   <ShoppingCart size={26} className="text-brand/60" />
                 </div>
               </div>
-              <p className="text-lg font-bold text-gray-900">
+              <p className="text-lg font-semibold text-gray-900">
                 Votre {cartWordLower} est vide
               </p>
               <p className="text-xs font-semibold text-gray-500 mt-1 max-w-[240px] leading-relaxed">
@@ -668,12 +668,12 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                   <Globe size={30} className="text-amber-500" />
                 </div>
               </div>
-              <p className="text-lg font-bold text-gray-900">
+              <p className="text-lg font-semibold text-gray-900">
                 Commande indisponible
               </p>
               <p className="text-xs font-semibold text-gray-500 mt-1 max-w-[280px] leading-relaxed">
                 Les commandes sont réservées aux clients situés dans :{" "}
-                <span className="text-gray-700 font-bold">
+                <span className="text-gray-700 font-semibold">
                   {SUPPORTED_COUNTRIES_LABEL}
                 </span>
                 {countryGate?.countryName
@@ -712,17 +712,17 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                   {/* Section 1: Informations Personnelles */}
                   <div className="bg-white rounded-2xl p-3 md:p-4 shadow-sm border border-gray-100">
                     <div className="flex items-center gap-1.5 mb-2">
-                      <div className="w-6 h-6 rounded-md bg-[#f5f5f5] text-brand flex items-center justify-center font-bold text-[10px]">
+                      <div className="w-6 h-6 rounded-md bg-[#f5f5f5] text-brand flex items-center justify-center font-semibold text-[10px]">
                         1
                       </div>
-                      <h3 className="text-[11px] md:text-xs font-bold text-gray-900 uppercase tracking-widest">
+                      <h3 className="text-[11px] md:text-xs font-semibold text-gray-900 uppercase tracking-widest">
                         {digitalOnly ? 'Vos coordonnées' : 'Contact à livrer'}
                       </h3>
                     </div>
 
                     <div className="grid grid-cols-1 min-[520px]:grid-cols-2 gap-2">
                       <div className="space-y-1">
-                        <label className="text-[8px] font-bold text-gray-500 uppercase ml-0.5">
+                        <label className="text-[10px] font-semibold text-gray-500 uppercase ml-0.5">
                           Nom Complet
                         </label>
                         <div className="relative group">
@@ -745,7 +745,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                         </div>
                       </div>
                       <div className="space-y-1">
-                        <label className="text-[8px] font-bold text-gray-500 uppercase ml-0.5">
+                        <label className="text-[10px] font-semibold text-gray-500 uppercase ml-0.5">
                           Téléphone Mobile
                         </label>
                         <PhoneInput
@@ -778,7 +778,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                           <Check size={14} strokeWidth={3} />
                         </span>
                         <div className="min-w-0">
-                          <p className="text-[13px] font-bold text-emerald-900">
+                          <p className="text-[13px] font-semibold text-emerald-900">
                             Commande gratuite
                           </p>
                           <p className="mt-0.5 text-[11px] font-medium leading-relaxed text-emerald-800">
@@ -821,7 +821,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                       <div key={storeId} className="bg-white rounded-2xl p-3.5 md:p-4 shadow-sm border border-gray-100">
                         <div className="flex items-center gap-2 mb-3">
                           <Store size={12} className="text-brand" />
-                          <h3 className="text-xs font-bold text-gray-900 uppercase tracking-widest">
+                          <h3 className="text-xs font-semibold text-gray-900 uppercase tracking-widest">
                             Paiement · {storeName}
                           </h3>
                         </div>
@@ -871,11 +871,11 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                                     </span>
                                   )}
                                   <div className="min-w-0">
-                                    <div className="font-bold text-[12px] text-gray-900">
+                                    <div className="font-semibold text-[12px] text-gray-900">
                                       {method.label}
                                     </div>
                                     {method.isOnline && (
-                                      <div className="text-[9px] font-semibold leading-snug text-gray-500">
+                                      <div className="text-[10px] font-semibold leading-snug text-gray-500">
                                         Paiement depuis votre mobile money ou votre carte de crédit.
                                       </div>
                                     )}
@@ -911,7 +911,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
               {/* Animation de confirmation — Lottie, jouée une fois */}
               <SuccessCheckLottie className="relative h-24 w-24 md:h-28 md:w-28" />
 
-              <h3 className="relative mt-1 text-xl md:text-2xl font-extrabold tracking-tight text-gray-900">
+              <h3 className="relative mt-1 text-xl md:text-2xl font-semibold tracking-tight text-gray-900">
                 Commande réussie&nbsp;!
               </h3>
               <p className="relative mt-1 text-xs font-semibold text-gray-500 md:text-sm">
@@ -923,7 +923,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                   type="button"
                   onClick={() => copierReferenceCommande(referenceCommande)}
                   title="Copier la référence"
-                  className="relative mt-3 inline-flex items-center gap-2 rounded-full border border-gray-200/80 bg-white px-4 py-2 text-[11px] font-bold tabular-nums tracking-[0.14em] text-gray-500 transition-all hover:border-gray-300 hover:text-gray-800 active:scale-[0.98]"
+                  className="relative mt-3 inline-flex items-center gap-2 rounded-full border border-gray-200/80 bg-white px-4 py-2 text-[11px] font-semibold tabular-nums tracking-[0.14em] text-gray-500 transition-all hover:border-gray-300 hover:text-gray-800 active:scale-[0.98]"
                 >
                   RÉF. {referenceCommande}
                   {referenceCopiee ? (
@@ -938,7 +938,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                   après paiement, depuis cet écran. */}
               {(props.completedDownloads?.length ?? 0) > 0 && (
                 <div className="relative mt-4 w-full max-w-sm rounded-2xl border border-gray-100 bg-white p-3 text-left shadow-sm">
-                  <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-gray-900">
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-gray-900">
                     <Download size={13} className="text-brand" />
                     Vos téléchargements
                   </p>
@@ -950,7 +950,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                         className="flex items-center gap-2 rounded-xl border border-gray-100 bg-gray-50/70 px-2.5 py-2 transition-colors hover:border-brand/40 hover:bg-[#f5f5f5]/40"
                       >
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[12px] font-bold text-gray-900">
+                          <span className="block truncate text-[12px] font-semibold text-gray-900">
                             {download.productName}
                           </span>
                           {download.fileName && (
@@ -959,7 +959,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                             </span>
                           )}
                         </span>
-                        <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-brand">
+                        <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-brand">
                           Télécharger
                         </span>
                       </a>
@@ -1053,7 +1053,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                     Sous-total · {cartItemsCount} article
                     {cartItemsCount > 1 ? "s" : ""}
                   </span>
-                  <span className="font-bold text-gray-700 tabular-nums">
+                  <span className="font-semibold text-gray-700 tabular-nums">
                     {formatCurrency(Number(retailCartTotal) || 0)}
                   </span>
                 </div>
@@ -1075,7 +1075,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                     </span>
                   </div>
                 )}
-                <div className="flex justify-between items-center pt-1 border-t border-gray-200/70 text-[13px] md:text-sm font-bold text-gray-900">
+                <div className="flex justify-between items-center pt-1 border-t border-gray-200/70 text-[13px] md:text-sm font-semibold text-gray-900">
                   <span>Total</span>
                   <span className="text-brand tabular-nums">
                     {isFreeCart ? "Gratuit" : formatCurrency(Number(cartTotal) || 0)}
@@ -1110,7 +1110,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                       {!isApplyingPromo && (
                         <button
                           onClick={() => setIsPromoOpen(false)}
-                          className="mt-1.5 ml-1 text-[10px] font-bold uppercase tracking-widest text-gray-400 hover:text-gray-600 transition-colors"
+                          className="mt-1.5 ml-1 text-[10px] font-semibold uppercase tracking-widest text-gray-400 hover:text-gray-600 transition-colors"
                         >
                           Annuler
                         </button>
@@ -1119,7 +1119,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                   ) : (
                     <button
                       onClick={() => setIsPromoOpen(true)}
-                      className="w-full flex items-center justify-center gap-2 py-2 rounded-xl border border-dashed border-gray-300/80 bg-gray-50/50 text-[10px] font-bold uppercase tracking-widest text-gray-500 hover:text-brand hover:border-brand/40 hover:bg-[#f5f5f5]/30 transition-colors"
+                      className="w-full flex items-center justify-center gap-2 py-2 rounded-xl border border-dashed border-gray-300/80 bg-gray-50/50 text-[10px] font-semibold uppercase tracking-widest text-gray-500 hover:text-brand hover:border-brand/40 hover:bg-[#f5f5f5]/30 transition-colors"
                     >
                       <Tag size={11} /> Ajouter un code promo
                     </button>
@@ -1129,7 +1129,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
 
               {promoApplied && (
                 <div className="mb-2.5 flex items-center justify-between gap-2 bg-green-50 px-3.5 py-2 rounded-xl border border-green-100">
-                  <span className="flex items-center gap-1.5 text-green-700 font-bold text-xs">
+                  <span className="flex items-center gap-1.5 text-green-700 font-semibold text-xs">
                     <CheckCircle2 size={12} /> Code {promoApplied.code} appliqué
                   </span>
                   <button

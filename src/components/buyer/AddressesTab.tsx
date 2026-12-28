@@ -84,7 +84,7 @@ export const AddressesTab: React.FC<AddressesTabProps> = ({
                   <AddressIcon name={addr.name} />
                 </div>
                 <div className="min-w-0">
-                  <p className="font-bold text-ink text-sm truncate">{addr.name}</p>
+                  <p className="font-semibold text-ink text-sm truncate">{addr.name}</p>
                   {addr.is_default && (
                     <span className="text-xs font-semibold text-brand">Par défaut</span>
                   )}

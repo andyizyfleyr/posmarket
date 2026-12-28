@@ -71,7 +71,7 @@ export function PartnerStoreCard({ store, stats, onOpen }: PartnerStoreCardProps
     rating > 0 ? (
       <span key="rating">
         <Star size={12} className="inline align-[-1px] text-brand" fill="currentColor" aria-hidden />{}
-        <span className="font-bold text-gray-900">{formatRating(rating)}</span>
+        <span className="font-semibold text-gray-900">{formatRating(rating)}</span>
         {reviewCount > 0 ? (
           <span className="font-semibold text-gray-500">
             {" "}({formatNumber(reviewCount)} avis)
@@ -85,7 +85,7 @@ export function PartnerStoreCard({ store, stats, onOpen }: PartnerStoreCardProps
     addSeparator();
     statNodes.push(
       <span key="sales">
-        <span className="font-bold text-gray-900">{formatNumber(stats.salesCount)}</span>{" "}
+        <span className="font-semibold text-gray-900">{formatNumber(stats.salesCount)}</span>{" "}
         <span className="font-semibold text-gray-500">
           {stats.salesCount > 1 ? "ventes" : "vente"}
         </span>
@@ -97,7 +97,7 @@ export function PartnerStoreCard({ store, stats, onOpen }: PartnerStoreCardProps
     addSeparator();
     statNodes.push(
       <span key="views">
-        <span className="font-bold text-gray-900">{formatNumber(stats.viewsCount)}</span>{" "}
+        <span className="font-semibold text-gray-900">{formatNumber(stats.viewsCount)}</span>{" "}
         <span className="font-semibold text-gray-500">
           {stats.viewsCount > 1 ? "vues" : "vue"}
         </span>
@@ -125,7 +125,7 @@ export function PartnerStoreCard({ store, stats, onOpen }: PartnerStoreCardProps
         <span className="absolute bottom-[-22px] left-[30px] h-9 w-9 rounded-full bg-[rgba(255,255,255,0.55)]" />
         {isVerified && (
           <span className="absolute right-2.5 top-2 inline-flex shrink-0 items-center gap-[3px] rounded-full bg-[rgba(255,255,255,0.78)] px-1.5 py-[3px]">
-            <span className="text-[7.5px] font-bold tracking-[0.15px] text-[#22C55E]">
+            <span className="text-[7.5px] font-semibold tracking-[0.15px] text-[#22C55E]">
               Vérifié
             </span>
             <BadgeCheck size={9} strokeWidth={2.5} className="text-[#22C55E]" />
@@ -147,7 +147,7 @@ export function PartnerStoreCard({ store, stats, onOpen }: PartnerStoreCardProps
                 unoptimized={needsNoOptimization(logo)}
               />
             ) : (
-              <span className="text-[13px] font-extrabold tracking-[-0.4px] text-brand">
+              <span className="text-[13px] font-semibold tracking-[-0.4px] text-brand">
                 {initials}
               </span>
             )}
@@ -160,7 +160,7 @@ export function PartnerStoreCard({ store, stats, onOpen }: PartnerStoreCardProps
         </div>
 
         <div className="mt-1.5 flex items-center gap-1">
-          <span className="min-w-0 flex-1 truncate text-[13px] font-bold tracking-[-0.2px] text-gray-900 transition-colors group-hover:text-brand">
+          <span className="min-w-0 flex-1 truncate text-[13px] font-semibold tracking-[-0.2px] text-gray-900 transition-colors group-hover:text-brand">
             {name}
           </span>
           <ChevronRight size={12} strokeWidth={2.5} className="flex-shrink-0 text-[#C4C8CE]" />
@@ -173,7 +173,7 @@ export function PartnerStoreCard({ store, stats, onOpen }: PartnerStoreCardProps
             className={country ? "flex-shrink-0 text-brand" : "flex-shrink-0 text-gray-300"}
           />
           <span
-            className={`truncate text-[9.5px] font-semibold ${
+            className={`truncate text-[10px] font-semibold ${
               country ? "text-gray-600" : "font-medium text-gray-300"
             }`}
           >
@@ -181,7 +181,7 @@ export function PartnerStoreCard({ store, stats, onOpen }: PartnerStoreCardProps
           </span>
         </div>
 
-        <div className="mt-[3px] flex items-center gap-1 truncate text-[8.5px] font-semibold tracking-[-0.1px] text-gray-500 md:text-[9px]">
+        <div className="mt-[3px] flex items-center gap-1 truncate text-[10px] font-semibold tracking-[-0.1px] text-gray-500 md:text-[10px]">
           <span className="truncate">{statNodes}</span>
         </div>
       </div>

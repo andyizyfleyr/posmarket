@@ -254,7 +254,7 @@ export function HomeSearchBar({
         >
           {entries[0]?.kind === 'recent' && (
             <div className="flex items-center justify-between px-3 pb-1 pt-1.5">
-              <span className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#8a8a8a]">
+              <span className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#8a8a8a]">
                 <Clock size={11} aria-hidden="true" /> Recherches récentes
               </span>
               {onClearRecentSearches && (

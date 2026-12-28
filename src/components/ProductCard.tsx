@@ -46,6 +46,8 @@ type VisualState = {
 };
 
 interface ProductVisualProps {
+  /** Ratio exact du cadre (classe Tailwind). Prioritaire sur `frameAspect`. */
+  aspectClassName?: string;
   /**
    * Sources à essayer dans l'ordre : photo principale, galerie, puis
    * l'endpoint `/api/products/{id}/image` qui sait servir l'une ou l'autre.
@@ -103,7 +105,8 @@ export function productImageSources(product: {
  * Carré d'image : squelette discret pendant le chargement, `contain`/`cover`
  * selon le mode, visuel PosMarket si l'image est cassée.
  */
-function ProductVisual({ sources, alt, mode, sizes, eager, fallbackSrc, frameAspect = 'square', children }: ProductVisualProps) {
+function ProductVisual({
+  aspectClassName, sources, alt, mode, sizes, eager, fallbackSrc, frameAspect = 'square', children }: ProductVisualProps) {
   const candidates = useMemo(() => {
     const list: string[] = [];
     for (const raw of sources) {
@@ -161,7 +164,7 @@ function ProductVisual({ sources, alt, mode, sizes, eager, fallbackSrc, frameAsp
   return (
     <div
       className={`relative w-full overflow-hidden rounded-lg md:rounded-xl ${
-        frameAspect === 'preview' ? 'aspect-[590/300]' : 'aspect-square'
+        aspectClassName ?? (frameAspect === 'preview' ? 'aspect-[590/300]' : 'aspect-square')
       } ${mode === 'contain' ? 'bg-white' : 'bg-gray-50'}`}
     >
       {status === 'loading' && (
@@ -238,6 +241,20 @@ interface ProductCardProps {
   linkAriaLabel?: string;
   /** Contenu superposé au visuel (ex. couverture d'une prestation). */
   mediaOverlay?: React.ReactNode;
+  /**
+   * Ratio du visuel, choisi par le vendeur dans l'apparence de sa boutique.
+   * `undefined` = comportement historique (carré, paysage pour un fichier).
+   */
+  aspectClassName?: string;
+  /**
+   * Bouton d'ajout au panier : `always` (défaut), `hover` (apparaît au survol
+   * et au focus clavier) ou `none` (l'achat se fait depuis la fiche produit).
+   */
+  actionVisibility?: 'always' | 'hover' | 'none';
+  /** Prix d'origine barré (apparence de boutique). `true` par défaut. */
+  showStrikePrice?: boolean;
+  /** Note et nombre de ventes sous le titre. `true` par défaut. */
+  showMeta?: boolean;
 
   /* ---- Visuel : ajouté à la refonte, le bloc d'informations reste inchangé ---- */
   /** Cadrage demandé (`auto` par défaut). */
@@ -316,6 +333,10 @@ const ProductCard: React.FC<ProductCardProps> = memo(
     actionAriaLabel,
     linkAriaLabel,
     mediaOverlay,
+    aspectClassName,
+    actionVisibility = 'always',
+    showStrikePrice = true,
+    showMeta = true,
     imageMode = 'auto',
     imageFallbackSrc = PRODUCT_IMAGE_FALLBACK,
     imageSizes = '(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 17vw',
@@ -424,7 +445,7 @@ const ProductCard: React.FC<ProductCardProps> = memo(
               handleClick();
             }}
             className={`relative block w-full cursor-pointer overflow-hidden rounded-lg bg-gray-50 md:rounded-xl ${
-              digitalProduct ? 'aspect-[590/300]' : 'aspect-square'
+              digitalProduct ? 'aspect-[590/300]' : aspectClassName ?? 'aspect-square'
             }`}
             aria-label={linkAriaLabel ?? `${product.name}, ${formatPriceLabel(product.price)}`}
           >
@@ -436,6 +457,7 @@ const ProductCard: React.FC<ProductCardProps> = memo(
               eager={eager}
               fallbackSrc={imageFallbackSrc}
               frameAspect={digitalProduct ? 'preview' : 'square'}
+              {...(digitalProduct ? {} : { aspectClassName })}
             >
               {mediaOverlay}
             </ProductVisual>
@@ -461,9 +483,9 @@ const ProductCard: React.FC<ProductCardProps> = memo(
               {product.name}
             </h3>
 
-            {secondaryLine ? (
+            {showMeta && secondaryLine ? (
               <div className="mt-0.5 flex min-h-[14px] items-center gap-1 overflow-hidden">{secondaryLine}</div>
-            ) : salesCount > 0 || rating > 0 ? (
+            ) : showMeta && (salesCount > 0 || rating > 0) ? (
             /* La ligne « X vendus · note » n'existe que s'il y a quelque chose
                à dire. Sans ce garde-fou, une fiche sans vente ni avis réservait
                14 px de vide sous le nom : une bande blanche en bas de chaque
@@ -471,7 +493,7 @@ const ProductCard: React.FC<ProductCardProps> = memo(
                ni l'autre. */
             <div className="mt-0.5 flex min-h-[14px] items-center gap-1 overflow-hidden">
               {salesCount > 0 ? (
-                <span className="truncate text-[9.5px] text-gray-500">
+                <span className="truncate text-[10px] text-gray-500">
                   {formatNumber(salesCount)} vendu{salesCount > 1 ? 's' : ''}
                 </span>
               ) : null}
@@ -483,11 +505,11 @@ const ProductCard: React.FC<ProductCardProps> = memo(
               {rating > 0 ? (
                 <span className="flex shrink-0 items-center gap-1">
                   <Stars rating={rating} />
-                  <span className="text-[9.5px] font-semibold text-gray-600">
+                  <span className="text-[10px] font-semibold text-gray-600">
                     {formatRating(rating)}
                   </span>
                   {reviewCount > 0 ? (
-                    <span className="text-[9px] text-gray-500">({formatNumber(reviewCount)})</span>
+                    <span className="text-[10px] text-gray-500">({formatNumber(reviewCount)})</span>
                   ) : null}
                 </span>
               ) : null}
@@ -509,19 +531,19 @@ const ProductCard: React.FC<ProductCardProps> = memo(
               className="flex min-w-0 items-baseline gap-1"
             >
               {pricePrefix ? (
-                <span className="text-[9px] font-semibold text-gray-400">{pricePrefix}</span>
+                <span className="text-[10px] font-semibold text-gray-400">{pricePrefix}</span>
               ) : null}
-              <span className="truncate text-[12px] font-bold text-[#1a1a1a] md:text-[13px]">
+              <span className="truncate text-[12px] font-semibold text-[#1a1a1a] md:text-[13px]">
                 {priceLabel ?? formatPriceLabel(displayPrice)}
               </span>
-              {product.originalPrice && product.originalPrice > product.price && (
-                <span className="text-[9px] text-gray-400 line-through">
+              {showStrikePrice && product.originalPrice && product.originalPrice > product.price && (
+                <span className="text-[10px] text-gray-400 line-through">
                   {formatCurrency(product.originalPrice)}
                 </span>
               )}
               {/* Un fichier ne se vend pas « au kilo » ou « à la pièce ». */}
               {product.unit && !digitalProduct ? (
-                <span className="truncate text-[9px] text-gray-400">/ {product.unit}</span>
+                <span className="truncate text-[10px] text-gray-400">/ {product.unit}</span>
               ) : null}
             </a>
             {digitalProduct ? (
@@ -531,7 +553,7 @@ const ProductCard: React.FC<ProductCardProps> = memo(
                 aria-label={
                   isFreeDigital ? `Obtenir ${product.name}` : `Acheter ${product.name}`
                 }
-                className={`ml-auto flex h-[24px] shrink-0 items-center justify-center rounded-full px-2.5 text-[10px] font-bold shadow-sm transition-all duration-200 active:scale-95 ${
+                className={`ml-auto flex h-[24px] shrink-0 items-center justify-center rounded-full px-2.5 text-[10px] font-semibold shadow-sm transition-all duration-200 active:scale-95 ${
                   isFreeDigital
                     ? 'bg-emerald-600 text-white hover:bg-emerald-700'
                     : 'bg-brand text-white hover:brightness-110'
@@ -540,7 +562,7 @@ const ProductCard: React.FC<ProductCardProps> = memo(
                 {isFreeDigital ? 'Obtenir' : 'Acheter'}
               </button>
             ) : null}
-            {!digitalProduct && !isOutOfStock && (
+            {!digitalProduct && !isOutOfStock && actionVisibility !== 'none' && (
               <button
                 type="button"
                 onClick={handleAddToCart}
@@ -552,7 +574,7 @@ const ProductCard: React.FC<ProductCardProps> = memo(
                       ? 'Ajouté au panier'
                       : `Ajouter ${product.name} au panier`)
                 }
-                className={`relative ml-auto flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border shadow-sm transition-all duration-200 active:scale-90 ${
+                className={`relative ml-auto flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border shadow-sm transition-all duration-200 ${actionVisibility === 'hover' ? 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100' : ''} active:scale-90 ${
                   adding
                     ? 'border-brand/30 bg-brand-soft text-brand'
                     : 'border-gray-100 bg-white/95 text-gray-900 hover:border-brand hover:bg-brand hover:text-white'

@@ -1,4 +1,5 @@
 import type { SocialLinks } from '@/lib/social-links';
+import type { StoreAppearance } from '@/lib/storeAppearance';
 
 export interface Review {
   id: string;
@@ -231,6 +232,15 @@ export interface StoreSettings {
 export interface StoreData {
   /** Badge « vérifiée » distribué par l'admin (/pam/stores). Absent/faux = jamais de badge. */
   isVerified?: boolean;
+  /**
+   * Apparence de la vitrine (couleur, en-tête, cartes, blocs).
+   * Non normalisée ici : `StoreAppearanceProvider` la valide au rendu.
+   */
+  appearance?: StoreAppearance | null;
+  /** Brouillon d'apparence (visible du seul vendeur). */
+  appearanceDraft?: StoreAppearance | null;
+  /** Date de dernière publication du thème (signature de cache). */
+  appearanceUpdatedAt?: string | null;
   id: string;
   slug?: string;
   name?: string;

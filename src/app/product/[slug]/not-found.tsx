@@ -12,7 +12,7 @@ export default function ProductNotFound() {
             <ShoppingBag className="w-5 h-5" />
           </div>
           <div className="flex flex-col">
-            <span className="font-bold text-xl tracking-tight text-gray-950 flex items-center gap-1">
+            <span className="font-semibold text-xl tracking-tight text-gray-950 flex items-center gap-1">
               Pos<span className="text-brand">Market</span>
             </span>
             <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest -mt-1">
@@ -38,7 +38,7 @@ export default function ProductNotFound() {
               <Package className="w-9 h-9" />
             </div>
 
-            <h1 className="text-2xl font-bold text-gray-900 tracking-tight mb-2">
+            <h1 className="text-2xl font-semibold text-gray-900 tracking-tight mb-2">
               Produit introuvable
             </h1>
             <p className="text-sm text-gray-500 font-normal leading-relaxed max-w-xs mx-auto mb-8">
@@ -47,7 +47,7 @@ export default function ProductNotFound() {
 
             <Link
               href="/"
-              className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-gradient-to-r from-brand to-[#333333] hover:from-[#e45a19] hover:to-brand text-white text-sm font-bold rounded-2xl shadow-lg shadow-brand/30 hover:shadow-xl transition-all cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-gradient-to-r from-brand to-[#333333] hover:from-[#e45a19] hover:to-brand text-white text-sm font-semibold rounded-2xl shadow-lg shadow-brand/30 hover:shadow-xl transition-all cursor-pointer"
             >
               <span>Découvrir les autres articles</span>
               <ArrowRight className="w-4 h-4" />

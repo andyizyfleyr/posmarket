@@ -84,7 +84,7 @@ const FieldCard: React.FC<{
         {icon}
       </span>
       <span className="min-w-0">
-        <span className="block text-sm font-bold text-gray-900">{title}</span>
+        <span className="block text-sm font-semibold text-gray-900">{title}</span>
         {hint && <span className="block text-[11px] text-gray-500 mt-0.5">{hint}</span>}
       </span>
     </label>
@@ -252,7 +252,7 @@ export default function BulkEditProductsModal({
               <PencilLine size={22} />
             </div>
             <div>
-              <h2 className="text-lg md:text-xl font-bold text-gray-900">Modification en masse</h2>
+              <h2 className="text-lg md:text-xl font-semibold text-gray-900">Modification en masse</h2>
               <p className="text-xs text-gray-500 mt-0.5">
                 {count} produit{count > 1 ? 's' : ''} sélectionné{count > 1 ? 's' : ''}
               </p>
@@ -303,7 +303,7 @@ export default function BulkEditProductsModal({
                       key={mode.id}
                       type="button"
                       onClick={() => setPriceMode(mode.id as BulkPriceMode)}
-                      className={`px-2 py-2 rounded-xl text-[11px] font-bold border transition-all ${
+                      className={`px-2 py-2 rounded-xl text-[11px] font-semibold border transition-all ${
                         priceMode === mode.id
                           ? 'border-brand bg-brand text-white shadow-sm'
                           : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
@@ -322,7 +322,7 @@ export default function BulkEditProductsModal({
                     placeholder={
                       priceMode === 'set' ? 'Ex: 2500' : priceMode === 'percent' ? 'Ex: 10 ou -5' : 'Ex: 500 ou -200'
                     }
-                    className="w-36 px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm font-bold text-gray-900 focus:outline-none focus:ring-2 focus:ring-brand/30"
+                    className="w-36 px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-brand/30"
                   />
                   <span className="text-[11px] text-gray-500">
                     {priceMode === 'set'
@@ -335,7 +335,7 @@ export default function BulkEditProductsModal({
                 {hasPricePreview && previewProduct && (
                   <p className="text-[11px] font-semibold text-gray-600">
                     Exemple : {previewProduct.name} — {formatCurrency(previewProduct.price)} →{' '}
-                    <span className="text-brand font-black">
+                    <span className="text-brand font-semibold">
                       {formatCurrency(
                         applyPriceOperation(previewProduct.price, {
                           mode: priceMode,
@@ -365,7 +365,7 @@ export default function BulkEditProductsModal({
                       key={mode.id}
                       type="button"
                       onClick={() => setStockMode(mode.id as BulkStockMode)}
-                      className={`px-2 py-2 rounded-xl text-[11px] font-bold border transition-all ${
+                      className={`px-2 py-2 rounded-xl text-[11px] font-semibold border transition-all ${
                         stockMode === mode.id
                           ? 'border-brand bg-brand text-white shadow-sm'
                           : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
@@ -383,7 +383,7 @@ export default function BulkEditProductsModal({
                     value={stockValue}
                     onChange={(e) => setStockValue(e.target.value)}
                     placeholder={stockMode === 'set' ? 'Ex: 50' : 'Ex: 10'}
-                    className="w-32 px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm font-bold text-gray-900 focus:outline-none focus:ring-2 focus:ring-brand/30"
+                    className="w-32 px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-brand/30"
                   />
                   <span className="text-[11px] text-gray-500">
                     {stockMode === 'set'
@@ -396,7 +396,7 @@ export default function BulkEditProductsModal({
                 {hasStockPreview && previewProduct && (
                   <p className="text-[11px] font-semibold text-gray-600">
                     Exemple : {previewProduct.name} — {previewProduct.stock} →{' '}
-                    <span className="text-brand font-black">
+                    <span className="text-brand font-semibold">
                       {applyStockOperation(previewProduct.stock, {
                         mode: stockMode,
                         value: parsedStock,
@@ -499,7 +499,7 @@ export default function BulkEditProductsModal({
                   >
                     <ShoppingBag size={16} className={channel === 'online' ? 'text-brand' : 'text-gray-400'} />
                     <span>
-                      <span className="block text-xs font-bold text-gray-900">Marketplace + POS</span>
+                      <span className="block text-xs font-semibold text-gray-900">Marketplace + POS</span>
                       <span className="block text-[10px] text-gray-500">Visible en ligne et en caisse</span>
                     </span>
                   </button>
@@ -514,7 +514,7 @@ export default function BulkEditProductsModal({
                   >
                     <Monitor size={16} className={channel === 'pos' ? 'text-blue-600' : 'text-gray-400'} />
                     <span>
-                      <span className="block text-xs font-bold text-gray-900">POS uniquement</span>
+                      <span className="block text-xs font-semibold text-gray-900">POS uniquement</span>
                       <span className="block text-[10px] text-gray-500">Masqué de la marketplace</span>
                     </span>
                   </button>
@@ -534,7 +534,7 @@ export default function BulkEditProductsModal({
               </div>
 
               <div>
-                <h3 className="text-lg font-black text-gray-900">
+                <h3 className="text-lg font-semibold text-gray-900">
                   {result.updated} produit{result.updated > 1 ? 's' : ''} mis à jour
                 </h3>
                 <p className="text-xs text-gray-500 mt-1">
@@ -567,7 +567,7 @@ export default function BulkEditProductsModal({
 
               {result.errors.length > 0 && (
                 <div className="p-3.5 bg-red-50 border border-red-200 rounded-2xl text-left">
-                  <p className="text-[11px] font-bold text-red-700 mb-1">Points à vérifier</p>
+                  <p className="text-[11px] font-semibold text-red-700 mb-1">Points à vérifier</p>
                   <ul className="list-disc list-inside space-y-0.5">
                     {result.errors.slice(0, 5).map((error, index) => (
                       <li key={`${error}-${index}`} className="text-[11px] text-red-700">
@@ -587,7 +587,7 @@ export default function BulkEditProductsModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-6 py-2.5 bg-brand hover:bg-[#000000] text-white rounded-xl text-sm font-bold transition-all active:scale-95"
+              className="px-6 py-2.5 bg-brand hover:bg-[#000000] text-white rounded-xl text-sm font-semibold transition-all active:scale-95"
             >
               Fermer
             </button>
@@ -597,7 +597,7 @@ export default function BulkEditProductsModal({
                 type="button"
                 onClick={onClose}
                 disabled={isSubmitting}
-                className="px-4 py-2.5 text-gray-600 hover:text-gray-900 text-sm font-bold transition-colors disabled:opacity-50"
+                className="px-4 py-2.5 text-gray-600 hover:text-gray-900 text-sm font-semibold transition-colors disabled:opacity-50"
               >
                 Annuler
               </button>
@@ -606,7 +606,7 @@ export default function BulkEditProductsModal({
                 onClick={handleSubmit}
                 disabled={isSubmitting || !!validationError}
                 title={validationError ?? undefined}
-                className="flex items-center gap-2 px-6 py-2.5 bg-brand hover:bg-[#000000] text-white rounded-xl text-sm font-bold transition-all shadow-md shadow-black/10 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+                className="flex items-center gap-2 px-6 py-2.5 bg-brand hover:bg-[#000000] text-white rounded-xl text-sm font-semibold transition-all shadow-md shadow-black/10 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 {isSubmitting ? (
                   <Loader2 size={16} className="animate-spin spinner-always" />

@@ -249,7 +249,7 @@ export function HomeHeader({
               <span className="relative">
                 <ShoppingCart size={20} aria-hidden="true" />
                 {cartCount > 0 && (
-                  <span className="absolute -right-2 -top-2 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[#111111] px-1 text-[10px] font-bold tabular-nums text-white">
+                  <span className="absolute -right-2 -top-2 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[#111111] px-1 text-[10px] font-semibold tabular-nums text-white">
                     {cartCount > 99 ? '99+' : cartCount}
                   </span>
                 )}
@@ -336,7 +336,7 @@ export function HomeHeader({
         >
           <div className={`${HOME_CONTAINER} grid grid-cols-4 gap-8 py-6`}>
             <div>
-              <p className="mb-3 text-[12px] font-bold uppercase tracking-wide text-[#767676]">
+              <p className="mb-3 text-[12px] font-semibold uppercase tracking-wide text-[#767676]">
                 {activeSection.label}
               </p>
               <ul className="space-y-1.5">
@@ -361,7 +361,7 @@ export function HomeHeader({
             </div>
 
             <div className="col-span-2 border-l border-[#f0f0f0] pl-8">
-              <p className="mb-3 text-[12px] font-bold uppercase tracking-wide text-[#767676]">
+              <p className="mb-3 text-[12px] font-semibold uppercase tracking-wide text-[#767676]">
                 Accès rapides
               </p>
               <div className="grid grid-cols-2 gap-x-6 gap-y-1.5">
@@ -397,7 +397,7 @@ export function HomeHeader({
             </div>
 
             <div className="rounded-xl bg-[#f5f5f5] p-4">
-              <p className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wide text-[#111111]">
+              <p className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide text-[#111111]">
                 <Package size={13} aria-hidden="true" /> Express
               </p>
               <p className="mt-1.5 text-[13px] leading-snug text-[#333333]">
@@ -445,7 +445,7 @@ export function HomeHeader({
               sur mobile elles étaient absentes — elles sont ici, en clair. */}
           {quickSuggestions.length > 0 && (
             <div className="mb-3">
-              <p className="mb-1.5 text-[12px] font-bold uppercase tracking-wide text-[#767676]">
+              <p className="mb-1.5 text-[12px] font-semibold uppercase tracking-wide text-[#767676]">
                 Recherches tendance
               </p>
               <ul className="flex flex-wrap gap-1.5">
@@ -468,7 +468,7 @@ export function HomeHeader({
             </div>
           )}
 
-          <p className="mb-2 text-[12px] font-bold uppercase tracking-wide text-[#767676]">
+          <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-[#767676]">
             Catégories
           </p>
           <ul className="grid grid-cols-1 gap-0.5">

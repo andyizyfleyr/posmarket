@@ -76,7 +76,7 @@ export default function AdminInvoicesPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl md:text-3xl font-bold text-gray-900 uppercase tracking-tighter">Facturation Global</h1>
+        <h1 className="text-2xl md:text-3xl font-semibold text-gray-900 uppercase tracking-tight">Facturation Global</h1>
         <p className="text-xs text-gray-400 font-semibold uppercase tracking-widest mt-1">Toutes les factures de la plateforme ({filtered.length})</p>
       </div>
 
@@ -94,7 +94,7 @@ export default function AdminInvoicesPage() {
         <select
           value={statusFilter}
           onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
-          className="px-4 py-3 bg-white border border-gray-100 rounded-2xl outline-none text-xs font-bold uppercase tracking-widest text-gray-600 cursor-pointer shadow-sm"
+          className="px-4 py-3 bg-white border border-gray-100 rounded-2xl outline-none text-xs font-semibold uppercase tracking-widest text-gray-600 cursor-pointer shadow-sm"
         >
           <option value="ALL">Tous les statuts</option>
           <option value="DRAFT">Brouillon</option>
@@ -118,16 +118,16 @@ export default function AdminInvoicesPage() {
                   <FileText size={20} />
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-gray-900">#{inv.invoice_number || inv.id.split('-')[0]?.toUpperCase()}</p>
+                  <p className="text-xs font-semibold text-gray-900">#{inv.invoice_number || inv.id.split('-')[0]?.toUpperCase()}</p>
                   <p className="text-[10px] font-semibold text-gray-400 uppercase mt-0.5">
                     {store?.name || 'Boutique inconnue'} • {inv.customer_name || inv.customer_email || 'Client inconnu'}
                   </p>
-                  {date && <p className="text-[9px] font-semibold text-gray-300 mt-0.5">{new Date(date).toLocaleDateString('fr-FR')}</p>}
+                  {date && <p className="text-[10px] font-semibold text-gray-300 mt-0.5">{new Date(date).toLocaleDateString('fr-FR')}</p>}
                 </div>
               </div>
               <div className="text-right space-y-1">
-                <p className="text-sm font-bold text-gray-900">{formatCurrency(parseFloat(inv.total ?? '') || 0)}</p>
-                <span className={`inline-block px-2 py-0.5 rounded-md text-[8px] font-bold uppercase border ${
+                <p className="text-sm font-semibold text-gray-900">{formatCurrency(parseFloat(inv.total ?? '') || 0)}</p>
+                <span className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase border ${
                   (inv.status && statusStyles[inv.status]) || 'bg-gray-50 text-gray-500 border-gray-100'
                 }`}>
                   {inv.status || '—'}

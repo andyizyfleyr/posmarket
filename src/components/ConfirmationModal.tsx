@@ -132,7 +132,7 @@ export default function ConfirmationModal({
             </button>
           </div>
 
-          <h3 id={titleId} className="text-lg md:text-xl font-bold text-gray-900 leading-snug mb-2">
+          <h3 id={titleId} className="text-lg md:text-xl font-semibold text-gray-900 leading-snug mb-2">
             {title}
           </h3>
 

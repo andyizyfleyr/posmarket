@@ -122,7 +122,7 @@ export default function ExportProductsModal({
               <Download size={24} />
             </div>
             <div>
-              <h2 className="text-lg md:text-xl font-bold text-gray-900">
+              <h2 className="text-lg md:text-xl font-semibold text-gray-900">
                 Exporter les produits
               </h2>
               <p className="text-xs text-gray-500 mt-0.5">
@@ -148,7 +148,7 @@ export default function ExportProductsModal({
 
           {/* 1. Périmètre */}
           <div>
-            <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-3">
+            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-3">
               1. Périmètre de l&apos;export
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -168,7 +168,7 @@ export default function ExportProductsModal({
                   className="mt-1 text-brand focus:ring-brand"
                 />
                 <div className="min-w-0">
-                  <span className="block text-sm font-bold text-gray-900">
+                  <span className="block text-sm font-semibold text-gray-900">
                     Tous les produits
                   </span>
                   <span className="block text-xs text-gray-500 mt-0.5">
@@ -196,7 +196,7 @@ export default function ExportProductsModal({
                   className="mt-1 text-brand focus:ring-brand"
                 />
                 <div className="min-w-0">
-                  <span className="block text-sm font-bold text-gray-900">
+                  <span className="block text-sm font-semibold text-gray-900">
                     Sélection ({selectedProductsCount})
                   </span>
                   <span className="block text-xs text-gray-500 mt-0.5">
@@ -211,7 +211,7 @@ export default function ExportProductsModal({
 
           {/* 2. Format de fichier */}
           <div>
-            <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-3">
+            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-3">
               2. Format de fichier
             </label>
             <div className="space-y-3">
@@ -229,10 +229,10 @@ export default function ExportProductsModal({
                 </div>
                 <div className="flex-grow min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-gray-900">
+                    <span className="text-sm font-semibold text-gray-900">
                       JSON Structuré
                     </span>
-                    <span className="px-2 py-0.5 bg-emerald-100 text-emerald-700 text-[10px] font-extrabold rounded-full uppercase">
+                    <span className="px-2 py-0.5 bg-emerald-100 text-emerald-700 text-[10px] font-semibold rounded-full uppercase">
                       Recommandé
                     </span>
                   </div>
@@ -256,10 +256,10 @@ export default function ExportProductsModal({
                 </div>
                 <div className="flex-grow min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-gray-900">
+                    <span className="text-sm font-semibold text-gray-900">
                       Tableur CSV (Excel / Sheets)
                     </span>
-                    <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-[10px] font-extrabold rounded-full uppercase">
+                    <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-[10px] font-semibold rounded-full uppercase">
                       Tableur
                     </span>
                   </div>
@@ -285,7 +285,7 @@ export default function ExportProductsModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2.5 rounded-xl text-xs md:text-sm font-bold text-gray-600 hover:bg-gray-200 transition-colors"
+            className="px-4 py-2.5 rounded-xl text-xs md:text-sm font-semibold text-gray-600 hover:bg-gray-200 transition-colors"
           >
             Annuler
           </button>
@@ -293,7 +293,7 @@ export default function ExportProductsModal({
             type="button"
             disabled={isExporting || countToExport === 0}
             onClick={handleExport}
-            className={`flex items-center justify-center gap-2 px-6 py-3 rounded-2xl text-xs md:text-sm font-bold text-white transition-all shadow-lg ${
+            className={`flex items-center justify-center gap-2 px-6 py-3 rounded-2xl text-xs md:text-sm font-semibold text-white transition-all shadow-lg ${
               exportSuccess
                 ? 'bg-emerald-600 shadow-emerald-200'
                 : 'bg-brand hover:bg-[#000000] shadow-black/10 disabled:opacity-50 disabled:cursor-not-allowed'

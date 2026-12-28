@@ -88,7 +88,7 @@ function StatusBadge({ status }: { status?: string | null }) {
 function Avatar({ name, email }: { name?: string | null; email?: string | null }) {
   const letter = (name?.[0] || email?.[0] || 'U').toUpperCase();
   return (
-    <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-brand to-[#111111] flex items-center justify-center text-white font-bold text-lg shrink-0 shadow-sm">
+    <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-brand to-[#111111] flex items-center justify-center text-white font-semibold text-lg shrink-0 shadow-sm">
       {letter}
     </div>
   );
@@ -243,7 +243,7 @@ export default function AdminStoresPage() {
       {/* En-tête */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight">Boutiques</h1>
+          <h1 className="text-2xl md:text-3xl font-semibold text-gray-900 tracking-tight">Boutiques</h1>
           <p className="text-sm text-gray-500 mt-1">Gestion globale des boutiques de la plateforme, regroupées par propriétaire.</p>
         </div>
       </div>
@@ -262,7 +262,7 @@ export default function AdminStoresPage() {
             className={`bg-white rounded-2xl border border-gray-100 shadow-sm p-4 md:p-5 text-left transition-all hover:shadow-md hover:-translate-y-0.5 ${statusFilter === (s.label === 'Total' ? 'ALL' : s.label === 'En attente' ? 'PENDING' : s.label === 'Actives' ? 'APPROVED' : 'DISABLED') ? 'ring-2 ring-brand/30' : ''}`}
           >
             <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${s.color} mb-3`}>{s.icon}</div>
-            <p className="text-2xl font-bold text-gray-900">{s.value}</p>
+            <p className="text-2xl font-semibold text-gray-900">{s.value}</p>
             <p className="text-xs font-semibold text-gray-400 mt-0.5">{s.label}</p>
           </button>
         ))}
@@ -295,7 +295,7 @@ export default function AdminStoresPage() {
 
       {selected.size > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 bg-[#f5f5f5]/60 border border-[#e5e5e5] rounded-2xl px-4 py-3">
-          <p className="text-sm font-bold text-gray-700">
+          <p className="text-sm font-semibold text-gray-700">
             {selected.size} boutique{selected.size > 1 ? 's' : ''} sélectionnée{selected.size > 1 ? 's' : ''}
           </p>
           <div className="flex items-center gap-2">
@@ -308,7 +308,7 @@ export default function AdminStoresPage() {
             <button
               onClick={() => setConfirmOpen({ type: 'deleteBulk', id: '' })}
               disabled={bulkBusy}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold text-white transition-all disabled:opacity-60 ${bulkBusy ? 'bg-red-400' : 'bg-red-500 hover:bg-red-600'}`}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white transition-all disabled:opacity-60 ${bulkBusy ? 'bg-red-400' : 'bg-red-500 hover:bg-red-600'}`}
             >
               {bulkBusy ? <RefreshCcw size={15} className="animate-spin spinner-always" /> : <Trash2 size={15} />}
               Supprimer
@@ -321,7 +321,7 @@ export default function AdminStoresPage() {
       {groups.length === 0 ? (
         <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-16 text-center">
           <div className="w-16 h-16 mx-auto bg-gray-50 rounded-2xl flex items-center justify-center text-gray-300 mb-4"><Store size={28} /></div>
-          <p className="text-gray-900 font-bold text-lg">Aucune boutique trouvée</p>
+          <p className="text-gray-900 font-semibold text-lg">Aucune boutique trouvée</p>
           <p className="text-sm text-gray-500 mt-1">Essayez de modifier votre recherche ou vos filtres.</p>
         </div>
       ) : (
@@ -337,7 +337,7 @@ export default function AdminStoresPage() {
                   <div className="flex items-center gap-4 flex-1 min-w-0">
                     <Avatar name={group.owner.full_name} email={group.owner.email} />
                     <div className="min-w-0">
-                      <h3 className="text-base font-bold text-gray-900 truncate">
+                      <h3 className="text-base font-semibold text-gray-900 truncate">
                         {group.owner.full_name || 'Compte propriétaire'}
                       </h3>
                       <div className="flex items-center gap-2 mt-1">
@@ -353,14 +353,14 @@ export default function AdminStoresPage() {
                         href={`/pam/impersonate?userId=${uid}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#f5f5f5] hover:bg-brand text-brand hover:text-white rounded-full text-xs font-bold border border-[#e5e5e5] transition-all shadow-sm"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#f5f5f5] hover:bg-brand text-brand hover:text-white rounded-full text-xs font-semibold border border-[#e5e5e5] transition-all shadow-sm"
                         title="Se connecter au compte du propriétaire sans mot de passe (nouvel onglet)"
                       >
                         <LogIn size={13} /> Connexion Vendeur
                       </a>
                     ) : (
                       <span
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-50 text-gray-400 rounded-full text-xs font-bold border border-gray-200 cursor-not-allowed"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-50 text-gray-400 rounded-full text-xs font-semibold border border-gray-200 cursor-not-allowed"
                         title="Aucun compte propriétaire associé à cette boutique"
                       >
                         <LogIn size={13} /> Connexion Vendeur
@@ -409,7 +409,7 @@ export default function AdminStoresPage() {
                                 </div>
                                 <div className="min-w-0 flex-1">
                                   <div className="flex flex-wrap items-center gap-2">
-                                    <Link href={`/pam/stores/${s.id}`} className="text-base font-bold text-gray-900 hover:text-brand transition-colors truncate">
+                                    <Link href={`/pam/stores/${s.id}`} className="text-base font-semibold text-gray-900 hover:text-brand transition-colors truncate">
                                       {s.name || 'Boutique sans nom'}
                                     </Link>
                                     <StatusBadge status={s.status} />
@@ -449,14 +449,14 @@ export default function AdminStoresPage() {
                                   href={`/pam/impersonate?userId=${s.user_id}&storeId=${s.id}&redirectTo=/dashboard`}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-brand to-[#111111] text-white rounded-xl text-xs font-bold hover:from-[#111111] hover:to-black transition-all shadow-sm"
+                                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-brand to-[#111111] text-white rounded-xl text-xs font-semibold hover:from-[#111111] hover:to-black transition-all shadow-sm"
                                   title="Se connecter en tant que vendeur sur cette boutique (nouvel onglet)"
                                 >
                                   <LogIn size={14} /> Ouvrir session
                                 </a>
                               ) : (
                                 <span
-                                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-gray-100 text-gray-400 rounded-xl text-xs font-bold cursor-not-allowed"
+                                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-gray-100 text-gray-400 rounded-xl text-xs font-semibold cursor-not-allowed"
                                   title="Aucun compte propriétaire associé à cette boutique"
                                 >
                                   <LogIn size={14} /> Ouvrir session
@@ -504,7 +504,7 @@ export default function AdminStoresPage() {
                                 disabled={processing.has(`verified-${s.id}`)}
                                 aria-pressed={s.is_verified === true}
                                 title={s.is_verified ? 'Retirer le badge « Vérifiée » (visible publiquement)' : 'Distribuer le badge « Vérifiée » (visible publiquement)'}
-                                className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shadow-sm disabled:opacity-50 ${
+                                className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all shadow-sm disabled:opacity-50 ${
                                   s.is_verified
                                     ? 'bg-blue-600 text-white hover:bg-blue-700'
                                     : 'bg-white text-blue-600 ring-1 ring-blue-200 hover:bg-blue-50'
@@ -554,7 +554,7 @@ export default function AdminStoresPage() {
       {confirmOpen && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl shadow-2xl p-8 max-w-sm w-full animate-in zoom-in-95 duration-200">
-            <h3 className="text-lg font-bold text-gray-900 mb-2">
+            <h3 className="text-lg font-semibold text-gray-900 mb-2">
               {confirmOpen.type === 'delete' ? 'Supprimer cette boutique ?' : confirmOpen.type === 'deleteBulk' ? `Supprimer ${selected.size} boutique${selected.size > 1 ? 's' : ''} ?` : 'Confirmer le changement de statut'}
             </h3>
             <p className="text-sm text-gray-500 font-normal mb-6">
@@ -567,7 +567,7 @@ export default function AdminStoresPage() {
             <div className="flex gap-3">
               <button
                 onClick={() => setConfirmOpen(null)}
-                className="flex-1 py-3 rounded-xl text-sm font-bold text-gray-500 border border-gray-200 hover:bg-gray-50 transition-all"
+                className="flex-1 py-3 rounded-xl text-sm font-semibold text-gray-500 border border-gray-200 hover:bg-gray-50 transition-all"
               >
                 Annuler
               </button>
@@ -578,7 +578,7 @@ export default function AdminStoresPage() {
                     ? handleBulkDeleteStores()
                     : handleStatus(confirmOpen.id, confirmOpen.status!)
                 }
-                className={`flex-1 py-3 rounded-xl text-sm font-bold text-white transition-all ${
+                className={`flex-1 py-3 rounded-xl text-sm font-semibold text-white transition-all ${
                   confirmOpen.type === 'delete' || confirmOpen.type === 'deleteBulk' ? 'bg-red-500 hover:bg-red-600' : 'bg-brand hover:bg-[#000000]'
                 }`}
               >

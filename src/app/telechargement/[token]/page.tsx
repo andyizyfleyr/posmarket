@@ -111,7 +111,7 @@ export default async function DigitalDownloadPage({ params, searchParams }: Page
         <Check size={12} strokeWidth={3} aria-hidden="true" /> Paiement confirmé
       </span>
 
-      <h1 className="mt-3 break-words text-[21px] font-extrabold leading-[1.25] tracking-[-0.02em] text-ink sm:text-[24px]">
+      <h1 className="mt-3 break-words text-[21px] font-semibold leading-[1.25] tracking-[-0.02em] text-ink sm:text-[24px]">
         {info.productName}
       </h1>
 
@@ -165,7 +165,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   return (
     <main className="min-h-dvh bg-white">
       <div className="mx-auto flex min-h-dvh w-full max-w-[440px] flex-col px-5 pb-10 pt-6 sm:pt-10">
-        <span className="text-[15px] font-extrabold tracking-tight text-ink">
+        <span className="text-[15px] font-semibold tracking-tight text-ink">
           Pos<span className="text-market">Market</span>
         </span>
         <div className="flex-1 pt-7">{children}</div>
@@ -191,7 +191,7 @@ function Notice({
       <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#fff7ed] text-[#b45309]">
         <AlertTriangle size={18} aria-hidden="true" />
       </span>
-      <h1 className="mt-4 text-[19px] font-extrabold leading-tight tracking-[-0.01em] text-ink">{title}</h1>
+      <h1 className="mt-4 text-[19px] font-semibold leading-tight tracking-[-0.01em] text-ink">{title}</h1>
       <p className="mt-1.5 text-[13px] leading-5 text-market-muted">{body}</p>
       {action || aside ? <div className="mt-6 space-y-3">{action}{aside}</div> : null}
     </div>

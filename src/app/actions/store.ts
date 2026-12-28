@@ -10,6 +10,7 @@ import { SubscriptionTier, SubscriptionDuration, SubscriptionTierStatus } from '
 import { getSubscriptionPlan, SUBSCRIPTION_PLANS } from '@/constants'
 import { toIsoDateString } from '@/utils'
 import { requireStoreAccess, authorizeSeller, getAuthUserId } from '@/lib/authorization'
+import { DEFAULT_APPEARANCE, normalizeAppearance } from '@/lib/storeAppearance'
 
 export async function fetchStores() {
   try {
@@ -161,4 +162,97 @@ export async function clearStoreCookieAction() {
   (await cookies()).delete('currentStoreId');
   revalidatePath('/dashboard');
   return { success: true };
+}
+
+/* ------------------------------------------------------------------ */
+/* Apparence de la vitrine                                            */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Enregistre le brouillon d'apparence. Rien n'est visible des clients.
+ *
+ * La valeur est normalisée côté serveur : un client malveillant ne peut pas
+ * enregistrer une couleur arbitraire ou un bloc de HTML, seulement une
+ * combinaison prévue par `storeAppearance`.
+ */
+export async function saveStoreAppearanceDraftAction(storeId: string, appearance: unknown) {
+  try {
+    const access = await requireStoreAccess(storeId);
+    if (!access.ok) return { success: false, error: access.error };
+
+    const normalized = normalizeAppearance(appearance);
+    await db
+      .update(stores)
+      .set({ appearanceDraft: normalized })
+      .where(eq(stores.id, storeId));
+
+    return { success: true, appearance: normalized };
+  } catch (error: unknown) {
+    console.error('Error saving appearance draft:', error);
+    return { success: false, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/**
+ * Publie le brouillon : c'est cette valeur que voient les acheteurs.
+ *
+ * `appearanceUpdatedAt` change à chaque publication et sert de signature au
+ * cache client (12 h) : sans cela, un vendeur qui publie un thème ne verrait
+ * rien avant plusieurs heures.
+ */
+export async function publishStoreAppearanceAction(storeId: string, appearance?: unknown) {
+  try {
+    const access = await requireStoreAccess(storeId);
+    if (!access.ok) return { success: false, error: access.error };
+
+    const [row] = await db
+      .select({ slug: stores.slug, appearance: stores.appearance, draft: stores.appearanceDraft })
+      .from(stores)
+      .where(eq(stores.id, storeId))
+      .limit(1);
+
+    if (!row) return { success: false, error: 'Boutique introuvable.' };
+
+    const source = appearance ?? row.draft ?? row.appearance ?? {};
+    const normalized = normalizeAppearance(source);
+
+    await db
+      .update(stores)
+      .set({ appearance: normalized, appearanceDraft: normalized, appearanceUpdatedAt: new Date() })
+      .where(eq(stores.id, storeId));
+
+    revalidatePath('/');
+    revalidatePath(`/${row.slug}`);
+    refreshTag('marketplace');
+    refreshTag(`store:${storeId}`);
+
+    return { success: true, appearance: normalized };
+  } catch (error: unknown) {
+    console.error('Error publishing appearance:', error);
+    return { success: false, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/** Remet la boutique dans son apparence d'origine (brouillon et publié). */
+export async function resetStoreAppearanceAction(storeId: string) {
+  try {
+    const access = await requireStoreAccess(storeId);
+    if (!access.ok) return { success: false, error: access.error };
+
+    await db
+      .update(stores)
+      .set({ appearance: DEFAULT_APPEARANCE, appearanceDraft: DEFAULT_APPEARANCE, appearanceUpdatedAt: new Date() })
+      .where(eq(stores.id, storeId));
+
+    const [row] = await db.select({ slug: stores.slug }).from(stores).where(eq(stores.id, storeId)).limit(1);
+    if (row) revalidatePath(`/${row.slug}`);
+    revalidatePath('/');
+    refreshTag('marketplace');
+    refreshTag(`store:${storeId}`);
+
+    return { success: true, appearance: DEFAULT_APPEARANCE };
+  } catch (error: unknown) {
+    console.error('Error resetting appearance:', error);
+    return { success: false, error: error instanceof Error ? error.message : String(error) };
+  }
 }

@@ -64,17 +64,17 @@ export const ReviewsTab: React.FC<ReviewsTabProps> = ({ reviews, loading }) => {
                 iconSize={16}
               />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[9px] font-bold uppercase tracking-[1px] text-brand">
+                <p className="truncate text-[10px] font-semibold uppercase tracking-[1px] text-brand">
                   {storeName}
                 </p>
                 <ProductNameLink
                   product={product}
-                  className="text-[13px] font-bold tracking-[-0.1px] text-gray-900"
+                  className="text-[13px] font-semibold tracking-[-0.1px] text-gray-900"
                 />
                 <div className="mt-0.5 flex items-center gap-2">
                   <StarRating value={rev.rating} size={11} />
                   {dateLabel ? (
-                    <span className="text-[9px] font-medium text-gray-400">{dateLabel}</span>
+                    <span className="text-[10px] font-medium text-gray-400">{dateLabel}</span>
                   ) : null}
                 </div>
               </div>

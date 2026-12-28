@@ -12,7 +12,7 @@ interface ProductRailProps<T> {
   renderItem: (item: T, index: number) => ReactNode;
   keyOf: (item: T, index: number) => string;
   /** Colonnes à partir de `lg`. Trois colonnes en tablette dans tous les cas. */
-  desktopColumns?: 4 | 5 | 6;
+  desktopColumns?: 3 | 4 | 5 | 6;
   /** Libellé du carrousel pour les lecteurs d'écran. */
   ariaLabel?: string;
   /** Coupe les marges négatives quand le parent gère déjà son rembourrage. */
@@ -38,7 +38,8 @@ interface ProductRailProps<T> {
   fullWidthItem?: (item: T, index: number) => boolean;
 }
 
-const DESKTOP_GRID: Record<4 | 5 | 6, string> = {
+const DESKTOP_GRID: Record<3 | 4 | 5 | 6, string> = {
+  3: 'lg:grid-cols-3',
   4: 'lg:grid-cols-4',
   5: 'lg:grid-cols-5',
   6: 'lg:grid-cols-6',

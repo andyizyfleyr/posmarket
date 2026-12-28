@@ -252,7 +252,7 @@ export default function ExportProductImagesModal({
               <FolderArchive size={24} />
             </div>
             <div>
-              <h2 className="text-lg md:text-xl font-bold text-gray-900">
+              <h2 className="text-lg md:text-xl font-semibold text-gray-900">
                 Télécharger les images
               </h2>
               <p className="text-xs text-gray-500 mt-0.5">
@@ -299,7 +299,7 @@ export default function ExportProductImagesModal({
                   <ImageIcon size={20} />
                 </div>
                 <div>
-                  <p className="text-sm font-bold text-gray-900">
+                  <p className="text-sm font-semibold text-gray-900">
                     Aucune photo à télécharger
                   </p>
                   <p className="text-xs text-gray-500 mt-1 leading-relaxed">
@@ -316,7 +316,7 @@ export default function ExportProductImagesModal({
                     <ImageIcon size={20} />
                   </div>
                   <div>
-                    <p className="text-sm font-bold text-gray-900">
+                    <p className="text-sm font-semibold text-gray-900">
                       {formatCount(summary?.imageCount ?? 0, 'photo')} prête
                       {(summary?.imageCount ?? 0) > 1 ? 's' : ''} à télécharger
                     </p>
@@ -335,7 +335,7 @@ export default function ExportProductImagesModal({
 
           {/* Périmètre */}
           <div>
-            <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-3">
+            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-3">
               1. Périmètre
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -355,7 +355,7 @@ export default function ExportProductImagesModal({
                   className="mt-1 text-brand focus:ring-brand"
                 />
                 <div className="min-w-0">
-                  <span className="block text-sm font-bold text-gray-900">
+                  <span className="block text-sm font-semibold text-gray-900">
                     Tous les produits
                   </span>
                   <span className="block text-xs text-gray-500 mt-0.5">
@@ -383,7 +383,7 @@ export default function ExportProductImagesModal({
                   className="mt-1 text-brand focus:ring-brand"
                 />
                 <div className="min-w-0">
-                  <span className="block text-sm font-bold text-gray-900">
+                  <span className="block text-sm font-semibold text-gray-900">
                     Sélection ({selectedProductsCount})
                   </span>
                   <span className="block text-xs text-gray-500 mt-0.5">
@@ -400,7 +400,7 @@ export default function ExportProductImagesModal({
 
           {/* Contenu de l'archive */}
           <div>
-            <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-3">
+            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-3">
               2. Contenu de l’archive
             </label>
             <div className="p-4 rounded-2xl border border-gray-100 bg-white space-y-2">
@@ -453,7 +453,7 @@ export default function ExportProductImagesModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2.5 rounded-xl text-xs md:text-sm font-bold text-gray-600 hover:bg-gray-200 transition-colors"
+            className="px-4 py-2.5 rounded-xl text-xs md:text-sm font-semibold text-gray-600 hover:bg-gray-200 transition-colors"
           >
             Annuler
           </button>
@@ -461,7 +461,7 @@ export default function ExportProductImagesModal({
             type="button"
             disabled={!canDownload || downloadSuccess}
             onClick={handleDownload}
-            className={`flex items-center justify-center gap-2 px-6 py-3 rounded-2xl text-xs md:text-sm font-bold text-white transition-all shadow-lg ${
+            className={`flex items-center justify-center gap-2 px-6 py-3 rounded-2xl text-xs md:text-sm font-semibold text-white transition-all shadow-lg ${
               downloadSuccess
                 ? 'bg-emerald-600 shadow-emerald-200'
                 : 'bg-brand hover:bg-[#000000] shadow-black/10 disabled:opacity-50 disabled:cursor-not-allowed'

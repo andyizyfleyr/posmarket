@@ -30,8 +30,8 @@ const BottomNavItem: React.FC<BottomNavItemProps> = ({ id, icon, label, active =
         strokeWidth: active ? 2.5 : 1.8
       }) : icon}
     </div>
-    <span className={`text-[9px] mt-0.5 font-semibold transition-all duration-200 ${
-      active ? 'opacity-100 font-bold' : 'opacity-60'
+    <span className={`text-[10px] mt-0.5 font-semibold transition-all duration-200 ${
+      active ? 'opacity-100 font-semibold' : 'opacity-60'
     }`}>{label}</span>
     {/* Active indicator pill */}
     {active && (
@@ -148,8 +148,8 @@ const BottomNav: React.FC<BottomNavProps> = ({ currentView, onViewChange, curren
             }`}>
               <MoreHorizontal size={20} strokeWidth={isOverflowActive ? 2.5 : 1.8} />
             </div>
-            <span className={`text-[9px] mt-0.5 font-semibold transition-all ${
-              isOverflowActive ? 'opacity-100 font-bold' : 'opacity-60'
+            <span className={`text-[10px] mt-0.5 font-semibold transition-all ${
+              isOverflowActive ? 'opacity-100 font-semibold' : 'opacity-60'
             }`}>Plus</span>
             {isOverflowActive && (
               <div className="nav-active-pill absolute -top-0.5 left-1/2 -translate-x-1/2 w-5 h-[3px] bg-brand rounded-full shadow-brand/40" />

@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 };
 
 const step =
-  "w-7 h-7 shrink-0 rounded-full bg-brand text-white text-xs font-bold flex items-center justify-center shadow-md shadow-black/10";
+  "w-7 h-7 shrink-0 rounded-full bg-brand text-white text-xs font-semibold flex items-center justify-center shadow-md shadow-black/10";
 
 function Section({
   number,
@@ -31,10 +31,10 @@ function Section({
   return (
     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 md:p-6 space-y-3">
       <div className="flex items-center gap-3">
-        <span className="w-8 h-8 rounded-xl bg-[#f5f5f5] text-brand text-xs font-bold flex items-center justify-center">
+        <span className="w-8 h-8 rounded-xl bg-[#f5f5f5] text-brand text-xs font-semibold flex items-center justify-center">
           {number}
         </span>
-        <h2 className="text-sm font-bold text-gray-900">{title}</h2>
+        <h2 className="text-sm font-semibold text-gray-900">{title}</h2>
       </div>
       {children}
     </div>
@@ -58,7 +58,7 @@ export default function AcheteurPage() {
           <ShoppingBag size={20} />
         </div>
         <div>
-          <h1 className="text-xl md:text-2xl font-bold text-gray-900 tracking-tight">
+          <h1 className="text-xl md:text-2xl font-semibold text-gray-900 tracking-tight">
             Espace Acheteur
           </h1>
           <p className="text-xs font-normal text-gray-500">
@@ -79,13 +79,13 @@ export default function AcheteurPage() {
             const Icon = s.icon;
             return (
               <div key={i} className="relative bg-gray-50 rounded-2xl p-4 text-center">
-                <div className="absolute -top-2 -left-2 w-6 h-6 rounded-full bg-brand text-white text-[10px] font-bold flex items-center justify-center shadow-md shadow-black/10">
+                <div className="absolute -top-2 -left-2 w-6 h-6 rounded-full bg-brand text-white text-[10px] font-semibold flex items-center justify-center shadow-md shadow-black/10">
                   {i + 1}
                 </div>
                 <div className="inline-flex w-10 h-10 rounded-2xl bg-[#ededed] text-brand items-center justify-center mb-2">
                   <Icon size={18} />
                 </div>
-                <p className="text-xs font-bold text-gray-900">{s.label}</p>
+                <p className="text-xs font-semibold text-gray-900">{s.label}</p>
                 <p className="text-[10px] font-normal text-gray-400">{s.desc}</p>
               </div>
             );
@@ -230,7 +230,7 @@ export default function AcheteurPage() {
           <div className="flex gap-3">
             <span className={step}>1</span>
             <div>
-              <p className="text-xs font-bold text-gray-900">Panier</p>
+              <p className="text-xs font-semibold text-gray-900">Panier</p>
               <p className="text-[11px] font-normal text-gray-500 mt-0.5">
                 Vérifiez vos articles et vos prix. Cliquez sur « Commander ».
               </p>
@@ -239,7 +239,7 @@ export default function AcheteurPage() {
           <div className="flex gap-3">
             <span className={step}>2</span>
             <div>
-              <p className="text-xs font-bold text-gray-900">Livraison</p>
+              <p className="text-xs font-semibold text-gray-900">Livraison</p>
               <p className="text-[11px] font-normal text-gray-500 mt-0.5">
                 Renseignez votre nom, téléphone et adresse. Une adresse enregistrée est
                 pré-remplie.
@@ -249,7 +249,7 @@ export default function AcheteurPage() {
           <div className="flex gap-3">
             <span className={step}>3</span>
             <div>
-              <p className="text-xs font-bold text-gray-900">Paiement</p>
+              <p className="text-xs font-semibold text-gray-900">Paiement</p>
               <p className="text-[11px] font-normal text-gray-500 mt-0.5">
                 Choisissez <strong>Espèces à la livraison</strong>.
               </p>
@@ -300,7 +300,7 @@ export default function AcheteurPage() {
                   <Icon size={16} />
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-gray-900">{tab.label}</p>
+                  <p className="text-xs font-semibold text-gray-900">{tab.label}</p>
                   <p className="text-[10px] font-normal text-gray-500 leading-snug mt-0.5">
                     {tab.desc}
                   </p>
@@ -315,13 +315,13 @@ export default function AcheteurPage() {
       <div className="flex justify-between pt-4 pb-4">
         <Link
           to="/docs/utilisation"
-          className="inline-flex items-center gap-2 text-xs font-bold text-gray-400 hover:text-brand transition-colors"
+          className="inline-flex items-center gap-2 text-xs font-semibold text-gray-400 hover:text-brand transition-colors"
         >
           Accueil du guide
         </Link>
         <Link
           to="/docs/utilisation/vendeur"
-          className="inline-flex items-center gap-2 text-xs font-bold text-brand hover:underline"
+          className="inline-flex items-center gap-2 text-xs font-semibold text-brand hover:underline"
         >
           Espace Vendeur <ArrowRight size={12} />
         </Link>

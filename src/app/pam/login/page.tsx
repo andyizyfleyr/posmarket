@@ -45,7 +45,7 @@ export default function AdminLoginPage() {
             <div className="w-14 h-14 rounded-2xl bg-white flex items-center justify-center mb-4 shadow-lg shadow-black/30">
               <ShieldCheck size={28} className="text-[#0c1222]" />
             </div>
-            <h1 className="text-xl font-bold text-white tracking-tight">Portail Administrateur</h1>
+            <h1 className="text-xl font-semibold text-white tracking-tight">Portail Administrateur</h1>
             <p className="text-sm text-gray-400 mt-1">Espace réservé — accès restreint</p>
           </div>
 
@@ -95,7 +95,7 @@ export default function AdminLoginPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-xl bg-white py-3 text-[#0c1222] font-bold text-sm tracking-wide shadow-lg shadow-black/30 hover:bg-gray-100 hover:shadow-black/40 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
+              className="w-full rounded-xl bg-white py-3 text-[#0c1222] font-semibold text-sm tracking-wide shadow-lg shadow-black/30 hover:bg-gray-100 hover:shadow-black/40 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {submitting ? 'Connexion en cours…' : 'Se connecter'}
             </button>
