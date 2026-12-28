@@ -70,6 +70,7 @@ const BulkEditProductsModal = dynamic(() => import('@/components/inventory/BulkE
 // de l'utilisateur : le sortir du bundle initial allège chaque visite du stock.
 const VariantMatrixEditor = dynamic(() => import('@/components/inventory/VariantMatrixEditor'), { ssr: false });
 import ConfirmationModal from '@/components/ConfirmationModal';
+import { INVENTORY_COPY, isStockless, verticalFromStore } from '@/lib/vertical-copy';
 import type { BulkUpdateSummary } from '@/utils/bulk-product-edit';
 import {
   normalizeOptions,
@@ -112,6 +113,15 @@ const InventoryView: React.FC<InventoryViewProps> = ({
 }) => {
   const router = useRouter();
   // Seuil effectif : produit → boutique → 10 unités.
+  /*
+   * Une boutique de fichiers n'a ni stock, ni seuil, ni transfert, ni caisse.
+   * Le vocabulaire de l'écran vient d'un seul endroit, et les actions sans
+   * objet sont retirées plutôt que grisées.
+   */
+  const vertical = verticalFromStore({ business_type: businessType });
+  const catalogue = INVENTORY_COPY[vertical];
+  const stockless = isStockless(vertical);
+
   const lowStockOf = (product: Product) =>
     typeof product.lowStockThreshold === 'number' && product.lowStockThreshold >= 0
       ? product.lowStockThreshold
@@ -741,11 +751,11 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                         <div className="text-[10px] font-semibold text-gray-500">
                           {(() => {
                             const count = (formData.variants || []).length;
+                            if (stockless) return count > 0 ? `${count} variante${count > 1 ? 's' : ''}` : 'Téléchargement immédiat';
                             if (count > 0) {
                               const totalStock = (formData.variants || []).reduce((acc, v) => acc + (Number(v.stock) || 0), 0);
                               return `${count} variante${count > 1 ? 's' : ''} (${totalStock} en stock)`;
                             }
-                            if (businessType === 'digital') return 'Téléchargement immédiat';
                             return `${formData.stock ?? 0} en stock`;
                           })()}
                         </div>
@@ -802,7 +812,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
               <button
                 onClick={() => setIsBulkEditModalOpen(true)}
                 className="flex items-center gap-1.5 px-3 py-1.5 bg-brand hover:bg-brand-hover text-white rounded-xl text-xs font-semibold transition-all shadow-sm shadow-black/20"
-                title="Modifier le prix, le stock, la catégorie ou le canal des produits sélectionnés"
+                title={stockless ? 'Modifier le prix, la catégorie ou le canal des fichiers sélectionnés' : 'Modifier le prix, le stock, la catégorie ou le canal des produits sélectionnés'}
               >
                 <PencilLine size={14} />
                 <span>Modifier ({selectedIds.size})</span>
@@ -849,12 +859,12 @@ const InventoryView: React.FC<InventoryViewProps> = ({
         <header className="flex flex-col gap-3 px-3 sm:gap-5 sm:px-0 xl:flex-row xl:items-end xl:justify-between">
           <div>
             <p className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#2e3236]"><span className="h-px w-5 bg-[#444444]" /> Gestion du catalogue</p>
-            <h1 className="text-xl font-semibold tracking-tight text-stone-900 sm:text-3xl">Inventaire</h1>
-            <p className="mt-1.5 text-sm text-stone-500">Tous vos produits et vos stocks, au même endroit.</p>
+            <h1 className="text-xl font-semibold tracking-tight text-stone-900 sm:text-3xl">{catalogue.title}</h1>
+            <p className="mt-1.5 text-sm text-stone-500">{catalogue.subtitle}</p>
           </div>
           {permissions.canManageInventory && <div className="flex flex-wrap gap-2">
-            <button onClick={() => handleOpenModal(undefined, 'pos')} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-stone-200 bg-white px-4 text-sm font-semibold text-stone-700 transition hover:border-[#e5e5e5] hover:text-[#2e3236]"><Monitor size={16} /> Ajouter à la caisse</button>
-            <button onClick={() => handleOpenModal(undefined, 'store')} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#2e3236] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#454b52]"><Plus size={17} /> Ajouter un produit</button>
+            {catalogue.showPos && <button onClick={() => handleOpenModal(undefined, 'pos')} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-stone-200 bg-white px-4 text-sm font-semibold text-stone-700 transition hover:border-[#e5e5e5] hover:text-[#2e3236]"><Monitor size={16} /> Ajouter à la caisse</button>}
+            <button onClick={() => handleOpenModal(undefined, 'store')} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#2e3236] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#454b52]"><Plus size={17} /> {catalogue.addLabel}</button>
           </div>}
         </header>
 
@@ -865,13 +875,13 @@ const InventoryView: React.FC<InventoryViewProps> = ({
               <div className="flex flex-wrap gap-1.5" aria-label="Outils du catalogue">
                 <button onClick={() => setIsExportModalOpen(true)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-stone-200 px-3 text-xs font-semibold text-stone-600 hover:bg-stone-50"><Download size={15} /> Exporter</button>
                 <button onClick={() => setIsImagesModalOpen(true)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-stone-200 px-3 text-xs font-semibold text-stone-600 hover:bg-stone-50"><ImageIcon size={15} /> Images</button>
-                {permissions.canManageInventory && <><button onClick={() => setIsImportModalOpen(true)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-stone-200 px-3 text-xs font-semibold text-stone-600 hover:bg-stone-50"><Upload size={15} /> Importer</button><button onClick={() => setIsTransferModalOpen(true)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-stone-200 px-3 text-xs font-semibold text-stone-600 hover:bg-stone-50"><ArrowRightLeft size={15} /> Transférer</button></>}
+                {permissions.canManageInventory && <><button onClick={() => setIsImportModalOpen(true)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-stone-200 px-3 text-xs font-semibold text-stone-600 hover:bg-stone-50"><Upload size={15} /> Importer</button>{catalogue.showTransfer && <button onClick={() => setIsTransferModalOpen(true)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-stone-200 px-3 text-xs font-semibold text-stone-600 hover:bg-stone-50"><ArrowRightLeft size={15} /> Transférer</button>}</>}
               </div>
             </div>
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-              <div className="relative min-w-0 flex-1"><Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" /><input type="search" aria-label="Rechercher un produit" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} placeholder="Rechercher un produit..." className="h-11 w-full rounded-xl border border-stone-200 bg-stone-50/70 pl-10 pr-10 text-sm text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-[#d4d4d4] focus:ring-2 focus:ring-black/10" />{isLoadingMore && <Loader2 size={16} className="absolute right-3 top-3.5 animate-spin text-[#2e3236]" />}</div>
+              <div className="relative min-w-0 flex-1"><Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" /><input type="search" aria-label="Rechercher un produit" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} placeholder={catalogue.searchPlaceholder} className="h-11 w-full rounded-xl border border-stone-200 bg-stone-50/70 pl-10 pr-10 text-sm text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-[#d4d4d4] focus:ring-2 focus:ring-black/10" />{isLoadingMore && <Loader2 size={16} className="absolute right-3 top-3.5 animate-spin text-[#2e3236]" />}</div>
               <div className="flex flex-wrap items-center gap-2">
-                <label className="sr-only" htmlFor="inventory-channel">Canal de vente</label><select id="inventory-channel" value={productType} onChange={e => setProductType(e.target.value as 'all' | 'pos' | 'marketplace')} className="h-11 min-w-0 flex-1 rounded-xl border border-stone-200 bg-white px-3 text-sm font-semibold text-stone-700 outline-none focus:border-[#d4d4d4] sm:flex-none"><option value="all">Tous les canaux</option><option value="pos">Caisse uniquement</option><option value="marketplace">En ligne</option></select>
+                {catalogue.showChannelFilter && (<><label className="sr-only" htmlFor="inventory-channel">Canal de vente</label><select id="inventory-channel" value={productType} onChange={e => setProductType(e.target.value as 'all' | 'pos' | 'marketplace')} className="h-11 min-w-0 flex-1 rounded-xl border border-stone-200 bg-white px-3 text-sm font-semibold text-stone-700 outline-none focus:border-[#d4d4d4] sm:flex-none"><option value="all">Tous les canaux</option><option value="pos">Caisse uniquement</option><option value="marketplace">En ligne</option></select></>)}
                 <label className="sr-only" htmlFor="inventory-vertical">Type de catalogue</label><select id="inventory-vertical" value={selectedVertical} onChange={e => setSelectedVertical(e.target.value as 'all' | 'shopping' | 'food' | 'digital')} className="h-11 min-w-0 flex-1 rounded-xl border border-stone-200 bg-white px-3 text-sm font-semibold text-stone-700 outline-none focus:border-[#d4d4d4] sm:flex-none"><option value="all">Tous les flux</option><option value={businessType}>{businessType === 'food' ? 'Resto' : businessType === 'digital' ? 'Numérique' : 'Shop'}</option></select>
                 <div className="flex rounded-xl border border-stone-200 bg-stone-50 p-1" aria-label="Mode d’affichage"><button type="button" aria-label="Afficher en liste" aria-pressed={viewType === 'table'} onClick={() => setViewType('table')} className={`rounded-lg p-2 ${viewType === 'table' ? 'bg-white text-[#2e3236] shadow-sm' : 'text-stone-400 hover:text-stone-700'}`}><List size={17} /></button><button type="button" aria-label="Afficher en grille" aria-pressed={viewType === 'grid'} onClick={() => setViewType('grid')} className={`rounded-lg p-2 ${viewType === 'grid' ? 'bg-white text-[#2e3236] shadow-sm' : 'text-stone-400 hover:text-stone-700'}`}><LayoutGrid size={17} /></button></div>
               </div>
@@ -881,7 +891,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
             <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-stone-500"><input type="checkbox" aria-label="Sélectionner les produits affichés" checked={filteredProducts.length > 0 && filteredProducts.every(p => selectedIds.has(p.id))} onChange={toggleSelectAll} className="h-4 w-4 rounded border-stone-300 accent-[#2e3236]" /> Sélectionner les produits affichés</label>
             <span className="text-xs text-stone-400">{filteredProducts.length} affiché{filteredProducts.length > 1 ? 's' : ''}</span>
           </div>
-          {isLoadingMore && localProducts.length === 0 ? <div className="space-y-3 p-6">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-20 w-full rounded-xl" />)}</div> : filteredProducts.length === 0 ? <div className="flex flex-col items-center px-6 py-20 text-center"><div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-stone-100 text-stone-400"><Package size={25} /></div><p className="mt-4 text-sm font-semibold text-stone-800">Aucun produit trouvé</p><p className="mt-1 text-sm text-stone-500">Essayez une autre recherche ou modifiez vos filtres.</p></div> : (
+          {isLoadingMore && localProducts.length === 0 ? <div className="space-y-3 p-6">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-20 w-full rounded-xl" />)}</div> : filteredProducts.length === 0 ? <div className="flex flex-col items-center px-6 py-20 text-center"><div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-stone-100 text-stone-400"><Package size={25} /></div><p className="mt-4 text-sm font-semibold text-stone-800">{catalogue.emptyTitle}</p><p className="mt-1 text-sm text-stone-500">Essayez une autre recherche ou modifiez vos filtres.</p></div> : (
             <div className={viewType === 'grid' ? 'grid grid-cols-2 gap-2 p-2 sm:grid-cols-3 sm:gap-3 sm:p-6 lg:grid-cols-4 xl:grid-cols-5' : 'divide-y divide-stone-100'}>
               {filteredProducts.map(product => {
                 const isSelected = selectedIds.has(product.id);
@@ -1736,6 +1746,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                       exprimé en options de produit. */}
                     <div className="rounded-2xl border-2 border-gray-200 bg-white p-4 md:p-6 shadow-xs">
                       <VariantMatrixEditor
+                        stockless={stockless}
                         options={(formData.options || []) as ProductOptionDef[]}
                         variants={(formData.variants || []) as ProductVariantDef[]}
                         basePrice={Number(formData.price) || 0}
@@ -1855,7 +1866,8 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                 <p className="mt-3 text-base font-semibold text-[#2e3236]">{formData.price === undefined ? 'Prix à renseigner' : Number(formData.price) === 0 ? 'Gratuit' : formatCurrency(formData.price)}</p>
                 <div className="mt-4 space-y-2 border-t border-stone-100 pt-4 text-xs text-stone-500">
                   <div className="flex justify-between gap-2"><span>Visibilité</span><span className="font-semibold text-stone-700">{formData.isOnline ? 'Boutique et caisse' : 'Caisse uniquement'}</span></div>
-                  <div className="flex justify-between gap-2"><span>Stock</span><span className="font-semibold text-stone-700">{(formData.variants || []).length ? 'Selon les variantes' : formData.stock ?? 'Non renseigné'}</span></div>
+                  {/* Un fichier n'a pas de quantité : la ligne disparaît. */}
+                  {!stockless && <div className="flex justify-between gap-2"><span>Stock</span><span className="font-semibold text-stone-700">{(formData.variants || []).length ? 'Selon les variantes' : formData.stock ?? 'Non renseigné'}</span></div>}
                 </div>
               </div>
               <div className="rounded-2xl border border-stone-200 bg-stone-50 p-4"><div className="flex items-center gap-2 text-sm font-semibold text-stone-800"><Sparkles size={16} className="text-[#2e3236]" /> Un conseil</div><p className="mt-2 text-xs leading-relaxed text-stone-600">Une description précise et de belles photos aident vos clients à mieux découvrir votre produit.</p></div>

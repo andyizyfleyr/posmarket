@@ -178,7 +178,7 @@ export default function BulkEditProductsModal({
     if (priceEnabled) {
       patch.price = { mode: priceMode, value: Number(priceValue) };
     }
-    if (stockEnabled) {
+    if (stockEnabled && businessType !== 'digital') {
       patch.stock = { mode: stockMode, value: Number(stockValue) };
     }
     if (categoryEnabled) {
@@ -347,68 +347,73 @@ export default function BulkEditProductsModal({
                 )}
               </FieldCard>
 
-              {/* Stock */}
-              <FieldCard
-                enabled={stockEnabled}
-                onToggle={() => setStockEnabled((prev) => !prev)}
-                icon={<Package size={16} />}
-                title="Stock"
-                hint="Les produits à variantes ne sont pas modifiés ici"
-              >
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { id: 'set', label: 'Définir' },
-                    { id: 'add', label: 'Ajouter' },
-                    { id: 'remove', label: 'Retirer' },
-                  ].map((mode) => (
-                    <button
-                      key={mode.id}
-                      type="button"
-                      onClick={() => setStockMode(mode.id as BulkStockMode)}
-                      className={`px-2 py-2 rounded-xl text-[11px] font-semibold border transition-all ${
-                        stockMode === mode.id
-                          ? 'border-brand bg-brand text-white shadow-sm'
-                          : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
-                      }`}
-                    >
-                      {mode.label}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    type="number"
-                    min={0}
-                    step={1}
-                    value={stockValue}
-                    onChange={(e) => setStockValue(e.target.value)}
-                    placeholder={stockMode === 'set' ? 'Ex: 50' : 'Ex: 10'}
-                    className="w-32 px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-brand/30"
-                  />
-                  <span className="text-[11px] text-gray-500">
-                    {stockMode === 'set'
-                      ? 'Nouvelle quantité en stock'
-                      : stockMode === 'add'
-                        ? 'Quantité à ajouter'
-                        : 'Quantité à retirer'}
-                  </span>
-                </div>
-                {hasStockPreview && previewProduct && (
-                  <p className="text-[11px] font-semibold text-gray-600">
-                    Exemple : {previewProduct.name} — {previewProduct.stock} →{' '}
-                    <span className="text-brand font-semibold">
-                      {applyStockOperation(previewProduct.stock, {
-                        mode: stockMode,
-                        value: parsedStock,
-                      })}
+              {/* Un fichier se vend sans stock : pas de champ quantité. */}
+              {businessType !== 'digital' && (
+                <>
+                  {/* Stock */}
+                  <FieldCard
+                  enabled={stockEnabled}
+                  onToggle={() => setStockEnabled((prev) => !prev)}
+                  icon={<Package size={16} />}
+                  title="Stock"
+                  hint="Les produits à variantes ne sont pas modifiés ici"
+                >
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { id: 'set', label: 'Définir' },
+                      { id: 'add', label: 'Ajouter' },
+                      { id: 'remove', label: 'Retirer' },
+                    ].map((mode) => (
+                      <button
+                        key={mode.id}
+                        type="button"
+                        onClick={() => setStockMode(mode.id as BulkStockMode)}
+                        className={`px-2 py-2 rounded-xl text-[11px] font-semibold border transition-all ${
+                          stockMode === mode.id
+                            ? 'border-brand bg-brand text-white shadow-sm'
+                            : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
+                        }`}
+                      >
+                        {mode.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="number"
+                      min={0}
+                      step={1}
+                      value={stockValue}
+                      onChange={(e) => setStockValue(e.target.value)}
+                      placeholder={stockMode === 'set' ? 'Ex: 50' : 'Ex: 10'}
+                      className="w-32 px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-brand/30"
+                    />
+                    <span className="text-[11px] text-gray-500">
+                      {stockMode === 'set'
+                        ? 'Nouvelle quantité en stock'
+                        : stockMode === 'add'
+                          ? 'Quantité à ajouter'
+                          : 'Quantité à retirer'}
                     </span>
+                  </div>
+                  {hasStockPreview && previewProduct && (
+                    <p className="text-[11px] font-semibold text-gray-600">
+                      Exemple : {previewProduct.name} — {previewProduct.stock} →{' '}
+                      <span className="text-brand font-semibold">
+                        {applyStockOperation(previewProduct.stock, {
+                          mode: stockMode,
+                          value: parsedStock,
+                        })}
+                      </span>
+                    </p>
+                  )}
+                  <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">
+                    Les produits qui ont des variantes gardent leur stock actuel : modifiez leur
+                    matrice depuis la fiche produit.
                   </p>
-                )}
-                <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">
-                  Les produits qui ont des variantes gardent leur stock actuel : modifiez leur
-                  matrice depuis la fiche produit.
-                </p>
-              </FieldCard>
+                  </FieldCard>
+                </>
+              )}
 
               {/* Catégorie */}
               <FieldCard

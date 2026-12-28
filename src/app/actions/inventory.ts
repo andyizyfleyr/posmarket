@@ -1392,7 +1392,8 @@ export async function importProductsBatchAction(
           description: item.description || null,
           price: String(price),
           originalPrice: item.originalPrice ? String(item.originalPrice) : null,
-          stock: stockValue,
+          // Un fichier se vend en illimité : aucun stock n'est importé.
+          stock: asVertical(targetStore.businessType) === 'digital' ? 0 : stockValue,
           image: mainImage,
           images: uploadedImages,
           unit: item.unit || 'pièce',

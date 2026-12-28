@@ -304,6 +304,63 @@ export const VERTICAL_COPY: Record<Vertical, VerticalCopy> = {
   },
 };
 
+/**
+ * Un fichier ne se stocke pas : il se télécharge indéfiniment. Toute l'interface
+ * vendeur (quantité, seuil d'alerte, transfert entre boutiques, caisse) doit
+ * donc disparaître pour une boutique numérique, et pas seulement les alertes.
+ */
+export function isStockless(vertical: Vertical): boolean {
+  return vertical === 'digital';
+}
+
+/** Vocabulaire de l'écran catalogue, selon le métier. */
+export interface InventoryCopy {
+  title: string;
+  subtitle: string;
+  addLabel: string;
+  /** Transfert de stock entre boutiques : sans objet pour des fichiers. */
+  showTransfer: boolean;
+  /** La caisse au comptoir : sans objet pour des fichiers. */
+  showPos: boolean;
+  /** Filtre « caisse / en ligne » : sans objet sans caisse. */
+  showChannelFilter: boolean;
+  searchPlaceholder: string;
+  emptyTitle: string;
+}
+
+export const INVENTORY_COPY: Record<Vertical, InventoryCopy> = {
+  shopping: {
+    title: 'Inventaire',
+    subtitle: 'Tous vos produits et vos stocks, au même endroit.',
+    addLabel: 'Ajouter un produit',
+    showTransfer: true,
+    showPos: true,
+    showChannelFilter: true,
+    searchPlaceholder: 'Rechercher un produit...',
+    emptyTitle: 'Aucun produit trouvé',
+  },
+  food: {
+    title: 'Carte & plats',
+    subtitle: 'Vos plats, leurs prix et leurs portions restantes.',
+    addLabel: 'Ajouter un plat',
+    showTransfer: false,
+    showPos: true,
+    showChannelFilter: true,
+    searchPlaceholder: 'Rechercher un plat...',
+    emptyTitle: 'Aucun plat trouvé',
+  },
+  digital: {
+    title: 'Mes fichiers',
+    subtitle: 'Vos fichiers et leurs prix. Vente illimitée : aucun stock à tenir.',
+    addLabel: 'Ajouter un fichier',
+    showTransfer: false,
+    showPos: false,
+    showChannelFilter: false,
+    searchPlaceholder: 'Rechercher un fichier...',
+    emptyTitle: 'Aucun fichier trouvé',
+  },
+};
+
 /** Raccourci : le catalogue d'un type, quel que soit ce qu'on lui passe. */
 export function copyFor(value: unknown): VerticalCopy {
   return VERTICAL_COPY[normalizeVertical(value) ?? 'shopping'];

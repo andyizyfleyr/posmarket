@@ -49,6 +49,11 @@ export default function ImportProductsModal({
   const [parseResult, setParseResult] = useState<ImportParseResult | null>(null);
   const [duplicateStrategy, setDuplicateStrategy] = useState<'skip' | 'update' | 'create_new'>('skip');
   const [resetStock, setResetStock] = useState<boolean>(false);
+  /*
+   * Un import dans une boutique de fichiers n'apporte aucun stock : la colonne
+   * « Stock » du récapitulatif et l'option « réinitialiser » n'ont pas de sens.
+   */
+  const stockless = businessType === 'digital';
   const [forceOnlineStatus, setForceOnlineStatus] = useState<'keep' | 'online' | 'pos'>('keep');
   const [isProcessing, setIsProcessing] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number }>({ done: 0, total: 0 });
@@ -414,7 +419,7 @@ export default function ImportProductsModal({
                           <th className="p-2.5 pl-3">Produit</th>
                           <th className="p-2.5">Catégorie</th>
                           <th className="p-2.5">Prix</th>
-                          <th className="p-2.5">Stock</th>
+                          {!stockless && <th className="p-2.5">Stock</th>}
                           <th className="p-2.5 pr-3">Variantes</th>
                         </tr>
                       </thead>
@@ -435,13 +440,15 @@ export default function ImportProductsModal({
                             <td className="p-2.5 font-semibold text-gray-900">
                               {formatCurrency(p.price)}
                             </td>
-                            <td className="p-2.5">
-                              <span className={`px-2 py-0.5 rounded-md font-semibold text-[10px] ${
-                                p.stock > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-600'
-                              }`}>
-                                {p.stock}
-                              </span>
-                            </td>
+                            {!stockless && (
+                              <td className="p-2.5">
+                                <span className={`px-2 py-0.5 rounded-md font-semibold text-[10px] ${
+                                  p.stock > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-600'
+                                }`}>
+                                  {p.stock}
+                                </span>
+                              </td>
+                            )}
                             <td className="p-2.5 pr-3 text-gray-500">
                               {p.variants && p.variants.length > 0 ? (
                                 <span className="px-1.5 py-0.5 bg-blue-50 text-blue-700 font-semibold rounded text-[10px]">
@@ -501,8 +508,8 @@ export default function ImportProductsModal({
                   </div>
                 </div>
 
-                {/* Reset Stock Option */}
-                <div className="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-100">
+                {/* Reset Stock Option — sans objet pour des fichiers */}
+                {!stockless && <div className="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-100">
                   <div>
                     <span className="text-xs font-semibold text-gray-900 block">
                       Réinitialiser les stocks à 0
@@ -517,7 +524,7 @@ export default function ImportProductsModal({
                     onChange={(e) => setResetStock(e.target.checked)}
                     className="w-4 h-4 rounded text-brand focus:ring-brand border-gray-300"
                   />
-                </div>
+                </div>}
 
                 {/* Force Online Option */}
                 <div>

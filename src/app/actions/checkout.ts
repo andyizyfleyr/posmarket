@@ -1866,11 +1866,15 @@ export async function submitCheckoutAction(
               lowStockThreshold: products.lowStockThreshold,
               options: products.options,
               variants: products.variants,
+              // Un fichier peut cohabiter avec des articles physiques dans une
+              // boutique « shopping » : le stock ne le concerne pas non plus.
+              businessType: products.businessType,
             })
             .from(products)
             .where(inArray(products.id, requestedProductIds))
 
           for (const p of lowProducts) {
+            if (normalizeVertical(p.businessType) === 'digital') continue
             const threshold =
               typeof p.lowStockThreshold === 'number' && p.lowStockThreshold >= 0
                 ? p.lowStockThreshold
