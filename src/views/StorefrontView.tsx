@@ -4741,7 +4741,14 @@ const WHOLESALE_FILTER = "wholesale";
             }}
             element={
               <StoreAppearanceProvider
-                value={selectedStore?.appearance}
+                /*
+                 * `storeAppearance` (et non `selectedStore.appearance`) : la
+                 * valeur tient compte de l'apparence lue sur la fiche de la
+                 * boutique par le serveur, donc d'une publication qui vient
+                 * d'être faite — le catalogue, lui, peut avoir une heure de
+                 * retard.
+                 */
+                value={storeAppearance}
                 className={
                   storeStickyCart && cartItemsCount > 0
                     ? "min-h-full pb-24 lg:pb-0"
