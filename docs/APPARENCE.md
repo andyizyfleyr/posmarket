@@ -19,7 +19,11 @@ livré et les règles à respecter pour y toucher.
 
 La couverture n'est **jamais** empruntée à une photo de fiche ou au logo : une
 image carrée de 500 px étirée sur 1 152 px de large donnait une bannière floue.
-Sans photo de couverture, l'en-tête garde son dégradé neutre. La bande est
+Sans photo de couverture, l'en-tête affiche un **dégradé chaud flou** (orange
+dominant, relevé d'ambre, de rose ou de prune selon un hachage du nom de la
+boutique) : deux à trois nappes de couleur passées au flou gaussien CSS, plus un
+voile sombre en bas pour que le nom en blanc reste lisible. Aucun fichier, donc
+aucun coût réseau. La bande est
 rendue par un `<img>` simple, **jamais agrandi** : si l'image est plus étroite
 que la bande, elle s'affiche à sa taille naturelle sur fond neutre (nette) au
 lieu d'être étirée (floue). Une couverture se dépose depuis

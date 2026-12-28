@@ -159,6 +159,84 @@ function CoverMedia({ src }: { src: string }) {
   );
 }
 
+/**
+ * Couverture de repli : un dégradé flou, jamais une image inventée.
+ *
+ * Quand le vendeur n'a pas déposé de photo, l'en-tête affiche un mesh de
+ * couleurs chaudes (orange dominant, relevé d'ambre, de rose ou de prune selon
+ * la boutique) passé au flou gaussien. Deux raisons :
+ *  — une bande grise donne l'impression d'un visuel manquant ;
+ *  — le flou gaussien casse les arêtes du dégradé : le résultat se lit comme
+ *    une lumière, pas comme un aplat de couleur.
+ *
+ * Le jeu de couleurs dépend du nom de la boutique (hachage déterministe) :
+ * deux vitrines voisines ne se ressemblent pas, et le rendu est stable entre
+ * le serveur et le client — aucun risque de divergence d'hydratation.
+ */
+const COVER_FALLBACKS = [
+  {
+    base: 'linear-gradient(135deg, #ffc48c 0%, #ff8a3d 48%, #c2410c 100%)',
+    spots: [
+      'radial-gradient(circle at 76% 18%, rgba(251, 191, 36, 0.9), transparent 58%)',
+      'radial-gradient(circle at 16% 84%, rgba(244, 63, 94, 0.55), transparent 60%)',
+    ],
+  },
+  {
+    base: 'linear-gradient(140deg, #ffd0a8 0%, #ff9350 42%, #a83a12 100%)',
+    spots: [
+      'radial-gradient(circle at 22% 22%, rgba(253, 186, 116, 0.95), transparent 56%)',
+      'radial-gradient(circle at 82% 78%, rgba(190, 24, 93, 0.45), transparent 62%)',
+    ],
+  },
+  {
+    base: 'linear-gradient(120deg, #ffbe7a 0%, #fb923c 45%, #7c2d12 100%)',
+    spots: [
+      'radial-gradient(circle at 70% 70%, rgba(234, 88, 12, 0.85), transparent 55%)',
+      'radial-gradient(circle at 30% 12%, rgba(254, 215, 170, 0.9), transparent 58%)',
+    ],
+  },
+  {
+    base: 'linear-gradient(150deg, #fdba74 0%, #f97316 46%, #9a3412 100%)',
+    spots: [
+      'radial-gradient(circle at 84% 26%, rgba(168, 85, 247, 0.5), transparent 60%)',
+      'radial-gradient(circle at 12% 68%, rgba(251, 113, 133, 0.6), transparent 58%)',
+    ],
+  },
+] as const;
+
+/** Hachage stable (FNV-1a 32 bits) : choisit un jeu de couleurs par boutique. */
+function coverVariantIndex(seed: string): number {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < seed.length; index += 1) {
+    hash ^= seed.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return Math.abs(hash) % COVER_FALLBACKS.length;
+}
+
+function FallbackCover({ seed }: { seed: string }) {
+  const variant = COVER_FALLBACKS[coverVariantIndex(seed)];
+  return (
+    <div className="absolute inset-0 overflow-hidden bg-[#f6ede4]" aria-hidden="true">
+      {/* Débord volontaire : le flou gaussien ne doit pas laisser de bord net. */}
+      <div
+        className="absolute -inset-[18%]"
+        style={{ background: variant.base, filter: 'blur(46px) saturate(1.15)' }}
+      />
+      {variant.spots.map((spot) => (
+        <div
+          key={spot}
+          className="absolute -inset-[14%] mix-blend-soft-light"
+          style={{ background: spot, filter: 'blur(56px)' }}
+        />
+      ))}
+      {/* Voile bas : le nom de la boutique s'écrit en blanc sur les gabarits
+          « Vitrine » et « Bannière », il doit rester lisible. */}
+      <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/35 to-transparent" />
+    </div>
+  );
+}
+
 const OVERLAY: Record<string, string> = {
   none: '',
   light: 'bg-gradient-to-t from-black/45 via-black/10 to-transparent',
@@ -208,7 +286,7 @@ export default function StoreProfileHeader({
   /** Identifiant public de la boutique, affiché « @slug ». */
   handle?: string | null;
   logo?: string | null;
-  /** Photo de couverture (couverture choisie, sinon produit, sinon logo). */
+  /** Photo de couverture choisie par le vendeur (sinon : dégradé de repli). */
   cover?: string | null;
   verified?: boolean;
   description?: string | null;
@@ -262,7 +340,7 @@ export default function StoreProfileHeader({
       {cover ? (
         <CoverMedia src={cover} />
       ) : (
-        <div className="h-full w-full bg-gradient-to-br from-[#e9e9e9] via-[#f4f4f4] to-[#eeeeee]" />
+        <FallbackCover seed={name} />
       )}
       {coverOverlay !== 'none' && <div className={`absolute inset-0 ${OVERLAY[coverOverlay]}`} aria-hidden="true" />}
       {children}
