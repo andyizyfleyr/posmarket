@@ -204,13 +204,53 @@ export const EmptyState: React.FC<{
   </div>
 );
 
+/**
+ * Squelette des panneaux de l'espace acheteur (commandes, adresses, avis,
+ * boutiques suivies).
+ *
+ * Chaque ligne dessine une carte réelle (`OrderCard` et ses voisines) :
+ * en-tête de 14 px de marge avec référence + date et une pastille de statut,
+ * deux lignes d'articles avec vignette de 26 px, puis la bande de pied grise
+ * qui porte le total et le bouton. La carte garde ses 28 px de rayon et son
+ * ombre : le panneau ne change pas de hauteur quand les données arrivent.
+ */
 export const PanelSkeleton: React.FC<{ rows?: number }> = ({ rows = 3 }) => (
-  <div className="space-y-3 animate-pulse">
+  <div className="space-y-3" aria-hidden="true">
     {[...Array(rows)].map((_, i) => (
       <div
         key={i}
-        className="bg-white rounded-2xl h-28 border border-gray-100"
-      />
+        className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm"
+      >
+        <div className="p-3.5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="skeleton h-[13px] w-28 rounded" />
+              <div className="skeleton h-2.5 w-20 rounded" />
+            </div>
+            <div className="skeleton h-6 w-24 shrink-0 rounded-full" />
+          </div>
+
+          <div className="mt-3 space-y-2 border-t border-gray-100 pt-3">
+            {[0, 1].map((item) => (
+              <div key={item} className="flex items-center gap-2">
+                <div className="skeleton h-[26px] w-[26px] shrink-0 rounded-[8px]" />
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="skeleton h-2.5 w-2/5 rounded" />
+                </div>
+                <div className="skeleton h-2.5 w-10 shrink-0 rounded" />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-3 bg-gray-50/60 px-3.5 py-3">
+          <div className="space-y-1">
+            <div className="skeleton h-2.5 w-10 rounded" />
+            <div className="skeleton h-3.5 w-24 rounded" />
+          </div>
+          <div className="skeleton h-[26px] w-24 shrink-0 rounded-full" />
+        </div>
+      </div>
     ))}
   </div>
 );

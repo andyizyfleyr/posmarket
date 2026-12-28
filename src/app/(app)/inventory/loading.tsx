@@ -1,5 +1,5 @@
-import ListSkeleton from '@/components/skeletons/ListSkeleton';
+import { InventorySkeleton } from '@/components/skeletons/VendorSkeletons';
 
 export default function Loading() {
-  return <ListSkeleton variant="cards" />;
+  return <InventorySkeleton />;
 }

@@ -3,6 +3,7 @@
 import { ChevronRight } from 'lucide-react';
 import { HomeProductCard } from './HomeProductCard';
 import { HOME_CONTAINER, type HomeProduct } from './home-ui';
+import { ProductRailSkeleton } from '@/components/skeletons/ProductTileSkeleton';
 
 interface HomeFloorProps {
   /** Identifiant d'ancrage, sert aussi au `aria-labelledby` du titre. */
@@ -103,24 +104,19 @@ export function HomeFloor({
   );
 }
 
-/** Squelette d'allée : mêmes dimensions, aucune secousse au chargement. */
+/**
+ * Squelette d'allée : mêmes marges, même titre, même carrousel que l'allée
+ * réelle (`ul` à accroche de 47 % sur téléphone, grille de 3 puis de 6).
+ */
 export function HomeFloorSkeleton({ cards = 6 }: { cards?: number }) {
   return (
-    <section aria-hidden="true" className="py-4 lg:py-6">
+    <section aria-hidden="true" className="py-3.5 lg:py-6">
       <div className={HOME_CONTAINER}>
-        <div className="mb-2.5 h-4 w-32 animate-pulse rounded bg-[#e9e9e9] lg:h-5 lg:w-48" />
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-6">
-          {Array.from({ length: cards }).map((_, index) => (
-            <li key={index} className="overflow-hidden rounded-lg border border-[#efefef] bg-white">
-              <div className="aspect-square w-full animate-pulse bg-[#f0f0f0]" />
-              <div className="space-y-2 p-2.5">
-                <div className="h-3 w-4/5 animate-pulse rounded bg-[#f0f0f0]" />
-                <div className="h-3 w-2/5 animate-pulse rounded bg-[#f0f0f0]" />
-                <div className="h-4 w-3/5 animate-pulse rounded bg-[#f0f0f0]" />
-              </div>
-            </li>
-          ))}
-        </ul>
+        <div className="mb-2.5 flex items-end justify-between gap-3 lg:mb-3">
+          <div className="skeleton h-[19px] w-[168px] rounded sm:h-[20px] lg:h-[24px] lg:w-[210px]" />
+          <div className="skeleton h-3.5 w-14 rounded" />
+        </div>
+        <ProductRailSkeleton cards={cards} />
       </div>
     </section>
   );
