@@ -159,8 +159,8 @@ export function ProductRail<T>({
               onClick={() => scrollToPage(page)}
               aria-label={`Aller à la page ${page + 1} sur ${pageCount}`}
               aria-current={page === pageIndex}
-              className={`h-1.5 rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] ${
-                page === pageIndex ? 'w-5 bg-[#111111]' : 'w-1.5 bg-[#c9c9c9] hover:bg-[#b0b0b0]'
+              className={`h-1.5 rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236] ${
+                page === pageIndex ? 'w-5 bg-[#2e3236]' : 'w-1.5 bg-[#c9c9c9] hover:bg-[#b0b0b0]'
               }`}
             />
           ))}

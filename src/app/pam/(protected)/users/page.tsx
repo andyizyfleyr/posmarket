@@ -136,7 +136,7 @@ export default function AdminUsersPage() {
           placeholder="Chercher un utilisateur..."
           value={search}
           onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-          className="w-full md:w-96 pl-12 pr-6 py-3 bg-white border border-gray-100 rounded-2xl outline-none focus:ring-2 focus:ring-[#111111]/20 placeholder:text-gray-300 text-sm font-semibold text-gray-900 shadow-sm"
+          className="w-full md:w-96 pl-12 pr-6 py-3 bg-white border border-gray-100 rounded-2xl outline-none focus:ring-2 focus:ring-[#2e3236]/20 placeholder:text-gray-300 text-sm font-semibold text-gray-900 shadow-sm"
         />
       </div>
 
@@ -344,7 +344,7 @@ export default function AdminUsersPage() {
                   }
                 }}
                 className={`flex-1 py-3 rounded-xl text-sm font-semibold text-white transition-all ${
-                  confirm.action === 'delete' || confirm.action === 'deleteBulk' ? 'bg-red-500 hover:bg-red-600' : 'bg-brand hover:bg-[#000000]'
+                  confirm.action === 'delete' || confirm.action === 'deleteBulk' ? 'bg-red-500 hover:bg-red-600' : 'bg-brand hover:bg-[#454b52]'
                 }`}
               >
                 Confirmer

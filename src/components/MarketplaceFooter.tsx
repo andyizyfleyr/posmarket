@@ -76,7 +76,7 @@ export const MarketplaceFooter: React.FC<{ reserveCartBar?: boolean }> = ({
           <div className="col-span-2 max-w-sm lg:col-span-1">
             <Link
               href="/"
-              className="inline-flex items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+              className="inline-flex items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236]"
               aria-label="PosMarket — retour à l'accueil"
             >
               <Image
@@ -92,12 +92,12 @@ export const MarketplaceFooter: React.FC<{ reserveCartBar?: boolean }> = ({
               Place de marché reliant les vendeurs et les acheteurs.
             </p>
             <p className="mt-2 flex items-center gap-1.5 text-[12px] text-[#767676]">
-              <ShieldCheck size={14} className="shrink-0 text-[#111111]" aria-hidden="true" />
+              <ShieldCheck size={14} className="shrink-0 text-[#2e3236]" aria-hidden="true" />
               Paiements Mobile Money sécurisés · Livraison express au Bénin et dans la sous-région
             </p>
             <a
               href="mailto:contact@posmarket.app"
-              className="mt-3 inline-flex items-center gap-1.5 rounded text-[12px] text-[#333333] transition-colors hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+              className="mt-3 inline-flex items-center gap-1.5 rounded text-[12px] text-[#333333] transition-colors hover:text-[#2e3236] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236]"
             >
               <Mail size={14} aria-hidden="true" />
               contact@posmarket.app
@@ -109,7 +109,7 @@ export const MarketplaceFooter: React.FC<{ reserveCartBar?: boolean }> = ({
             <nav key={column.title} aria-labelledby={`footer-${column.title}`}>
               <h2
                 id={`footer-${column.title}`}
-                className="mb-2.5 text-[12px] font-semibold uppercase tracking-wide text-[#222222]"
+                className="mb-2.5 text-[12px] font-semibold uppercase tracking-wide text-[#3a4046]"
               >
                 {column.title}
               </h2>
@@ -118,7 +118,7 @@ export const MarketplaceFooter: React.FC<{ reserveCartBar?: boolean }> = ({
                   <li key={`${column.title}-${link.label}`}>
                     <Link
                       href={link.href}
-                      className="inline-block rounded text-[13px] leading-snug text-[#666666] transition-colors hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+                      className="inline-block rounded text-[13px] leading-snug text-[#666666] transition-colors hover:text-[#2e3236] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236]"
                     >
                       {link.label}
                     </Link>
@@ -138,7 +138,7 @@ export const MarketplaceFooter: React.FC<{ reserveCartBar?: boolean }> = ({
             <button
               type="button"
               aria-labelledby="footer-preference-label"
-              className="flex items-center gap-1.5 rounded-md border border-[#e2e5e9] px-2.5 py-1.5 text-[12px] font-medium text-[#333333] transition-colors hover:border-[#111111] hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+              className="flex items-center gap-1.5 rounded-md border border-[#e2e5e9] px-2.5 py-1.5 text-[12px] font-medium text-[#333333] transition-colors hover:border-[#2e3236] hover:text-[#2e3236] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236]"
             >
               <Globe size={13} aria-hidden="true" />
               FCFA · FR

@@ -70,7 +70,7 @@ export default function BeOpenClient() {
               <span className="font-semibold text-xl tracking-tight text-slate-900 leading-none">
                 Pos<span className="text-brand">Market</span>
               </span>
-              <span className="text-[10px] font-semibold text-[#111111] mt-0.5">
+              <span className="text-[10px] font-semibold text-[#2e3236] mt-0.5">
                 Espace commerçant
               </span>
             </div>
@@ -87,7 +87,7 @@ export default function BeOpenClient() {
           <div className="flex items-center gap-2 sm:gap-3">
             <Link
               href="/subscription"
-              className="px-4 py-2.5 rounded-xl bg-brand hover:bg-[#000000] active:scale-[0.98] text-white text-xs sm:text-sm font-semibold shadow-md shadow-black/25 flex items-center gap-1.5 transition-all"
+              className="px-4 py-2.5 rounded-xl bg-brand hover:bg-[#454b52] active:scale-[0.98] text-white text-xs sm:text-sm font-semibold shadow-md shadow-black/25 flex items-center gap-1.5 transition-all"
             >
               <span>Démarrer</span>
               <ArrowRight size={14} />
@@ -103,7 +103,7 @@ export default function BeOpenClient() {
             
             {/* Left Copywriting */}
             <div className="lg:col-span-7 text-center lg:text-left">
-              <div className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 rounded-full bg-[#ededed] border border-[#e5e5e5] text-[#111111] text-[11px] sm:text-xs font-semibold mb-4">
+              <div className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 rounded-full bg-[#ededed] border border-[#e5e5e5] text-[#2e3236] text-[11px] sm:text-xs font-semibold mb-4">
                 <Flame size={14} className="text-brand shrink-0" />
                 <span>Pour les commerçants qui veulent avoir l&apos;esprit tranquille</span>
               </div>
@@ -123,7 +123,7 @@ export default function BeOpenClient() {
               <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 mb-6 sm:mb-8">
                 <Link
                   href="/subscription"
-                  className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-brand hover:bg-[#000000] active:scale-[0.98] text-white font-semibold text-sm shadow-lg shadow-black/25 flex items-center justify-center gap-2 transition-all hover:scale-[1.02]"
+                  className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-brand hover:bg-[#454b52] active:scale-[0.98] text-white font-semibold text-sm shadow-lg shadow-black/25 flex items-center justify-center gap-2 transition-all hover:scale-[1.02]"
                 >
                   <span>Démarrer avec ma boutique</span>
                   <ArrowRight size={16} />
@@ -829,7 +829,7 @@ export default function BeOpenClient() {
                     <span className="text-xs font-medium text-slate-500">FCFA par mois</span>
                   </div>
                   {duration !== 'monthly' && (
-                    <span className="text-[10px] text-[#111111] font-medium block mt-0.5">
+                    <span className="text-[10px] text-[#2e3236] font-medium block mt-0.5">
                       Total : {formatCurrency(getTotalPrice(SUBSCRIPTION_PLANS.STARTER))}
                     </span>
                   )}
@@ -860,7 +860,7 @@ export default function BeOpenClient() {
 
               <div>
                 <div className="flex items-center justify-between mb-3">
-                  <span className="text-xs font-semibold text-[#111111] bg-[#f5f5f5] px-3 py-1 rounded-full border border-[#e5e5e5]">
+                  <span className="text-xs font-semibold text-[#2e3236] bg-[#f5f5f5] px-3 py-1 rounded-full border border-[#e5e5e5]">
                     Pro
                   </span>
                   <span className="text-[11px] font-medium text-emerald-600">Caisse & web</span>
@@ -874,14 +874,14 @@ export default function BeOpenClient() {
                     <span className="text-xs font-medium text-slate-500">FCFA par mois</span>
                   </div>
                   {duration !== 'monthly' && (
-                    <span className="text-[10px] text-[#111111] font-medium block mt-0.5">
+                    <span className="text-[10px] text-[#2e3236] font-medium block mt-0.5">
                       Total : {formatCurrency(getTotalPrice(SUBSCRIPTION_PLANS.PRO))}
                     </span>
                   )}
                 </div>
 
                 <ul className="space-y-2.5 text-xs text-slate-800 mb-6 border-t border-slate-100 pt-4 font-medium">
-                  <li className="flex items-center gap-2 text-[#111111]"><Check size={15} className="text-brand shrink-0" /> Boutique en ligne ouverte 24h sur 24</li>
+                  <li className="flex items-center gap-2 text-[#2e3236]"><Check size={15} className="text-brand shrink-0" /> Boutique en ligne ouverte 24h sur 24</li>
                   <li className="flex items-center gap-2"><Check size={15} className="text-emerald-600 shrink-0" /> Jusqu&apos;à 3 boutiques connectées</li>
                   <li className="flex items-center gap-2"><Check size={15} className="text-emerald-600 shrink-0" /> Jusqu&apos;à 500 articles</li>
                   <li className="flex items-center gap-2"><Check size={15} className="text-emerald-600 shrink-0" /> Paiements Mobile Money et à la livraison</li>
@@ -892,7 +892,7 @@ export default function BeOpenClient() {
 
               <Link
                 href={duration === 'monthly' ? '/subscription' : whatsappLink('PRO')}
-                className="w-full py-3.5 px-4 rounded-xl bg-brand hover:bg-[#000000] active:scale-[0.98] text-white font-semibold text-xs text-center shadow-md shadow-black/25 transition-all flex items-center justify-center gap-1.5 min-h-[44px]"
+                className="w-full py-3.5 px-4 rounded-xl bg-brand hover:bg-[#454b52] active:scale-[0.98] text-white font-semibold text-xs text-center shadow-md shadow-black/25 transition-all flex items-center justify-center gap-1.5 min-h-[44px]"
               >
                 <span>{duration === 'monthly' ? 'Passer à Pro' : 'Contacter sur WhatsApp'}</span>
                 <ArrowRight size={14} />
@@ -917,7 +917,7 @@ export default function BeOpenClient() {
                     <span className="text-xs font-medium text-slate-500">FCFA par mois</span>
                   </div>
                   {duration !== 'monthly' && (
-                    <span className="text-[10px] text-[#111111] font-medium block mt-0.5">
+                    <span className="text-[10px] text-[#2e3236] font-medium block mt-0.5">
                       Total : {formatCurrency(getTotalPrice(SUBSCRIPTION_PLANS.ENTERPRISE))}
                     </span>
                   )}

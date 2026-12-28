@@ -11,11 +11,11 @@ interface GlobalErrorProps {
 export default function GlobalRootError({ error, reset }: GlobalErrorProps) {
   return (
     <html lang="fr">
-      <body className="min-h-screen bg-slate-50 text-slate-900 font-sans flex items-center justify-center p-4 selection:bg-[#111111]/15 selection:text-[#111111]">
+      <body className="min-h-screen bg-slate-50 text-slate-900 font-sans flex items-center justify-center p-4 selection:bg-[#2e3236]/15 selection:text-[#2e3236]">
         <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_24px_-4px_rgba(0,0,0,0.06)] p-7 sm:p-9 text-center">
           
           {/* Status Icon */}
-          <div className="w-14 h-14 mx-auto mb-5 rounded-2xl bg-[#f5f5f5] border border-[#e5e5e5] flex items-center justify-center text-[#111111]">
+          <div className="w-14 h-14 mx-auto mb-5 rounded-2xl bg-[#f5f5f5] border border-[#e5e5e5] flex items-center justify-center text-[#2e3236]">
             <AlertCircle className="w-7 h-7 stroke-[1.75]" aria-hidden="true" />
           </div>
 
@@ -31,7 +31,7 @@ export default function GlobalRootError({ error, reset }: GlobalErrorProps) {
             <button
               type="button"
               onClick={() => (reset ? reset() : window.location.reload())}
-              className="w-full sm:flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#111111] hover:bg-[#000000] text-white text-sm font-semibold rounded-xl shadow-xs transition-colors cursor-pointer"
+              className="w-full sm:flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#2e3236] hover:bg-[#454b52] text-white text-sm font-semibold rounded-xl shadow-xs transition-colors cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
               <span>Recharger</span>

@@ -153,7 +153,7 @@ export function BulkOrderModal({
         <div className="px-4 pt-4 pb-3 border-b border-gray-100 flex-shrink-0">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-brand to-[#222222] flex items-center justify-center text-white shadow-md shadow-black/20">
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-brand to-[#3a4046] flex items-center justify-center text-white shadow-md shadow-black/20">
                 <Package size={18} />
               </div>
               <div>

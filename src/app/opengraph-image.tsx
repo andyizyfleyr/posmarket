@@ -55,7 +55,7 @@ export default function OpengraphImage() {
             width: 120,
             height: 120,
             borderRadius: 36,
-            background: "#111111",
+            background: "#2e3236",
             color: "white",
             fontSize: 64,
             marginBottom: 40,
@@ -73,7 +73,7 @@ export default function OpengraphImage() {
             letterSpacing: -2,
           }}
         >
-          Pos<span style={{ color: "#111111", display: "flex" }}>Market</span>
+          Pos<span style={{ color: "#2e3236", display: "flex" }}>Market</span>
         </div>
         <div
           style={{

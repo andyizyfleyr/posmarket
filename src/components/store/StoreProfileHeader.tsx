@@ -372,7 +372,7 @@ export default function StoreProfileHeader({
   const nameNode = (light = false, large = false) => (
     <h1
       className={`flex min-w-0 items-center gap-1.5 leading-[1.25] tracking-[-0.01em] ${
-        light ? 'text-white' : 'text-[#111111]'
+        light ? 'text-white' : 'text-[#2e3236]'
       } ${large ? 'text-[24px] md:text-[30px]' : 'text-[17px] md:text-[19px]'}`}
     >
       <span className="min-w-0 break-words">{name}</span>
@@ -381,10 +381,10 @@ export default function StoreProfileHeader({
           role="img"
           aria-label="Boutique vérifiée"
           className={`inline-flex h-[15px] w-[15px] shrink-0 items-center justify-center rounded-full ${
-            light ? 'bg-white' : 'bg-[#111111]'
+            light ? 'bg-white' : 'bg-[#2e3236]'
           }`}
         >
-          <Check size={9} strokeWidth={4} className={light ? 'text-[#111111]' : 'text-white'} aria-hidden="true" />
+          <Check size={9} strokeWidth={4} className={light ? 'text-[#2e3236]' : 'text-white'} aria-hidden="true" />
         </span>
       )}
     </h1>
@@ -432,7 +432,7 @@ export default function StoreProfileHeader({
     <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-[12.5px] leading-[17px] text-[#666666]">
       {stats.map((stat) => (
         <span key={stat.label} className="flex items-center gap-1">
-          <span className="font-medium text-[#111111]">{compactFormat.format(stat.value)}</span>
+          <span className="font-medium text-[#2e3236]">{compactFormat.format(stat.value)}</span>
           {stat.label}
         </span>
       ))}
@@ -453,7 +453,7 @@ export default function StoreProfileHeader({
         <button
           type="button"
           onClick={() => setExpanded((value) => !value)}
-          className="mt-0.5 text-[13px] leading-[17px] font-normal text-[#666666] transition-colors hover:text-[#111111] hover:underline"
+          className="mt-0.5 text-[13px] leading-[17px] font-normal text-[#666666] transition-colors hover:text-[#2e3236] hover:underline"
         >
           {expanded ? 'Voir moins' : 'Voir plus'}
         </button>
@@ -470,7 +470,7 @@ export default function StoreProfileHeader({
       target="_blank"
       rel="noopener noreferrer"
       aria-label={`Contacter ${name} sur WhatsApp (nouvel onglet)`}
-      className="mt-2 inline-flex min-h-8 items-center gap-1.5 rounded-full border border-[#e6e6e6] bg-white px-3 text-[12.5px] text-[#111111] transition-colors hover:border-[#111111]"
+      className="mt-2 inline-flex min-h-8 items-center gap-1.5 rounded-full border border-[#e6e6e6] bg-white px-3 text-[12.5px] text-[#2e3236] transition-colors hover:border-[#2e3236]"
     >
       <MessageCircle size={13} aria-hidden="true" />
       WhatsApp
@@ -497,7 +497,7 @@ export default function StoreProfileHeader({
           key={item.id}
           href={item.href}
           {...(/^https?:/i.test(item.href) ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-          className="inline-flex min-h-8 items-center rounded-full border border-[#e6e6e6] px-3 text-[12px] text-[#333333] transition-colors hover:border-[#111111] hover:text-[#111111]"
+          className="inline-flex min-h-8 items-center rounded-full border border-[#e6e6e6] px-3 text-[12px] text-[#333333] transition-colors hover:border-[#2e3236] hover:text-[#2e3236]"
         >
           {item.label}
         </a>
@@ -568,7 +568,7 @@ export default function StoreProfileHeader({
               href={`https://wa.me/${whatsappDigits}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-full bg-[#111111] px-4 text-[13px] text-white"
+              className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-full bg-[#2e3236] px-4 text-[13px] text-white"
               style={{ backgroundColor: 'var(--store-accent)' }}
             >
               <MessageCircle size={14} aria-hidden="true" />

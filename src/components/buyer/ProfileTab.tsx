@@ -267,7 +267,7 @@ if (res?.success) {
           <button
             type="submit"
             disabled={saving || loadingProfile}
-            className="w-full flex items-center justify-center gap-2 py-3.5 bg-brand text-white rounded-2xl font-semibold text-xs shadow-md shadow-black/10 hover:bg-[#000000] active:scale-[0.98] transition-all disabled:opacity-60"
+            className="w-full flex items-center justify-center gap-2 py-3.5 bg-brand text-white rounded-2xl font-semibold text-xs shadow-md shadow-black/10 hover:bg-[#454b52] active:scale-[0.98] transition-all disabled:opacity-60"
           >
             {saving ? <Loader2 size={16} className="animate-spin spinner-always" /> : <Save size={16} />}
             Enregistrer mes informations

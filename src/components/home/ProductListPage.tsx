@@ -172,7 +172,7 @@ export function ProductListPage({
       <div className="bg-[#f5f5f5] pb-10">
         <div className="bg-white">
           <div className={`${HOME_CONTAINER} py-10 text-center`}>
-            <h1 className="text-[20px] font-semibold text-[#222222] lg:text-[26px]">
+            <h1 className="text-[20px] font-semibold text-[#3a4046] lg:text-[26px]">
               Cette liste n’existe pas
             </h1>
             <p className="mt-1 text-[12.5px] text-[#767676]">
@@ -184,7 +184,7 @@ export function ProductListPage({
                   key={list.slug}
                   type="button"
                   onClick={() => onOpenList(list.slug)}
-                  className="flex h-9 items-center rounded-full border border-[#e2e5e9] bg-white px-3 text-[12px] font-semibold text-[#333333] transition-colors hover:border-[#111111] hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+                  className="flex h-9 items-center rounded-full border border-[#e2e5e9] bg-white px-3 text-[12px] font-semibold text-[#333333] transition-colors hover:border-[#2e3236] hover:text-[#2e3236] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236]"
                 >
                   {list.title}
                 </button>
@@ -193,7 +193,7 @@ export function ProductListPage({
             <button
               type="button"
               onClick={onBack}
-              className="mt-4 rounded-full bg-[#111111] px-5 py-2 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#000000] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:ring-offset-2"
+              className="mt-4 rounded-full bg-[#2e3236] px-5 py-2 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#454b52] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236] focus-visible:ring-offset-2"
             >
               Retour à l’accueil
             </button>
@@ -210,14 +210,14 @@ export function ProductListPage({
           <button
             type="button"
             onClick={onBack}
-            className="-ml-1 mb-2 flex items-center gap-1 rounded px-1 py-1 text-[12px] font-medium text-[#666666] transition-colors hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] lg:text-[13px]"
+            className="-ml-1 mb-2 flex items-center gap-1 rounded px-1 py-1 text-[12px] font-medium text-[#666666] transition-colors hover:text-[#2e3236] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236] lg:text-[13px]"
           >
             <ArrowLeft size={14} aria-hidden="true" />
             Accueil
           </button>
 
           <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
-            <h1 className="text-[22px] font-semibold leading-tight text-[#222222] lg:text-[30px]">
+            <h1 className="text-[22px] font-semibold leading-tight text-[#3a4046] lg:text-[30px]">
               {definition.title}
             </h1>
             <p className="text-[11.5px] text-[#767676] lg:text-[14px]">
@@ -241,10 +241,10 @@ export function ProductListPage({
                       type="button"
                       onClick={() => onOpenList(list.slug)}
                       aria-current={current ? 'page' : undefined}
-                      className={`flex h-9 items-center gap-1 rounded-full border px-3 text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] ${
+                      className={`flex h-9 items-center gap-1 rounded-full border px-3 text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236] ${
                         current
-                          ? 'border-[#111111] bg-[#f5f5f5] text-[#111111]'
-                          : 'border-[#e2e5e9] bg-white text-[#333333] hover:border-[#111111] hover:text-[#111111]'
+                          ? 'border-[#2e3236] bg-[#f5f5f5] text-[#2e3236]'
+                          : 'border-[#e2e5e9] bg-white text-[#333333] hover:border-[#2e3236] hover:text-[#2e3236]'
                       }`}
                     >
                       {list.title}
@@ -260,7 +260,7 @@ export function ProductListPage({
       <div className={`${HOME_CONTAINER} pt-3 lg:pt-4`}>
         {ranked.length === 0 ? (
           <div className="rounded-xl border border-[#efefef] bg-white px-5 py-10 text-center">
-            <p className="text-[14px] font-semibold text-[#222222]">
+            <p className="text-[14px] font-semibold text-[#3a4046]">
               {loading ? 'Chargement du catalogue…' : definition.empty}
             </p>
             <p className="mt-1 text-[12px] text-[#767676]">
@@ -271,7 +271,7 @@ export function ProductListPage({
             <button
               type="button"
               onClick={onBack}
-              className="mt-3 rounded-full border border-[#e2e5e9] px-4 py-1.5 text-[12px] font-semibold text-[#111111] transition-colors hover:border-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+              className="mt-3 rounded-full border border-[#e2e5e9] px-4 py-1.5 text-[12px] font-semibold text-[#2e3236] transition-colors hover:border-[#2e3236] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236]"
             >
               Retour à l’accueil
             </button>
@@ -297,7 +297,7 @@ export function ProductListPage({
                 <button
                   type="button"
                   onClick={() => setVisible((count) => count + BATCH)}
-                  className="flex h-11 items-center gap-1.5 rounded-full border border-[#111111] bg-white px-5 text-[13px] font-semibold text-[#111111] transition-colors hover:bg-[#f5f5f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+                  className="flex h-11 items-center gap-1.5 rounded-full border border-[#2e3236] bg-white px-5 text-[13px] font-semibold text-[#2e3236] transition-colors hover:bg-[#f5f5f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236]"
                 >
                   Afficher plus
                   <ChevronRight size={15} className="rotate-90" aria-hidden="true" />
@@ -310,7 +310,7 @@ export function ProductListPage({
             )}
 
             <p className="mt-4 flex items-center justify-center gap-1 text-[11px] text-[#8a8a8a]">
-              <BadgeCheck size={12} className="text-[#111111]" aria-hidden="true" />
+              <BadgeCheck size={12} className="text-[#2e3236]" aria-hidden="true" />
               Le badge d&apos;encre signale une boutique vérifiée par PosMarket.
             </p>
           </>

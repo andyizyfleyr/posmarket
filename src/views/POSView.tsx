@@ -157,7 +157,7 @@ const POSProductCard = React.memo(({
           </span>
         )}
         {hasWholesale && firstWholesaleTier && (
-          <span className={`flex items-center gap-1 mt-0.5 text-[7px] md:text-[10px] font-semibold ${bulkAdd ? 'text-[#111111]' : 'text-brand'}`}>
+          <span className={`flex items-center gap-1 mt-0.5 text-[7px] md:text-[10px] font-semibold ${bulkAdd ? 'text-[#2e3236]' : 'text-brand'}`}>
             <BadgePercent size={8} /> Dès {firstWholesaleTier.minQty} : {formatCurrency(firstWholesaleTier.unitPrice)}
           </span>
         )}
@@ -700,7 +700,7 @@ return [...prev, {
           >
             <ChevronDown size={20} />
           </button>
-          <div className="bg-gradient-to-br from-brand to-[#000000] p-1.5 rounded-xl text-white shadow-md shadow-black/50">
+          <div className="bg-gradient-to-br from-brand to-[#454b52] p-1.5 rounded-xl text-white shadow-md shadow-black/50">
             <Receipt size={16} />
           </div>
           <div>
@@ -752,7 +752,7 @@ return [...prev, {
           ) : (
             <div className="flex items-center justify-between p-2 bg-[#f5f5f5]/60 border border-[#e5e5e5]/50 rounded-xl">
               <div className="flex items-center gap-2">
-                <div className="bg-gradient-to-br from-brand to-[#000000] w-7 h-7 rounded-lg text-white flex items-center justify-center text-[10px] font-semibold shadow-sm">
+                <div className="bg-gradient-to-br from-brand to-[#454b52] w-7 h-7 rounded-lg text-white flex items-center justify-center text-[10px] font-semibold shadow-sm">
                   {selectedCustomer.name[0].toUpperCase()}
                 </div>
                 <div>
@@ -950,7 +950,7 @@ return [...prev, {
           <button
             onClick={handleCheckout}
             disabled={cart.length === 0 || isProcessing || !cashReady}
-            className="w-full bg-gradient-to-r from-brand to-[#000000] text-white font-semibold text-sm md:text-base py-3.5 md:py-4 rounded-2xl flex items-center justify-center gap-2.5 disabled:from-gray-200 disabled:to-gray-200 disabled:text-gray-400 shadow-xl shadow-black/40 transition-all active:scale-[0.98] hover:shadow-2xl hover:shadow-black/60"
+            className="w-full bg-gradient-to-r from-brand to-[#454b52] text-white font-semibold text-sm md:text-base py-3.5 md:py-4 rounded-2xl flex items-center justify-center gap-2.5 disabled:from-gray-200 disabled:to-gray-200 disabled:text-gray-400 shadow-xl shadow-black/40 transition-all active:scale-[0.98] hover:shadow-2xl hover:shadow-black/60"
           >
             {isProcessing ? (
               <Loader color="text-white" size="sm" />
@@ -976,7 +976,7 @@ return [...prev, {
         {/* POS Header */}
         <div className="px-3 md:px-5 py-2.5 md:py-3 bg-white border-b border-gray-100 flex items-center gap-3">
           <div className="flex items-center gap-2 flex-shrink-0">
-            <div className="bg-gradient-to-br from-brand to-[#000000] p-1.5 md:p-2 rounded-xl text-white shadow-md shadow-black/30">
+            <div className="bg-gradient-to-br from-brand to-[#454b52] p-1.5 md:p-2 rounded-xl text-white shadow-md shadow-black/30">
               <Sparkles size={16} className="md:w-[18px] md:h-[18px]" />
             </div>
             <div className="hidden sm:block">
@@ -1089,7 +1089,7 @@ return [...prev, {
       {cart.length > 0 && !showCartSheet && (
         <button
           onClick={() => setShowCartSheet(true)}
-          className="md:hidden fixed bottom-[68px] left-3 right-3 z-40 bg-gradient-to-r from-brand to-[#000000] text-white px-4 py-3 rounded-2xl shadow-brand/40 flex items-center justify-between active:scale-[0.98] transition-transform"
+          className="md:hidden fixed bottom-[68px] left-3 right-3 z-40 bg-gradient-to-r from-brand to-[#454b52] text-white px-4 py-3 rounded-2xl shadow-brand/40 flex items-center justify-between active:scale-[0.98] transition-transform"
         >
           <div className="flex items-center gap-2.5">
             <div className="relative">
@@ -1216,7 +1216,7 @@ return [...prev, {
               <button
                 type="button"
                 onClick={closeCheckout}
-                className="w-full py-3.5 bg-gradient-to-r from-brand to-[#000000] text-white font-semibold text-sm rounded-2xl active:scale-[0.98] transition-transform shadow-lg shadow-black/30"
+                className="w-full py-3.5 bg-gradient-to-r from-brand to-[#454b52] text-white font-semibold text-sm rounded-2xl active:scale-[0.98] transition-transform shadow-lg shadow-black/30"
               >
                 Nouvelle Vente
               </button>
@@ -1442,7 +1442,7 @@ return [...prev, {
                   onClick={() => selected && confirmVariantAdd(p, selected.id)}
                   className={`mt-3 w-full py-2.5 rounded-xl text-[12px] font-semibold transition-all active:scale-[0.98]
                     ${selected && (Number(selected.stock) || 0) > 0
-                      ? 'bg-brand text-white shadow-md shadow-black/10 hover:bg-[#000000]'
+                      ? 'bg-brand text-white shadow-md shadow-black/10 hover:bg-[#454b52]'
                       : 'bg-gray-100 text-gray-400 cursor-not-allowed'
                     }`}
                 >

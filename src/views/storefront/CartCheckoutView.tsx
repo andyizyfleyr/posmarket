@@ -1101,7 +1101,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                         <button
                           onClick={handlePromoApply}
                           disabled={!promoCodeInput.trim() || isApplyingPromo}
-                          className="m-1.5 flex items-center justify-center w-9 h-9 shrink-0 rounded-lg bg-brand text-white shadow-sm hover:bg-[#000000] active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                          className="m-1.5 flex items-center justify-center w-9 h-9 shrink-0 rounded-lg bg-brand text-white shadow-sm hover:bg-[#454b52] active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                           aria-label="Appliquer le code promo"
                         >
                           {isApplyingPromo ? <Loader2 size={15} className="animate-spin spinner-always" /> : <Check size={15} />}

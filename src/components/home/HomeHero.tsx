@@ -178,7 +178,7 @@ export function HomeHero({ slides, onNavigate }: HomeHeroProps) {
                         event.preventDefault();
                         onNavigate(slide.href);
                       }}
-                      className="group relative flex min-h-[152px] flex-col justify-center px-4 py-5 no-underline transition-colors active:bg-white/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#111111] sm:min-h-[184px] sm:px-8 sm:py-6"
+                      className="group relative flex min-h-[152px] flex-col justify-center px-4 py-5 no-underline transition-colors active:bg-white/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2e3236] sm:min-h-[184px] sm:px-8 sm:py-6"
                     >
                       {/* Illustration vectorielle : posée à droite, elle ne
                           participe pas au flux du texte. */}
@@ -187,10 +187,10 @@ export function HomeHero({ slides, onNavigate }: HomeHeroProps) {
                       </div>
 
                       <div className="relative max-w-[60%] sm:max-w-[56%]">
-                        <p className="text-[18px] font-semibold leading-[1.15] tracking-[-0.01em] text-[#002f34] sm:text-[26px]">
+                        <p className="text-[18px] font-semibold leading-[1.15] tracking-[-0.01em] text-[#2b2f33] sm:text-[26px]">
                           {slide.title}
                           <br />
-                          <span className="text-[#111111]">{slide.accent}</span>
+                          <span className="text-[#2e3236]">{slide.accent}</span>
                         </p>
 
                         <p className="mt-1.5 line-clamp-2 text-[11px] font-medium leading-snug text-[#5b6b6e] sm:text-[13px]">
@@ -210,7 +210,7 @@ export function HomeHero({ slides, onNavigate }: HomeHeroProps) {
                 type="button"
                 onClick={() => go(index - 1)}
                 aria-label="Diapositive précédente"
-                className="absolute left-3 top-1/2 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/80 text-[#002f34] shadow-sm backdrop-blur transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] lg:flex"
+                className="absolute left-3 top-1/2 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/80 text-[#2b2f33] shadow-sm backdrop-blur transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236] lg:flex"
               >
                 <ChevronLeft size={18} aria-hidden="true" />
               </button>
@@ -218,7 +218,7 @@ export function HomeHero({ slides, onNavigate }: HomeHeroProps) {
                 type="button"
                 onClick={() => go(index + 1)}
                 aria-label="Diapositive suivante"
-                className="absolute right-3 top-1/2 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/80 text-[#002f34] shadow-sm backdrop-blur transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] lg:flex"
+                className="absolute right-3 top-1/2 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/80 text-[#2b2f33] shadow-sm backdrop-blur transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236] lg:flex"
               >
                 <ChevronRight size={18} aria-hidden="true" />
               </button>
@@ -236,11 +236,11 @@ export function HomeHero({ slides, onNavigate }: HomeHeroProps) {
                 onClick={() => go(slideIndex)}
                 aria-label={`Aller à la diapositive ${slideIndex + 1}`}
                 aria-current={slideIndex === index}
-                className="flex h-8 items-center rounded-full px-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+                className="flex h-8 items-center rounded-full px-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236]"
               >
                 <span
                   className={`block rounded-full transition-all duration-300 ${
-                    slideIndex === index ? 'h-1.5 w-6 bg-[#111111]' : 'h-1.5 w-1.5 bg-[#cfcfcf]'
+                    slideIndex === index ? 'h-1.5 w-6 bg-[#2e3236]' : 'h-1.5 w-1.5 bg-[#cfcfcf]'
                   }`}
                 />
               </button>
@@ -250,7 +250,7 @@ export function HomeHero({ slides, onNavigate }: HomeHeroProps) {
                 type="button"
                 onClick={() => setPaused((value) => !value)}
                 aria-label={paused ? 'Reprendre le défilement' : 'Mettre le carrousel en pause'}
-                className="ml-1 flex h-8 w-8 items-center justify-center rounded-full text-[#8a8a8a] transition-colors hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+                className="ml-1 flex h-8 w-8 items-center justify-center rounded-full text-[#8a8a8a] transition-colors hover:text-[#2e3236] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236]"
               >
                 {paused ? <Play size={12} aria-hidden="true" /> : <Pause size={12} aria-hidden="true" />}
               </button>

@@ -61,7 +61,7 @@ export function HomeFloor({
         <div className="mb-2.5 flex items-end justify-between gap-3 lg:mb-3">
           <h2
             id={`${id}-title`}
-            className="line-clamp-2 text-[15px] font-semibold leading-tight tracking-[-0.01em] text-[#222222] sm:text-[16px] lg:line-clamp-1 lg:text-[19px]"
+            className="line-clamp-2 text-[15px] font-semibold leading-tight tracking-[-0.01em] text-[#3a4046] sm:text-[16px] lg:line-clamp-1 lg:text-[19px]"
           >
             {title}
           </h2>
@@ -71,7 +71,7 @@ export function HomeFloor({
               type="button"
               onClick={onSeeAll}
               aria-label={`Voir tout : ${title}`}
-              className="-my-2 flex h-10 shrink-0 items-center gap-0.5 rounded px-2 text-[12px] font-medium text-[#666666] transition-colors hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] lg:text-[14px]"
+              className="-my-2 flex h-10 shrink-0 items-center gap-0.5 rounded px-2 text-[12px] font-medium text-[#666666] transition-colors hover:text-[#2e3236] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236] lg:text-[14px]"
             >
               Voir tout
               <ChevronRight size={15} aria-hidden="true" />

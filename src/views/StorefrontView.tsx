@@ -4266,7 +4266,7 @@ const WHOLESALE_FILTER = "wholesale";
                         <button
                           type="button"
                           onClick={() => safeNavigate("/boutiques")}
-                          className="flex shrink-0 items-center gap-0.5 rounded px-1 py-1 text-[12px] font-medium text-[#666666] transition-colors hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+                          className="flex shrink-0 items-center gap-0.5 rounded px-1 py-1 text-[12px] font-medium text-[#666666] transition-colors hover:text-[#2e3236] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236]"
                         >
                           Voir tout
                           <ChevronRight size={15} aria-hidden="true" />
@@ -4422,7 +4422,7 @@ const WHOLESALE_FILTER = "wholesale";
 
                     <div className="relative space-y-7 md:space-y-12">
                       {selectedCategory === WHOLESALE_FILTER && (
-                        <div className="bg-gradient-to-r from-[#111111] via-[#222222] to-[#3a3a3a] rounded-3xl p-5 md:p-6 text-white shadow-xl shadow-black/15 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                        <div className="bg-gradient-to-r from-[#2e3236] via-[#3a4046] to-[#3a3a3a] rounded-3xl p-5 md:p-6 text-white shadow-xl shadow-black/15 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                           <div className="flex items-center gap-4">
                             <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center shrink-0">
                               <Zap size={24} className="text-white fill-white" />
@@ -4434,7 +4434,7 @@ const WHOLESALE_FILTER = "wholesale";
                           </div>
                           <button
                             onClick={() => setIsBulkOrderOpen(true)}
-                            className="px-4 py-2.5 bg-white text-[#111111] hover:bg-[#f5f5f5] rounded-xl text-xs font-semibold uppercase tracking-wider shadow-md active:scale-95 transition-all flex items-center gap-2 shrink-0"
+                            className="px-4 py-2.5 bg-white text-[#2e3236] hover:bg-[#f5f5f5] rounded-xl text-xs font-semibold uppercase tracking-wider shadow-md active:scale-95 transition-all flex items-center gap-2 shrink-0"
                           >
                             <Zap size={14} fill="currentColor" />
                             Tableau Commande Rapide
@@ -4789,7 +4789,7 @@ const WHOLESALE_FILTER = "wholesale";
                         input?.blur();
                       }}
                     >
-                      <div className="flex h-11 items-stretch overflow-hidden rounded-full border-[1.5px] border-[#111111] bg-white transition-shadow focus-within:shadow-[0_0_0_3px_rgba(17,17,17,0.12)]">
+                      <div className="flex h-11 items-stretch overflow-hidden rounded-full border-[1.5px] border-[#2e3236] bg-white transition-shadow focus-within:shadow-[0_0_0_3px_rgba(17,17,17,0.12)]">
                         <label
                           htmlFor="store-search-input"
                           className="sr-only"
@@ -4806,13 +4806,13 @@ const WHOLESALE_FILTER = "wholesale";
                           autoCorrect="off"
                           spellCheck={false}
                           enterKeyHint="search"
-                          className="no-global-border min-w-0 flex-1 appearance-none rounded-none border-0 bg-transparent py-0 pl-4 pr-3 text-[14px] text-[#222222] shadow-none outline-none placeholder:text-[#767676] [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
+                          className="no-global-border min-w-0 flex-1 appearance-none rounded-none border-0 bg-transparent py-0 pl-4 pr-3 text-[14px] text-[#3a4046] shadow-none outline-none placeholder:text-[#767676] [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
                         />
                         {storeSearchTerm.length > 0 && (
                           <button
                             type="button"
                             onClick={() => setStoreSearchTerm("")}
-                            className="flex shrink-0 items-center justify-center px-1.5 text-[#767676] transition-colors hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+                            className="flex shrink-0 items-center justify-center px-1.5 text-[#767676] transition-colors hover:text-[#2e3236] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236]"
                             aria-label="Effacer la recherche dans la boutique"
                           >
                             <X size={16} aria-hidden="true" />
@@ -4820,7 +4820,7 @@ const WHOLESALE_FILTER = "wholesale";
                         )}
                         <button
                           type="submit"
-                          className="flex shrink-0 items-center justify-center gap-2 rounded-r-full bg-[#111111] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#000000] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/80 sm:px-6 sm:text-[14px]"
+                          className="flex shrink-0 items-center justify-center gap-2 rounded-r-full bg-[#2e3236] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#454b52] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/80 sm:px-6 sm:text-[14px]"
                           aria-label="Rechercher dans cette boutique"
                         >
                           <Search
@@ -4872,7 +4872,7 @@ const WHOLESALE_FILTER = "wholesale";
                               }}
                               className={`shrink-0 rounded-full border px-3 py-1.5 text-[12px] transition-colors ${
                                 active
-                                  ? "border-[#111111] bg-[#111111] text-white"
+                                  ? "border-[#2e3236] bg-[#2e3236] text-white"
                                   : "border-[#e6e6e6] bg-white text-[#333333]"
                               }`}
                               style={active ? { backgroundColor: "var(--store-accent)", borderColor: "var(--store-accent)" } : undefined}
@@ -5396,7 +5396,7 @@ const WHOLESALE_FILTER = "wholesale";
               safeNavigate("/cart");
             }}
             disabled={isCartButtonLoading}
-            className="pointer-events-auto w-full h-12 px-4 rounded-full bg-brand active:bg-[#000000] text-white font-semibold text-[13px] shadow-sm shadow-black/25 flex items-center justify-center gap-1.5 transition-colors disabled:opacity-70 disabled:active:bg-brand"
+            className="pointer-events-auto w-full h-12 px-4 rounded-full bg-brand active:bg-[#454b52] text-white font-semibold text-[13px] shadow-sm shadow-black/25 flex items-center justify-center gap-1.5 transition-colors disabled:opacity-70 disabled:active:bg-brand"
           >
             {isCartButtonLoading ? (
               <>
@@ -6002,7 +6002,7 @@ const WHOLESALE_FILTER = "wholesale";
                   setPendingStoreSwitch(null);
                   apply();
                 }}
-                className="h-11 w-full rounded-2xl bg-brand text-[13px] font-semibold uppercase tracking-wide text-white transition-all hover:bg-[#000000] active:scale-[0.98]"
+                className="h-11 w-full rounded-2xl bg-brand text-[13px] font-semibold uppercase tracking-wide text-white transition-all hover:bg-[#454b52] active:scale-[0.98]"
               >
                 Vider et ajouter
               </button>

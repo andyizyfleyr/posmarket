@@ -91,7 +91,7 @@ import {
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <div>
-      <p className="text-[12.5px] font-medium text-[#111111]">{label}</p>
+      <p className="text-[12.5px] font-medium text-[#2e3236]">{label}</p>
       {hint && <p className="mt-0.5 text-[11px] leading-4 text-[#8a8a8a]">{hint}</p>}
       <div className="mt-1.5">{children}</div>
     </div>
@@ -118,7 +118,7 @@ function TextInput({
       maxLength={type === 'datetime-local' ? undefined : maxLength}
       onChange={(event) => onChange(event.target.value)}
       placeholder={placeholder}
-      className="min-h-9 w-full rounded-lg border border-[#e6e6e6] px-2.5 text-[12.5px] text-[#111111] outline-none transition-colors focus:border-[#111111]"
+      className="min-h-9 w-full rounded-lg border border-[#e6e6e6] px-2.5 text-[12.5px] text-[#2e3236] outline-none transition-colors focus:border-[#2e3236]"
     />
   );
 }
@@ -143,7 +143,7 @@ function TextArea({
       maxLength={maxLength}
       onChange={(event) => onChange(event.target.value)}
       placeholder={placeholder}
-      className="w-full resize-none rounded-lg border border-[#e6e6e6] px-2.5 py-1.5 text-[12.5px] outline-none transition-colors focus:border-[#111111]"
+      className="w-full resize-none rounded-lg border border-[#e6e6e6] px-2.5 py-1.5 text-[12.5px] outline-none transition-colors focus:border-[#2e3236]"
     />
   );
 }
@@ -173,9 +173,9 @@ function Choice<T extends string>({
               aria-pressed={active}
               title={option.hint}
               onClick={() => onChange(option.key)}
-              className={`inline-flex min-h-8 items-center gap-1 rounded-lg border px-2.5 text-[12px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
+              className={`inline-flex min-h-8 items-center gap-1 rounded-lg border px-2.5 text-[12px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2e3236] ${
                 active
-                  ? 'border-[#111111] bg-[#111111] text-white'
+                  ? 'border-[#2e3236] bg-[#2e3236] text-white'
                   : 'border-[#e6e6e6] bg-white text-[#333333] hover:border-[#c9c9c9]'
               }`}
             >
@@ -203,14 +203,14 @@ function Toggle({
   return (
     <label className="flex cursor-pointer items-start justify-between gap-3">
       <span className="min-w-0">
-        <span className="block text-[12.5px] font-medium text-[#111111]">{label}</span>
+        <span className="block text-[12.5px] font-medium text-[#2e3236]">{label}</span>
         {hint && <span className="mt-0.5 block text-[11px] leading-4 text-[#8a8a8a]">{hint}</span>}
       </span>
       <input
         type="checkbox"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
-        className="mt-0.5 h-4 w-4 shrink-0 accent-[#111111]"
+        className="mt-0.5 h-4 w-4 shrink-0 accent-[#2e3236]"
       />
     </label>
   );
@@ -670,8 +670,8 @@ export default function StoreAppearanceEditor({
                 setNode(entry.key);
                 if (entry.key !== 'sections') setSelectedSectionId(null);
               }}
-              className={`flex shrink-0 items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[12.5px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
-                active ? 'bg-[#111111] text-white' : 'text-[#333333] hover:bg-[#f5f5f5]'
+              className={`flex shrink-0 items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[12.5px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2e3236] ${
+                active ? 'bg-[#2e3236] text-white' : 'text-[#333333] hover:bg-[#f5f5f5]'
               }`}
             >
               <span aria-hidden="true">{entry.icon}</span>
@@ -697,7 +697,7 @@ export default function StoreAppearanceEditor({
                 aria-pressed={previewPage === entry.key}
                 onClick={() => setPreviewPage(entry.key)}
                 className={`rounded-md px-2 py-1 text-[11px] transition-colors ${
-                  previewPage === entry.key ? 'bg-[#111111] text-white' : 'text-[#666666] hover:text-[#111111]'
+                  previewPage === entry.key ? 'bg-[#2e3236] text-white' : 'text-[#666666] hover:text-[#2e3236]'
                 }`}
               >
                 {entry.label}
@@ -718,7 +718,7 @@ export default function StoreAppearanceEditor({
                   aria-pressed={device === entry.key}
                   onClick={() => setDevice(entry.key)}
                   className={`rounded-md px-2 py-1 text-[11px] transition-colors ${
-                    device === entry.key ? 'bg-[#111111] text-white' : 'text-[#666666] hover:text-[#111111]'
+                    device === entry.key ? 'bg-[#2e3236] text-white' : 'text-[#666666] hover:text-[#2e3236]'
                   }`}
                 >
                   {entry.label}
@@ -818,10 +818,10 @@ export default function StoreAppearanceEditor({
                       ) : null}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-[15px] leading-[20px] text-[#111111]">
+                      <p className="text-[15px] leading-[20px] text-[#2e3236]">
                         {previewProducts[0]?.name ?? 'Nom du produit'}
                       </p>
-                      <p className="mt-1 text-[17px] leading-[22px] text-[#111111]">
+                      <p className="mt-1 text-[17px] leading-[22px] text-[#2e3236]">
                         {new Intl.NumberFormat('fr-FR').format(Math.round(Number(previewProducts[0]?.price ?? 0)))}{' '}
                         FCFA
                       </p>
@@ -842,7 +842,7 @@ export default function StoreAppearanceEditor({
                   </div>
                   {appearance.productPage.related !== 'none' && previewProducts.length > 2 && (
                     <div className="mt-3">
-                      <p className="mb-1.5 text-[13px] text-[#111111]">Vous aimerez aussi</p>
+                      <p className="mb-1.5 text-[13px] text-[#2e3236]">Vous aimerez aussi</p>
                       <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
                         {previewProducts.slice(1, 4).map((product) => (
                           <div key={product.id} className="pointer-events-none">
@@ -856,7 +856,7 @@ export default function StoreAppearanceEditor({
                     <div className="sticky bottom-0 mt-3 flex items-center gap-2 border-t border-[#ededed] bg-white/95 py-2 backdrop-blur">
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[11px] text-[#8a8a8a]">Barre d’achat collante</p>
-                        <p className="text-[13px] text-[#111111]">
+                        <p className="text-[13px] text-[#2e3236]">
                           {new Intl.NumberFormat('fr-FR').format(Math.round(Number(previewProducts[0]?.price ?? 0)))}{' '}
                           FCFA
                         </p>
@@ -893,7 +893,7 @@ export default function StoreAppearanceEditor({
           {node === 'identity' && (
             <div className="space-y-3">
               <div>
-                <p className="text-[12.5px] font-medium text-[#111111]">Couleur d’accent</p>
+                <p className="text-[12.5px] font-medium text-[#2e3236]">Couleur d’accent</p>
                 <p className="mt-0.5 text-[11px] text-[#8a8a8a]">Contraste vérifié (AA) sur le fond choisi.</p>
                 <div className="mt-1.5 grid grid-cols-4 gap-1.5">
                   {STORE_ACCENTS.map((entry) => {
@@ -907,7 +907,7 @@ export default function StoreAppearanceEditor({
                         title={entry.label}
                         onClick={() => patch({ accent: entry.key })}
                         className={`flex flex-col items-center gap-1 rounded-lg border px-1 py-1.5 text-[10px] transition-colors ${
-                          active ? 'border-[#111111] text-[#111111]' : 'border-[#ececec] text-[#666666]'
+                          active ? 'border-[#2e3236] text-[#2e3236]' : 'border-[#ececec] text-[#666666]'
                         }`}
                       >
                         <span
@@ -1020,8 +1020,8 @@ export default function StoreAppearanceEditor({
                   </div>
                   <div className="flex flex-1 flex-wrap gap-1.5">
                     <label
-                      className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#e2e2e2] px-2.5 text-[12px] text-[#111111] ${
-                        coverBusy || uploading ? 'pointer-events-none opacity-50' : 'hover:border-[#111111]'
+                      className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#e2e2e2] px-2.5 text-[12px] text-[#2e3236] ${
+                        coverBusy || uploading ? 'pointer-events-none opacity-50' : 'hover:border-[#2e3236]'
                       }`}
                     >
                       {coverBusy ? <Loader2 size={13} className="animate-spin" /> : <ImagePlus size={13} />}
@@ -1042,7 +1042,7 @@ export default function StoreAppearanceEditor({
                         type="button"
                         onClick={() => void saveCover(null)}
                         disabled={coverBusy}
-                        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#e2e2e2] px-2.5 text-[12px] text-[#666666] hover:border-[#111111] disabled:opacity-50"
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#e2e2e2] px-2.5 text-[12px] text-[#666666] hover:border-[#2e3236] disabled:opacity-50"
                       >
                         <Trash2 size={13} /> Retirer
                       </button>
@@ -1097,7 +1097,7 @@ export default function StoreAppearanceEditor({
                           patchHeader({ badges: next.slice(0, 3) });
                         }}
                         className={`inline-flex min-h-8 items-center gap-1 rounded-lg border px-2 text-[11.5px] ${
-                          active ? 'border-[#111111] bg-[#111111] text-white' : 'border-[#e6e6e6] text-[#333333]'
+                          active ? 'border-[#2e3236] bg-[#2e3236] text-white' : 'border-[#e6e6e6] text-[#333333]'
                         }`}
                       >
                         {active && <Check size={10} strokeWidth={3} aria-hidden="true" />}
@@ -1153,7 +1153,7 @@ export default function StoreAppearanceEditor({
                         type="button"
                         aria-label="Retirer cette entrée"
                         onClick={() => patchHeader({ menu: appearance.header.menu.filter((_, position) => position !== index) })}
-                        className="rounded p-1 text-[#8a8a8a] hover:text-[#111111]"
+                        className="rounded p-1 text-[#8a8a8a] hover:text-[#2e3236]"
                       >
                         <Trash2 size={13} />
                       </button>
@@ -1215,7 +1215,7 @@ export default function StoreAppearanceEditor({
                         <button
                           type="button"
                           onClick={() => setSelectedSectionId(section.id)}
-                          className="min-w-0 flex-1 text-left text-[12px] text-[#111111]"
+                          className="min-w-0 flex-1 text-left text-[12px] text-[#2e3236]"
                         >
                           <span className="block truncate">
                             {section.title ||
@@ -1229,7 +1229,7 @@ export default function StoreAppearanceEditor({
                           type="button"
                           aria-label={section.visible ? 'Masquer' : 'Afficher'}
                           onClick={() => updateSection(section.id, { visible: !section.visible })}
-                          className="rounded p-1 text-[#8a8a8a] hover:text-[#111111]"
+                          className="rounded p-1 text-[#8a8a8a] hover:text-[#2e3236]"
                         >
                           {section.visible ? <Eye size={13} /> : <EyeOff size={13} />}
                         </button>
@@ -1238,7 +1238,7 @@ export default function StoreAppearanceEditor({
                           aria-label="Monter"
                           disabled={index === 0}
                           onClick={() => moveSection(section.id, -1)}
-                          className="rounded p-1 text-[#8a8a8a] disabled:opacity-30 hover:text-[#111111]"
+                          className="rounded p-1 text-[#8a8a8a] disabled:opacity-30 hover:text-[#2e3236]"
                         >
                           <ArrowUp size={13} />
                         </button>
@@ -1247,7 +1247,7 @@ export default function StoreAppearanceEditor({
                           aria-label="Descendre"
                           disabled={index === appearance.sections.length - 1}
                           onClick={() => moveSection(section.id, 1)}
-                          className="rounded p-1 text-[#8a8a8a] disabled:opacity-30 hover:text-[#111111]"
+                          className="rounded p-1 text-[#8a8a8a] disabled:opacity-30 hover:text-[#2e3236]"
                         >
                           <ArrowDown size={13} />
                         </button>
@@ -1262,7 +1262,7 @@ export default function StoreAppearanceEditor({
                           type="button"
                           title={entry.hint}
                           onClick={() => addSection(entry.key)}
-                          className="rounded-lg border border-dashed border-[#c9c9c9] px-2 py-1.5 text-left text-[11.5px] text-[#333333] transition-colors hover:border-[#111111]"
+                          className="rounded-lg border border-dashed border-[#c9c9c9] px-2 py-1.5 text-left text-[11.5px] text-[#333333] transition-colors hover:border-[#2e3236]"
                         >
                           {entry.label}
                         </button>
@@ -1468,7 +1468,7 @@ export default function StoreAppearanceEditor({
                           })
                         }
                         className={`inline-flex min-h-8 items-center rounded-lg border px-2 text-[11.5px] ${
-                          active ? 'border-[#111111] bg-[#111111] text-white' : 'border-[#e6e6e6] text-[#333333]'
+                          active ? 'border-[#2e3236] bg-[#2e3236] text-white' : 'border-[#e6e6e6] text-[#333333]'
                         }`}
                       >
                         {method}
@@ -1496,7 +1496,7 @@ export default function StoreAppearanceEditor({
                             type="checkbox"
                             checked={hour.closed}
                             onChange={(event) => update({ closed: event.target.checked })}
-                            className="h-3.5 w-3.5 accent-[#111111]"
+                            className="h-3.5 w-3.5 accent-[#2e3236]"
                           />
                           fermé
                         </label>
@@ -1561,7 +1561,7 @@ export default function StoreAppearanceEditor({
                   )}
                   <div className="p-2">
                     <p className="text-[10px] uppercase text-[#8a8a8a]">posmarket</p>
-                    <p className="mt-0.5 line-clamp-2 text-[12.5px] font-medium text-[#111111]">
+                    <p className="mt-0.5 line-clamp-2 text-[12.5px] font-medium text-[#2e3236]">
                       {appearance.seo.title || storeName}
                     </p>
                     <p className="mt-0.5 line-clamp-2 text-[11px] text-[#666666]">
@@ -1580,7 +1580,7 @@ export default function StoreAppearanceEditor({
                 <TextInput type="datetime-local" value={publishAt} onChange={setPublishAt} />
               </Field>
               <div>
-                <p className="text-[12.5px] font-medium text-[#111111]">Dernières publications</p>
+                <p className="text-[12.5px] font-medium text-[#2e3236]">Dernières publications</p>
                 {loadingVersions ? (
                   <p className="mt-2 flex items-center gap-2 text-[11.5px] text-[#8a8a8a]">
                     <Loader2 size={12} className="animate-spin" /> Chargement…
@@ -1595,7 +1595,7 @@ export default function StoreAppearanceEditor({
                         className="flex items-center justify-between gap-2 rounded-lg border border-[#ececec] px-2 py-1.5"
                       >
                         <span className="min-w-0">
-                          <span className="block truncate text-[12px] text-[#111111]">{version.label}</span>
+                          <span className="block truncate text-[12px] text-[#2e3236]">{version.label}</span>
                           <span className="block text-[10.5px] text-[#8a8a8a]">
                             {new Date(version.createdAt).toLocaleString('fr-FR')}
                           </span>
@@ -1619,7 +1619,7 @@ export default function StoreAppearanceEditor({
 
         {/* Recettes + actions */}
         <section className="rounded-xl border border-[#ececec] bg-white p-3">
-          <p className="flex items-center gap-1.5 text-[12px] font-medium text-[#111111]">
+          <p className="flex items-center gap-1.5 text-[12px] font-medium text-[#2e3236]">
             <Sparkles size={13} aria-hidden="true" /> Partir d’une base
           </p>
           <p className="mt-0.5 text-[11px] text-[#8a8a8a]">Vos sections, textes et avis sont conservés.</p>
@@ -1631,7 +1631,7 @@ export default function StoreAppearanceEditor({
                 onClick={() => commit(applyRecipe(appearance, recipe))}
                 className="rounded-lg border border-[#e6e6e6] p-2 text-left transition-colors hover:border-[#c9c9c9]"
               >
-                <span className="block text-[11.5px] font-medium text-[#111111]">{recipe.label}</span>
+                <span className="block text-[11.5px] font-medium text-[#2e3236]">{recipe.label}</span>
                 <span className="mt-0.5 block text-[10.5px] leading-4 text-[#8a8a8a]">{recipe.hint}</span>
               </button>
             ))}
@@ -1666,7 +1666,7 @@ export default function StoreAppearanceEditor({
             type="button"
             onClick={publish}
             disabled={publishing || uploading}
-            className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#111111] px-3 text-[13px] font-medium text-white transition-colors hover:bg-black disabled:opacity-60"
+            className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#2e3236] px-3 text-[13px] font-medium text-white transition-colors hover:bg-[#454b52] disabled:opacity-60"
           >
             {publishing ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
             {publishAt ? 'Programmer la publication' : 'Publier'}
@@ -1682,7 +1682,7 @@ export default function StoreAppearanceEditor({
               type="button"
               onClick={reset}
               disabled={publishing}
-              className="inline-flex min-h-8 items-center gap-1 rounded-lg px-1.5 text-[11.5px] text-[#666666] hover:text-[#111111] disabled:opacity-50"
+              className="inline-flex min-h-8 items-center gap-1 rounded-lg px-1.5 text-[11.5px] text-[#666666] hover:text-[#2e3236] disabled:opacity-50"
             >
               <RotateCcw size={12} /> Réinitialiser
             </button>
@@ -1735,7 +1735,7 @@ function SectionInspector({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <button type="button" onClick={onClose} className="text-[11.5px] text-[#666666] hover:text-[#111111]">
+        <button type="button" onClick={onClose} className="text-[11.5px] text-[#666666] hover:text-[#2e3236]">
           ← Toutes les sections
         </button>
         <span className="text-[10.5px] uppercase tracking-[0.1em] text-[#8a8a8a]">{label}</span>
@@ -1833,7 +1833,7 @@ function SectionInspector({
                   type="button"
                   aria-label="Retirer ce visuel"
                   onClick={() => onChange({ slides: (section.slides ?? []).filter((_, position) => position !== index) })}
-                  className="rounded p-1 text-[#8a8a8a] hover:text-[#111111]"
+                  className="rounded p-1 text-[#8a8a8a] hover:text-[#2e3236]"
                 >
                   <Trash2 size={12} />
                 </button>
@@ -1871,7 +1871,7 @@ function SectionInspector({
                   type="button"
                   aria-label="Retirer ce visuel"
                   onClick={() => onChange({ images: (section.images ?? []).filter((_, position) => position !== index) })}
-                  className="rounded p-1 text-[#8a8a8a] hover:text-[#111111]"
+                  className="rounded p-1 text-[#8a8a8a] hover:text-[#2e3236]"
                 >
                   <Trash2 size={12} />
                 </button>
@@ -1944,7 +1944,7 @@ function SectionInspector({
                           onChange({ productIds: next });
                         }}
                         className={`flex w-full items-center justify-between gap-2 rounded-lg border px-2 py-1 text-left text-[11.5px] ${
-                          active ? 'border-[#111111] bg-[#f5f5f5] text-[#111111]' : 'border-[#ececec] text-[#333333]'
+                          active ? 'border-[#2e3236] bg-[#f5f5f5] text-[#2e3236]' : 'border-[#ececec] text-[#333333]'
                         }`}
                       >
                         <span className="min-w-0 truncate">{product.name}</span>
@@ -1983,11 +1983,11 @@ function SectionInspector({
                       onChange({ reviewIds: next });
                     }}
                     className={`block w-full rounded-lg border px-2 py-1 text-left text-[11.5px] ${
-                      active ? 'border-[#111111] bg-[#f5f5f5]' : 'border-[#ececec]'
+                      active ? 'border-[#2e3236] bg-[#f5f5f5]' : 'border-[#ececec]'
                     }`}
                   >
                     <span className="flex items-center justify-between gap-2">
-                      <span className="truncate text-[#111111]">{review.author}</span>
+                      <span className="truncate text-[#2e3236]">{review.author}</span>
                       <span className="shrink-0 text-amber-500">{'★'.repeat(Math.round(review.rating))}</span>
                     </span>
                     <span className="mt-0.5 line-clamp-2 block text-[10.5px] text-[#666666]">{review.comment}</span>
@@ -2030,7 +2030,7 @@ function SectionInspector({
                 <button
                   type="button"
                   onClick={() => onChange({ items: (section.items ?? []).filter((_, position) => position !== index) })}
-                  className="mt-1 inline-flex items-center gap-1 text-[10.5px] text-[#8a8a8a] hover:text-[#111111]"
+                  className="mt-1 inline-flex items-center gap-1 text-[10.5px] text-[#8a8a8a] hover:text-[#2e3236]"
                 >
                   <Trash2 size={11} /> Retirer
                 </button>
@@ -2067,7 +2067,7 @@ function SectionInspector({
                     })
                   }
                   className={`inline-flex min-h-8 items-center rounded-lg border px-2 text-[11.5px] ${
-                    active ? 'border-[#111111] bg-[#111111] text-white' : 'border-[#e6e6e6] text-[#333333]'
+                    active ? 'border-[#2e3236] bg-[#2e3236] text-white' : 'border-[#e6e6e6] text-[#333333]'
                   }`}
                 >
                   {method}
@@ -2089,7 +2089,7 @@ function SectionInspector({
         <button
           type="button"
           onClick={onDelete}
-          className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[#e6e6e6] px-2 text-[11.5px] text-[#8a8a8a] hover:text-[#111111]"
+          className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[#e6e6e6] px-2 text-[11.5px] text-[#8a8a8a] hover:text-[#2e3236]"
         >
           <Trash2 size={12} /> Supprimer
         </button>

@@ -144,7 +144,7 @@ export default async function AuthErrorPage({ searchParams }: AuthErrorPageProps
           {toPam && (
             <Link
               href="/pam/login"
-              className="flex-1 inline-flex items-center justify-center px-6 py-3.5 text-sm font-semibold bg-brand text-white rounded-full hover:bg-[#000000] transition-all shadow-md shadow-black/10"
+              className="flex-1 inline-flex items-center justify-center px-6 py-3.5 text-sm font-semibold bg-brand text-white rounded-full hover:bg-[#454b52] transition-all shadow-md shadow-black/10"
             >
               Espace admin
             </Link>
@@ -152,7 +152,7 @@ export default async function AuthErrorPage({ searchParams }: AuthErrorPageProps
           {showLogin && (
             <Link
               href="/login"
-              className="flex-1 inline-flex items-center justify-center px-6 py-3.5 text-sm font-semibold bg-brand text-white rounded-full hover:bg-[#000000] transition-all shadow-md shadow-black/10"
+              className="flex-1 inline-flex items-center justify-center px-6 py-3.5 text-sm font-semibold bg-brand text-white rounded-full hover:bg-[#454b52] transition-all shadow-md shadow-black/10"
             >
               Se connecter à nouveau
             </Link>

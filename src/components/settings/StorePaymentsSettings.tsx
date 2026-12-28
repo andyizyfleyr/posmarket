@@ -542,7 +542,7 @@ export function StorePaymentsSettings({ storeId, notify }: Props) {
                   type="button"
                   onClick={() => void save()}
                   disabled={saving === openProvider}
-                  className="flex items-center gap-1.5 px-4 py-2.5 md:px-5 md:py-3 bg-brand text-white rounded-xl text-[10px] md:text-xs font-semibold shadow-lg shadow-black/10 hover:bg-[#000000] disabled:opacity-50 transition-all active:scale-95"
+                  className="flex items-center gap-1.5 px-4 py-2.5 md:px-5 md:py-3 bg-brand text-white rounded-xl text-[10px] md:text-xs font-semibold shadow-lg shadow-black/10 hover:bg-[#454b52] disabled:opacity-50 transition-all active:scale-95"
                 >
                   {saving === openProvider ? <Loader2 size={14} className="animate-spin spinner-always" /> : <Save size={14} />}
                   Enregistrer

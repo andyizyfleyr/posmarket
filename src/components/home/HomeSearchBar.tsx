@@ -170,8 +170,8 @@ export function HomeSearchBar({
           aria-busy={searching}
           className={
             isDesktop
-              ? 'flex h-11 items-stretch overflow-hidden rounded-full border-[1.5px] border-[#111111] bg-white transition-shadow focus-within:shadow-[0_0_0_3px_rgba(17,17,17,0.12)]'
-              : 'flex h-11 items-stretch overflow-hidden border-y border-[#e2e5e9] bg-[#f7f7f7] transition-colors focus-within:border-[#111111] focus-within:bg-white'
+              ? 'flex h-11 items-stretch overflow-hidden rounded-full border-[1.5px] border-[#2e3236] bg-white transition-shadow focus-within:shadow-[0_0_0_3px_rgba(17,17,17,0.12)]'
+              : 'flex h-11 items-stretch overflow-hidden border-y border-[#e2e5e9] bg-[#f7f7f7] transition-colors focus-within:border-[#2e3236] focus-within:bg-white'
           }
         >
           {/* `no-global-border` neutralise la règle de base de `globals.css` :
@@ -200,7 +200,7 @@ export function HomeSearchBar({
             aria-expanded={showPanel}
             aria-controls={`${listId}-panel`}
             aria-autocomplete="list"
-            className={`no-global-border min-w-0 flex-1 appearance-none rounded-none border-0 bg-transparent py-0 text-[#222222] shadow-none outline-none placeholder:text-[#767676] [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden ${
+            className={`no-global-border min-w-0 flex-1 appearance-none rounded-none border-0 bg-transparent py-0 text-[#3a4046] shadow-none outline-none placeholder:text-[#767676] [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden ${
               isDesktop ? 'pl-4 pr-3 text-[14px]' : 'pl-4 pr-3 text-[13px]'
             }`}
           />
@@ -213,7 +213,7 @@ export function HomeSearchBar({
                 setOpen(false);
                 inputRef.current?.focus();
               }}
-              className="flex shrink-0 items-center justify-center px-1.5 text-[#767676] transition-colors hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+              className="flex shrink-0 items-center justify-center px-1.5 text-[#767676] transition-colors hover:text-[#2e3236] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236]"
               aria-label="Effacer la recherche"
             >
               <X size={isDesktop ? 16 : 15} aria-hidden="true" />
@@ -224,8 +224,8 @@ export function HomeSearchBar({
             type="submit"
             className={`flex shrink-0 items-center justify-center gap-2 font-semibold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/80 ${
               isDesktop
-                ? 'rounded-r-full bg-[#111111] px-6 text-[14px] hover:bg-[#000000]'
-                : 'bg-[#111111] px-5 text-[12px]'
+                ? 'rounded-r-full bg-[#2e3236] px-6 text-[14px] hover:bg-[#454b52]'
+                : 'bg-[#2e3236] px-5 text-[12px]'
             }`}
             aria-label="Rechercher"
           >
@@ -262,7 +262,7 @@ export function HomeSearchBar({
                   type="button"
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={onClearRecentSearches}
-                  className="rounded px-1 text-[10.5px] font-semibold text-[#8a8a8a] transition-colors hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+                  className="rounded px-1 text-[10.5px] font-semibold text-[#8a8a8a] transition-colors hover:text-[#2e3236] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236]"
                 >
                   Effacer
                 </button>
@@ -283,15 +283,15 @@ export function HomeSearchBar({
                 index === activeIndex ? 'bg-[#f5f5f5]' : 'hover:bg-[#fafafa]'
               }`}
             >
-              <Search size={13} className="shrink-0 text-[#111111]/60" aria-hidden="true" />
+              <Search size={13} className="shrink-0 text-[#2e3236]/60" aria-hidden="true" />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13px] leading-tight text-[#222222]">
+                <span className="block truncate text-[13px] leading-tight text-[#3a4046]">
                   {entry.kind === 'suggestion'
                     ? highlightSegments(entry.value, trimmed).map((segment, segmentIndex) =>
                         segment.highlight ? (
                           <mark
                             key={segmentIndex}
-                            className="rounded bg-[#e5e5e5] px-0.5 font-semibold text-[#111111]"
+                            className="rounded bg-[#e5e5e5] px-0.5 font-semibold text-[#2e3236]"
                           >
                             {segment.text}
                           </mark>

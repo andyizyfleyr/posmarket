@@ -240,8 +240,8 @@ export interface StoreAccent {
  * aussi bien en fond de bouton qu'en texte sur fond clair.
  */
 export const STORE_ACCENTS: StoreAccent[] = [
-  { key: 'ink', label: 'Encre', accent: '#111111', hover: '#000000', soft: '#f5f5f5', on: '#ffffff' },
-  { key: 'graphite', label: 'Graphite', accent: '#374151', hover: '#1f2937', soft: '#f3f4f6', on: '#ffffff' },
+  { key: 'ink', label: 'Graphite', accent: '#2e3236', hover: '#454b52', soft: '#f1f2f3', on: '#ffffff' },
+  { key: 'graphite', label: 'Anthracite', accent: '#374151', hover: '#1f2937', soft: '#f3f4f6', on: '#ffffff' },
   { key: 'slate', label: 'Ardoise', accent: '#334155', hover: '#1e293b', soft: '#f1f5f9', on: '#ffffff' },
   { key: 'forest', label: 'Forêt', accent: '#14532d', hover: '#0f3d21', soft: '#f0fdf4', on: '#ffffff' },
   { key: 'olive', label: 'Olive', accent: '#3f6212', hover: '#314d0e', soft: '#f7fee7', on: '#ffffff' },
@@ -256,7 +256,7 @@ export const STORE_ACCENTS: StoreAccent[] = [
   { key: 'mustard', label: 'Moutarde', accent: '#854d0e', hover: '#6b3e0b', soft: '#fefce8', on: '#ffffff' },
   { key: 'rose', label: 'Vieux rose', accent: '#9d174d', hover: '#831843', soft: '#fdf2f8', on: '#ffffff' },
   // `custom` n'a pas de couleur fixe : elle vient de `customAccent`.
-  { key: 'custom', label: 'Personnalisée', accent: '#111111', hover: '#000000', soft: '#f5f5f5', on: '#ffffff' },
+  { key: 'custom', label: 'Personnalisée', accent: '#2e3236', hover: '#454b52', soft: '#f1f2f3', on: '#ffffff' },
 ];
 
 export const STORE_SURFACES: { key: StoreSurfaceKey; label: string; value: string }[] = [
@@ -414,7 +414,7 @@ export const STORE_HOURS_DEFAULT: StoreHour[] = [
 export const DEFAULT_APPEARANCE: StoreAppearance = {
   v: 2,
   accent: 'ink',
-  customAccent: '#111111',
+  customAccent: '#2e3236',
   surface: 'white',
   type: 'regular',
   font: 'sans',
@@ -652,13 +652,13 @@ export function contrastRatio(foreground: string, background: string): number {
  */
 export function ensureReadableAccent(hex: string, background = '#ffffff'): string {
   const safe = hexColor(hex);
-  if (!safe) return '#111111';
+  if (!safe) return '#2e3236';
   let current = safe;
   for (let step = 0; step < 14; step += 1) {
     if (contrastRatio(current, background) >= 4.5) return current;
     current = mix(current, '#000000', 0.12);
   }
-  return '#111111';
+  return '#2e3236';
 }
 
 /* --- Sections ------------------------------------------------------ */
@@ -1017,7 +1017,7 @@ export function accentOf(appearance: StoreAppearance): StoreAccent {
       accent: base,
       hover: mix(base, '#000000', 0.18),
       soft: mix(base, '#ffffff', 0.94),
-      on: contrastRatio(base, '#ffffff') >= 4.5 ? '#ffffff' : '#111111',
+      on: contrastRatio(base, '#ffffff') >= 4.5 ? '#ffffff' : '#2b2f33',
     };
   }
   return STORE_ACCENTS.find((entry) => entry.key === appearance.accent) ?? STORE_ACCENTS[0];

@@ -296,7 +296,7 @@ export default function ExportProductsModal({
             className={`flex items-center justify-center gap-2 px-6 py-3 rounded-2xl text-xs md:text-sm font-semibold text-white transition-all shadow-lg ${
               exportSuccess
                 ? 'bg-emerald-600 shadow-emerald-200'
-                : 'bg-brand hover:bg-[#000000] shadow-black/10 disabled:opacity-50 disabled:cursor-not-allowed'
+                : 'bg-brand hover:bg-[#454b52] shadow-black/10 disabled:opacity-50 disabled:cursor-not-allowed'
             }`}
           >
             {isExporting ? (

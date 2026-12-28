@@ -221,7 +221,7 @@ export default function TransferProductsModal({
                         }`}
                       >
                         <div className={`p-2 rounded-xl ${
-                          s.businessType === 'food' ? 'bg-yellow-100 text-yellow-700' : 'bg-[#ededed] text-[#111111]'
+                          s.businessType === 'food' ? 'bg-yellow-100 text-yellow-700' : 'bg-[#ededed] text-[#2e3236]'
                         }`}>
                           <Store size={18} />
                         </div>
@@ -470,7 +470,7 @@ export default function TransferProductsModal({
             <button
               type="button"
               onClick={onClose}
-              className="w-full py-3 bg-gray-900 hover:bg-black text-white rounded-2xl text-xs md:text-sm font-semibold shadow-md transition-all"
+              className="w-full py-3 bg-gray-900 hover:bg-[#454b52] text-white rounded-2xl text-xs md:text-sm font-semibold shadow-md transition-all"
             >
               Fermer
             </button>

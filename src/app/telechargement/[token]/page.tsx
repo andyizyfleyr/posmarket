@@ -58,7 +58,7 @@ export default async function DigitalDownloadPage({ params, searchParams }: Page
           action={
             <a
               href={digitalDownloadPath(token)}
-              className="flex h-12 w-full items-center justify-center rounded-xl bg-ink text-[14px] font-semibold text-white transition-colors hover:bg-[#0b4046]"
+              className="flex h-12 w-full items-center justify-center rounded-xl bg-ink text-[14px] font-semibold text-white transition-colors hover:bg-[#454b52]"
             >
               Réessayer
             </a>
@@ -79,7 +79,7 @@ export default async function DigitalDownloadPage({ params, searchParams }: Page
             info.storeSlug ? (
               <Link
                 href={storeUrl(info.storeSlug)}
-                className="flex h-12 w-full items-center justify-center rounded-xl bg-ink text-[14px] font-semibold text-white transition-colors hover:bg-[#0b4046]"
+                className="flex h-12 w-full items-center justify-center rounded-xl bg-ink text-[14px] font-semibold text-white transition-colors hover:bg-[#454b52]"
               >
                 Ouvrir la boutique
               </Link>

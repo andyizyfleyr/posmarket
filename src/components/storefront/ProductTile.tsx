@@ -63,7 +63,7 @@ export function ProductTile({
     else if (stockValue > 0 && stockValue <= 5) stockLabel = `Plus que ${stockValue}`;
   }
   const stockBadge = stockLabel ? (
-    <span className="pointer-events-none absolute left-1.5 top-1.5 z-10 rounded-full bg-white/95 px-1.5 py-0.5 text-[10px] leading-none text-[#111111] shadow-sm">
+    <span className="pointer-events-none absolute left-1.5 top-1.5 z-10 rounded-full bg-white/95 px-1.5 py-0.5 text-[10px] leading-none text-[#2e3236] shadow-sm">
       {stockLabel}
     </span>
   ) : null;

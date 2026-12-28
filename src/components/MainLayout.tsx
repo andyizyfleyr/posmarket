@@ -130,7 +130,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({
           <p className="text-slate-500 mb-8 font-normal">Un abonnement est désormais <span className="text-red-500 font-semibold">obligatoire</span> pour utiliser le Point de Vente et gérer votre commerce. Veuillez choisir une formule pour activer votre compte.</p>
           <button
             onClick={() => { window.location.href = '/subscription'; }}
-            className="w-full bg-brand hover:bg-[#000000] text-white font-semibold py-4 px-6 rounded-xl transition-all shadow-lg shadow-black/10 active:scale-[0.98] flex items-center justify-center gap-2"
+            className="w-full bg-brand hover:bg-[#454b52] text-white font-semibold py-4 px-6 rounded-xl transition-all shadow-lg shadow-black/10 active:scale-[0.98] flex items-center justify-center gap-2"
           >
             Voir les offres <ArrowRight size={20} />
           </button>
@@ -153,7 +153,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({
          <div className="flex-1 flex flex-col items-center justify-start pt-[10vh] px-4 bg-[#fcfdfe] text-left min-h-screen overflow-y-auto selection:bg-[#ededed] selection:text-brand relative">
              {/* Fond : trame de points discrète, sans halos décoratifs. */}
              <div className="fixed inset-0 pointer-events-none overflow-hidden">
-                <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: 'radial-gradient(#111111 0.5px, transparent 0.5px)', backgroundSize: '24px 24px' }}></div>
+                <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: 'radial-gradient(#2e3236 0.5px, transparent 0.5px)', backgroundSize: '24px 24px' }}></div>
              </div>
 
              <div className="max-w-md w-full relative z-10 animate-in fade-in slide-in-from-bottom-4 duration-700 bg-white p-8 md:p-10 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.04)] border border-slate-100">
@@ -273,7 +273,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({
                                         // router.refresh() already updates the data; no need to reload.
                                     }}
                                     disabled={isSavingForm}
-                                    className={`flex-1 h-12 rounded-xl font-semibold text-[13px] transition-all flex items-center justify-center gap-2 ${isSavingForm ? 'bg-brand/50' : 'bg-brand text-white hover:bg-[#000000] shadow-lg shadow-black/10'}`}
+                                    className={`flex-1 h-12 rounded-xl font-semibold text-[13px] transition-all flex items-center justify-center gap-2 ${isSavingForm ? 'bg-brand/50' : 'bg-brand text-white hover:bg-[#454b52] shadow-lg shadow-black/10'}`}
                                 >
                                     {isSavingForm ? <Loader size="sm" /> : <Save size={16} />}
                                     Finaliser
@@ -296,7 +296,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({
                          <div className="pt-4 border-t border-[#e5e5e5] mt-4">
                             <button 
                                 onClick={() => { onViewChange('settings'); }} 
-                                className="w-full h-11 rounded-lg font-semibold text-[11px] uppercase tracking-widest bg-brand text-white hover:bg-[#000000] shadow-lg shadow-black/10 transition-all flex items-center justify-center gap-2 group"
+                                className="w-full h-11 rounded-lg font-semibold text-[11px] uppercase tracking-widest bg-brand text-white hover:bg-[#454b52] shadow-lg shadow-black/10 transition-all flex items-center justify-center gap-2 group"
                             >
                                 Paramètres complets <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
                             </button>

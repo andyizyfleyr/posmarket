@@ -44,7 +44,7 @@ const inputClass =
 const labelClass = 'block text-[10px] font-semibold text-gray-400 uppercase tracking-[0.16em]';
 const hintClass = 'text-[10px] font-semibold text-gray-400 leading-snug';
 const primaryButtonClass =
-  'inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-brand to-[#111111] disabled:opacity-40 disabled:cursor-not-allowed text-white text-[10px] font-semibold uppercase tracking-wider px-3 py-2.5 shadow-md shadow-brand/20 transition-all hover:brightness-[1.05] active:scale-[.98]';
+  'inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-brand to-[#2e3236] disabled:opacity-40 disabled:cursor-not-allowed text-white text-[10px] font-semibold uppercase tracking-wider px-3 py-2.5 shadow-md shadow-brand/20 transition-all hover:brightness-[1.05] active:scale-[.98]';
 const dangerButtonClass =
   'inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-white text-red-600 hover:bg-red-50 disabled:opacity-40 disabled:cursor-not-allowed text-[10px] font-semibold uppercase tracking-wider px-3 py-2 transition-all active:scale-[.98]';
 const secondaryButtonClass =
@@ -567,7 +567,7 @@ export default function StoreBoostPanel({
       {/* ── En-tête ─────────────────────────────────────────────── */}
       <header className="flex flex-col gap-3 border-b border-line px-4 py-4 sm:px-5 md:flex-row md:items-center md:justify-between">
         <div className="flex items-center gap-3">
-          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand to-[#111111] text-white shadow-md shadow-brand/25">
+          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand to-[#2e3236] text-white shadow-md shadow-brand/25">
             <Zap size={16} />
           </div>
           <div className="min-w-0">
@@ -1064,7 +1064,7 @@ export default function StoreBoostPanel({
       {confirming && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-sm">
           <div className="w-full max-w-sm animate-in zoom-in-95 rounded-3xl bg-white p-6 shadow-2xl duration-200">
-            <div className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br from-brand to-[#111111] text-white shadow-md shadow-brand/25">
+            <div className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br from-brand to-[#2e3236] text-white shadow-md shadow-brand/25">
               <Target size={20} />
             </div>
             <h3 className="mb-1.5 text-center text-sm font-semibold uppercase tracking-tight text-ink">
@@ -1082,7 +1082,7 @@ export default function StoreBoostPanel({
               <button
                 type="button"
                 onClick={() => void confirming.run()}
-                className="flex-1 rounded-xl bg-gradient-to-r from-brand to-[#111111] py-2.5 text-xs font-semibold text-white shadow-md shadow-brand/25 transition-all hover:brightness-105 active:scale-[.98]"
+                className="flex-1 rounded-xl bg-gradient-to-r from-brand to-[#2e3236] py-2.5 text-xs font-semibold text-white shadow-md shadow-brand/25 transition-all hover:brightness-105 active:scale-[.98]"
               >
                 {confirming.label}
               </button>

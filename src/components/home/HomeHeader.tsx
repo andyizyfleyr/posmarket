@@ -135,7 +135,7 @@ export function HomeHeader({
           <button
             type="button"
             onClick={() => setMobileMenuOpen((open) => !open)}
-            className="-ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#333333] transition-colors hover:bg-[#f5f5f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] lg:hidden"
+            className="-ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#333333] transition-colors hover:bg-[#f5f5f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236] lg:hidden"
             aria-expanded={mobileMenuOpen}
             aria-controls={`${panelId}-mobile`}
             aria-label={mobileMenuOpen ? 'Fermer les catégories' : 'Ouvrir les catégories'}
@@ -145,7 +145,7 @@ export function HomeHeader({
 
           <Link
             href="/"
-            className="flex shrink-0 items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+            className="flex shrink-0 items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236]"
             aria-label="PosMarket — retour à l'accueil"
           >
             <Image
@@ -184,7 +184,7 @@ export function HomeHeader({
                         onSearchTermChange(suggestion);
                         submit(suggestion);
                       }}
-                      className="rounded px-1 transition-colors hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+                      className="rounded px-1 transition-colors hover:text-[#2e3236] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236]"
                     >
                       {suggestion}
                     </button>
@@ -199,7 +199,7 @@ export function HomeHeader({
             <button
               type="button"
               onClick={onOpenSeller}
-              className="hidden items-center gap-2 rounded-lg px-3 py-2 text-[13px] font-semibold text-[#333333] transition-colors hover:bg-[#f5f5f5] hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] md:flex"
+              className="hidden items-center gap-2 rounded-lg px-3 py-2 text-[13px] font-semibold text-[#333333] transition-colors hover:bg-[#f5f5f5] hover:text-[#2e3236] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236] md:flex"
             >
               <Store size={17} aria-hidden="true" />
               Vendre
@@ -208,7 +208,7 @@ export function HomeHeader({
             <button
               type="button"
               onClick={onOpenHelp}
-              className="hidden items-center gap-2 rounded-lg px-3 py-2 text-[13px] font-semibold text-[#333333] transition-colors hover:bg-[#f5f5f5] hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] xl:flex"
+              className="hidden items-center gap-2 rounded-lg px-3 py-2 text-[13px] font-semibold text-[#333333] transition-colors hover:bg-[#f5f5f5] hover:text-[#2e3236] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236] xl:flex"
             >
               Aide
             </button>
@@ -218,7 +218,7 @@ export function HomeHeader({
             <button
               type="button"
               onClick={onOpenAccount}
-              className="flex items-center gap-2 rounded-lg px-2 py-2 text-[13px] font-semibold text-[#333333] transition-colors hover:bg-[#f5f5f5] hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+              className="flex items-center gap-2 rounded-lg px-2 py-2 text-[13px] font-semibold text-[#333333] transition-colors hover:bg-[#f5f5f5] hover:text-[#2e3236] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236]"
               aria-label={user ? `Mon compte — ${user.name}` : 'Se connecter ou créer un compte'}
             >
               {user?.avatarUrl ? (
@@ -243,13 +243,13 @@ export function HomeHeader({
             <button
               type="button"
               onClick={onOpenCart}
-              className="relative flex h-10 items-center gap-2 rounded-lg px-2.5 text-[13px] font-semibold text-[#333333] transition-colors hover:bg-[#f5f5f5] hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+              className="relative flex h-10 items-center gap-2 rounded-lg px-2.5 text-[13px] font-semibold text-[#333333] transition-colors hover:bg-[#f5f5f5] hover:text-[#2e3236] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236]"
               aria-label={cartCount > 0 ? `Panier, ${cartCount} article(s)` : 'Panier, vide'}
             >
               <span className="relative">
                 <ShoppingCart size={20} aria-hidden="true" />
                 {cartCount > 0 && (
-                  <span className="absolute -right-2 -top-2 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[#111111] px-1 text-[10px] font-semibold tabular-nums text-white">
+                  <span className="absolute -right-2 -top-2 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[#2e3236] px-1 text-[10px] font-semibold tabular-nums text-white">
                     {cartCount > 99 ? '99+' : cartCount}
                   </span>
                 )}
@@ -284,7 +284,7 @@ export function HomeHeader({
         >
           <button
             type="button"
-            className="flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-[#f5f5f5] px-3 text-[13px] font-semibold text-[#222222] transition-colors hover:bg-[#f5f5f5] hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+            className="flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-[#f5f5f5] px-3 text-[13px] font-semibold text-[#3a4046] transition-colors hover:bg-[#f5f5f5] hover:text-[#2e3236] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236]"
             aria-expanded={openMenu === '__all__'}
             aria-controls={`${panelId}-all`}
             onMouseEnter={() => {
@@ -316,7 +316,7 @@ export function HomeHeader({
                 setOpenMenu(category);
               }}
               onClick={() => onSelectCategory(category)}
-              className="flex h-8 shrink-0 items-center rounded-md px-2.5 text-[13px] text-[#333333] transition-colors hover:bg-[#f5f5f5] hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+              className="flex h-8 shrink-0 items-center rounded-md px-2.5 text-[13px] text-[#333333] transition-colors hover:bg-[#f5f5f5] hover:text-[#2e3236] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236]"
               aria-expanded={openMenu === category}
               aria-controls={`${panelId}-${category}`}
             >
@@ -348,7 +348,7 @@ export function HomeHeader({
                         onSelectSubCategory(activeSection.label, child.label);
                         setOpenMenu(null);
                       }}
-                      className="flex w-full items-baseline justify-between gap-3 rounded px-1 py-1 text-left text-[14px] text-[#333333] transition-colors hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+                      className="flex w-full items-baseline justify-between gap-3 rounded px-1 py-1 text-left text-[14px] text-[#333333] transition-colors hover:text-[#2e3236] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236]"
                     >
                       <span className="truncate">{child.label}</span>
                       <span className="shrink-0 text-[12px] tabular-nums text-[#767676]">
@@ -368,28 +368,28 @@ export function HomeHeader({
                 <button
                   type="button"
                   onClick={() => onSelectCategory(activeSection.label)}
-                  className="text-left text-[14px] text-[#333333] transition-colors hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+                  className="text-left text-[14px] text-[#333333] transition-colors hover:text-[#2e3236] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236]"
                 >
                   Voir toute la catégorie
                 </button>
                 <button
                   type="button"
                   onClick={onOpenSeller}
-                  className="text-left text-[14px] text-[#333333] transition-colors hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+                  className="text-left text-[14px] text-[#333333] transition-colors hover:text-[#2e3236] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236]"
                 >
                   Devenir fournisseur
                 </button>
                 <button
                   type="button"
                   onClick={onOpenWholesale}
-                  className="text-left text-[14px] text-[#333333] transition-colors hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+                  className="text-left text-[14px] text-[#333333] transition-colors hover:text-[#2e3236] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236]"
                 >
                   Commander en gros
                 </button>
                 <button
                   type="button"
                   onClick={onOpenCart}
-                  className="text-left text-[14px] text-[#333333] transition-colors hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+                  className="text-left text-[14px] text-[#333333] transition-colors hover:text-[#2e3236] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236]"
                 >
                   Reprendre mon panier
                 </button>
@@ -397,7 +397,7 @@ export function HomeHeader({
             </div>
 
             <div className="rounded-xl bg-[#f5f5f5] p-4">
-              <p className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide text-[#111111]">
+              <p className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide text-[#2e3236]">
                 <Package size={13} aria-hidden="true" /> Express
               </p>
               <p className="mt-1.5 text-[13px] leading-snug text-[#333333]">
@@ -425,7 +425,7 @@ export function HomeHeader({
                   onSelectCategory(section.label);
                   setOpenMenu(null);
                 }}
-                className="flex items-baseline justify-between gap-2 rounded px-1 py-1.5 text-left text-[14px] text-[#333333] transition-colors hover:bg-[#f5f5f5] hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+                className="flex items-baseline justify-between gap-2 rounded px-1 py-1.5 text-left text-[14px] text-[#333333] transition-colors hover:bg-[#f5f5f5] hover:text-[#2e3236] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236]"
               >
                 <span className="truncate">{section.label}</span>
                 <span className="shrink-0 text-[12px] tabular-nums text-[#767676]">{section.count}</span>
@@ -458,7 +458,7 @@ export function HomeHeader({
                         submit(suggestion);
                         setMobileMenuOpen(false);
                       }}
-                      className="rounded-full border border-[#ececec] bg-[#f7f7f7] px-3 py-1.5 text-[12px] text-[#333333] transition-colors hover:border-[#111111] hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+                      className="rounded-full border border-[#ececec] bg-[#f7f7f7] px-3 py-1.5 text-[12px] text-[#333333] transition-colors hover:border-[#2e3236] hover:text-[#2e3236] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236]"
                     >
                       {suggestion}
                     </button>
@@ -480,7 +480,7 @@ export function HomeHeader({
                     onSelectCategory(section.label);
                     setMobileMenuOpen(false);
                   }}
-                  className="flex w-full items-baseline justify-between gap-2 rounded-md px-1 py-2 text-left text-[14px] text-[#222222] transition-colors hover:bg-[#f5f5f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+                  className="flex w-full items-baseline justify-between gap-2 rounded-md px-1 py-2 text-left text-[14px] text-[#3a4046] transition-colors hover:bg-[#f5f5f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236]"
                 >
                   <span className="truncate">{section.label}</span>
                   <span className="shrink-0 text-[12px] tabular-nums text-[#767676]">{section.count}</span>
@@ -495,7 +495,7 @@ export function HomeHeader({
                 onOpenSeller();
                 setMobileMenuOpen(false);
               }}
-              className="flex items-center justify-center gap-2 rounded-md bg-[#f5f5f5] px-3 py-2.5 text-[13px] font-semibold text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+              className="flex items-center justify-center gap-2 rounded-md bg-[#f5f5f5] px-3 py-2.5 text-[13px] font-semibold text-[#2e3236] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236]"
             >
               <Store size={15} aria-hidden="true" /> Vendre
             </button>
@@ -505,7 +505,7 @@ export function HomeHeader({
                 onOpenHelp();
                 setMobileMenuOpen(false);
               }}
-              className="flex items-center justify-center gap-2 rounded-md bg-[#f5f5f5] px-3 py-2.5 text-[13px] font-semibold text-[#333333] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+              className="flex items-center justify-center gap-2 rounded-md bg-[#f5f5f5] px-3 py-2.5 text-[13px] font-semibold text-[#333333] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236]"
             >
               <Heart size={15} aria-hidden="true" /> Aide
             </button>
@@ -520,7 +520,7 @@ export function HomeHeader({
           role="status"
           aria-label="Chargement du catalogue"
         >
-          <div className="h-full w-1/3 animate-pulse bg-[#111111]" />
+          <div className="h-full w-1/3 animate-pulse bg-[#2e3236]" />
         </div>
       )}
     </header>

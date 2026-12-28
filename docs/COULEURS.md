@@ -236,3 +236,57 @@ que les fichiers ne sont pas régénérés.
 
 `npx tsc --noEmit` — 0 erreur. `npx eslint` sur les fichiers modifiés — 0 erreur
 (9 avertissements préexistants : `img`, `buzz`). `npx next build` — OK.
+
+---
+
+## 10. Adoucissement : du noir au graphite (16/12/2026, même jour)
+
+Retour d'usage sur la bascule du § 9 : « le noir utilisé partout est abusé et
+c'est trop noir ». Le noir pur n'était pas seulement fréquent, il était aussi
+**trop profond** (L\* ≈ 5) et **empirait au survol** (`hover:bg-[#000000]`).
+
+### Nouvelle échelle
+
+| Rôle | Avant | Après |
+|---|---|---|
+| Action primaire | `#111111` | **`#2e3236`** (graphite) |
+| Survol d'une action | `#000000` (plus sombre) | **`#454b52`** (plus **clair**) |
+| Texte principal / titres | `#111` / `#101828` | **`#2b2f33`** |
+| Texte secondaire | `#333` | `#4a4f54` |
+| Surface douce | `#f5f5f5` | `#f1f2f3` |
+| Surbrillance | `#ececec` | `#e6e8ea` |
+| Surfaces sombres (barres) | `slate-900` `#0f172b` | `#262b2f` |
+| Commentaire de code / extraits | `#0a0a0c` | `#1f2226` |
+
+### Ce qui a changé, et comment
+
+- `globals.css` : `--color-brand`, `--color-market`, `--color-ink`,
+  `--color-foreground` et les teintes douces passent au graphite. Les 840
+  utilitaires `*-brand` suivent d'eux-mêmes.
+- **Un seul point de vérité pour les gris de Tailwind** : un bloc `:root` hors
+  couche ramène `--color-gray-900`, `--color-gray-950`, `--color-slate-900`,
+  `--color-slate-950` au graphite. Les 312 `text-gray-900` et les barres
+  `bg-slate-900` s'adoucissent sans être réécrits (les utilitaires compilent en
+  `var(--color-gray-900)`, la déclaration hors couche gagne sur la couche
+  `theme`).
+- Valeurs écrites en dur : 368 `#2e3236`, 86 `#454b52`, 44 `#2b2f33` dans 78
+  fichiers (`#111111`, `#000000`, `#222222`, `#050505`, `#201c18`, `#002f34`,
+  `hover:bg-black`).
+- Accents de boutique : le preset `ink` s'appelle désormais **Graphite**
+  (`#2e3236`, survol `#454b52`) ; l'ancien preset `graphite` (`#374151`) devient
+  **Anthracite** pour éviter deux entrées du même nom.
+- `Button` variante `secondary` : `bg-gray-900 text-white` → pastille claire
+  (`#eef0f2` sur texte graphite), une grosse surface sombre en moins.
+
+### Volontairement inchangé
+
+| Reste sombre | Pourquoi |
+|---|---|
+| Voiles de modale (`bg-black/40…/65`) | ce sont des masques, pas des surfaces |
+| `#0c1222` (connexion admin PAM) | page sombre assumée, avec accents blancs |
+| E-mails (`#0d2b2f`, `#0f1416`…) | identité des gabarits, changement visible chez les clients |
+| Rouge / émeraude / ambre | couleurs d'état, jamais décoratives |
+| Logo et icônes bitmap | images, aucun CSS ne les corrige |
+
+Vérifications : `npx tsc --noEmit` 0 erreur · `npx eslint src` 0 erreur
+(16 avertissements préexistants) · `npx next build` OK.

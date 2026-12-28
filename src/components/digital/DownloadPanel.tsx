@@ -250,7 +250,7 @@ export default function DownloadPanel({
             type="button"
             onClick={() => void start()}
             disabled={!canDownloadAgain}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-ink text-[14px] font-semibold text-white transition-colors hover:bg-[#0b4046] disabled:cursor-not-allowed disabled:bg-[#eceef0] disabled:text-[#9aa0a6]"
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-ink text-[14px] font-semibold text-white transition-colors hover:bg-[#454b52] disabled:cursor-not-allowed disabled:bg-[#eceef0] disabled:text-[#9aa0a6]"
           >
             <Download size={17} aria-hidden="true" />
             Télécharger
@@ -336,7 +336,7 @@ export default function DownloadPanel({
             <button
               type="button"
               onClick={() => void start()}
-              className="mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-ink text-[14px] font-semibold text-white transition-colors hover:bg-[#0b4046]"
+              className="mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-ink text-[14px] font-semibold text-white transition-colors hover:bg-[#454b52]"
             >
               <RotateCcw size={16} aria-hidden="true" />
               Réessayer

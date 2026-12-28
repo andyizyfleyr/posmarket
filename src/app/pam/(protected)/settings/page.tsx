@@ -724,7 +724,7 @@ export default function AdminSettingsPage() {
           <button
             onClick={handleSendTest}
             disabled={sendingTest || !selectedEvent || !testEmail}
-            className="flex-1 py-3.5 text-white font-semibold text-[10px] uppercase tracking-[0.18em] rounded-2xl transition-all bg-brand hover:bg-[#000000] shadow-xl shadow-black/10 disabled:opacity-50 flex items-center justify-center gap-2"
+            className="flex-1 py-3.5 text-white font-semibold text-[10px] uppercase tracking-[0.18em] rounded-2xl transition-all bg-brand hover:bg-[#454b52] shadow-xl shadow-black/10 disabled:opacity-50 flex items-center justify-center gap-2"
           >
             {sendingTest ? <RefreshCcw size={15} className="animate-spin spinner-always" /> : <Send size={15} />}
             {sendingTest ? 'Envoi en cours...' : 'Envoyer ce test'}
@@ -765,7 +765,7 @@ export default function AdminSettingsPage() {
         onClick={handleSave}
         disabled={saving || !dirty}
         className={`w-full max-w-md mx-auto block py-4 text-white font-semibold text-[10px] uppercase tracking-[0.2em] rounded-2xl transition-all flex items-center justify-center gap-3 disabled:opacity-50 ${
-          saved ? 'bg-emerald-500 shadow-lg shadow-emerald-100' : 'bg-brand hover:bg-[#000000] shadow-xl shadow-black/10'
+          saved ? 'bg-emerald-500 shadow-lg shadow-emerald-100' : 'bg-brand hover:bg-[#454b52] shadow-xl shadow-black/10'
         }`}
       >
         {saving ? <RefreshCcw size={16} className="animate-spin spinner-always" /> : saved ? <CheckCircle2 size={16} /> : null}

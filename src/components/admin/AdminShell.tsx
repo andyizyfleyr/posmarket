@@ -63,9 +63,9 @@ export default function AdminShell({
   };
 
   const sidebar = (
-    <aside className={`bg-[#0a0a0c] border-r border-white/10 flex flex-col z-40 transition-all duration-300 fixed md:sticky top-0 h-screen md:h-auto w-64 md:w-64 ${sidebarOpen ? 'left-0' : '-left-64 md:left-0'}`}>
+    <aside className={`bg-[#1f2226] border-r border-white/10 flex flex-col z-40 transition-all duration-300 fixed md:sticky top-0 h-screen md:h-auto w-64 md:w-64 ${sidebarOpen ? 'left-0' : '-left-64 md:left-0'}`}>
       <div className="flex items-center gap-3 px-6 py-6 border-b border-white/5">
-        <div className="w-11 h-11 bg-white text-[#0a0a0c] rounded-2xl flex items-center justify-center shadow-lg shadow-black/40">
+        <div className="w-11 h-11 bg-white text-[#1f2226] rounded-2xl flex items-center justify-center shadow-lg shadow-black/40">
           <Shield size={22} />
         </div>
         <div className="min-w-0">
@@ -119,7 +119,7 @@ export default function AdminShell({
       {sidebar}
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="md:hidden sticky top-0 z-20 bg-[#0a0a0c] border-b border-white/10 px-4 py-3 flex items-center justify-between">
+        <header className="md:hidden sticky top-0 z-20 bg-[#1f2226] border-b border-white/10 px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <button
               onClick={() => setSidebarOpen(!sidebarOpen)}

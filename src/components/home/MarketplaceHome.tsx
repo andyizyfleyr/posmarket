@@ -357,7 +357,7 @@ export function MarketplaceHome({
                 <div className="mb-3 flex items-end justify-between gap-4">
                   <h2
                     id="partners-title"
-                    className="text-[15px] font-semibold leading-tight tracking-[-0.01em] text-[#222222] sm:text-[16px] lg:text-[19px]"
+                    className="text-[15px] font-semibold leading-tight tracking-[-0.01em] text-[#3a4046] sm:text-[16px] lg:text-[19px]"
                   >
                     Boutiques partenaires
                   </h2>
@@ -369,7 +369,7 @@ export function MarketplaceHome({
                       type="button"
                       onClick={() => onNavigate('/boutiques')}
                       aria-label="Voir toutes les boutiques"
-                      className="-my-2 flex h-10 items-center gap-0.5 rounded px-2 text-[12px] font-medium text-[#666666] transition-colors hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] lg:text-[14px]"
+                      className="-my-2 flex h-10 items-center gap-0.5 rounded px-2 text-[12px] font-medium text-[#666666] transition-colors hover:text-[#2e3236] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236] lg:text-[14px]"
                     >
                       Voir tout
                       <ChevronRight size={15} aria-hidden="true" />
@@ -382,7 +382,7 @@ export function MarketplaceHome({
                       <button
                         type="button"
                         onClick={() => onSelectStore(store.slug)}
-                        className="flex h-full w-full items-center gap-2.5 rounded-lg border border-[#efefef] bg-white p-2.5 text-left transition-shadow hover:border-[#e4e4e4] hover:shadow-[0_10px_24px_-16px_rgba(0,0,0,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+                        className="flex h-full w-full items-center gap-2.5 rounded-lg border border-[#efefef] bg-white p-2.5 text-left transition-shadow hover:border-[#e4e4e4] hover:shadow-[0_10px_24px_-16px_rgba(0,0,0,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236]"
                       >
                         <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md bg-[#f7f7f7]">
                           {store.logo ? (
@@ -395,16 +395,16 @@ export function MarketplaceHome({
                               className="h-full w-full object-cover"
                             />
                           ) : (
-                            <Store size={17} className="text-[#111111]" aria-hidden="true" />
+                            <Store size={17} className="text-[#2e3236]" aria-hidden="true" />
                           )}
                         </span>
                         <span className="min-w-0">
                           <span className="flex items-center gap-1">
-                            <span className="min-w-0 line-clamp-2 text-[13px] font-semibold leading-tight text-[#222222]">
+                            <span className="min-w-0 line-clamp-2 text-[13px] font-semibold leading-tight text-[#3a4046]">
                               {store.name}
                             </span>
                             {store.verified && (
-                              <BadgeCheck size={13} className="shrink-0 text-[#111111]" aria-label="Boutique vérifiée" />
+                              <BadgeCheck size={13} className="shrink-0 text-[#2e3236]" aria-label="Boutique vérifiée" />
                             )}
                           </span>
                           <span className="block truncate text-[11px] text-[#767676]">

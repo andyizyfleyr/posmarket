@@ -14,34 +14,34 @@
    toute l'interface le 2026-12-16 — voir docs/COULEURS.md. Les couleurs
    d'etat (rouge d'echec, vert de succes, ambre d'avertissement) restent. */
 @theme {
-  --color-background: #f3f4f6;
-  --color-foreground: #171717;
+  --color-background: #f4f5f6;
+  --color-foreground: #2b2f33;
   --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 
   /* Marque : encre. Toute action primaire, tout accent, tout etat actif. */
-  --color-brand: #111111;
-  --color-brand-hover: #000000;
-  --color-brand-soft: #f5f5f5;
-  --color-brand-tint: #ececec;
+  --color-brand: #2e3236;
+  --color-brand-hover: #454b52;
+  --color-brand-soft: #f1f2f3;
+  --color-brand-tint: #e6e8ea;
 
   /* Accents « place de marché » de l'accueil : meme encre, reservee aux prix,
      CTA et onglet actif de la home. */
-  --color-market: #111111;
-  --color-market-hover: #000000;
-  --color-market-mid: #111111;
-  --color-market-soft: #f5f5f5;
-  --color-market-tint: #ececec;
+  --color-market: #2e3236;
+  --color-market-hover: #454b52;
+  --color-market-mid: #2e3236;
+  --color-market-soft: #f1f2f3;
+  --color-market-tint: #e6e8ea;
 
   /* Encre et gris de l'accueil (échelle de texte 12 / 14 / 16 / 20 / 28 / 32) */
-  --color-market-ink: #222222;
-  --color-market-ink-soft: #333333;
-  --color-market-muted: #666666;
-  --color-market-muted-soft: #767676;
+  --color-market-ink: #2b2f33;
+  --color-market-ink-soft: #4a4f54;
+  --color-market-muted: #6b7075;
+  --color-market-muted-soft: #7d8288;
   --color-market-page: #f5f5f5;
 
   /* Encre (texte sombre institutionnel) */
-  --color-ink: #002f34;
+  --color-ink: #2e3236;
 
   /* Surfaces et bordures */
   --color-line: #eef0f2;
@@ -59,6 +59,27 @@
   --z-drawer: 1100;
   --z-toast: 1200;
   --z-tooltip: 1300;
+}
+
+/* ------------------------------------------------------------------ *
+ * Graphite doux — adoucissement global (2026-12-16)                   *
+ *                                                                     *
+ * Le noir #111 posé partout (boutons, titres, bandeaux, barres) était  *
+ * perçu comme trop dur. L'encre de l'interface est désormais un        *
+ * graphite (#2e3236) dont le survol s'ÉCLAIRCIT (#454b52) au lieu de   *
+ * tomber dans le noir pur.                                             *
+ *                                                                     *
+ * Les échelles `gray` et `slate` de Tailwind sont ramenées aux mêmes   *
+ * valeurs : `text-gray-900` (312 usages) et `bg-slate-900` (barres     *
+ * sombres) composent en `var(--color-gray-900)` / `var(--color-slate-900)`,
+ * donc cette déclaration hors couche suffit à les adoucir partout,     *
+ * sans toucher aux fichiers un par un.                                 *
+ * ------------------------------------------------------------------ */
+:root {
+  --color-gray-950: #23272b;
+  --color-gray-900: #2b2f33;
+  --color-slate-950: #1e2225;
+  --color-slate-900: #262b2f;
 }
 
 /* ------------------------------------------------------------------ *

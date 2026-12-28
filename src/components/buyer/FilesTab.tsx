@@ -105,7 +105,7 @@ export function FilesTab() {
         </p>
         <Link
           href="/"
-          className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-xl bg-brand px-4 text-xs font-semibold text-white hover:bg-[#111111]"
+          className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-xl bg-brand px-4 text-xs font-semibold text-white hover:bg-[#2e3236]"
         >
           Découvrir les boutiques
         </Link>
@@ -175,7 +175,7 @@ export function FilesTab() {
                 ) : (
                   <a
                     href={digitalDownloadPath(file.token)}
-                    className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-brand px-4 text-xs font-semibold text-white hover:bg-[#111111]"
+                    className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-brand px-4 text-xs font-semibold text-white hover:bg-[#2e3236]"
                   >
                     <Download size={14} aria-hidden="true" /> Télécharger
                   </a>

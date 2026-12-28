@@ -412,22 +412,22 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
   const attentionCount = isDigitalStore ? alerts?.total || 0 : 0;
   const relance = alerts?.relance || [];
   const panelClass = 'min-w-0 rounded-xl border border-[#e4e6eb] bg-white p-3 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.06)] sm:p-6';
-  const listButton = 'flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-[#f2f2f2] focus-visible:outline-2 focus-visible:outline-[#111111]';
+  const listButton = 'flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-[#f2f2f2] focus-visible:outline-2 focus-visible:outline-[#2e3236]';
 
   return <div className="min-h-0 flex-grow overflow-y-auto bg-gray-50/50 px-1 py-3 sm:py-5 sm:px-6 lg:px-8">
     <div className="mx-auto w-full max-w-[1250px] pb-16">
       <main className="space-y-5">
         <section id="tour-dashboard-stats" aria-label="Indicateurs clés">
-          <div className="mb-3 flex items-center justify-between gap-3 px-3 sm:px-0"><h2 className="text-base font-semibold text-[#050505] sm:text-lg">Vue d’ensemble</h2>
-            <details ref={periodRef} className="relative z-20"><summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-lg border border-[#d8dadf] bg-white px-2 py-1 text-xs font-semibold sm:gap-2 sm:px-3 sm:py-2 sm:text-sm text-[#4b4f56] hover:bg-[#f7f8fa] [&::-webkit-details-marker]:hidden"><CalendarDays size={14} className="text-[#111111]" /><span>Période</span></summary>
+          <div className="mb-3 flex items-center justify-between gap-3 px-3 sm:px-0"><h2 className="text-base font-semibold text-[#2b2f33] sm:text-lg">Vue d’ensemble</h2>
+            <details ref={periodRef} className="relative z-20"><summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-lg border border-[#d8dadf] bg-white px-2 py-1 text-xs font-semibold sm:gap-2 sm:px-3 sm:py-2 sm:text-sm text-[#4b4f56] hover:bg-[#f7f8fa] [&::-webkit-details-marker]:hidden"><CalendarDays size={14} className="text-[#2e3236]" /><span>Période</span></summary>
               <div className="absolute right-0 top-full mt-2 w-[min(340px,calc(100vw-32px))] rounded-xl border border-[#e4e6eb] bg-white p-4 shadow-xl">
-                <p className="text-sm font-semibold text-[#050505]">Période d’analyse</p><p className="mt-1 text-xs text-[#65676b]">{fromLocalDate(startDate).toLocaleDateString('fr-FR')} – {fromLocalDate(endDate).toLocaleDateString('fr-FR')}{selectedVertical !== 'all' ? ` · ${selectedVertical === 'food' ? 'Resto' : selectedVertical === 'digital' ? 'Numérique' : 'Shop'}` : ''}</p>
-                <div className="mt-3 grid grid-cols-2 gap-2">{[{ days: 1, label: 'Aujourd’hui' }, { days: 7, label: '7 jours' }, { days: 30, label: '30 jours' }, { days: 90, label: '90 jours' }].map(option => <button key={option.days} type="button" aria-pressed={preset === String(option.days)} onClick={() => { applyPreset(option.days); if (periodRef.current) periodRef.current.open = false; }} className={`min-h-9 rounded-md px-3 text-sm font-semibold ${preset === String(option.days) ? 'bg-[#f5f5f5] text-[#111111]' : 'bg-[#f8f7f5] text-[#65676b] hover:bg-[#e4e6eb]'}`}>{option.label}</button>)}</div>
-                <div className="mt-4 grid grid-cols-2 gap-3 border-t border-[#e4e6eb] pt-3"><label className="flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-[#65676b]">Du<input type="date" value={startDate} max={endDate} onChange={event => { if (event.target.value) { setStartDate(event.target.value); setPreset('custom'); } }} className="h-10 min-w-0 rounded-md border border-[#ccd0d5] px-2 text-sm text-[#050505] focus:border-[#111111]" /></label><label className="flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-[#65676b]">Au<input type="date" value={endDate} min={startDate} max={localDate(new Date())} onChange={event => { if (event.target.value) { setEndDate(event.target.value); setPreset('custom'); if (periodRef.current) periodRef.current.open = false; } }} className="h-10 min-w-0 rounded-md border border-[#ccd0d5] px-2 text-sm text-[#050505] focus:border-[#111111]" /></label>{!store?.business_type && <label className="col-span-2 flex flex-col gap-1.5 text-xs font-semibold text-[#65676b]">Flux<select value={selectedVertical} onChange={event => setSelectedVertical(event.target.value as 'all' | 'shopping' | 'food' | 'digital')} className="h-10 rounded-md border border-[#ccd0d5] bg-white px-3 text-sm text-[#050505]"><option value="all">Tous</option><option value="shopping">Shop</option><option value="food">Resto</option><option value="digital">Numérique</option></select></label>}</div>
-                <button type="button" onClick={() => { if (periodRef.current) periodRef.current.open = false; }} className="mt-3 w-full rounded-md bg-[#f5f5f5] px-3 py-2 text-xs font-semibold text-[#111111]">Terminé</button>
+                <p className="text-sm font-semibold text-[#2b2f33]">Période d’analyse</p><p className="mt-1 text-xs text-[#65676b]">{fromLocalDate(startDate).toLocaleDateString('fr-FR')} – {fromLocalDate(endDate).toLocaleDateString('fr-FR')}{selectedVertical !== 'all' ? ` · ${selectedVertical === 'food' ? 'Resto' : selectedVertical === 'digital' ? 'Numérique' : 'Shop'}` : ''}</p>
+                <div className="mt-3 grid grid-cols-2 gap-2">{[{ days: 1, label: 'Aujourd’hui' }, { days: 7, label: '7 jours' }, { days: 30, label: '30 jours' }, { days: 90, label: '90 jours' }].map(option => <button key={option.days} type="button" aria-pressed={preset === String(option.days)} onClick={() => { applyPreset(option.days); if (periodRef.current) periodRef.current.open = false; }} className={`min-h-9 rounded-md px-3 text-sm font-semibold ${preset === String(option.days) ? 'bg-[#f5f5f5] text-[#2e3236]' : 'bg-[#f8f7f5] text-[#65676b] hover:bg-[#e4e6eb]'}`}>{option.label}</button>)}</div>
+                <div className="mt-4 grid grid-cols-2 gap-3 border-t border-[#e4e6eb] pt-3"><label className="flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-[#65676b]">Du<input type="date" value={startDate} max={endDate} onChange={event => { if (event.target.value) { setStartDate(event.target.value); setPreset('custom'); } }} className="h-10 min-w-0 rounded-md border border-[#ccd0d5] px-2 text-sm text-[#2b2f33] focus:border-[#2e3236]" /></label><label className="flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-[#65676b]">Au<input type="date" value={endDate} min={startDate} max={localDate(new Date())} onChange={event => { if (event.target.value) { setEndDate(event.target.value); setPreset('custom'); if (periodRef.current) periodRef.current.open = false; } }} className="h-10 min-w-0 rounded-md border border-[#ccd0d5] px-2 text-sm text-[#2b2f33] focus:border-[#2e3236]" /></label>{!store?.business_type && <label className="col-span-2 flex flex-col gap-1.5 text-xs font-semibold text-[#65676b]">Flux<select value={selectedVertical} onChange={event => setSelectedVertical(event.target.value as 'all' | 'shopping' | 'food' | 'digital')} className="h-10 rounded-md border border-[#ccd0d5] bg-white px-3 text-sm text-[#2b2f33]"><option value="all">Tous</option><option value="shopping">Shop</option><option value="food">Resto</option><option value="digital">Numérique</option></select></label>}</div>
+                <button type="button" onClick={() => { if (periodRef.current) periodRef.current.open = false; }} className="mt-3 w-full rounded-md bg-[#f5f5f5] px-3 py-2 text-xs font-semibold text-[#2e3236]">Terminé</button>
               </div>
             </details></div>
-          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{cards.map(card => <article key={card.title} className="min-w-0 rounded-xl border border-[#e4e6eb] bg-white p-3 shadow-sm sm:p-5"><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-[#65676b] sm:text-sm">{card.title}</span><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200/90 bg-gradient-to-b from-slate-50 via-zinc-100 to-slate-100 text-slate-800"><card.icon size={14} /></span></div><p className="mt-2 break-words text-base sm:mt-4 sm:text-xl font-semibold tracking-tight text-[#050505] sm:text-2xl">{card.value}</p>{card.trend !== null && <div className="mt-1 flex items-center text-xs text-[#65676b]"><span title="Comparaison avec la période précédente" className={`inline-flex items-center font-semibold ${card.trend >= 0 ? 'text-[#24823b]' : 'text-[#c83c3c]'}`}>{card.trend >= 0 ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}{Math.abs(card.trend)}%</span></div>}</article>)}</div>
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{cards.map(card => <article key={card.title} className="min-w-0 rounded-xl border border-[#e4e6eb] bg-white p-3 shadow-sm sm:p-5"><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-[#65676b] sm:text-sm">{card.title}</span><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200/90 bg-gradient-to-b from-slate-50 via-zinc-100 to-slate-100 text-slate-800"><card.icon size={14} /></span></div><p className="mt-2 break-words text-base sm:mt-4 sm:text-xl font-semibold tracking-tight text-[#2b2f33] sm:text-2xl">{card.value}</p>{card.trend !== null && <div className="mt-1 flex items-center text-xs text-[#65676b]"><span title="Comparaison avec la période précédente" className={`inline-flex items-center font-semibold ${card.trend >= 0 ? 'text-[#24823b]' : 'text-[#c83c3c]'}`}>{card.trend >= 0 ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}{Math.abs(card.trend)}%</span></div>}</article>)}</div>
         </section>
         {/*
           La carte n'apparaît que s'il reste un blocage : elle sert à voir ce qui
@@ -441,7 +441,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
           >
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
-                <h2 className="flex items-center gap-2 text-base font-semibold text-[#050505] sm:text-lg">
+                <h2 className="flex items-center gap-2 text-base font-semibold text-[#2b2f33] sm:text-lg">
                   <TriangleAlert size={18} className="text-amber-600" aria-hidden="true" />
                   À traiter maintenant
                   <span className="rounded-full bg-amber-600 px-2 py-0.5 text-[11px] font-semibold text-white">{attentionCount}</span>
@@ -469,7 +469,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
                     <div className="flex min-w-0 flex-1 items-start gap-2">
                       <Icon size={15} className="mt-0.5 shrink-0 text-amber-600" aria-hidden="true" />
                       <div className="min-w-0">
-                        <p className="break-words text-xs font-semibold text-[#050505]">{alert.title}</p>
+                        <p className="break-words text-xs font-semibold text-[#2b2f33]">{alert.title}</p>
                         <p className="break-words text-[11px] text-[#65676b]">{alert.detail}</p>
                       </div>
                     </div>
@@ -506,7 +506,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
           <section aria-label="Acheteurs à relancer" className="rounded-2xl border border-[#e4e6eb] bg-white p-3 sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
-                <h2 className="text-base font-semibold text-[#050505] sm:text-lg">Acheteurs à relancer</h2>
+                <h2 className="text-base font-semibold text-[#2b2f33] sm:text-lg">Acheteurs à relancer</h2>
                 <p className="text-sm text-[#65676b]">Lien reçu, jamais ouvert après 48 h. Un rappel suffit souvent.</p>
               </div>
               <span className="rounded-full bg-[#f2f2f2] px-2 py-0.5 text-[11px] font-semibold text-[#4b4f56]">{alerts?.relanceTotal || relance.length}</span>
@@ -515,7 +515,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
               {relance.map((entry) => (
                 <li key={entry.entitlementId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#f8f7f5] px-3 py-2">
                   <div className="min-w-0">
-                    <p className="break-words text-xs font-semibold text-[#050505]">{entry.productName}</p>
+                    <p className="break-words text-xs font-semibold text-[#2b2f33]">{entry.productName}</p>
                     <p className="break-all text-[11px] text-[#65676b]">{entry.email || 'acheteur sans e-mail'} · {entry.days} j</p>
                   </div>
                   <button
@@ -534,20 +534,20 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
         )}
 
         <div>
-{permissions.canViewReports && <section className={`${panelClass} min-h-[300px]`}><div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="text-base font-semibold text-[#050505] sm:text-lg">Évolution des ventes</h2><p className="mt-0.5 text-sm text-[#65676b]">Montant des commandes sur la période</p></div></div><SalesChart points={data.chart} total={data.revenue} /></section>}
+{permissions.canViewReports && <section className={`${panelClass} min-h-[300px]`}><div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="text-base font-semibold text-[#2b2f33] sm:text-lg">Évolution des ventes</h2><p className="mt-0.5 text-sm text-[#65676b]">Montant des commandes sur la période</p></div></div><SalesChart points={data.chart} total={data.revenue} /></section>}
 
         </div>
-        <div><div className="mb-3 px-3 sm:px-0"><h2 className="text-base font-semibold text-[#050505] sm:text-lg">{isDigitalStore ? 'Vos fichiers' : 'Vos produits'}</h2></div><div className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div><div className="mb-3 px-3 sm:px-0"><h2 className="text-base font-semibold text-[#2b2f33] sm:text-lg">{isDigitalStore ? 'Vos fichiers' : 'Vos produits'}</h2></div><div className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3">
 {!isDigitalStore && (<>
-<section className={panelClass}><div className="flex items-center justify-between gap-2 border-b border-[#e4e6eb] pb-3"><div><h2 className="text-base font-semibold text-[#050505] sm:text-lg">Meilleures ventes</h2><p className="text-sm text-[#65676b]">Quantités vendues sur la période</p></div><Flame size={20} className="text-[#111111]" /></div>{data.topSelling.length ? <div className="mt-2">{data.topSelling.map(product => <button key={product.id} onClick={() => router.push(`/product/${product.id}`)} className={listButton}><span className="h-12 w-12 shrink-0"><ProductImage src={product.image} alt={product.name} sizes="48px" containerClassName="rounded-md" /></span><span className="min-w-0 flex-1"><span className="block break-words text-xs font-semibold text-[#050505] sm:truncate sm:text-sm">{product.name}</span><span className="block break-words text-xs text-[#65676b] sm:truncate">{product.category}</span></span><span className="shrink-0 text-sm font-semibold text-[#111111]">x{formatNumber(product.sold)}</span></button>)}</div> : <p className="py-8 text-center text-sm text-[#65676b]">Aucune vente sur cette période.</p>}</section>
-<section className={panelClass}><div className="flex items-center justify-between gap-2 border-b border-[#e4e6eb] pb-3"><div><h2 className="text-base font-semibold text-[#050505] sm:text-lg">Produits les plus vus</h2><p className="text-sm text-[#65676b]">Vues cumulées</p></div><Eye size={20} className="text-blue-500" /></div>{data.mostVisited.length ? <div className="mt-2">{data.mostVisited.map(product => <button key={product.id} onClick={() => router.push(`/product/${product.id}`)} className={listButton}><span className="h-11 w-11 shrink-0"><ProductImage src={product.image} alt={product.name} sizes="44px" containerClassName="rounded-md" /></span><span className="min-w-0 flex-1"><span className="block break-words text-xs font-semibold text-[#050505] sm:truncate sm:text-sm">{product.name}</span></span><span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-blue-600" aria-label={`${formatNumber(product.views || 0)} vues`}><Eye size={15} aria-hidden="true" />{formatNumber(product.views || 0)}</span></button>)}</div> : <p className="py-8 text-center text-sm text-[#65676b]">Aucune visite enregistrée.</p>}</section>
-<section className={panelClass}><div className="flex items-start justify-between gap-2 border-b border-[#e4e6eb] pb-3"><div><h2 className="text-base font-semibold text-[#050505] sm:text-lg">{store?.business_type === 'digital' ? 'Catalogue numérique' : store?.business_type === 'food' ? 'Plats en pause' : 'Alertes de stock'}</h2><p className="text-sm text-[#65676b]">{store?.business_type === 'digital' ? 'Vente sans stock' : store?.business_type === 'food' ? 'Articles indisponibles' : 'Selon vos seuils d’alerte'}</p></div><TriangleAlert size={20} className="shrink-0 text-amber-500" /></div>{data.lowStock.length ? <div className="mt-2">{data.lowStock.map(product => <div key={product.id} className="flex items-center gap-3 rounded-lg p-2"><span className="h-11 w-11 shrink-0"><ProductImage src={product.image} alt={product.name} sizes="44px" containerClassName="rounded-md" /></span><span className="min-w-0 flex-1 break-words text-xs font-semibold text-[#050505] sm:truncate sm:text-sm">{product.name}</span><span className={`shrink-0 text-xs font-semibold ${store?.business_type === 'food' || product.stock < 5 ? 'text-red-500' : 'text-[#333333]'}`} aria-label={store?.business_type === 'food' ? 'En pause' : `${product.stock} en stock`}>{store?.business_type === 'food' ? 'En pause' : product.stock}</span></div>)}</div> : <div className="flex flex-col items-center py-7 text-center text-[#65676b]"><Package size={23} /><p className="mt-2 text-sm">{store?.business_type === 'digital' ? 'Vos fichiers se vendent sans limite : rien à réapprovisionner.' : store?.business_type === 'food' ? 'Aucun plat en pause.' : 'Aucune alerte de stock.'}</p></div>}</section>
+<section className={panelClass}><div className="flex items-center justify-between gap-2 border-b border-[#e4e6eb] pb-3"><div><h2 className="text-base font-semibold text-[#2b2f33] sm:text-lg">Meilleures ventes</h2><p className="text-sm text-[#65676b]">Quantités vendues sur la période</p></div><Flame size={20} className="text-[#2e3236]" /></div>{data.topSelling.length ? <div className="mt-2">{data.topSelling.map(product => <button key={product.id} onClick={() => router.push(`/product/${product.id}`)} className={listButton}><span className="h-12 w-12 shrink-0"><ProductImage src={product.image} alt={product.name} sizes="48px" containerClassName="rounded-md" /></span><span className="min-w-0 flex-1"><span className="block break-words text-xs font-semibold text-[#2b2f33] sm:truncate sm:text-sm">{product.name}</span><span className="block break-words text-xs text-[#65676b] sm:truncate">{product.category}</span></span><span className="shrink-0 text-sm font-semibold text-[#2e3236]">x{formatNumber(product.sold)}</span></button>)}</div> : <p className="py-8 text-center text-sm text-[#65676b]">Aucune vente sur cette période.</p>}</section>
+<section className={panelClass}><div className="flex items-center justify-between gap-2 border-b border-[#e4e6eb] pb-3"><div><h2 className="text-base font-semibold text-[#2b2f33] sm:text-lg">Produits les plus vus</h2><p className="text-sm text-[#65676b]">Vues cumulées</p></div><Eye size={20} className="text-blue-500" /></div>{data.mostVisited.length ? <div className="mt-2">{data.mostVisited.map(product => <button key={product.id} onClick={() => router.push(`/product/${product.id}`)} className={listButton}><span className="h-11 w-11 shrink-0"><ProductImage src={product.image} alt={product.name} sizes="44px" containerClassName="rounded-md" /></span><span className="min-w-0 flex-1"><span className="block break-words text-xs font-semibold text-[#2b2f33] sm:truncate sm:text-sm">{product.name}</span></span><span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-blue-600" aria-label={`${formatNumber(product.views || 0)} vues`}><Eye size={15} aria-hidden="true" />{formatNumber(product.views || 0)}</span></button>)}</div> : <p className="py-8 text-center text-sm text-[#65676b]">Aucune visite enregistrée.</p>}</section>
+<section className={panelClass}><div className="flex items-start justify-between gap-2 border-b border-[#e4e6eb] pb-3"><div><h2 className="text-base font-semibold text-[#2b2f33] sm:text-lg">{store?.business_type === 'digital' ? 'Catalogue numérique' : store?.business_type === 'food' ? 'Plats en pause' : 'Alertes de stock'}</h2><p className="text-sm text-[#65676b]">{store?.business_type === 'digital' ? 'Vente sans stock' : store?.business_type === 'food' ? 'Articles indisponibles' : 'Selon vos seuils d’alerte'}</p></div><TriangleAlert size={20} className="shrink-0 text-amber-500" /></div>{data.lowStock.length ? <div className="mt-2">{data.lowStock.map(product => <div key={product.id} className="flex items-center gap-3 rounded-lg p-2"><span className="h-11 w-11 shrink-0"><ProductImage src={product.image} alt={product.name} sizes="44px" containerClassName="rounded-md" /></span><span className="min-w-0 flex-1 break-words text-xs font-semibold text-[#2b2f33] sm:truncate sm:text-sm">{product.name}</span><span className={`shrink-0 text-xs font-semibold ${store?.business_type === 'food' || product.stock < 5 ? 'text-red-500' : 'text-[#333333]'}`} aria-label={store?.business_type === 'food' ? 'En pause' : `${product.stock} en stock`}>{store?.business_type === 'food' ? 'En pause' : product.stock}</span></div>)}</div> : <div className="flex flex-col items-center py-7 text-center text-[#65676b]"><Package size={23} /><p className="mt-2 text-sm">{store?.business_type === 'digital' ? 'Vos fichiers se vendent sans limite : rien à réapprovisionner.' : store?.business_type === 'food' ? 'Aucun plat en pause.' : 'Aucune alerte de stock.'}</p></div>}</section>
 </>)}
 {isDigitalStore && (<>
 <section className={panelClass}>
   <div className="flex items-center justify-between gap-2 border-b border-[#e4e6eb] pb-3">
-    <h2 className="text-base font-semibold text-[#050505] sm:text-lg">Fichiers qui rapportent</h2>
-    <Wallet size={20} className="shrink-0 text-[#111111]" />
+    <h2 className="text-base font-semibold text-[#2b2f33] sm:text-lg">Fichiers qui rapportent</h2>
+    <Wallet size={20} className="shrink-0 text-[#2e3236]" />
   </div>
   {data.digital.topEarning.length ? (
     <div className="mt-2">
@@ -555,10 +555,10 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
         <button key={product.id} onClick={() => router.push(`/product/${product.id}`)} className={listButton}>
           <span className="h-12 w-12 shrink-0"><ProductImage src={product.image} alt={product.name} sizes="48px" containerClassName="rounded-md" /></span>
           <span className="min-w-0 flex-1">
-            <span className="block break-words text-xs font-semibold text-[#050505] sm:truncate sm:text-sm">{product.name}</span>
+            <span className="block break-words text-xs font-semibold text-[#2b2f33] sm:truncate sm:text-sm">{product.name}</span>
             <span className="block break-words text-xs text-[#65676b] sm:truncate">{formatNumber(product.sold)} vente{product.sold > 1 ? 's' : ''}</span>
           </span>
-          <span className="shrink-0 text-sm font-semibold text-[#111111]">{formatCurrency(product.revenue)}</span>
+          <span className="shrink-0 text-sm font-semibold text-[#2e3236]">{formatCurrency(product.revenue)}</span>
         </button>
       ))}
     </div>
@@ -566,7 +566,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
 </section>
 <section className={panelClass}>
   <div className="flex items-center justify-between gap-2 border-b border-[#e4e6eb] pb-3">
-    <h2 className="text-base font-semibold text-[#050505] sm:text-lg">Les plus vus</h2>
+    <h2 className="text-base font-semibold text-[#2b2f33] sm:text-lg">Les plus vus</h2>
     <Eye size={20} className="shrink-0 text-blue-500" />
   </div>
   {data.digital.mostSeen.length ? (
@@ -575,7 +575,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
         <button key={product.id} onClick={() => router.push(`/product/${product.id}`)} className={listButton}>
           <span className="h-11 w-11 shrink-0"><ProductImage src={product.image} alt={product.name} sizes="44px" containerClassName="rounded-md" /></span>
           <span className="min-w-0 flex-1">
-            <span className="block break-words text-xs font-semibold text-[#050505] sm:truncate sm:text-sm">{product.name}</span>
+            <span className="block break-words text-xs font-semibold text-[#2b2f33] sm:truncate sm:text-sm">{product.name}</span>
             <span className="block text-xs text-[#65676b]">{formatNumber(product.sold)} vente{product.sold > 1 ? 's' : ''}</span>
           </span>
           <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-blue-600" aria-label={`${formatNumber(product.views || 0)} vues`}>
@@ -588,15 +588,15 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
 </section>
 <section className={panelClass}>
   <div className="flex items-center justify-between gap-2 border-b border-[#e4e6eb] pb-3">
-    <h2 className="text-base font-semibold text-[#050505] sm:text-lg">Fichiers dormants</h2>
-    <Package size={20} className="shrink-0 text-[#111111]" />
+    <h2 className="text-base font-semibold text-[#2b2f33] sm:text-lg">Fichiers dormants</h2>
+    <Package size={20} className="shrink-0 text-[#2e3236]" />
   </div>
   {data.digital.dormant.length ? (
     <div className="mt-2">
       {data.digital.dormant.map(product => (
         <button key={product.id} onClick={() => router.push(`/product/${product.id}`)} className={listButton}>
           <span className="h-11 w-11 shrink-0"><ProductImage src={product.image} alt={product.name} sizes="44px" containerClassName="rounded-md" /></span>
-          <span className="min-w-0 flex-1 break-words text-xs font-semibold text-[#050505] sm:truncate sm:text-sm">{product.name}</span>
+          <span className="min-w-0 flex-1 break-words text-xs font-semibold text-[#2b2f33] sm:truncate sm:text-sm">{product.name}</span>
           {(product.views || 0) > 0 && (
             <span className="shrink-0 text-xs font-semibold text-blue-600"><Eye size={13} className="mr-1 inline" aria-hidden="true" />{formatNumber(product.views || 0)}</span>
           )}

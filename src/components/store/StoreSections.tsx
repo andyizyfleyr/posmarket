@@ -110,7 +110,7 @@ function SectionShell({
       {(title || action) && (
         <header className="mb-2 flex items-baseline justify-between gap-3">
           {title && (
-            <h2 className="text-[15px] leading-[20px] tracking-[-0.01em] text-[#111111] md:text-[16px]">{title}</h2>
+            <h2 className="text-[15px] leading-[20px] tracking-[-0.01em] text-[#2e3236] md:text-[16px]">{title}</h2>
           )}
           {action}
         </header>
@@ -161,7 +161,7 @@ function HeroSection({ section }: { section: StoreSection }) {
               type="button"
               aria-label="Visuel précédent"
               onClick={() => setIndex((value) => (value - 1 + slides.length) % slides.length)}
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-white/85 text-[#111111] shadow-sm"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-white/85 text-[#2e3236] shadow-sm"
             >
               <ChevronLeft size={16} aria-hidden="true" />
             </button>
@@ -169,7 +169,7 @@ function HeroSection({ section }: { section: StoreSection }) {
               type="button"
               aria-label="Visuel suivant"
               onClick={() => setIndex((value) => (value + 1) % slides.length)}
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-white/85 text-[#111111] shadow-sm"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-white/85 text-[#2e3236] shadow-sm"
             >
               <ChevronRight size={16} aria-hidden="true" />
             </button>
@@ -182,7 +182,7 @@ function HeroSection({ section }: { section: StoreSection }) {
             <span
               key={entry.src}
               className={`h-1.5 rounded-full transition-all ${
-                position === index ? 'w-4 bg-[#111111]' : 'w-1.5 bg-[#d4d4d4]'
+                position === index ? 'w-4 bg-[#2e3236]' : 'w-1.5 bg-[#d4d4d4]'
               }`}
               aria-hidden="true"
             />
@@ -226,7 +226,7 @@ export function StoreSections({
                 key={section.id}
                 title={section.title || 'Notre sélection'}
                 action={
-                  <a href={`/${slug}`} className="text-[12px] text-[#666666] hover:text-[#111111]">
+                  <a href={`/${slug}`} className="text-[12px] text-[#666666] hover:text-[#2e3236]">
                     Tout voir
                   </a>
                 }
@@ -259,7 +259,7 @@ export function StoreSections({
                       key={category}
                       type="button"
                       onClick={() => onSelectCategory?.(category)}
-                      className="inline-flex min-h-8 items-center rounded-full border border-[#e6e6e6] px-3 text-[12px] text-[#333333] transition-colors hover:border-[#111111]"
+                      className="inline-flex min-h-8 items-center rounded-full border border-[#e6e6e6] px-3 text-[12px] text-[#333333] transition-colors hover:border-[#2e3236]"
                     >
                       {category}
                     </button>
@@ -296,7 +296,7 @@ export function StoreSections({
                 {(section.title || section.body) && (
                   <figcaption className="px-3 py-2">
                     {section.title && (
-                      <span className="block text-[13px] font-medium text-[#111111]">{section.title}</span>
+                      <span className="block text-[13px] font-medium text-[#2e3236]">{section.title}</span>
                     )}
                     {section.body && <span className="block text-[12px] text-[#666666]">{section.body}</span>}
                   </figcaption>
@@ -391,7 +391,7 @@ export function StoreSections({
                 <div className="divide-y divide-[#ededed]">
                   {(section.items ?? []).map((item) => (
                     <details key={item.q} className="group py-2">
-                      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[13px] text-[#111111]">
+                      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[13px] text-[#2e3236]">
                         {item.q}
                         <ChevronRight
                           size={14}
@@ -432,7 +432,7 @@ export function StoreSections({
                     href={appearance.trust.mapUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#e6e6e6] px-3 text-[12.5px] text-[#111111]"
+                    className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#e6e6e6] px-3 text-[12.5px] text-[#2e3236]"
                   >
                     <MapPin size={13} aria-hidden="true" />
                     Voir sur la carte

@@ -30,7 +30,7 @@ function StatCard({ title, value, icon, color, link, note }: StatCardProps) {
         {note && <span className="text-[10px] font-semibold text-purple-500 mt-1">{note}</span>}
       </div>
       {link && (
-        <Link href={link} className="mt-4 inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-widest text-brand hover:text-[#111111]">
+        <Link href={link} className="mt-4 inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-widest text-brand hover:text-[#2e3236]">
           Voir <ArrowRight size={12} />
         </Link>
       )}
@@ -61,7 +61,7 @@ export default async function AdminDashboardPage() {
           link="/pam/orders"
           note={stats.boostedSales > 0 ? `hors ${formatCurrency(stats.boostedSales)} de boosts` : undefined}
         />
-        <StatCard title="Produits" value={stats.totalProducts} icon={<Package size={20} />} color="bg-[#111111]" link="/pam/inventory" />
+        <StatCard title="Produits" value={stats.totalProducts} icon={<Package size={20} />} color="bg-[#2e3236]" link="/pam/inventory" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -70,7 +70,7 @@ export default async function AdminDashboardPage() {
             <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
               <TrendingUp className="text-brand" size={20} /> Dernières Boutiques
             </h3>
-            <Link href="/pam/stores" className="text-[10px] font-semibold uppercase tracking-widest text-brand hover:text-[#111111]">
+            <Link href="/pam/stores" className="text-[10px] font-semibold uppercase tracking-widest text-brand hover:text-[#2e3236]">
               Tout voir
             </Link>
           </div>

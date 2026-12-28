@@ -533,7 +533,7 @@ const ProductCard: React.FC<ProductCardProps> = memo(
               {pricePrefix ? (
                 <span className="text-[10px] font-semibold text-gray-400">{pricePrefix}</span>
               ) : null}
-              <span className="truncate text-[12px] font-semibold text-[#1a1a1a] md:text-[13px]">
+              <span className="truncate text-[12px] font-semibold text-[#33383d] md:text-[13px]">
                 {priceLabel ?? formatPriceLabel(displayPrice)}
               </span>
               {showStrikePrice && product.originalPrice && product.originalPrice > product.price && (

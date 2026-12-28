@@ -461,7 +461,7 @@ export default function AdminCategoriesPage() {
         </div>
         <button
           onClick={openCreate}
-          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-brand to-[#111111] text-white text-sm font-semibold hover:from-[#111111] hover:to-black transition-all shadow-md active:scale-95 self-start"
+          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-brand to-[#2e3236] text-white text-sm font-semibold hover:from-[#2e3236] hover:to-black transition-all shadow-md active:scale-95 self-start"
         >
           <Plus size={16} /> Nouvelle catégorie
         </button>
@@ -477,7 +477,7 @@ export default function AdminCategoriesPage() {
             placeholder="Rechercher une catégorie ou une sous-catégorie…  ( / )"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-11 pr-4 py-3 bg-white border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-[#111111]/20 focus:border-brand placeholder:text-gray-400 text-sm font-normal text-gray-900 shadow-sm transition-all"
+            className="w-full pl-11 pr-4 py-3 bg-white border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-[#2e3236]/20 focus:border-brand placeholder:text-gray-400 text-sm font-normal text-gray-900 shadow-sm transition-all"
           />
         </div>
         <select
@@ -537,7 +537,7 @@ export default function AdminCategoriesPage() {
           </p>
           <button
             onClick={openCreate}
-            className="mt-6 inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-brand hover:bg-[#000000] text-white text-sm font-semibold transition-all active:scale-95"
+            className="mt-6 inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-brand hover:bg-[#454b52] text-white text-sm font-semibold transition-all active:scale-95"
           >
             <Plus size={16} /> Créer une catégorie
           </button>
@@ -970,7 +970,7 @@ export default function AdminCategoriesPage() {
                       <button
                         onClick={submitNewChild}
                         disabled={newChild.saving}
-                        className="p-2.5 rounded-xl bg-brand text-white hover:bg-[#000000] transition-colors disabled:opacity-60"
+                        className="p-2.5 rounded-xl bg-brand text-white hover:bg-[#454b52] transition-colors disabled:opacity-60"
                         title="Valider (Entrée)"
                       >
                         {newChild.saving ? <Loader2 size={16} className="animate-spin spinner-always" /> : <CornerDownLeft size={16} />}
@@ -985,7 +985,7 @@ export default function AdminCategoriesPage() {
                   ) : (
                     <button
                       onClick={() => setNewChild({ value: '', saving: false })}
-                      className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:text-[#000000] transition-colors"
+                      className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:text-[#454b52] transition-colors"
                     >
                       <Plus size={15} /> Ajouter une sous-catégorie
                     </button>
@@ -1051,7 +1051,7 @@ export default function AdminCategoriesPage() {
                     maxLength={80}
                     value={draft.name}
                     onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-[#111111]/20 focus:border-brand focus:bg-white outline-none transition-all"
+                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-[#2e3236]/20 focus:border-brand focus:bg-white outline-none transition-all"
                     placeholder="Ex. Électronique & High-Tech"
                   />
                 </div>
@@ -1064,7 +1064,7 @@ export default function AdminCategoriesPage() {
                     value={draft.parentId ?? ''}
                     onChange={(e) => setDraft({ ...draft, parentId: e.target.value || null })}
                     disabled={!!draft.id}
-                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-[#111111]/20 focus:bg-white outline-none appearance-none cursor-pointer transition-all disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-[#2e3236]/20 focus:bg-white outline-none appearance-none cursor-pointer transition-all disabled:opacity-60 disabled:cursor-not-allowed"
                   >
                     <option value="">Aucune (racine)</option>
                     {tree
@@ -1087,7 +1087,7 @@ export default function AdminCategoriesPage() {
                   <select
                     value={draft.businessType}
                     onChange={(e) => setDraft({ ...draft, businessType: e.target.value as 'shopping' | 'food' | 'digital' })}
-                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-[#111111]/20 focus:bg-white outline-none appearance-none cursor-pointer transition-all"
+                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-[#2e3236]/20 focus:bg-white outline-none appearance-none cursor-pointer transition-all"
                   >
                     <option value="shopping">Commerce</option>
                     <option value="food">Restauration</option>
@@ -1102,7 +1102,7 @@ export default function AdminCategoriesPage() {
                   maxLength={40}
                   value={draft.icon}
                   onChange={(e) => setDraft({ ...draft, icon: e.target.value })}
-                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-[#111111]/20 focus:border-brand focus:bg-white outline-none transition-all"
+                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-[#2e3236]/20 focus:border-brand focus:bg-white outline-none transition-all"
                   placeholder="Nom d'icône lucide, ex. Smartphone"
                 />
               </div>
@@ -1139,7 +1139,7 @@ export default function AdminCategoriesPage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="flex-1 py-3 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-brand to-[#111111] hover:from-[#111111] hover:to-black transition-all active:scale-95 shadow-md disabled:opacity-60 inline-flex items-center justify-center gap-2"
+                  className="flex-1 py-3 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-brand to-[#2e3236] hover:from-[#2e3236] hover:to-black transition-all active:scale-95 shadow-md disabled:opacity-60 inline-flex items-center justify-center gap-2"
                 >
                   {saving ? <Loader2 size={16} className="animate-spin spinner-always" /> : <CheckCircle2 size={16} />}
                   {saving ? 'Enregistrement…' : 'Enregistrer'}

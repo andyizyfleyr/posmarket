@@ -158,7 +158,7 @@ export default function AcheteurPage() {
         </div>
         <p className="text-xs font-normal text-gray-500 mt-3">
           Tous les prix sont en{" "}
-          <strong className="text-[#111111]">FCFA (XOF)</strong>.
+          <strong className="text-[#2e3236]">FCFA (XOF)</strong>.
         </p>
       </Section>
 

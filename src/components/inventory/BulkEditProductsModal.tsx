@@ -587,7 +587,7 @@ export default function BulkEditProductsModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-6 py-2.5 bg-brand hover:bg-[#000000] text-white rounded-xl text-sm font-semibold transition-all active:scale-95"
+              className="px-6 py-2.5 bg-brand hover:bg-[#454b52] text-white rounded-xl text-sm font-semibold transition-all active:scale-95"
             >
               Fermer
             </button>
@@ -606,7 +606,7 @@ export default function BulkEditProductsModal({
                 onClick={handleSubmit}
                 disabled={isSubmitting || !!validationError}
                 title={validationError ?? undefined}
-                className="flex items-center gap-2 px-6 py-2.5 bg-brand hover:bg-[#000000] text-white rounded-xl text-sm font-semibold transition-all shadow-md shadow-black/10 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+                className="flex items-center gap-2 px-6 py-2.5 bg-brand hover:bg-[#454b52] text-white rounded-xl text-sm font-semibold transition-all shadow-md shadow-black/10 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 {isSubmitting ? (
                   <Loader2 size={16} className="animate-spin spinner-always" />

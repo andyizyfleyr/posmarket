@@ -801,7 +801,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
             <div className="flex items-center gap-1.5 md:gap-2">
               <button
                 onClick={() => setIsBulkEditModalOpen(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-brand hover:bg-[#000000] text-white rounded-xl text-xs font-semibold transition-all shadow-sm shadow-black/20"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-brand hover:bg-[#454b52] text-white rounded-xl text-xs font-semibold transition-all shadow-sm shadow-black/20"
                 title="Modifier le prix, le stock, la catégorie ou le canal des produits sélectionnés"
               >
                 <PencilLine size={14} />
@@ -848,13 +848,13 @@ const InventoryView: React.FC<InventoryViewProps> = ({
       <div className="mx-auto w-full max-w-[1440px] space-y-3 sm:space-y-5 pb-24">
         <header className="flex flex-col gap-3 px-3 sm:gap-5 sm:px-0 xl:flex-row xl:items-end xl:justify-between">
           <div>
-            <p className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#111111]"><span className="h-px w-5 bg-[#444444]" /> Gestion du catalogue</p>
+            <p className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#2e3236]"><span className="h-px w-5 bg-[#444444]" /> Gestion du catalogue</p>
             <h1 className="text-xl font-semibold tracking-tight text-stone-900 sm:text-3xl">Inventaire</h1>
             <p className="mt-1.5 text-sm text-stone-500">Tous vos produits et vos stocks, au même endroit.</p>
           </div>
           {permissions.canManageInventory && <div className="flex flex-wrap gap-2">
-            <button onClick={() => handleOpenModal(undefined, 'pos')} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-stone-200 bg-white px-4 text-sm font-semibold text-stone-700 transition hover:border-[#e5e5e5] hover:text-[#111111]"><Monitor size={16} /> Ajouter à la caisse</button>
-            <button onClick={() => handleOpenModal(undefined, 'store')} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#111111] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-black"><Plus size={17} /> Ajouter un produit</button>
+            <button onClick={() => handleOpenModal(undefined, 'pos')} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-stone-200 bg-white px-4 text-sm font-semibold text-stone-700 transition hover:border-[#e5e5e5] hover:text-[#2e3236]"><Monitor size={16} /> Ajouter à la caisse</button>
+            <button onClick={() => handleOpenModal(undefined, 'store')} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#2e3236] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#454b52]"><Plus size={17} /> Ajouter un produit</button>
           </div>}
         </header>
 
@@ -869,16 +869,16 @@ const InventoryView: React.FC<InventoryViewProps> = ({
               </div>
             </div>
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-              <div className="relative min-w-0 flex-1"><Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" /><input type="search" aria-label="Rechercher un produit" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} placeholder="Rechercher un produit..." className="h-11 w-full rounded-xl border border-stone-200 bg-stone-50/70 pl-10 pr-10 text-sm text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-[#d4d4d4] focus:ring-2 focus:ring-black/10" />{isLoadingMore && <Loader2 size={16} className="absolute right-3 top-3.5 animate-spin text-[#111111]" />}</div>
+              <div className="relative min-w-0 flex-1"><Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" /><input type="search" aria-label="Rechercher un produit" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} placeholder="Rechercher un produit..." className="h-11 w-full rounded-xl border border-stone-200 bg-stone-50/70 pl-10 pr-10 text-sm text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-[#d4d4d4] focus:ring-2 focus:ring-black/10" />{isLoadingMore && <Loader2 size={16} className="absolute right-3 top-3.5 animate-spin text-[#2e3236]" />}</div>
               <div className="flex flex-wrap items-center gap-2">
                 <label className="sr-only" htmlFor="inventory-channel">Canal de vente</label><select id="inventory-channel" value={productType} onChange={e => setProductType(e.target.value as 'all' | 'pos' | 'marketplace')} className="h-11 min-w-0 flex-1 rounded-xl border border-stone-200 bg-white px-3 text-sm font-semibold text-stone-700 outline-none focus:border-[#d4d4d4] sm:flex-none"><option value="all">Tous les canaux</option><option value="pos">Caisse uniquement</option><option value="marketplace">En ligne</option></select>
                 <label className="sr-only" htmlFor="inventory-vertical">Type de catalogue</label><select id="inventory-vertical" value={selectedVertical} onChange={e => setSelectedVertical(e.target.value as 'all' | 'shopping' | 'food' | 'digital')} className="h-11 min-w-0 flex-1 rounded-xl border border-stone-200 bg-white px-3 text-sm font-semibold text-stone-700 outline-none focus:border-[#d4d4d4] sm:flex-none"><option value="all">Tous les flux</option><option value={businessType}>{businessType === 'food' ? 'Resto' : businessType === 'digital' ? 'Numérique' : 'Shop'}</option></select>
-                <div className="flex rounded-xl border border-stone-200 bg-stone-50 p-1" aria-label="Mode d’affichage"><button type="button" aria-label="Afficher en liste" aria-pressed={viewType === 'table'} onClick={() => setViewType('table')} className={`rounded-lg p-2 ${viewType === 'table' ? 'bg-white text-[#111111] shadow-sm' : 'text-stone-400 hover:text-stone-700'}`}><List size={17} /></button><button type="button" aria-label="Afficher en grille" aria-pressed={viewType === 'grid'} onClick={() => setViewType('grid')} className={`rounded-lg p-2 ${viewType === 'grid' ? 'bg-white text-[#111111] shadow-sm' : 'text-stone-400 hover:text-stone-700'}`}><LayoutGrid size={17} /></button></div>
+                <div className="flex rounded-xl border border-stone-200 bg-stone-50 p-1" aria-label="Mode d’affichage"><button type="button" aria-label="Afficher en liste" aria-pressed={viewType === 'table'} onClick={() => setViewType('table')} className={`rounded-lg p-2 ${viewType === 'table' ? 'bg-white text-[#2e3236] shadow-sm' : 'text-stone-400 hover:text-stone-700'}`}><List size={17} /></button><button type="button" aria-label="Afficher en grille" aria-pressed={viewType === 'grid'} onClick={() => setViewType('grid')} className={`rounded-lg p-2 ${viewType === 'grid' ? 'bg-white text-[#2e3236] shadow-sm' : 'text-stone-400 hover:text-stone-700'}`}><LayoutGrid size={17} /></button></div>
               </div>
             </div>
           </div>
           <div className="flex items-center justify-between gap-3 border-b border-stone-100 px-4 py-3 sm:px-6">
-            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-stone-500"><input type="checkbox" aria-label="Sélectionner les produits affichés" checked={filteredProducts.length > 0 && filteredProducts.every(p => selectedIds.has(p.id))} onChange={toggleSelectAll} className="h-4 w-4 rounded border-stone-300 accent-[#111111]" /> Sélectionner les produits affichés</label>
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-stone-500"><input type="checkbox" aria-label="Sélectionner les produits affichés" checked={filteredProducts.length > 0 && filteredProducts.every(p => selectedIds.has(p.id))} onChange={toggleSelectAll} className="h-4 w-4 rounded border-stone-300 accent-[#2e3236]" /> Sélectionner les produits affichés</label>
             <span className="text-xs text-stone-400">{filteredProducts.length} affiché{filteredProducts.length > 1 ? 's' : ''}</span>
           </div>
           {isLoadingMore && localProducts.length === 0 ? <div className="space-y-3 p-6">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-20 w-full rounded-xl" />)}</div> : filteredProducts.length === 0 ? <div className="flex flex-col items-center px-6 py-20 text-center"><div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-stone-100 text-stone-400"><Package size={25} /></div><p className="mt-4 text-sm font-semibold text-stone-800">Aucun produit trouvé</p><p className="mt-1 text-sm text-stone-500">Essayez une autre recherche ou modifiez vos filtres.</p></div> : (
@@ -888,9 +888,9 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                 // Un fichier n'a pas de stock : aucune alerte à afficher.
                 const lowStock = businessType !== 'digital' && product.stock < lowStockOf(product);
                 return <article key={product.id} className={viewType === 'grid' ? `relative flex min-w-0 flex-col rounded-2xl border p-3 transition ${isSelected ? 'border-stone-400 bg-stone-50' : 'border-stone-200 hover:border-stone-300 hover:shadow-sm'}` : `grid grid-cols-[16px_48px_minmax(0,1fr)] items-start gap-x-2 gap-y-2 px-3 py-3 transition sm:flex sm:flex-wrap sm:items-center sm:gap-4 sm:px-6 sm:py-4 ${isSelected ? 'bg-stone-50' : 'hover:bg-stone-50/70'}`}>
-                  <label className={viewType === 'grid' ? 'absolute left-4 top-4 z-10 rounded-md bg-white/90 p-1 shadow-sm' : 'shrink-0'}><span className="sr-only">Sélectionner {product.name}</span><input type="checkbox" checked={isSelected} onChange={() => toggleSelect(product.id)} className="h-4 w-4 rounded border-stone-300 accent-[#111111]" /></label>
+                  <label className={viewType === 'grid' ? 'absolute left-4 top-4 z-10 rounded-md bg-white/90 p-1 shadow-sm' : 'shrink-0'}><span className="sr-only">Sélectionner {product.name}</span><input type="checkbox" checked={isSelected} onChange={() => toggleSelect(product.id)} className="h-4 w-4 rounded border-stone-300 accent-[#2e3236]" /></label>
                   <div className={viewType === 'grid' ? 'relative mb-3 aspect-square w-full' : 'relative h-12 w-12 shrink-0 sm:h-20 sm:w-20'}><ProductImage src={product.image} alt={product.name} sizes={IMAGE_SIZES.inventoryGrid} containerClassName="rounded-xl border border-stone-100 bg-stone-50" /></div>
-                  <div className="min-w-0 flex-1"><h3 className="break-words text-xs font-semibold text-stone-900 sm:truncate sm:text-sm" title={product.name}>{product.name}</h3><p className="mt-1 break-words text-xs text-stone-500 sm:truncate">{product.category || 'Sans catégorie'}</p><div className="mt-2 flex flex-wrap items-center gap-2"><span className={`site-badge rounded-md text-[11px] font-semibold ${businessType === 'digital' ? 'bg-[#f5f5f5] text-[#111111]' : product.isOnline !== false ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700'}`}>{businessType === 'digital' ? 'Téléchargement' : product.isOnline !== false ? 'En ligne et caisse' : 'Caisse uniquement'}</span>{businessType === 'digital' && !product.digitalFileName && <span className="site-badge rounded-md bg-rose-50 text-[11px] font-semibold text-rose-700">Fichier manquant</span>}{!!product.rating && <span className="inline-flex items-center gap-1 text-xs text-stone-500"><Star size={12} className="fill-amber-400 text-amber-400" /> {product.rating.toFixed(1)} ({formatNumber(product.reviewCount || 0)})</span>}</div></div>
+                  <div className="min-w-0 flex-1"><h3 className="break-words text-xs font-semibold text-stone-900 sm:truncate sm:text-sm" title={product.name}>{product.name}</h3><p className="mt-1 break-words text-xs text-stone-500 sm:truncate">{product.category || 'Sans catégorie'}</p><div className="mt-2 flex flex-wrap items-center gap-2"><span className={`site-badge rounded-md text-[11px] font-semibold ${businessType === 'digital' ? 'bg-[#f5f5f5] text-[#2e3236]' : product.isOnline !== false ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700'}`}>{businessType === 'digital' ? 'Téléchargement' : product.isOnline !== false ? 'En ligne et caisse' : 'Caisse uniquement'}</span>{businessType === 'digital' && !product.digitalFileName && <span className="site-badge rounded-md bg-rose-50 text-[11px] font-semibold text-rose-700">Fichier manquant</span>}{!!product.rating && <span className="inline-flex items-center gap-1 text-xs text-stone-500"><Star size={12} className="fill-amber-400 text-amber-400" /> {product.rating.toFixed(1)} ({formatNumber(product.reviewCount || 0)})</span>}</div></div>
                   <div className={viewType === 'grid' ? 'mt-3 flex flex-wrap items-end justify-between gap-2 sm:mt-4 sm:flex-nowrap' : 'col-start-3 flex w-full min-w-0 items-center justify-between gap-2 sm:ml-0 sm:w-auto sm:flex-none sm:justify-end sm:gap-4'}><div className="sm:min-w-28"><p className="text-sm font-semibold text-stone-900">{formatCurrency(product.price)}{product.unit && product.unit !== 'pièce' && <span className="text-xs font-normal text-stone-500"> / {product.unit}</span>}</p>{!!product.wholesalePrice && <p className="mt-1 text-[11px] text-stone-500">Gros : {formatCurrency(product.wholesalePrice)}</p>}<p className={`mt-1 flex flex-wrap items-center gap-x-2 text-xs font-semibold ${lowStock ? 'text-red-600' : 'text-stone-500'}`}>{businessType === 'digital' ? (
                           <>
                             <span className="inline-flex items-center gap-1"><Download size={12} />{formatNumber(digitalStats?.[product.id]?.downloads || 0)} téléchargement{(digitalStats?.[product.id]?.downloads || 0) > 1 ? 's' : ''}</span>
@@ -903,7 +903,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
               })}
             </div>
           )}
-          {hasMore && <div className="flex justify-center border-t border-stone-100 p-5"><button onClick={handleLoadMore} disabled={isLoadingMore} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-200 bg-white px-5 text-sm font-semibold text-stone-700 hover:border-[#d4d4d4] hover:text-[#111111] disabled:opacity-50">{isLoadingMore ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}{isLoadingMore ? 'Chargement...' : 'Voir plus de produits'}</button></div>}
+          {hasMore && <div className="flex justify-center border-t border-stone-100 p-5"><button onClick={handleLoadMore} disabled={isLoadingMore} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-200 bg-white px-5 text-sm font-semibold text-stone-700 hover:border-[#d4d4d4] hover:text-[#2e3236] disabled:opacity-50">{isLoadingMore ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}{isLoadingMore ? 'Chargement...' : 'Voir plus de produits'}</button></div>}
         </section>
       </div>
       </>}
@@ -927,8 +927,8 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                           setCurrentStep(step.s); setSubmitError(null);
                         }
                       }}
-                      className={`flex min-w-0 flex-col items-center gap-1 rounded-xl p-1.5 text-center sm:flex-row sm:text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] sm:gap-3 sm:p-2 ${isActive ? 'bg-stone-100' : 'hover:bg-stone-50'}`}>
-                      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold sm:h-9 sm:w-9 ${isActive ? 'bg-[#111111] text-white' : isCompleted ? 'bg-emerald-100 text-emerald-700' : 'bg-stone-100 text-stone-400'}`}>{isCompleted ? <Check size={15} /> : String(step.s).padStart(2, '0')}</span>
+                      className={`flex min-w-0 flex-col items-center gap-1 rounded-xl p-1.5 text-center sm:flex-row sm:text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2e3236] sm:gap-3 sm:p-2 ${isActive ? 'bg-stone-100' : 'hover:bg-stone-50'}`}>
+                      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold sm:h-9 sm:w-9 ${isActive ? 'bg-[#2e3236] text-white' : isCompleted ? 'bg-emerald-100 text-emerald-700' : 'bg-stone-100 text-stone-400'}`}>{isCompleted ? <Check size={15} /> : String(step.s).padStart(2, '0')}</span>
                       <span className="min-w-0"><span className={`block break-words text-[10px] leading-tight font-semibold sm:truncate sm:text-sm ${isActive ? 'text-stone-900' : 'text-stone-500'}`}>{step.label}</span><span className="hidden truncate text-[11px] text-stone-400 sm:block">{step.detail}</span></span>
                     </button>;
                   })}
@@ -936,7 +936,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
               </nav>
               <div className="p-4 sm:p-7 md:p-8">
                 <div className="mb-4 border-b border-stone-100 pb-3 sm:mb-7 sm:pb-5">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#111111]">Étape {currentStep} sur {lastStep}</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2e3236]">Étape {currentStep} sur {lastStep}</p>
                   <h2 className="mt-1.5 text-lg font-semibold tracking-tight text-stone-900 sm:text-xl">{currentStep === 1 ? 'Présentez votre produit' : currentStep === 2 ? 'Définissez vos conditions de vente' : 'Personnalisez vos variantes'}</h2>
                   <p className="mt-1.5 text-sm leading-relaxed text-stone-500">{currentStep === 1 ? 'Les informations essentielles qui permettront de le reconnaître.' : currentStep === 2 ? (digitalForm ? 'Le prix, puis le fichier que l’acheteur téléchargera après paiement.' : 'Renseignez le prix, le stock et les options de vente.') : 'Ajoutez des options si votre produit existe en plusieurs versions.'}</p>
                 </div>
@@ -952,7 +952,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                         <Package size={14} className="text-brand" />
                         Nom du Produit <span className="text-brand">*</span>
                       </label>
-                      <span className="text-[10px] text-[#111111] font-semibold bg-[#f5f5f5] px-2 py-0.5 rounded-full">Requis</span>
+                      <span className="text-[10px] text-[#2e3236] font-semibold bg-[#f5f5f5] px-2 py-0.5 rounded-full">Requis</span>
                     </div>
                     <input
                       required
@@ -1006,7 +1006,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                         <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-stone-100 text-stone-600"><PencilLine size={16} /></span>
                         <span className="text-sm font-semibold text-gray-800">Description détaillée</span>
                       </div>
-                      <span className="site-badge rounded-full bg-[#f5f5f5] text-[11px] font-semibold text-[#111111]">Recommandé pour la boutique</span>
+                      <span className="site-badge rounded-full bg-[#f5f5f5] text-[11px] font-semibold text-[#2e3236]">Recommandé pour la boutique</span>
                     </div>
                     {descriptionBlocks === null ? <>
                       <textarea
@@ -1016,7 +1016,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                         rows={3}
                         className="w-full px-4 md:px-5 py-3 bg-stone-50/60 border border-stone-200 rounded-xl text-sm text-gray-800 focus:bg-white focus:ring-4 focus:ring-black/10 focus:border-brand transition-all outline-none resize-none placeholder:text-gray-400 leading-relaxed"
                       />
-                      <button type="button" className="mt-3 inline-flex items-center gap-2 rounded-xl bg-[#111111] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-black" onClick={() => {
+                      <button type="button" className="mt-3 inline-flex items-center gap-2 rounded-xl bg-[#2e3236] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#454b52]" onClick={() => {
                         const legacy = parseDescription(formData.description || '');
                         setDescriptionBlocks(legacy.map(block => block.type === 'label' ? { type: 'paragraph', text: `${block.label} : ${block.value}` } : block.type === 'list' ? { type: 'list', items: block.items } : block));
                       }}><Sparkles size={16} />Créer une présentation avec images</button>
@@ -1067,7 +1067,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                           <div className="p-2 bg-white rounded-xl shadow-xs text-brand group-hover:scale-110 transition-transform">
                             <Plus size={18} strokeWidth={2.5} />
                           </div>
-                          <span className="text-[10px] font-semibold text-[#111111] mt-1.5 uppercase tracking-tight">Ajouter</span>
+                          <span className="text-[10px] font-semibold text-[#2e3236] mt-1.5 uppercase tracking-tight">Ajouter</span>
 <input
     type="file"
     multiple
@@ -1160,7 +1160,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                                     className="mt-1 block h-2 w-full overflow-hidden rounded-full bg-stone-200"
                                   >
                                     <span
-                                      className={`block h-full rounded-full bg-gradient-to-r from-[#111111] to-brand transition-[width] duration-300 ease-out ${digitalUploadProgress === 0 ? 'animate-pulse' : ''}`}
+                                      className={`block h-full rounded-full bg-gradient-to-r from-[#2e3236] to-brand transition-[width] duration-300 ease-out ${digitalUploadProgress === 0 ? 'animate-pulse' : ''}`}
                                       style={{ width: `${Math.max(digitalUploadProgress, 4)}%` }}
                                     />
                                   </span>
@@ -1190,7 +1190,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                             </button>
                           </div>
                         )}
-                        <label className={`flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-stone-300 bg-stone-50 px-4 py-4 text-xs font-semibold text-[#111111] transition-all ${digitalFileBusy ? 'opacity-60' : 'cursor-pointer hover:border-brand hover:bg-stone-100'}`}>
+                        <label className={`flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-stone-300 bg-stone-50 px-4 py-4 text-xs font-semibold text-[#2e3236] transition-all ${digitalFileBusy ? 'opacity-60' : 'cursor-pointer hover:border-brand hover:bg-stone-100'}`}>
                           <Upload size={15} />
                           {pendingDigitalFile || digitalFileMeta ? 'Remplacer le fichier' : 'Déposer le fichier'}
                           <input
@@ -1518,7 +1518,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                     <div className="pt-4 border-t border-gray-100">
                       <div className="flex items-center justify-between p-4 bg-stone-50 rounded-2xl border border-stone-200 mb-3">
                         <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-xl bg-[#111111] text-white flex items-center justify-center font-semibold text-xs shadow-xs">
+                          <div className="w-9 h-9 rounded-xl bg-[#2e3236] text-white flex items-center justify-center font-semibold text-xs shadow-xs">
                             B2B
                           </div>
                           <div>
@@ -1610,7 +1610,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                               return (
                                 <div key={idx} className="bg-white border border-gray-200 rounded-xl p-3 space-y-2 shadow-xs">
                                   <div className="flex items-center gap-2 md:gap-3">
-                                    <div className="w-6 h-6 rounded-lg bg-[#ededed] text-[#111111] font-semibold text-xs flex items-center justify-center shrink-0">
+                                    <div className="w-6 h-6 rounded-lg bg-[#ededed] text-[#2e3236] font-semibold text-xs flex items-center justify-center shrink-0">
                                       #{idx + 1}
                                     </div>
                                     <div className="w-28 md:w-36 shrink-0">
@@ -1852,13 +1852,13 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                 </div>
                 <p className="mt-4 break-words text-sm font-semibold text-stone-900">{formData.name?.trim() || 'Nom du produit'}</p>
                 <p className="mt-1 text-xs text-stone-500">{formData.category || 'Catégorie à choisir'}</p>
-                <p className="mt-3 text-base font-semibold text-[#111111]">{formData.price === undefined ? 'Prix à renseigner' : Number(formData.price) === 0 ? 'Gratuit' : formatCurrency(formData.price)}</p>
+                <p className="mt-3 text-base font-semibold text-[#2e3236]">{formData.price === undefined ? 'Prix à renseigner' : Number(formData.price) === 0 ? 'Gratuit' : formatCurrency(formData.price)}</p>
                 <div className="mt-4 space-y-2 border-t border-stone-100 pt-4 text-xs text-stone-500">
                   <div className="flex justify-between gap-2"><span>Visibilité</span><span className="font-semibold text-stone-700">{formData.isOnline ? 'Boutique et caisse' : 'Caisse uniquement'}</span></div>
                   <div className="flex justify-between gap-2"><span>Stock</span><span className="font-semibold text-stone-700">{(formData.variants || []).length ? 'Selon les variantes' : formData.stock ?? 'Non renseigné'}</span></div>
                 </div>
               </div>
-              <div className="rounded-2xl border border-stone-200 bg-stone-50 p-4"><div className="flex items-center gap-2 text-sm font-semibold text-stone-800"><Sparkles size={16} className="text-[#111111]" /> Un conseil</div><p className="mt-2 text-xs leading-relaxed text-stone-600">Une description précise et de belles photos aident vos clients à mieux découvrir votre produit.</p></div>
+              <div className="rounded-2xl border border-stone-200 bg-stone-50 p-4"><div className="flex items-center gap-2 text-sm font-semibold text-stone-800"><Sparkles size={16} className="text-[#2e3236]" /> Un conseil</div><p className="mt-2 text-xs leading-relaxed text-stone-600">Une description précise et de belles photos aident vos clients à mieux découvrir votre produit.</p></div>
             </aside>
           </div>
         </div>
@@ -1891,7 +1891,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
               className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-stone-200"
             >
               <div
-                className={`h-full rounded-full bg-gradient-to-r from-[#111111] to-brand transition-[width] duration-300 ease-out ${digitalUploadProgress === 0 ? 'animate-pulse' : ''}`}
+                className={`h-full rounded-full bg-gradient-to-r from-[#2e3236] to-brand transition-[width] duration-300 ease-out ${digitalUploadProgress === 0 ? 'animate-pulse' : ''}`}
                 style={{ width: `${Math.max(digitalUploadProgress, 3)}%` }}
               />
             </div>
@@ -1927,7 +1927,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                     else window.location.href = '/dashboard?view=subscription';
                     setShowLimitModal(false);
                   }}
-                  className="w-full py-4 bg-brand text-white rounded-2xl font-semibold text-sm md:text-base hover:bg-[#000000] transition-all shadow-xl shadow-black/10 active:scale-95 flex items-center justify-center gap-2"
+                  className="w-full py-4 bg-brand text-white rounded-2xl font-semibold text-sm md:text-base hover:bg-[#454b52] transition-all shadow-xl shadow-black/10 active:scale-95 flex items-center justify-center gap-2"
                 >
                   Découvrir les Tarifs <ChevronRight size={18} />
                 </button>

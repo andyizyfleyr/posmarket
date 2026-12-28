@@ -104,7 +104,7 @@ export default function NoStoreFound() {
           <div className="flex items-center gap-2.5 mb-6">
             <span
               className="w-9 h-9 rounded-xl flex items-center justify-center text-white"
-              style={{ background: 'linear-gradient(135deg, #111111, #000000)' }}
+              style={{ background: 'linear-gradient(135deg, #2e3236, #454b52)' }}
             >
               <Store size={17} strokeWidth={2.5} />
             </span>

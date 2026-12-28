@@ -34,7 +34,7 @@ function frame(options: {
         justifyContent: 'space-between',
         padding: 72,
         backgroundColor: options.surface,
-        color: '#111111',
+        color: '#2e3236',
         fontFamily: 'sans-serif',
       },
     },
@@ -89,7 +89,7 @@ export async function GET(request: Request) {
   let options = {
     name: 'PosMarket',
     tagline: 'La place de marché des commerçants du Bénin',
-    accent: '#111111',
+    accent: '#2e3236',
     surface: '#ffffff',
     label: 'posmarket',
   };

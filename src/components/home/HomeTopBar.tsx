@@ -80,7 +80,7 @@ export function HomeTopBar() {
 
   return (
     <div
-      className="relative z-[1100] bg-[#222222] text-white"
+      className="relative z-[1100] bg-[#3a4046] text-white"
       style={{ minHeight: 44 }}
     >
       <div className={`${HOME_CONTAINER} flex min-h-11 items-center py-1.5`}>
@@ -90,7 +90,7 @@ export function HomeTopBar() {
           <CurrentIcon
             size={17}
             strokeWidth={2}
-            className="shrink-0 text-[#111111]"
+            className="shrink-0 text-[#2e3236]"
             aria-hidden="true"
           />
           <span

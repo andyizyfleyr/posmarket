@@ -320,7 +320,7 @@ export default function VariantMatrixEditor({
           type="button"
           onClick={addOption}
           disabled={options.length >= MAX_OPTIONS}
-          className="self-start sm:self-auto inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-br from-brand to-[#000000] text-white rounded-xl text-xs font-semibold shadow-md shadow-black/60 hover:shadow-black/70 hover:from-[#000000] hover:to-[#000000] transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none"
+          className="self-start sm:self-auto inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-br from-brand to-[#454b52] text-white rounded-xl text-xs font-semibold shadow-md shadow-black/60 hover:shadow-black/70 hover:from-[#454b52] hover:to-[#454b52] transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none"
         >
           <Plus size={14} strokeWidth={3} /> Ajouter une option
         </button>

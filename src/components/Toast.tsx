@@ -45,7 +45,7 @@ const Toast: React.FC<ToastProps> = memo(({ notification, onRemove }) => {
             <button
                 onClick={() => onRemove(notification.id)}
                 aria-label="Fermer la notification"
-                className="flex-shrink-0 -m-1 p-2 hover:bg-black/5 rounded-full transition-colors"
+                className="flex-shrink-0 -m-1 p-2 hover:bg-[#454b52]/5 rounded-full transition-colors"
             >
                 <X size={16} className="text-slate-400" />
             </button>

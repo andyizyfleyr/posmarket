@@ -88,7 +88,7 @@ function StatusBadge({ status }: { status?: string | null }) {
 function Avatar({ name, email }: { name?: string | null; email?: string | null }) {
   const letter = (name?.[0] || email?.[0] || 'U').toUpperCase();
   return (
-    <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-brand to-[#111111] flex items-center justify-center text-white font-semibold text-lg shrink-0 shadow-sm">
+    <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-brand to-[#2e3236] flex items-center justify-center text-white font-semibold text-lg shrink-0 shadow-sm">
       {letter}
     </div>
   );
@@ -277,7 +277,7 @@ export default function AdminStoresPage() {
             placeholder="Rechercher une boutique, un slug, un email ou un propriétaire…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-11 pr-4 py-3 bg-white border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-[#111111]/20 focus:border-brand placeholder:text-gray-400 text-sm font-normal text-gray-900 shadow-sm transition-all"
+            className="w-full pl-11 pr-4 py-3 bg-white border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-[#2e3236]/20 focus:border-brand placeholder:text-gray-400 text-sm font-normal text-gray-900 shadow-sm transition-all"
           />
         </div>
         <select
@@ -431,7 +431,7 @@ export default function AdminStoresPage() {
                                     {s.created_at && <span className="flex items-center gap-1.5"><Calendar size={14} className="text-gray-400 shrink-0" /> {new Date(s.created_at).toLocaleDateString('fr-FR')}</span>}
                                   </div>
                                   <div className="flex items-center gap-2 mt-3">
-                                    <span className="text-sm font-semibold text-[#111111] flex items-center gap-1.5">
+                                    <span className="text-sm font-semibold text-[#2e3236] flex items-center gap-1.5">
                                       <Eye size={14} /> {formatNumber(Number(s.views) || 0)} visites
                                     </span>
                                     <span className="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
@@ -449,7 +449,7 @@ export default function AdminStoresPage() {
                                   href={`/pam/impersonate?userId=${s.user_id}&storeId=${s.id}&redirectTo=/dashboard`}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-brand to-[#111111] text-white rounded-xl text-xs font-semibold hover:from-[#111111] hover:to-black transition-all shadow-sm"
+                                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-brand to-[#2e3236] text-white rounded-xl text-xs font-semibold hover:from-[#2e3236] hover:to-black transition-all shadow-sm"
                                   title="Se connecter en tant que vendeur sur cette boutique (nouvel onglet)"
                                 >
                                   <LogIn size={14} /> Ouvrir session
@@ -579,7 +579,7 @@ export default function AdminStoresPage() {
                     : handleStatus(confirmOpen.id, confirmOpen.status!)
                 }
                 className={`flex-1 py-3 rounded-xl text-sm font-semibold text-white transition-all ${
-                  confirmOpen.type === 'delete' || confirmOpen.type === 'deleteBulk' ? 'bg-red-500 hover:bg-red-600' : 'bg-brand hover:bg-[#000000]'
+                  confirmOpen.type === 'delete' || confirmOpen.type === 'deleteBulk' ? 'bg-red-500 hover:bg-red-600' : 'bg-brand hover:bg-[#454b52]'
                 }`}
               >
                 Confirmer

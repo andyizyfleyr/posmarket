@@ -42,7 +42,7 @@ export default function NotFound() {
         <div className="w-full max-w-xl mx-auto text-center">
           {/* Animated 404 Badge */}
           <div className="relative inline-flex items-center justify-center mb-6">
-            <div className="text-8xl sm:text-9xl font-semibold tracking-tight bg-gradient-to-r from-[#111111] via-[#444444] to-[#8a8a8a] bg-clip-text text-transparent select-none">
+            <div className="text-8xl sm:text-9xl font-semibold tracking-tight bg-gradient-to-r from-[#2e3236] via-[#444444] to-[#8a8a8a] bg-clip-text text-transparent select-none">
               404
             </div>
             <div className="absolute inset-0 flex items-center justify-center">
@@ -64,7 +64,7 @@ export default function NotFound() {
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mb-10">
             <Link
               href="/"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 bg-gradient-to-r from-brand to-[#333333] hover:from-[#000000] hover:to-[#111111] text-white text-sm font-semibold rounded-2xl shadow-lg shadow-brand/30 hover:shadow-xl hover:shadow-brand/40 hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 bg-gradient-to-r from-brand to-[#333333] hover:from-[#454b52] hover:to-[#2e3236] text-white text-sm font-semibold rounded-2xl shadow-lg shadow-brand/30 hover:shadow-xl hover:shadow-brand/40 hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer"
             >
               <Search className="w-4 h-4" />
               <span>Explorer le catalogue</span>

@@ -75,7 +75,7 @@ export default async function StoreDetailPage({ params }: { params: Promise<{ id
                 href={`/pam/impersonate?userId=${owner.id}&storeId=${store.id}&redirectTo=/dashboard`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-gradient-to-r from-brand to-[#111111] hover:from-[#111111] hover:to-black text-white rounded-2xl text-xs font-semibold shadow-lg shadow-black/20 transition-all active:scale-95"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-gradient-to-r from-brand to-[#2e3236] hover:from-[#2e3236] hover:to-black text-white rounded-2xl text-xs font-semibold shadow-lg shadow-black/20 transition-all active:scale-95"
                 title="Se connecter en tant que vendeur sur cette boutique sans mot de passe (nouvel onglet)"
               >
                 <LogIn size={15} /> Connexion Vendeur
@@ -141,7 +141,7 @@ export default async function StoreDetailPage({ params }: { params: Promise<{ id
             </p>
           </div>
         <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-5">
-          <div className="p-3 mb-3 bg-[#f5f5f5] text-[#111111] rounded-xl w-fit"><Package size={20} /></div>
+          <div className="p-3 mb-3 bg-[#f5f5f5] text-[#2e3236] rounded-xl w-fit"><Package size={20} /></div>
           <p className="text-2xl font-semibold text-gray-900">{products.length}</p>
           <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mt-1">Produits</p>
         </div>
@@ -185,12 +185,12 @@ export default async function StoreDetailPage({ params }: { params: Promise<{ id
                 href={`/pam/impersonate?userId=${owner.id}&storeId=${store.id}&redirectTo=/dashboard`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-brand hover:bg-[#111111] text-white rounded-xl text-xs font-semibold transition-all shadow-sm"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-brand hover:bg-[#2e3236] text-white rounded-xl text-xs font-semibold transition-all shadow-sm"
                 title="Se connecter au compte du propriétaire (nouvel onglet)"
               >
                 <LogIn size={13} /> Connexion Vendeur
               </a>
-              <Link href={`/pam/users/${owner.id}`} className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-widest text-brand hover:text-[#111111]">
+              <Link href={`/pam/users/${owner.id}`} className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-widest text-brand hover:text-[#2e3236]">
                 Voir le profil <span aria-hidden>→</span>
               </Link>
             </div>

@@ -61,7 +61,7 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
               href={`/pam/impersonate?userId=${user.id}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-brand to-[#111111] hover:from-[#111111] hover:to-black text-white text-xs font-semibold shadow-lg shadow-black/20 transition-all active:scale-95"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-brand to-[#2e3236] hover:from-[#2e3236] hover:to-black text-white text-xs font-semibold shadow-lg shadow-black/20 transition-all active:scale-95"
               title="Se connecter directement à ce compte sans mot de passe (nouvel onglet)"
             >
               <LogIn size={15} /> Se connecter au compte
@@ -99,7 +99,7 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
           <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mt-1">Enseignes</p>
         </div>
         <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-5">
-          <div className="p-3 mb-3 bg-[#f5f5f5] text-[#111111] rounded-xl w-fit"><Package size={20} /></div>
+          <div className="p-3 mb-3 bg-[#f5f5f5] text-[#2e3236] rounded-xl w-fit"><Package size={20} /></div>
           <p className="text-2xl font-semibold text-gray-900 uppercase">{user.subscriptionTier || 'NONE'}</p>
           <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mt-1">Offre active</p>
         </div>
