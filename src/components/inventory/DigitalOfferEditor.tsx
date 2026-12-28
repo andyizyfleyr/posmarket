@@ -91,9 +91,9 @@ export function DigitalKindPicker({
           <CalendarDays size={16} />
         </span>
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-gray-800">Ce que vous vendez</p>
+          <p className="text-sm font-semibold text-gray-800">Nature de l’offre</p>
           <p className="text-[11px] font-medium text-stone-500">
-            La nature de l’offre décide des champs de l’étape suivante.
+            Ce que l’acheteur reçoit vraiment.
           </p>
         </div>
       </div>
