@@ -20,8 +20,11 @@ livré et les règles à respecter pour y toucher.
 La couverture n'est **jamais** empruntée à une photo de fiche ou au logo : une
 image carrée de 500 px étirée sur 1 152 px de large donnait une bannière floue.
 Sans photo de couverture, l'en-tête garde son dégradé neutre. La bande est
-rendue par un `<img>` simple (le loader du site ne redimensionne rien : un
-`srcSet` n'ajouterait que des copies de la même URL au HTML).
+rendue par un `<img>` simple, **jamais agrandi** : si l'image est plus étroite
+que la bande, elle s'affiche à sa taille naturelle sur fond neutre (nette) au
+lieu d'être étirée (floue). Une couverture se dépose depuis
+**Réglages → Apparence → En-tête** ou **Réglages → Infos boutique**, en 2 400 px
+de large pour remplir la bande sur ordinateur.
 | **Sections** | 12 types : hero, sélection, catégories, texte, image, galerie, promo/countdown, avis, FAQ, paiements, horaires + carte, CTA WhatsApp — **ordonnables**, zone haut ou bas | `StoreSections.tsx` |
 | **Catalogue** | 1-2 colonnes sur téléphone, 3-6 sur ordinateur, grille ou liste, filtres catégories, tri, panier collant, produit(s) épinglé(s) | `StorefrontView.tsx` + `[data-store-grid]` |
 | **Cartes** | ratio (carré, 4/5, 4/3, 3/4), bouton d'ajout (toujours / survol / jamais), prix barré, note et ventes, pastille de stock (`none` / `low` / `all`) | `ProductTile` → `ProductCard` |

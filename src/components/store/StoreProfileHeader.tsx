@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import {
   CalendarDays,
@@ -19,7 +19,6 @@ import { SocialIcon } from './SocialIcon';
 import type { SocialNetwork } from '@/lib/social-links';
 import {
   DEFAULT_APPEARANCE,
-  isOpenAt,
   normalizeAppearance,
   STORE_LOGO_SHAPES,
   type StoreAppearance,
@@ -98,6 +97,68 @@ const BADGE_LABEL: Record<StoreBadgeKey, string> = {
   preorder: 'Sur commande',
 };
 
+/**
+ * Photo de couverture : nette, jamais étirée.
+ *
+ * Un vendeur peut avoir une couverture de 600 px de large ; l'étirer sur toute
+ * la largeur de la vitrine (1 152 px sur ordinateur) la rend floue — c'était la
+ * cause du flou signalé. Le composant mesure donc la largeur réelle de l'image
+ * après chargement : assez large, elle remplit la bande (`object-cover`) ;
+ * plus petite, elle est affichée à sa taille naturelle, centrée sur un fond
+ * neutre, donc parfaitement nette. Aucune image n'est jamais agrandie.
+ */
+function CoverMedia({ src }: { src: string }) {
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  // Rendu initial : taille naturelle (aucun étirement possible avant mesure).
+  const [fill, setFill] = useState(false);
+
+  const measure = useCallback(() => {
+    const image = imgRef.current;
+    const box = boxRef.current;
+    if (!image || !box) return;
+    const natural = image.naturalWidth || 0;
+    const width = box.clientWidth || 0;
+    // En dessous de 1,2× la largeur affichée, l'étirement se voit à l'œil.
+    setFill(natural > 0 && width > 0 && natural >= width * 1.2);
+  }, []);
+
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    // Première mesure dans un rappel (jamais pendant le rendu ni dans le corps
+    // de l'effet : cela déclencherait un rendu en cascade) — utile aussi quand
+    // l'image était déjà en cache et n'émet plus d'événement `load`.
+    const initial = window.setTimeout(measure, 0);
+    if (typeof ResizeObserver === 'undefined') {
+      return () => window.clearTimeout(initial);
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => {
+      window.clearTimeout(initial);
+      observer.disconnect();
+    };
+  }, [measure]);
+
+  return (
+    <div ref={boxRef} className="absolute inset-0 flex items-center justify-center bg-[#f1f1f1]">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        ref={imgRef}
+        src={src}
+        alt=""
+        aria-hidden="true"
+        fetchPriority="high"
+        decoding="async"
+        draggable={false}
+        onLoad={measure}
+        className={fill ? 'h-full w-full object-cover object-center' : 'max-h-full max-w-full object-contain'}
+      />
+    </div>
+  );
+}
+
 const OVERLAY: Record<string, string> = {
   none: '',
   light: 'bg-gradient-to-t from-black/45 via-black/10 to-transparent',
@@ -167,7 +228,6 @@ export default function StoreProfileHeader({
   const joinedLabel = formatJoined(joinedAt);
   const [expanded, setExpanded] = useState(false);
   const [clipped, setClipped] = useState(false);
-  const [now, setNow] = useState<Date | null>(null);
   const descriptionRef = useRef<HTMLParagraphElement | null>(null);
 
   // « Voir plus » n'apparaît que si la bio dépasse réellement deux lignes.
@@ -176,25 +236,6 @@ export default function StoreProfileHeader({
     if (!element || expanded) return;
     setClipped(element.scrollHeight - element.clientHeight > 1);
   }, [description, expanded]);
-
-  /*
-   * « Ouvert maintenant » dépend de l'heure du visiteur : calculé dans un effet
-   * pour ne jamais produire de divergence d'hydratation.
-   */
-  useEffect(() => {
-    // Mise à jour dans un rappel (jamais pendant le rendu, jamais
-    // synchronement dans l'effet : cela provoquerait un rendu en cascade).
-    const tick = () => setNow(new Date());
-    const initial = window.setTimeout(tick, 0);
-    const timer = window.setInterval(tick, 60_000);
-    return () => {
-      window.clearTimeout(initial);
-      window.clearInterval(timer);
-    };
-  }, []);
-
-  const hasHours = appearance.trust.hours.some((entry) => !entry.closed);
-  const openNow = now && hasHours ? isOpenAt(appearance.trust.hours, now) : null;
 
   const showAbout = appearance.layout.showAbout;
   const showStats = appearance.layout.showStats && stats.length > 0;
@@ -219,16 +260,7 @@ export default function StoreProfileHeader({
   const coverBlock = (coverClass: string, children?: React.ReactNode) => (
     <div className={`relative w-full overflow-hidden bg-[#e9e9e9] ${coverClass}`}>
       {cover ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={cover}
-          alt=""
-          aria-hidden="true"
-          fetchPriority="high"
-          decoding="async"
-          draggable={false}
-          className="absolute inset-0 h-full w-full object-cover object-center"
-        />
+        <CoverMedia src={cover} />
       ) : (
         <div className="h-full w-full bg-gradient-to-br from-[#e9e9e9] via-[#f4f4f4] to-[#eeeeee]" />
       )}
@@ -329,20 +361,6 @@ export default function StoreProfileHeader({
     </div>
   );
 
-  const openBadge = openNow !== null && (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
-        openNow ? 'bg-emerald-50 text-emerald-700' : 'bg-[#f4f4f4] text-[#666666]'
-      }`}
-    >
-      <span
-        className={`h-1.5 w-1.5 rounded-full ${openNow ? 'bg-emerald-500' : 'bg-[#a3a3a3]'}`}
-        aria-hidden="true"
-      />
-      {openNow ? 'Ouvert' : 'Fermé'}
-    </span>
-  );
-
   const descriptionNode = showAbout && description && (
     <div className="mt-1.5">
       <p
@@ -384,17 +402,14 @@ export default function StoreProfileHeader({
   const trustNode =
     appearance.trust.delivery || appearance.trust.delay || appearance.trust.returns ? (
       <div className="mt-1.5 space-y-0.5 text-[12px] leading-[17px] text-[#666666]">
-        {(appearance.trust.delivery || appearance.trust.delay || openBadge) && (
+        {(appearance.trust.delivery || appearance.trust.delay) && (
           <p className="flex flex-wrap items-center gap-x-3">
             {appearance.trust.delivery && <span>{appearance.trust.delivery}</span>}
             {appearance.trust.delay && <span>Délai : {appearance.trust.delay}</span>}
-            {openBadge}
           </p>
         )}
         {appearance.trust.returns && <p className="break-words">{appearance.trust.returns}</p>}
       </div>
-    ) : hasHours ? (
-      <div className="mt-1.5">{openBadge}</div>
     ) : null;
 
   const menuNode = menu.length > 0 && (
@@ -437,7 +452,6 @@ export default function StoreProfileHeader({
                     {location}
                   </span>
                 )}
-                {openBadge}
               </div>
             </div>
           </div>
@@ -568,7 +582,6 @@ export default function StoreProfileHeader({
               handle && <p className="truncate text-[12px] leading-[16px] text-[#666666]">@{handle}</p>
             )}
           </div>
-          {openBadge}
         </div>
         {menu.length > 0 && <div className="px-3 pb-2 md:px-4">{menuNode}</div>}
       </section>

@@ -71,6 +71,8 @@ import StoreProfileHeader from '@/components/store/StoreProfileHeader';
 import { StoreSections } from '@/components/store/StoreSections';
 import { ProductTile } from '@/components/storefront/ProductTile';
 import { optimizeImage } from '@/utils/image-optimization';
+import { updateStoreSettingsAction } from '@/app/actions/settings';
+import type { StoreSettings } from '@/types';
 import {
   fetchAppearanceProductsAction,
   fetchAppearanceReviewsAction,
@@ -283,12 +285,16 @@ export default function StoreAppearanceEditor({
   const [reviewOptions, setReviewOptions] = useState<ReviewOption[] | null>(null);
   const [productQuery, setProductQuery] = useState('');
   const seq = useRef(0);
+  /** Couverture : valeur enregistrée localement après dépôt, sans rechargement. */
+  const [coverDraft, setCoverDraft] = useState<string | null>(null);
+  const [coverBusy, setCoverBusy] = useState(false);
 
   const storeName = store.settings?.name || store.name || 'Votre boutique';
   // Même règle que la vitrine publique : jamais le logo en couverture (étiré,
   // il devient flou). Sans photo, l'aperçu montre le dégradé neutre.
   const coverImage =
-    (typeof store.settings?.coverImage === 'string' && store.settings.coverImage.trim()) || null;
+    coverDraft ??
+    ((typeof store.settings?.coverImage === 'string' && store.settings.coverImage.trim()) || null);
 
   /* ------------------------------- Mutations ------------------------------ */
 
@@ -411,10 +417,16 @@ export default function StoreAppearanceEditor({
 
   /* ------------------------------ Téléversement --------------------------- */
 
-  const uploadImage = async (file: File): Promise<string | null> => {
+  const uploadImage = async (
+    file: File,
+    overrides?: { maxSizeMB?: number; maxWidthOrHeight?: number; initialQuality?: number },
+  ): Promise<string | null> => {
     setUploading(true);
     try {
-      const optimized = await optimizeImage(file, { maxSizeMB: 1.5, maxWidthOrHeight: 1600 });
+      const optimized = await optimizeImage(
+        file,
+        overrides ?? { maxSizeMB: 1.5, maxWidthOrHeight: 1600 },
+      );
       const form = new FormData();
       form.append('file', optimized);
       const response = await fetch('/api/seller/image', { method: 'POST', body: form });
@@ -430,6 +442,37 @@ export default function StoreAppearanceEditor({
       return null;
     } finally {
       setUploading(false);
+    }
+  };
+
+  /**
+   * Couverture : dépôt en 2 400 px puis écriture dans les réglages de la
+   * boutique. Une couverture nette demande de la définition (elle occupe toute
+   * la largeur) ; 1 600 px suffisaient à une vignette, pas à une bannière.
+   */
+  const saveCover = async (file: File | null) => {
+    setCoverBusy(true);
+    try {
+      let url: string | null = null;
+      if (file) {
+        url = await uploadImage(file, {
+          maxSizeMB: 2,
+          maxWidthOrHeight: 2400,
+          initialQuality: 0.95,
+        });
+        if (!url) return;
+      }
+      const settings = { ...(store.settings ?? {}), coverImage: url ?? '' } as StoreSettings;
+      const result = await updateStoreSettingsAction(store.id, settings);
+      if (!result.success) {
+        notify?.(result.error || 'Couverture non enregistrée', 'error');
+        return;
+      }
+      setCoverDraft(url ?? '');
+      notify?.(url ? 'Couverture mise à jour' : 'Couverture retirée', 'success');
+      onPublished?.();
+    } finally {
+      setCoverBusy(false);
     }
   };
 
@@ -922,6 +965,53 @@ export default function StoreAppearanceEditor({
                 options={STORE_COVER_OVERLAYS.map((entry) => ({ key: entry.key, label: entry.label }))}
                 onChange={(coverOverlay) => patchHeader({ coverOverlay })}
               />
+              <Field
+                label="Photo de couverture"
+                hint="Paysage, 2 400 px de large conseillés : une image plus petite est affichée sans étirement, donc nette mais plus étroite."
+              >
+                <div className="flex items-center gap-2">
+                  <div className="relative h-14 w-24 shrink-0 overflow-hidden rounded-lg border border-[#ececec] bg-[#f4f4f4]">
+                    {coverImage ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={coverImage} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      <span className="flex h-full w-full items-center justify-center text-[10px] text-[#9a9a9a]">
+                        Aucune
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-1 flex-wrap gap-1.5">
+                    <label
+                      className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#e2e2e2] px-2.5 text-[12px] text-[#111111] ${
+                        coverBusy || uploading ? 'pointer-events-none opacity-50' : 'hover:border-[#111111]'
+                      }`}
+                    >
+                      {coverBusy ? <Loader2 size={13} className="animate-spin" /> : <ImagePlus size={13} />}
+                      {coverImage ? 'Remplacer' : 'Choisir'}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(event) => {
+                          const file = event.target.files?.[0];
+                          event.currentTarget.value = '';
+                          if (file) void saveCover(file);
+                        }}
+                      />
+                    </label>
+                    {coverImage && (
+                      <button
+                        type="button"
+                        onClick={() => void saveCover(null)}
+                        disabled={coverBusy}
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#e2e2e2] px-2.5 text-[12px] text-[#666666] hover:border-[#111111] disabled:opacity-50"
+                      >
+                        <Trash2 size={13} /> Retirer
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </Field>
               <Choice
                 label="Forme du logo"
                 value={appearance.header.logoShape}

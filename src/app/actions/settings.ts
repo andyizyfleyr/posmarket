@@ -92,6 +92,10 @@ export async function updateStoreSettingsAction(storeId: string, settings: Store
         }).where(eq(stores.id, storeId));
 
         revalidatePath('/settings');
+        // La vitrine publique est un rendu ISR distinct : sans cette purge, la
+        // nouvelle couverture (ou le nouveau nom) attendait la fin du cache.
+        revalidatePath(`/${slug}`);
+        revalidatePath(`/store/${slug}`);
         refreshTag('marketplace');
         refreshTag(`store:${storeId}`);
         return { success: true };

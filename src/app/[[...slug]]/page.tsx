@@ -15,8 +15,12 @@ import {
 import { storeSlugFromSegments } from '@/lib/store-url';
 import { promoteScheduledAppearances } from '@/lib/appearance-schedule';
 
-// Next.js ISR: Cache the page on Vercel CDN for 60 seconds to eliminate Server TTFB delay.
-export const revalidate = 3600;
+// ISR : la page est régénérée au plus tard toutes les 5 minutes. Une heure de
+// cache laissait la vitrine — couverture comprise — en retard sur les réglages
+// du vendeur, et une image remplacée mettait jusqu'à 60 minutes à apparaître.
+// Les actions du vendeur (réglages, publication) purgent en plus leur propre
+// adresse immédiatement, donc ce délai ne joue que pour les visiteurs.
+export const revalidate = 300;
 export const dynamicParams = true;
 
 // Volontairement pas de `searchParams` ici : sa lecture rendrait la route
