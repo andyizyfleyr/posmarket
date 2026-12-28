@@ -54,6 +54,8 @@ const VARIANT_COLORS = [
 const { maxOptions: MAX_OPTIONS } = resolveVariantLimits();
 
 type Props = {
+  /** Boutique de fichiers : ni quantité, ni seuil, ni rupture. */
+  stockless?: boolean;
   options: ProductOptionDef[];
   variants: ProductVariantDef[];
   basePrice: number;
@@ -66,6 +68,7 @@ type Props = {
 };
 
 export default function VariantMatrixEditor({
+  stockless = false,
   options,
   variants,
   basePrice,
@@ -261,7 +264,7 @@ export default function VariantMatrixEditor({
           const nbOpts = options.length;
           const name = cells[nbOpts]?.replace(/"/g, '') || '';
           const price = Math.max(0, Number(String(cells[nbOpts + 1]).replace(',', '.')) || 0);
-          const stock = Math.max(0, Math.round(Number(cells[nbOpts + 2]) || 0));
+          const stock = stockless ? 0 : Math.max(0, Math.round(Number(cells[nbOpts + 2]) || 0));
           const sku = cells[nbOpts + 3]?.replace(/"/g, '') || '';
           const image = cells[nbOpts + 4]?.replace(/"/g, '') || '';
           const enabled = String(cells[nbOpts + 5] ?? '1') !== '0';
@@ -312,7 +315,7 @@ export default function VariantMatrixEditor({
           <div>
             <h4 className="text-sm font-semibold text-gray-900 leading-tight">Options &amp; Variantes</h4>
             <p className="text-[10px] text-gray-400 font-semibold mt-0.5">
-              Taille, couleur… prix et stock par combinaison
+              {stockless ? 'Prix, référence et photo par combinaison' : 'Taille, couleur… prix et stock par combinaison'}
             </p>
           </div>
         </div>
@@ -555,13 +558,13 @@ export default function VariantMatrixEditor({
               <Package size={13} className="text-brand" />
               {variants.length} variante{variants.length > 1 ? 's' : ''}
             </div>
-            {stats.total > 0 && (
+            {!stockless && stats.total > 0 && (
               <div className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 border border-emerald-100 rounded-xl text-xs font-semibold text-emerald-700">
                 <BarChart3 size={13} />
                 {stats.total} en stock
               </div>
             )}
-            {stats.outOfStock > 0 && (
+            {!stockless && stats.outOfStock > 0 && (
               <div className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 border border-rose-100 rounded-xl text-xs font-semibold text-rose-600">
                 <AlertTriangle size={12} />
                 {stats.outOfStock} en rupture
@@ -645,13 +648,13 @@ export default function VariantMatrixEditor({
                   >
                     <Tag size={11} /> Prix → {basePrice.toLocaleString('fr-FR')} XOF
                   </button>
-                  <button
+                  {!stockless && <button
                     type="button"
                     onClick={() => setBulkConfirm('stock')}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-semibold text-gray-600 bg-white ring-1 ring-gray-200 hover:text-rose-500 hover:ring-rose-200 transition-all"
                   >
                     <Package size={11} /> Stock → 0
-                  </button>
+                  </button>}
                 </>
               )}
             </div>
@@ -665,17 +668,17 @@ export default function VariantMatrixEditor({
                 Ajoutez au moins une valeur à chaque option pour générer les variantes automatiquement.
                 <br />
                 <span className="inline-flex items-center gap-1 text-[10px] text-emerald-600 font-semibold">
-                  <Check size={11} aria-hidden="true" /> Vos prix, stocks et références sont toujours préservés.
+                  <Check size={11} aria-hidden="true" /> Vos prix, {stockless ? 'références et photos' : 'stocks et références'} sont toujours préservés.
                 </span>
               </p>
             </div>
           ) : (
             <div className="rounded-2xl border-2 border-gray-100 overflow-hidden shadow-sm">
               {/* Header de colonnes */}
-              <div className="grid grid-cols-[1fr_120px_72px_1fr_48px] gap-0 bg-gray-50 border-b-2 border-gray-100 px-3 py-2.5">
+              <div className={`grid ${stockless ? 'grid-cols-[1fr_120px_1fr_48px]' : 'grid-cols-[1fr_120px_72px_1fr_48px]'} gap-0 bg-gray-50 border-b-2 border-gray-100 px-3 py-2.5`}>
                 <div className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest pl-2">Variante</div>
                 <div className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest text-center">Prix XOF</div>
-                <div className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest text-center">Stock</div>
+                {!stockless && <div className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest text-center">Stock</div>}
                 <div className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest pl-2">Référence SKU</div>
                 <div className="text-sm font-semibold text-gray-500 text-center">Photo</div>
               </div>
@@ -691,7 +694,7 @@ export default function VariantMatrixEditor({
                   return (
                     <div
                       key={variant.id}
-                      className={`grid grid-cols-[1fr_120px_72px_1fr_48px] gap-0 items-center px-3 py-2.5 transition-colors hover:bg-[#f5f5f5]/30 ${index % 2 === 0 ? 'bg-white' : 'bg-gray-50/40'} ${variant.enabled === false ? 'opacity-45' : ''}`}
+                      className={`grid ${stockless ? 'grid-cols-[1fr_120px_1fr_48px]' : 'grid-cols-[1fr_120px_72px_1fr_48px]'} gap-0 items-center px-3 py-2.5 transition-colors hover:bg-[#f5f5f5]/30 ${index % 2 === 0 ? 'bg-white' : 'bg-gray-50/40'} ${variant.enabled === false ? 'opacity-45' : ''}`}
                     >
                       {/* Nom de la variante — éditable (C1) */}
                       <div className="flex items-center gap-2.5 min-w-0 pl-1">
@@ -714,7 +717,7 @@ export default function VariantMatrixEditor({
                             {priceNumber === 0 && (
                               <span className="text-[10px] font-semibold text-rose-500 leading-tight">Prix manquant</span>
                             )}
-                            {stock === 0 && priceNumber > 0 && variant.enabled !== false && (
+                            {!stockless && stock === 0 && priceNumber > 0 && variant.enabled !== false && (
                               <span className="text-[10px] font-semibold text-amber-500 leading-tight">Épuisé</span>
                             )}
                           </p>
@@ -753,33 +756,35 @@ export default function VariantMatrixEditor({
                         </div>
                       </div>
 
-                      {/* Stock */}
-                      <div className="px-1">
-                        <div className="relative">
-                          <input
-                            type="number"
-                            inputMode="numeric"
-                            min="0"
-                            value={variant.stock}
-                            onChange={(e) => {
-                              const raw = e.target.value;
-                              if (raw === '') { updateVariant(variant.id, { stock: 0 }); return; }
-                              const parsed = Number(raw);
-                              if (Number.isFinite(parsed) && parsed >= 0) {
-                                updateVariant(variant.id, { stock: Math.round(parsed) });
-                              }
-                            }}
-                            className={`w-full px-2 py-2 border-2 rounded-xl text-xs font-semibold text-center outline-none transition-all focus:ring-2 ${
-                              stockStatus === 'empty'
-                                ? 'bg-rose-50 border-rose-200 text-rose-500 focus:ring-rose-100 focus:border-rose-400'
-                                : stockStatus === 'low'
-                                  ? 'bg-amber-50 border-amber-200 text-amber-600 focus:ring-amber-100 focus:border-amber-400'
-                                  : 'bg-white border-gray-200 text-gray-800 focus:ring-black/10 focus:border-brand'
-                            }`}
-                            title="Stock disponible"
-                          />
+                      {/* Stock : sans objet pour un fichier. */}
+                      {!stockless && (
+                        <div className="px-1">
+                          <div className="relative">
+                            <input
+                              type="number"
+                              inputMode="numeric"
+                              min="0"
+                              value={variant.stock}
+                              onChange={(e) => {
+                                const raw = e.target.value;
+                                if (raw === '') { updateVariant(variant.id, { stock: 0 }); return; }
+                                const parsed = Number(raw);
+                                if (Number.isFinite(parsed) && parsed >= 0) {
+                                  updateVariant(variant.id, { stock: Math.round(parsed) });
+                                }
+                              }}
+                              className={`w-full px-2 py-2 border-2 rounded-xl text-xs font-semibold text-center outline-none transition-all focus:ring-2 ${
+                                stockStatus === 'empty'
+                                  ? 'bg-rose-50 border-rose-200 text-rose-500 focus:ring-rose-100 focus:border-rose-400'
+                                  : stockStatus === 'low'
+                                    ? 'bg-amber-50 border-amber-200 text-amber-600 focus:ring-amber-100 focus:border-amber-400'
+                                    : 'bg-white border-gray-200 text-gray-800 focus:ring-black/10 focus:border-brand'
+                              }`}
+                              title="Stock disponible"
+                            />
+                          </div>
                         </div>
-                      </div>
+                      )}
 
                       {/* SKU */}
                       <div className="px-1 flex items-center gap-1">

@@ -29,7 +29,7 @@ import {
   BadgePercent,
   Tag,
 } from 'lucide-react';
-import { playSuccessSound, formatCurrency } from '@/utils';
+import { playSuccessSound, formatCurrency, isDigitalProduct } from '@/utils';
 import { cartNoun } from '@/constants';
 import { getEffectiveWholesaleUnitPrice, getNormalizedWholesaleTiers } from '@/utils/wholesale';
 import { printPosReceipt, downloadPosReceiptPdf, ReceiptData } from '@/utils/receipt';
@@ -58,6 +58,7 @@ const POSProductCard = React.memo(({
   onOpenBulkPicker,
   notify,
   bulkMode,
+  stockless,
 }: {
   product: Product;
   stock: number;
@@ -66,10 +67,12 @@ const POSProductCard = React.memo(({
   onOpenBulkPicker?: (p: Product) => void;
   notify?: (message: string, type: NotificationType, title?: string) => void;
   bulkMode?: boolean;
+  /** Un fichier se vend sans stock : ni rupture, ni badge de quantité. */
+  stockless?: boolean;
 }) => {
   const [tapped, setTapped] = useState(false);
-  const isOutOfStock = stock === 0;
-  const isLowStock = stock > 0 && stock <= 5;
+  const isOutOfStock = !stockless && stock === 0;
+  const isLowStock = !stockless && stock > 0 && stock <= 5;
   const hasVariants = Array.isArray(product.variants) && product.variants.length > 0;
   const wholesaleTiers = getNormalizedWholesaleTiers(product);
   const hasWholesale = wholesaleTiers.length > 0;
@@ -137,14 +140,18 @@ const POSProductCard = React.memo(({
           </div>
         )}
         {/* Remaining stock badge (top-right, synced) */}
-        <div className={`absolute top-1.5 right-1.5 z-10 flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[7px] md:text-[10px] font-semibold text-white shadow-md
-          ${stock === 0 ? 'bg-red-500' : isLowStock ? 'bg-amber-500' : 'bg-gray-900/70'}`}>
-          <Package size={8} /> {stock}
-        </div>
-        {isOutOfStock && (
-          <div className="absolute inset-0 bg-white/60 backdrop-blur-[1px] flex items-center justify-center">
-            <span className="bg-gray-900/80 text-white px-3 py-1 rounded-lg text-[10px] font-semibold uppercase tracking-wider">Rupture</span>
-          </div>
+        {!stockless && (
+          <>
+            <div className={`absolute top-1.5 right-1.5 z-10 flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[7px] md:text-[10px] font-semibold text-white shadow-md
+              ${stock === 0 ? 'bg-red-500' : isLowStock ? 'bg-amber-500' : 'bg-gray-900/70'}`}>
+              <Package size={8} /> {stock}
+            </div>
+            {isOutOfStock && (
+              <div className="absolute inset-0 bg-white/60 backdrop-blur-[1px] flex items-center justify-center">
+                <span className="bg-gray-900/80 text-white px-3 py-1 rounded-lg text-[10px] font-semibold uppercase tracking-wider">Rupture</span>
+              </div>
+            )}
+          </>
         )}
       </div>
       {/* Info */}
@@ -413,7 +420,8 @@ const addToCartQty = useCallback((
     const toAdd = Math.max(1, Math.floor(qty) || 1);
     const variantId = variant?.id ?? null;
     const key = lineKeyOf(product.id, variantId);
-    const stock = stockOfLine(product, variantId);
+    // Un fichier se vend en illimité : ni rupture, ni plafond de quantité.
+    const stock = isDigitalProduct(product) ? Number.POSITIVE_INFINITY : stockOfLine(product, variantId);
     if (stock <= 0) {
       localNotify('Rupture de stock sur cette variante.', 'error', product.name);
       return;
@@ -511,7 +519,7 @@ return [...prev, {
   const updateQuantity = useCallback((key: string, delta: number) => {
     const target = cart.find(item => lineKeyOf(item.product.id, item.variantId) === key);
     if (!target) return;
-    if (delta > 0) {
+    if (delta > 0 && !isDigitalProduct(target.product)) {
       const stock = stockOfLine(target.product, target.variantId);
       if (stock <= 0 || target.quantity + delta > stock) {
         localNotify(`Stock insuffisant : ${stock} restant${stock > 1 ? 's' : ''}.`, 'error', target.product.name);
@@ -1073,7 +1081,7 @@ return [...prev, {
           ) : (
             <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-2 md:gap-3">
               {filteredProducts.map(product => (
-                <POSProductCard key={product.id} product={product} stock={stockOf(product)} onAdd={addToCart} onAddBulk={addToCartBulk} onOpenBulkPicker={openBulkPicker} notify={localNotify} bulkMode={bulkMode} />
+                <POSProductCard key={product.id} product={product} stock={stockOf(product)} stockless={isDigitalProduct(product)} onAdd={addToCart} onAddBulk={addToCartBulk} onOpenBulkPicker={openBulkPicker} notify={localNotify} bulkMode={bulkMode} />
               ))}
             </div>
           )}
@@ -1236,6 +1244,7 @@ return [...prev, {
           .filter((i) => i.product.id === p.id && (i.variantId ?? null) === (variantId ?? null))
           .reduce((s, i) => s + i.quantity, 0);
         const room = (variantId?: string | null) => {
+          if (isDigitalProduct(p)) return Number.MAX_SAFE_INTEGER;
           const stock = hasVariants
             ? (p.variants?.find((v) => v.id === variantId)?.stock ?? 0)
             : stockOf(p);
