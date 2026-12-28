@@ -56,7 +56,13 @@ import {
   loadDigitalOfferOptionsAction,
   saveDigitalOfferConfigAction,
 } from '@/app/actions/digital';
-import { DIGITAL_KINDS, normalizeDigitalKind } from '@/lib/digital-cta';
+import {
+  DIGITAL_KINDS,
+  ctaLabel,
+  normalizeDigitalKind,
+  resolveDigitalCta,
+  type DigitalCta,
+} from '@/lib/digital-cta';
 
 /** Titre de l'étape 2 : le contenu attendu dépend de la nature vendue. */
 function digitalKindStepTitle(kind: unknown): string {
@@ -100,6 +106,36 @@ function digitalKindStepHint(kind: unknown): string {
     default:
       return 'Le prix, puis le fichier que l’acheteur téléchargera après paiement.';
   }
+}
+
+/** Ce que l'aperçu promet, selon la nature réellement vendue. */
+function digitalPromiseLabel(kind: unknown): string {
+  switch (normalizeDigitalKind(kind)) {
+    case 'access':
+      return 'Accès à durée';
+    case 'rental':
+      return 'Location à durée';
+    case 'booking':
+      return 'Créneau à choisir';
+    case 'event':
+      return 'Place sur la session';
+    case 'preorder':
+      return 'Accès à la sortie';
+    case 'license':
+      return 'Clé après paiement';
+    case 'community':
+      return 'Invitation immédiate';
+    default:
+      return 'Téléchargement immédiat';
+  }
+}
+
+/** Le verbe réellement affiché sur la boutique, forcé dans la matrice du type. */
+function resolveCtaForForm(kind: unknown, cta: unknown): DigitalCta {
+  return resolveDigitalCta({
+    digitalKind: normalizeDigitalKind(kind),
+    digitalCta: typeof cta === 'string' ? cta : null,
+  });
 }
 
 /** Libellé court affiché dans le fil d'étapes. */
@@ -995,12 +1031,31 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                           {formData.name || 'Sans titre'}
                         </h5>
                         <p className="text-xs text-gray-400 font-medium">
-                          {formData.category} • {formData.isOnline ? 'En ligne' : 'Caisse seule'}
+                          {digitalForm
+                            ? `${DIGITAL_KINDS[normalizeDigitalKind(formData.digitalKind)].label} · ${ctaLabel({
+                                cta: resolveCtaForForm(formData.digitalKind, formData.digitalCta),
+                                price: Number(formData.price) || 0,
+                              })}`
+                            : `${formData.category} • ${formData.isOnline ? 'En ligne' : 'Caisse seule'}`}
                         </p>
                       </div>
                       <div className="text-right">
                         <div className="text-sm font-semibold text-brand">
                           {(() => {
+                            /*
+                             * Offre numérique : le prix affiché doit refléter ce
+                             * que l'acheteur peut payer. Avec des formules moins
+                             * chères que le prix de base, l'aperçu annonce « dès ».
+                             */
+                            if (digitalForm) {
+                              const base = Number(formData.price) || 0;
+                              const planPrices = digitalPlansDraft
+                                .map((plan) => (plan.price === '' ? base : Number(plan.price) || 0))
+                                .filter((value) => Number.isFinite(value) && value > 0);
+                              const lowest = planPrices.length > 0 ? Math.min(base, ...planPrices) : base;
+                              if (base === 0 && lowest === 0) return 'Gratuit';
+                              return lowest < base ? `dès ${formatCurrency(lowest)}` : formatCurrency(base);
+                            }
                             const variantPrices = (formData.variants || []).map(v => Number(v.price) || 0).filter(p => p > 0);
                             if (variantPrices.length > 0) {
                               const min = Math.min(...variantPrices);
@@ -1014,7 +1069,10 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                         <div className="text-[10px] font-semibold text-gray-500">
                           {(() => {
                             const count = (formData.variants || []).length;
-                            if (stockless) return count > 0 ? `${count} variante${count > 1 ? 's' : ''}` : 'Téléchargement immédiat';
+                            if (stockless) {
+                              if (count > 0) return `${count} variante${count > 1 ? 's' : ''}`;
+                              return digitalPromiseLabel(formData.digitalKind);
+                            }
                             if (count > 0) {
                               const totalStock = (formData.variants || []).reduce((acc, v) => acc + (Number(v.stock) || 0), 0);
                               return `${count} variante${count > 1 ? 's' : ''} (${totalStock} en stock)`;
@@ -1401,7 +1459,9 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                       </div>
                       <p className="flex items-start gap-2 pt-1 text-xs leading-relaxed text-stone-500">
                         <Info size={12} className="text-brand shrink-0" />
-                        La première photo est l&apos;image principale. Vous pourrez aussi assigner des photos par variante à l&apos;étape 3.
+                        {digitalForm
+                          ? 'La première photo est l’image principale de l’offre.'
+                          : 'La première photo est l’image principale. Vous pourrez aussi assigner des photos par variante à l’étape 3.'}
                       </p>
                     </div>
                   </div>
@@ -2186,7 +2246,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                 <p className="mt-1 text-xs text-stone-500">{formData.category || 'Catégorie à choisir'}</p>
                 <p className="mt-3 text-base font-semibold text-[#2e3236]">{formData.price === undefined ? 'Prix à renseigner' : Number(formData.price) === 0 ? 'Gratuit' : formatCurrency(formData.price)}</p>
                 <div className="mt-4 space-y-2 border-t border-stone-100 pt-4 text-xs text-stone-500">
-                  <div className="flex justify-between gap-2"><span>Visibilité</span><span className="font-semibold text-stone-700">{formData.isOnline ? 'Boutique et caisse' : 'Caisse uniquement'}</span></div>
+                  <div className="flex justify-between gap-2"><span>Visibilité</span><span className="font-semibold text-stone-700">{stockless ? 'Boutique en ligne' : formData.isOnline ? 'Boutique et caisse' : 'Caisse uniquement'}</span></div>
                   {/* Un fichier n'a pas de quantité : la ligne disparaît. */}
                   {!stockless && <div className="flex justify-between gap-2"><span>Stock</span><span className="font-semibold text-stone-700">{(formData.variants || []).length ? 'Selon les variantes' : formData.stock ?? 'Non renseigné'}</span></div>}
                 </div>
