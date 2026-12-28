@@ -123,7 +123,11 @@ const checkoutStoreOrderSchema = z.object({
   shippingCost: moneySchema.optional(),
   total: moneySchema.optional(),
   promoCode: z.string().trim().max(60).nullish(),
+  /** Code du lien de partage (`?s=CODE`) : mesuré, jamais facturé. */
+  shareCode: z.string().trim().max(24).nullish(),
   paymentMethod: z.string().trim().max(40).optional(),
+  /** Choix livraison / retrait propre à cette boutique. */
+  fulfillment: z.enum(['PICKUP', 'DELIVERY']).optional(),
 });
 
 const checkoutCustomerSchema = z.object({
@@ -133,6 +137,15 @@ const checkoutCustomerSchema = z.object({
   address: z.string().trim().max(300).optional(),
   city: z.string().trim().max(120).optional(),
   zip: z.string().trim().max(20).optional(),
+  /*
+   * Livraison : l'acheteur exprime un **souhait** (livrer ou retirer), jamais
+   * un prix. Le serveur recalcule la zone et les frais ; `district`, `landmark`
+   * et `instructions` sont des repères destinés au livreur.
+   */
+  fulfillment: z.enum(['PICKUP', 'DELIVERY']).optional(),
+  district: z.string().trim().max(120).optional(),
+  landmark: z.string().trim().max(200).optional(),
+  instructions: z.string().trim().max(300).optional(),
 });
 
 export const checkoutSchema = z.object({
@@ -320,7 +333,7 @@ export const bootstrapQuerySchema = z.object({
 export const sellerStoreActionSchema = z.object({
   action: z.enum(['create', 'delete', 'settings']).default('create'),
   name: z.string().trim().max(160).optional(),
-  businessType: z.enum(['shopping', 'food']).optional(),
+  businessType: z.enum(['shopping', 'food', 'digital']).optional(),
   storeId: z.string().trim().max(64).optional(),
   settings: freeObject.optional(),
 });
@@ -435,3 +448,30 @@ const pathParam = z.string().trim().min(1, 'Identifiant manquant.').max(128);
 export const pathIdSchema = z.object({ id: pathParam });
 export const pathProductIdSchema = z.object({ productId: pathParam });
 export const pathStoreIdSchema = z.object({ storeId: pathParam });
+
+/* ── Livraison (réglages vendeur) ─────────────────────────────────────── */
+
+/** Valeurs d'un réglage de livraison ; les bornes évitent les saisies absurdes. */
+export const deliverySettingsInputSchema = z.object({
+  pickupEnabled: z.boolean(),
+  deliveryEnabled: z.boolean(),
+  prepTimeMin: z.coerce.number().int().min(0).max(1440),
+  etaMin: z.coerce.number().int().min(0).max(2880).nullish(),
+  etaMax: z.coerce.number().int().min(0).max(2880).nullish(),
+  freeAbove: moneySchema.nullish(),
+  instructions: z.string().trim().max(300).nullish(),
+  /** Plafond du paiement à la livraison ; absent = inchangé. */
+  codMax: moneySchema.nullish(),
+});
+
+/** Zone de livraison : une ville et son tarif. */
+export const deliveryZoneInputSchema = z.object({
+  id: z.string().trim().max(64).optional(),
+  city: z.string().trim().min(1, 'Ville requise.').max(80),
+  countryCode: z.string().trim().length(2).default('BJ'),
+  fee: moneySchema,
+  minOrder: moneySchema.nullish(),
+  etaMin: z.coerce.number().int().min(0).max(2880).nullish(),
+  etaMax: z.coerce.number().int().min(0).max(2880).nullish(),
+  isActive: z.boolean().default(true),
+});

@@ -75,6 +75,125 @@ if (!url) {
  */
 const MIGRATIONS = [
   {
+    /*
+     * Suppression du portefeuille (décision du 16/12/2026). La sonde est
+     * inversée : la migration est considérée comme faite quand les tables
+     * n'existent plus. Elle ne touche à aucune autre table.
+     */
+    file: '0070_drop_wallet.sql',
+    describe: 'suppression du portefeuille : avoirs, remboursements, grand livre',
+    probe: `SELECT 1 WHERE to_regclass('public.wallet_accounts') IS NULL`,
+  },
+  {
+    /*
+     * Relances panier réelles (`marketing_cart_traps`) et droit de retrait
+     * (`marketing_optouts`). Sans ces tables, les deux interrupteurs « rappel
+     * 24 h » et « second rappel 72 h » n'envoient rien, et un client ne peut
+     * pas refuser les messages.
+     */
+    file: '0073_marketing_relances.sql',
+    describe: 'marketing : paniers abandonnés à relancer et désinscription',
+    probe: `SELECT 1 WHERE to_regclass('public.marketing_cart_traps') IS NOT NULL
+              AND to_regclass('public.marketing_optouts') IS NOT NULL`,
+  },
+  {
+    /*
+     * Coupons nominatifs : liés à un client, à usage unique, panier minimum.
+     * Correctif de sécurité du marketing (un code de parrainage ne doit pas
+     * servir à dix personnes). Toutes les colonnes sont ajoutées en
+     * `IF NOT EXISTS`, et les coupons existants restent publics.
+     */
+    file: '0072_coupons_nominatifs.sql',
+    describe: 'marketing : coupons nominatifs, usage unique, panier minimum',
+    probe: `SELECT 1 FROM information_schema.columns
+             WHERE table_name = 'coupons' AND column_name = 'owner_phone'`,
+  },
+  {
+    /*
+     * Marketing vendeur : tables des dix systèmes + colonnes de coupon.
+     * Tout est idempotent (`IF NOT EXISTS`) : rejouer la migration ne casse
+     * rien, y compris si la colonne `discount_amount` existe déjà.
+     */
+    file: '0071_marketing.sql',
+    describe: 'marketing : parrainage, vitrine, paliers, flash, packs, offres, abonnements',
+    probe: `SELECT 1 FROM information_schema.tables
+             WHERE table_schema = 'public' AND table_name = 'store_marketing'`,
+  },
+  {
+    file: '0068_order_courier.sql',
+    describe: 'livraison : livreur affecté à une commande',
+    probe: `SELECT 1 FROM information_schema.columns
+             WHERE table_name = 'orders' AND column_name = 'delivery_courier_name'`,
+  },
+  {
+    file: '0067_delivery_tracking.sql',
+    describe: 'livraison : jeton de suivi public par commande',
+    probe: `SELECT 1 FROM information_schema.columns
+             WHERE table_name = 'orders' AND column_name = 'tracking_token'`,
+  },
+  {
+    file: '0066_delivery.sql',
+    describe: 'livraison : réglages, zones, adresse et suivi de commande',
+    probe: `SELECT 1 WHERE to_regclass('delivery_zones') IS NOT NULL
+              AND to_regclass('store_delivery_settings') IS NOT NULL
+              AND to_regclass('delivery_events') IS NOT NULL
+              AND EXISTS (
+                SELECT 1 FROM information_schema.columns
+                 WHERE table_name = 'orders' AND column_name = 'fulfillment'
+              )`,
+  },
+  {
+    file: '0065_store_appearance_v2.sql',
+    describe: 'historique des apparences et publication programmée',
+    probe: `SELECT 1 WHERE to_regclass('store_appearance_versions') IS NOT NULL
+              AND EXISTS (
+                SELECT 1 FROM information_schema.columns
+                 WHERE table_name = 'stores' AND column_name = 'appearance_publish_at'
+              )`,
+  },
+  {
+    file: '0064_store_appearance.sql',
+    describe: 'apparence de boutique personnalisable (couleurs, en-tête, blocs)',
+    probe: `SELECT 1 FROM information_schema.columns
+            WHERE table_name = 'stores' AND column_name = 'appearance_updated_at'`,
+  },
+  {
+    file: '0063_buyer_recognition.sql',
+    describe: 'reconnaissance d’un acheteur invité (appareil + empreinte IP)',
+    probe: `SELECT 1 WHERE to_regclass('digital_buyer_devices') IS NOT NULL
+              AND EXISTS (
+                SELECT 1 FROM information_schema.columns
+                 WHERE table_name = 'orders' AND column_name = 'buyer_ip_hash'
+              )`,
+  },
+  {
+    file: '0062_digital_entitlement_quota.sql',
+    describe: 'quota de téléchargements propre à un achat',
+    probe: `SELECT 1 FROM information_schema.columns
+            WHERE table_name = 'digital_entitlements' AND column_name = 'max_downloads'`,
+  },
+  {
+    file: '0061_digital_delivery.sql',
+    describe: 'livraison numérique (expiration, révocation, licence/version)',
+    probe: `SELECT 1 WHERE EXISTS (
+                SELECT 1 FROM information_schema.columns
+                 WHERE table_name = 'digital_entitlements' AND column_name = 'access_email_sent_at'
+              ) AND EXISTS (
+                SELECT 1 FROM information_schema.columns
+                 WHERE table_name = 'products' AND column_name = 'digital_license'
+              )`,
+  },
+  {
+    file: '0060_digital_products.sql',
+    describe: 'produits digitaux (fichier privé + droits de téléchargement)',
+    // Deux objets : les colonnes du produit ET la table des droits.
+    probe: `SELECT 1 WHERE to_regclass('digital_entitlements') IS NOT NULL
+              AND EXISTS (
+                SELECT 1 FROM information_schema.columns
+                 WHERE table_name = 'products' AND column_name = 'digital_file_key'
+              )`,
+  },
+  {
     file: '0025_saspay_subscriptions.sql',
     describe: 'subscription_payments.saspay_checkout_id',
     probe: `SELECT 1 FROM information_schema.columns
@@ -151,36 +270,126 @@ const MIGRATIONS = [
   },
   {
     file: '0041_service_requests.sql',
+    feature: 'service',
     describe: 'tables des prestations et demandes',
     probe: `SELECT 1 WHERE to_regclass('service_offerings') IS NOT NULL AND to_regclass('service_requests') IS NOT NULL AND to_regclass('service_request_events') IS NOT NULL`,
   },
   {
     file: '0042_service_dispute_reason.sql',
+    feature: 'service',
     describe: 'motif de signalement et contrainte',
     probe: `SELECT 1 FROM information_schema.columns WHERE table_name='service_request_events' AND column_name='reason' AND EXISTS (SELECT 1 FROM pg_constraint WHERE conname='service_event_reason_length' AND conrelid='service_request_events'::regclass)`,
   },
   {
     file: '0043_service_booking_slots.sql',
+    feature: 'service',
     describe: 'protection des créneaux confirmés',
     probe: `SELECT 1 WHERE to_regclass('service_reserved_minutes') IS NOT NULL AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgname='service_reservation_sync' AND NOT tgisinternal)`,
   },
   {
     file: '0044_service_dispute_resolutions.sql',
+    feature: 'service',
     describe: 'clôture des litiges Services',
     probe: `SELECT 1 WHERE to_regclass('service_dispute_resolutions') IS NOT NULL`,
   },
   {
     file: '0045_service_payments.sql',
+    feature: 'service',
     describe: 'paiements des prestations',
     probe: `SELECT 1 WHERE to_regclass('service_payments') IS NOT NULL AND to_regclass('service_payments_transaction_idx') IS NOT NULL`,
   },
   {
     file: '0046_service_payment_states.sql',
+    feature: 'service',
     describe: 'états failed et cancelled des paiements Services',
     probe: `SELECT 1 WHERE EXISTS (
       SELECT 1 FROM pg_constraint
       WHERE conrelid = 'service_payments'::regclass AND conname = 'service_payments_status_check'
         AND pg_get_constraintdef(oid) LIKE '%cancelled%'
+    )`,
+  },
+  {
+    file: '0047_service_request_workflow.sql',
+    feature: 'service',
+    describe: 'contre-proposition, motif d’annulation et rappels Services',
+    probe: `SELECT 1 FROM information_schema.columns
+            WHERE table_name = 'service_requests' AND column_name = 'proposed_at'
+              AND EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'service_reminders')`,
+  },
+  {
+    file: '0048_service_availability.sql',
+    feature: 'service',
+    describe: 'horaires d’ouverture et absences',
+    probe: `SELECT 1 WHERE to_regclass('service_availability') IS NOT NULL AND to_regclass('service_time_off') IS NOT NULL`,
+  },
+  {
+    file: '0049_service_reviews.sql',
+    feature: 'service',
+    describe: 'avis des prestations',
+    probe: `SELECT 1 WHERE to_regclass('service_reviews') IS NOT NULL`,
+  },
+  {
+    file: '0050_service_description_rich.sql',
+    feature: 'service',
+    describe: 'description riche des prestations',
+    probe: `SELECT 1 FROM information_schema.columns
+            WHERE table_name = 'service_offerings' AND column_name = 'description_rich'`,
+  },
+  {
+    file: '0051_service_payments_tracking.sql',
+    feature: 'service',
+    describe: 'suivi et réconciliation des paiements Services',
+    probe: `SELECT 1 FROM information_schema.columns
+            WHERE table_name = 'service_payments' AND column_name = 'last_checked_at'`,
+  },
+  {
+    file: '0052_service_offerings_catalog.sql',
+    feature: 'service',
+    describe: 'image, catégorie et acompte des prestations',
+    probe: `SELECT 1 FROM information_schema.columns
+            WHERE table_name = 'service_offerings' AND column_name = 'deposit_pct'
+              AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'service_offerings' AND column_name = 'image_url')`,
+  },
+  {
+    file: '0053_service_staff.sql',
+    feature: 'service',
+    describe: 'collaborateurs de l’agenda',
+    probe: `SELECT 1 WHERE to_regclass('service_staff') IS NOT NULL`,
+  },
+  {
+    file: '0054_service_staff_delete.sql',
+    feature: 'service',
+    describe: 'retrait d’un collaborateur sans perte du rendez-vous',
+    probe: `SELECT 1 FROM pg_constraint
+            WHERE conname = 'service_requests_staff_fk'
+              AND conrelid = 'service_requests'::regclass
+              AND pg_get_constraintdef(oid) LIKE '%SET NULL (staff_id)%'`,
+  },
+  {
+    file: '0055_drop_service_vertical.sql',
+    describe: 'retrait du type de boutique Service (boutique, données et tables)',
+    feature: 'service',
+    probe: `SELECT 1 WHERE to_regclass('service_offerings') IS NULL`,
+  },
+  {
+    file: '0056_product_heading_cosmetique.sql',
+    describe: 'titre « CE QUE CE PRODUIT FAIT » raccourci sur les fiches produits',
+    // Sonde inversée : la migration est considérée comme faite quand plus
+    // aucune fiche ne porte le titre long. Elle se rejoue donc d'elle-même
+    // tant que le texte existe, puis se tait définitivement.
+    probe: `SELECT 1 WHERE NOT EXISTS (
+      SELECT 1 FROM products
+      WHERE description ~* 'CE QUE CE PRODUIT FAIT( VRAIMENT)? EN COSM[EÉ]TIQUE'
+    )`,
+  },
+  {
+    file: '0059_product_description_filets.sql',
+    describe: 'filets décoratifs « ━━━ » retirés des descriptions produits',
+    // Sonde inversée, comme 0056 : la migration est considérée comme faite
+    // quand plus aucune description ne contient de ligne de séparation.
+    probe: `SELECT 1 WHERE NOT EXISTS (
+      SELECT 1 FROM products
+      WHERE description ~ '^[ \t]*[-–—=~*#|+_.━─═▬▁▂▃▄▅▆▇█■□▪▫●•·]{3,}[ \t]*$'
     )`,
   },
 ];
@@ -241,7 +450,26 @@ try {
 let applied = 0;
 let pending = 0;
 
+/**
+ * Le type de boutique Service a été retiré du produit (migration 0055).
+ *
+ * Sur une base qui a déjà connu la fonctionnalité, les sondes des migrations
+ * 0041 à 0054 ne trouvent plus leurs tables : elles seraient rejouées. On
+ * vérifie donc une fois, avant la boucle, que la verticale a bien disparu —
+ * `stores` existant déjà, ce n'est pas une base neuve.
+ */
+const serviceVerticalRemoved =
+  (await runner(
+    `SELECT 1 WHERE to_regclass('service_offerings') IS NULL
+       AND to_regclass('stores') IS NOT NULL`,
+  )).length > 0;
+
 for (const migration of MIGRATIONS) {
+  if (migration.feature === 'service' && serviceVerticalRemoved) {
+    console.log(`= ${migration.file} — caduque (type Service retiré)`);
+    continue;
+  }
+
   const filePath = path.resolve('drizzle', migration.file);
   if (!fs.existsSync(filePath)) {
     console.error(`✗ fichier introuvable : ${migration.file}`);

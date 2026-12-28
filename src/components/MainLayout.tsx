@@ -23,9 +23,9 @@ interface MainLayoutProps {
   currentView: ViewType;
   isSubscriptionValid: boolean;
   onViewChange: (view: ViewType) => void;
-  /** Chemin courant (les écrans Services sont imbriqués sous `/services`). */
+  /** Chemin courant, pour activer l'entrée de navigation correspondante. */
   currentPath?: string;
-  /** Navigation par URL (sections Services). */
+  /** Navigation par URL (entrées qui n'ont pas de vue locale). */
   onNavigate?: (href: string) => void;
   onLogout: () => Promise<void>;
   stores: StoreData[];
@@ -126,11 +126,11 @@ const MainLayout: React.FC<MainLayoutProps> = ({
           <div className="w-20 h-20 bg-red-50 text-red-500 rounded-full flex items-center justify-center mx-auto mb-6 shadow-inner">
             <Lock size={36} />
           </div>
-          <h2 className="text-2xl font-bold text-slate-800 mb-3 tracking-tight">Abonnement Requis</h2>
-          <p className="text-slate-500 mb-8 font-normal">Un abonnement est désormais <span className="text-red-500 font-semibold">obligatoire</span> pour {currentStore?.business_type === 'service' ? 'publier vos prestations et recevoir des demandes' : 'utiliser le Point de Vente et gérer votre commerce'}. Veuillez choisir une formule pour activer votre compte.</p>
+          <h2 className="text-2xl font-semibold text-slate-800 mb-3 tracking-tight">Abonnement Requis</h2>
+          <p className="text-slate-500 mb-8 font-normal">Un abonnement est désormais <span className="text-red-500 font-semibold">obligatoire</span> pour utiliser le Point de Vente et gérer votre commerce. Veuillez choisir une formule pour activer votre compte.</p>
           <button
             onClick={() => { window.location.href = '/subscription'; }}
-            className="w-full bg-brand hover:bg-[#d55a20] text-white font-bold py-4 px-6 rounded-xl transition-all shadow-lg shadow-orange-200 active:scale-[0.98] flex items-center justify-center gap-2"
+            className="w-full bg-brand hover:bg-brand-hover text-white font-semibold py-4 px-6 rounded-xl transition-all shadow-lg shadow-black/10 active:scale-[0.98] flex items-center justify-center gap-2"
           >
             Voir les offres <ArrowRight size={20} />
           </button>
@@ -150,16 +150,16 @@ const MainLayout: React.FC<MainLayoutProps> = ({
   if (currentStore && (currentStore.status === 'PENDING' || currentStore.status === 'REJECTED') && currentView !== 'settings' && currentView !== 'admin' && currentView !== 'subscription') {
       const isRejected = currentStore.status === 'REJECTED';
       return (
-         <div className="flex-1 flex flex-col items-center justify-start pt-[10vh] px-4 bg-[#fcfdfe] text-left min-h-screen overflow-y-auto selection:bg-orange-100 selection:text-brand relative">
+         <div className="flex-1 flex flex-col items-center justify-start pt-[10vh] px-4 bg-[#fcfdfe] text-left min-h-screen overflow-y-auto selection:bg-[#ededed] selection:text-brand relative">
              {/* Fond : trame de points discrète, sans halos décoratifs. */}
              <div className="fixed inset-0 pointer-events-none overflow-hidden">
-                <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: 'radial-gradient(#f56b2a 0.5px, transparent 0.5px)', backgroundSize: '24px 24px' }}></div>
+                <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: 'radial-gradient(#2e3236 0.5px, transparent 0.5px)', backgroundSize: '24px 24px' }}></div>
              </div>
 
              <div className="max-w-md w-full relative z-10 animate-in fade-in slide-in-from-bottom-4 duration-700 bg-white p-8 md:p-10 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.04)] border border-slate-100">
                  {/* Identity & Status */}
                  <div className="flex items-center gap-4 mb-10">
-                    <div className={`w-12 h-12 flex items-center justify-center rounded-xl border ${isRejected ? 'bg-red-50 border-red-100 text-red-500' : 'bg-orange-50 border-orange-100 text-brand'}`}>
+                    <div className={`w-12 h-12 flex items-center justify-center rounded-xl border ${isRejected ? 'bg-red-50 border-red-100 text-red-500' : 'bg-[#f5f5f5] border-[#e5e5e5] text-brand'}`}>
                         {isRejected ? <Ban size={20} strokeWidth={2.5} /> : <Clock size={20} strokeWidth={2.5} />}
                     </div>
                     <div>
@@ -273,7 +273,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({
                                         // router.refresh() already updates the data; no need to reload.
                                     }}
                                     disabled={isSavingForm}
-                                    className={`flex-1 h-12 rounded-xl font-semibold text-[13px] transition-all flex items-center justify-center gap-2 ${isSavingForm ? 'bg-brand/50' : 'bg-brand text-white hover:bg-[#d55a20] shadow-lg shadow-orange-100'}`}
+                                    className={`flex-1 h-12 rounded-xl font-semibold text-[13px] transition-all flex items-center justify-center gap-2 ${isSavingForm ? 'bg-brand/50' : 'bg-brand text-white hover:bg-brand-hover shadow-lg shadow-black/10'}`}
                                 >
                                     {isSavingForm ? <Loader size="sm" /> : <Save size={16} />}
                                     Finaliser
@@ -284,7 +284,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({
                  )}
 
                  {isInfoComplete && !isRejected && (
-                     <div className="bg-orange-50/30 rounded-xl p-8 border border-orange-100 text-left space-y-4 animate-in zoom-in-95 duration-500">
+                     <div className="bg-[#f5f5f5]/30 rounded-xl p-8 border border-[#e5e5e5] text-left space-y-4 animate-in zoom-in-95 duration-500">
                          <div className="flex items-center gap-3">
                              <CheckCircle2 size={18} className="text-brand" strokeWidth={2.5} />
                              <h3 className="text-sm font-semibold text-brand">Dossier finalisé</h3>
@@ -293,10 +293,10 @@ const MainLayout: React.FC<MainLayoutProps> = ({
                             Informations bien reçues. Votre boutique apparaîtra sur la marketplace dès sa validation par un modérateur.
                          </p>
                          
-                         <div className="pt-4 border-t border-orange-100 mt-4">
+                         <div className="pt-4 border-t border-[#e5e5e5] mt-4">
                             <button 
                                 onClick={() => { onViewChange('settings'); }} 
-                                className="w-full h-11 rounded-lg font-semibold text-[11px] uppercase tracking-widest bg-brand text-white hover:bg-[#d55a20] shadow-lg shadow-orange-100 transition-all flex items-center justify-center gap-2 group"
+                                className="w-full h-11 rounded-lg font-semibold text-[11px] uppercase tracking-widest bg-brand text-white hover:bg-brand-hover shadow-lg shadow-black/10 transition-all flex items-center justify-center gap-2 group"
                             >
                                 Paramètres complets <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
                             </button>
@@ -399,7 +399,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({
         <div className="fixed inset-0 z-[9999] bg-slate-900/20 backdrop-blur-[1px] flex items-center justify-center animate-in fade-in duration-200">
           <div className="bg-white p-6 rounded-3xl shadow-2xl flex flex-col items-center gap-4">
             <Loader size="lg" />
-            <p className="text-sm font-bold text-slate-800 uppercase tracking-widest">Enregistrement...</p>
+            <p className="text-sm font-semibold text-slate-800 uppercase tracking-widest">Enregistrement...</p>
           </div>
         </div>
       )}

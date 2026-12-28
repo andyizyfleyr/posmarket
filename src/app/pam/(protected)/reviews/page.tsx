@@ -109,7 +109,7 @@ export default function AdminReviewsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl md:text-3xl font-bold text-gray-900 uppercase tracking-tighter">Modération des Avis</h1>
+        <h1 className="text-2xl md:text-3xl font-semibold text-gray-900 uppercase tracking-tight">Modération des Avis</h1>
         <p className="text-xs text-gray-400 font-semibold uppercase tracking-widest mt-1">Contrôle qualité du contenu client ({filtered.length})</p>
       </div>
 
@@ -121,13 +121,13 @@ export default function AdminReviewsPage() {
             placeholder="Chercher par auteur, commentaire, boutique, produit..."
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-            className="w-full pl-12 pr-6 py-3 bg-white border border-gray-100 rounded-2xl outline-none focus:ring-2 focus:ring-orange-500/20 placeholder:text-gray-300 text-sm font-semibold text-gray-900 shadow-sm"
+            className="w-full pl-12 pr-6 py-3 bg-white border border-gray-100 rounded-2xl outline-none focus:ring-2 focus:ring-[#2e3236]/20 placeholder:text-gray-300 text-sm font-semibold text-gray-900 shadow-sm"
           />
         </div>
         <select
           value={originFilter}
           onChange={(e) => { setOriginFilter(e.target.value as 'ALL' | 'REAL' | 'BOOSTED'); setPage(1); }}
-          className="px-4 py-3 bg-white border border-gray-100 rounded-2xl outline-none text-xs font-bold uppercase tracking-widest text-gray-600 cursor-pointer shadow-sm"
+          className="px-4 py-3 bg-white border border-gray-100 rounded-2xl outline-none text-xs font-semibold uppercase tracking-widest text-gray-600 cursor-pointer shadow-sm"
         >
           <option value="ALL">Toutes origines</option>
           <option value="REAL">Naturels</option>
@@ -148,7 +148,7 @@ export default function AdminReviewsPage() {
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
                     <div>
-                      <p className="text-xs font-bold text-gray-900">{maskName(r.author_name)}</p>
+                      <p className="text-xs font-semibold text-gray-900">{maskName(r.author_name)}</p>
                       <div className="flex items-center gap-2 mt-0.5">
                         {renderStars(r.rating)}
                       </div>
@@ -157,12 +157,12 @@ export default function AdminReviewsPage() {
                       <span className="text-[10px] font-semibold text-gray-400">
                         {r.created_at ? new Date(r.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}
                       </span>
-                      <div className="flex items-center gap-1 text-[9px] text-emerald-600 font-medium">
+                      <div className="flex items-center gap-1 text-[10px] text-emerald-600 font-medium">
                         <CheckCircle2 size={10} className="text-emerald-500" />
                         <span>Avis vérifié</span>
                       </div>
                       {r.boosted && (
-                        <span className="px-1.5 py-0.5 bg-purple-50 text-purple-600 text-[8px] font-bold rounded border border-purple-100 uppercase">
+                        <span className="px-1.5 py-0.5 bg-purple-50 text-purple-600 text-[10px] font-semibold rounded border border-purple-100 uppercase">
                           Boosté
                         </span>
                       )}
@@ -172,8 +172,8 @@ export default function AdminReviewsPage() {
                     <p className="text-sm text-gray-600 font-normal leading-relaxed bg-gray-50/50 rounded-2xl border border-gray-100 p-4">{r.comment}</p>
                   )}
                   {r.seller_reply && (
-                    <div className="mt-2 ml-4 pl-3 border-l-2 border-brand/40 bg-orange-50/40 rounded-r-xl px-3 py-2">
-                      <p className="text-[9px] font-bold uppercase tracking-widest text-brand mb-0.5">Réponse du vendeur</p>
+                    <div className="mt-2 ml-4 pl-3 border-l-2 border-brand/40 bg-[#f5f5f5]/40 rounded-r-xl px-3 py-2">
+                      <p className="text-[10px] font-semibold uppercase tracking-widest text-brand mb-0.5">Réponse du vendeur</p>
                       <p className="text-xs text-gray-600 font-normal leading-relaxed">{r.seller_reply}</p>
                     </div>
                   )}
@@ -210,20 +210,20 @@ export default function AdminReviewsPage() {
             <div className="w-14 h-14 rounded-2xl bg-red-50 text-red-500 flex items-center justify-center mb-4 mx-auto">
               <Trash2 size={24} />
             </div>
-            <h3 className="text-lg font-bold text-gray-900 text-center mb-2">Supprimer cet avis ?</h3>
+            <h3 className="text-lg font-semibold text-gray-900 text-center mb-2">Supprimer cet avis ?</h3>
             <p className="text-sm text-gray-500 font-normal text-center mb-6">
               L&apos;avis de « {confirm.author_name || 'Anonyme'} » sera définitivement supprimé.
             </p>
             <div className="flex gap-3">
               <button
                 onClick={() => setConfirm(null)}
-                className="flex-1 py-3 rounded-xl text-sm font-bold text-gray-500 border border-gray-200 hover:bg-gray-50 transition-all"
+                className="flex-1 py-3 rounded-xl text-sm font-semibold text-gray-500 border border-gray-200 hover:bg-gray-50 transition-all"
               >
                 Annuler
               </button>
               <button
                 onClick={() => handleDelete(confirm)}
-                className="flex-1 py-3 rounded-xl text-sm font-bold text-white bg-red-500 hover:bg-red-600 transition-all"
+                className="flex-1 py-3 rounded-xl text-sm font-semibold text-white bg-red-500 hover:bg-red-600 transition-all"
               >
                 Supprimer
               </button>

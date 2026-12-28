@@ -57,7 +57,7 @@ export const TransactionResultModal: React.FC<TransactionResultModalProps> = ({
         <div className={`h-2 w-full ${
           status === 'success' ? 'bg-gradient-to-r from-emerald-400 via-teal-500 to-emerald-600' :
           status === 'error' ? 'bg-gradient-to-r from-red-500 via-rose-500 to-red-600' :
-          status === 'cancelled' ? 'bg-gradient-to-r from-amber-400 via-orange-500 to-amber-600' :
+          status === 'cancelled' ? 'bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600' :
           'bg-gradient-to-r from-blue-400 via-indigo-500 to-blue-600 animate-pulse'
         }`} />
 
@@ -117,7 +117,7 @@ export const TransactionResultModal: React.FC<TransactionResultModalProps> = ({
                 <div className="absolute w-28 h-28 rounded-full bg-amber-500/10 animate-pulse pointer-events-none" />
                 
                 {/* Central Amber Badge */}
-                <div className="relative w-20 h-20 rounded-full bg-gradient-to-tr from-amber-600 to-orange-400 p-1 shadow-lg shadow-amber-500/30 flex items-center justify-center">
+                <div className="relative w-20 h-20 rounded-full bg-gradient-to-tr from-amber-600 to-amber-400 p-1 shadow-lg shadow-amber-500/30 flex items-center justify-center">
                   <div className="w-full h-full rounded-full bg-amber-500 flex items-center justify-center text-white border-2 border-white/40">
                     <AlertTriangle size={36} strokeWidth={2.8} className="animate-in zoom-in duration-300" />
                   </div>
@@ -133,7 +133,7 @@ export const TransactionResultModal: React.FC<TransactionResultModalProps> = ({
           </div>
 
           {/* Status Title */}
-          <h3 className={`text-xl md:text-2xl font-bold tracking-tight mb-1.5 ${
+          <h3 className={`text-xl md:text-2xl font-semibold tracking-tight mb-1.5 ${
             status === 'success' ? 'text-emerald-700' :
             status === 'error' ? 'text-red-600' :
             status === 'cancelled' ? 'text-amber-700' :
@@ -162,15 +162,15 @@ export const TransactionResultModal: React.FC<TransactionResultModalProps> = ({
             <div className="w-full bg-slate-50 rounded-2xl p-4 mb-6 border border-slate-100 flex flex-col items-center justify-center">
               <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-0.5">Montant Total</span>
               <div className="flex items-baseline gap-1.5">
-                <span className="text-2xl md:text-3xl font-bold text-slate-900 tracking-tight">
+                <span className="text-2xl md:text-3xl font-semibold text-slate-900 tracking-tight">
                   {formatCurrency(amount).replace(/\s*FCFA/i, '').trim()}
                 </span>
-                <span className="text-xs font-bold text-slate-500">{currency}</span>
+                <span className="text-xs font-semibold text-slate-500">{currency}</span>
               </div>
               {tier && (
-                <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-orange-100/70 border border-orange-200/60 text-orange-700 text-[11px] font-bold">
+                <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#ededed]/70 border border-[#e5e5e5]/60 text-[#2e3236] text-[11px] font-semibold">
                   <span>Formule {tier}</span>
-                  <span className="text-orange-400">•</span>
+                  <span className="text-[#666666]">•</span>
                   <span>{duration === 'annual' ? 'Annuel' : duration === 'quarterly' ? 'Trimestriel' : 'Mensuel'}</span>
                 </div>
               )}
@@ -182,7 +182,7 @@ export const TransactionResultModal: React.FC<TransactionResultModalProps> = ({
             {status === 'success' && (
               <button
                 onClick={onClose}
-                className="w-full py-3.5 px-6 rounded-2xl bg-brand hover:bg-[#e05a1d] text-white font-bold text-sm shadow-lg shadow-orange-500/25 flex items-center justify-center gap-2 transition-all cursor-pointer"
+                className="w-full py-3.5 px-6 rounded-2xl bg-brand hover:bg-brand-hover text-white font-semibold text-sm shadow-lg shadow-black/25 flex items-center justify-center gap-2 transition-all cursor-pointer"
               >
                 <span>Accéder à mon espace</span>
                 <ArrowRight size={16} />
@@ -194,7 +194,7 @@ export const TransactionResultModal: React.FC<TransactionResultModalProps> = ({
                 {onRetry && (
                   <button
                     onClick={onRetry}
-                    className="w-full py-3.5 px-6 rounded-2xl bg-brand hover:bg-[#e05a1d] text-white font-bold text-sm shadow-lg shadow-orange-500/25 flex items-center justify-center gap-2 transition-all cursor-pointer"
+                    className="w-full py-3.5 px-6 rounded-2xl bg-brand hover:bg-brand-hover text-white font-semibold text-sm shadow-lg shadow-black/25 flex items-center justify-center gap-2 transition-all cursor-pointer"
                   >
                     <RefreshCw size={16} />
                     <span>Réessayer le paiement</span>

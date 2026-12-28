@@ -173,6 +173,10 @@ export async function getAllStores() {
         views: stores.views,
         boostedViews: stores.boostedViews,
         settings: stores.settings,
+        appearance: stores.appearance,
+        appearanceDraft: stores.appearanceDraft,
+        appearanceUpdatedAt: stores.appearanceUpdatedAt,
+        appearancePublishAt: stores.appearancePublishAt,
         createdAt: stores.createdAt,
         storefrontEnabledAt: stores.storefrontEnabledAt,
       })
@@ -871,7 +875,7 @@ export async function sendTestEmailAction(eventKey: string, email: string): Prom
 
   try {
     const rendered = await renderEmailEvent(event.key, event.sample());
-    const result = await sendEmail({ to: email.trim(), subject: `[TEST] ${rendered.subject}`, html: rendered.html });
+    const result = await sendEmail({ to: email.trim(), subject: `[TEST] ${rendered.subject}`, html: rendered.html, text: rendered.text });
     if (result.error) return { success: false, error: result.error };
     return { success: true, messageId: result.messageId };
   } catch (error: unknown) {
@@ -892,7 +896,7 @@ export async function sendAllTestEmailsAction(email: string): Promise<{ success:
   for (const event of EMAIL_TEST_EVENTS) {
     try {
       const rendered = await renderEmailEvent(event.key, event.sample());
-      const result = await sendEmail({ to: target, subject: `[TEST] ${rendered.subject}`, html: rendered.html });
+      const result = await sendEmail({ to: target, subject: `[TEST] ${rendered.subject}`, html: rendered.html, text: rendered.text });
       if (result.error) {
         failures.push({ key: event.key, error: result.error });
       } else {

@@ -33,7 +33,6 @@ const NAV_ITEMS: AdminNavItem[] = [
   { href: '/pam/orders', label: 'Transactions', icon: <Wallet size={20} /> },
   { href: '/pam/inventory', label: 'Inventaire', icon: <Package size={20} /> },
   { href: '/pam/categories', label: 'Catégories', icon: <Tags size={20} /> },
-  { href: '/pam/services-disputes', label: 'Litiges services', icon: <Shield size={20} /> },
   { href: '/pam/reviews', label: 'Avis', icon: <Star size={20} /> },
   { href: '/pam/invoices', label: 'Factures', icon: <FileText size={20} /> },
   { href: '/pam/settings', label: 'Paramètres', icon: <Settings size={20} /> },
@@ -64,13 +63,13 @@ export default function AdminShell({
   };
 
   const sidebar = (
-    <aside className={`bg-[#0a0a0c] border-r border-brand/20 flex flex-col z-40 transition-all duration-300 fixed md:sticky top-0 h-screen md:h-auto w-64 md:w-64 ${sidebarOpen ? 'left-0' : '-left-64 md:left-0'}`}>
+    <aside className={`bg-[#1f2226] border-r border-white/10 flex flex-col z-40 transition-all duration-300 fixed md:sticky top-0 h-screen md:h-auto w-64 md:w-64 ${sidebarOpen ? 'left-0' : '-left-64 md:left-0'}`}>
       <div className="flex items-center gap-3 px-6 py-6 border-b border-white/5">
-        <div className="w-11 h-11 bg-brand rounded-2xl flex items-center justify-center text-white shadow-lg shadow-orange-900/40">
+        <div className="w-11 h-11 bg-white text-[#1f2226] rounded-2xl flex items-center justify-center shadow-lg shadow-black/40">
           <Shield size={22} />
         </div>
         <div className="min-w-0">
-          <p className="text-sm font-bold text-white uppercase tracking-tight leading-none">Pôle Suprême</p>
+          <p className="text-sm font-semibold text-white uppercase tracking-tight leading-none">Pôle Suprême</p>
           <p className="text-[10px] text-gray-500 font-semibold uppercase tracking-widest mt-1 flex items-center gap-1">
             <Activity size={11} className="text-emerald-500" /> Système Synchronisé
           </p>
@@ -86,12 +85,12 @@ export default function AdminShell({
               href={item.href}
               onClick={() => setSidebarOpen(false)}
               className={`flex items-center gap-3 px-6 py-3.5 mx-2 rounded-xl transition-all relative group ${
-                active ? 'text-white bg-brand/20' : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+                active ? 'text-white bg-white/10' : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
               }`}
             >
-              <span className={active ? 'text-brand' : 'text-slate-500 group-hover:text-slate-300'}>{item.icon}</span>
-              <span className="text-[11px] font-bold uppercase tracking-tighter">{item.label}</span>
-              {active && <span className="absolute left-0 top-1/4 bottom-1/4 w-1 bg-brand rounded-r-md" />}
+              <span className={active ? 'text-white' : 'text-slate-500 group-hover:text-slate-300'}>{item.icon}</span>
+              <span className="text-[11px] font-semibold uppercase tracking-tight">{item.label}</span>
+              {active && <span className="absolute left-0 top-1/4 bottom-1/4 w-1 bg-white rounded-r-md" />}
             </Link>
           );
         })}
@@ -99,12 +98,12 @@ export default function AdminShell({
 
       <div className="border-t border-white/5 p-4 space-y-1">
         <div className="px-2 py-2">
-          <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">{userName}</p>
+          <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">{userName}</p>
           <p className="text-[10px] text-gray-600 lowercase font-semibold">{userEmail}</p>
         </div>
         <button
           onClick={handleLogout}
-          className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-all text-[11px] font-bold uppercase tracking-tighter"
+          className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-all text-[11px] font-semibold uppercase tracking-tight"
         >
           <LogOut size={18} className="text-red-400" /> Se déconnecter
         </button>
@@ -120,16 +119,16 @@ export default function AdminShell({
       {sidebar}
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="md:hidden sticky top-0 z-20 bg-[#0a0a0c] border-b border-brand/20 px-4 py-3 flex items-center justify-between">
+        <header className="md:hidden sticky top-0 z-20 bg-[#1f2226] border-b border-white/10 px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <button
               onClick={() => setSidebarOpen(!sidebarOpen)}
-              className="p-2 text-brand"
+              className="p-2 text-white"
               aria-label="Ouvrir le menu"
             >
               <Shield size={20} />
             </button>
-            <span className="text-sm font-bold text-white uppercase tracking-tight">Admin</span>
+            <span className="text-sm font-semibold text-white uppercase tracking-tight">Admin</span>
           </div>
         </header>
         <main className="flex-1 p-4 md:p-8 overflow-x-hidden">

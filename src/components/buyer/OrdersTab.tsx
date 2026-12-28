@@ -51,7 +51,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
             size="sm"
             icon={<ShoppingBag size={14} />}
             onClick={onBrowse}
-            className="rounded-full px-6 text-[10px] font-bold uppercase tracking-widest"
+            className="rounded-full px-6 text-[10px] font-semibold uppercase tracking-widest"
           >
             Découvrir les boutiques
           </Button>
@@ -81,7 +81,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
             loading={loadingMore}
             variant="outline"
             size="sm"
-            className="rounded-full px-8 text-[10px] font-bold uppercase tracking-widest border-gray-200"
+            className="rounded-full px-8 text-[10px] font-semibold uppercase tracking-widest border-gray-200"
           >
             Afficher plus
           </Button>

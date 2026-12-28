@@ -3,6 +3,7 @@ import { db } from '@/db';
 import {
   notificationPreferences,
   notificationOutbox,
+  storeMarketing,
   profiles,
   stores,
   orders,
@@ -63,12 +64,23 @@ export const NOTIFICATION_EVENTS: Record<NotificationEvent, EventDefinition> = {
   ALERTE_TECHNIQUE: { label: 'Alerte technique', templateName: null, lang: 'fr', optIn: false },
   PAIEMENT_INCIDENT: { label: 'Paiement en erreur', templateName: null, lang: 'fr', optIn: false },
   PAIEMENT_ECHOUE: { label: 'Paiement non abouti', templateName: null, lang: 'fr', optIn: false },
-  // Prestations : aucun de ces événements n'est marketing, ils portent tous une
-  // échéance ou une décision qui engage les deux parties.
-  SERVICE_DEMANDE_RECUE: { label: 'Nouvelle demande de prestation', templateName: null, lang: 'fr', optIn: false },
-  SERVICE_DEMANDE_MAJ: { label: 'Demande de prestation mise à jour', templateName: null, lang: 'fr', optIn: false },
-  SERVICE_DATE_PROPOSEE: { label: 'Nouvelle date proposée', templateName: null, lang: 'fr', optIn: false },
-  SERVICE_RAPPEL: { label: 'Rappel de rendez-vous', templateName: null, lang: 'fr', optIn: false },
+  ACCES_FICHIER: { label: 'Fichiers prêts à télécharger', templateName: null, lang: 'fr', optIn: false },
+  // Pas de gabarit Meta : c'est un message utile, pas un message marketing, et
+  // il part par e-mail et notification push (canaux sans validation préalable).
+  LIVRAISON_ECHEC: { label: 'Livraison non aboutie', templateName: null, lang: 'fr', optIn: false },
+  // Marketing vendeur : aucun gabarit Meta n'est requis. Ces messages partent
+  // par e-mail et push (canaux sans validation préalable), et par WhatsApp
+  // lorsque le client a une conversation ouverte. Les relances sont
+  // « opt-in » : un client qui a refusé les nouvelles n'en reçoit pas.
+  RELANCE_CLIENT_DORMANT: { label: 'Relance client', templateName: null, lang: 'fr', optIn: true },
+  PARRAINAGE_RECOMPENSE: { label: 'Récompense de parrainage', templateName: null, lang: 'fr', optIn: false },
+  OFFRE_RECUE: { label: 'Offre reçue', templateName: null, lang: 'fr', optIn: false },
+  OFFRE_ACCEPTEE: { label: 'Réponse à une offre', templateName: null, lang: 'fr', optIn: false },
+  ABONNEMENT_RAPPEL: { label: 'Rappel d’abonnement', templateName: null, lang: 'fr', optIn: false },
+  // Annonce d'une vente flash : marketing, donc opt-in explicite. Aucun
+  // gabarit Meta — le message part par e-mail et push (le partage WhatsApp du
+  // vendeur reste un lien `wa.me` côté navigateur, pas un envoi serveur).
+  VENTE_FLASH: { label: 'Vente flash', templateName: null, lang: 'fr', optIn: true },
 };
 
 // ---------------------------------------------------------------------------
@@ -413,7 +425,7 @@ async function deliverOutboxRow(id: string): Promise<{ ok: boolean }> {
       body: row.body,
       emailData,
     });
-    const result = await sendEmail({ to: row.recipientEmail || '', subject: rendered.subject, html: rendered.html });
+    const result = await sendEmail({ to: row.recipientEmail || '', subject: rendered.subject, html: rendered.html, text: rendered.text });
 
     if (result.error) {
       const attempts = (row.attempts || 0) + 1;
@@ -705,6 +717,21 @@ async function alreadyNotified(eventType: NotificationEvent, marker: string): Pr
 /** Demande d'avis (J+2 après commande livrée/terminée). */
 export async function sendPendingReviewRequests(): Promise<{ sent: number }> {
   const cutoff = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
+  /*
+   * Dès qu'un vendeur règle le système « avis » dans son panneau Marketing,
+   * c'est SON réglage qui pilote les demandes (délai, remerciement, ou arrêt
+   * complet) : `runMarketingJobs` prend le relais, et cette tâche historique se
+   * retire pour ne pas envoyer deux messages pour la même commande.
+   */
+  const configuredReviewStores = new Set(
+    (
+      await db
+        .select({ storeId: storeMarketing.storeId })
+        .from(storeMarketing)
+        .where(eq(storeMarketing.system, 'reviews'))
+        .catch(() => [])
+    ).map((row) => row.storeId),
+  );
   const ordersToAsk = await db
     .select({ id: orders.id, storeId: orders.storeId, buyerEmail: orders.buyerEmail, buyerUserId: orders.buyerUserId, total: orders.total })
     .from(orders)
@@ -713,6 +740,7 @@ export async function sendPendingReviewRequests(): Promise<{ sent: number }> {
 
   let sent = 0;
   for (const order of ordersToAsk) {
+    if (order.storeId && configuredReviewStores.has(order.storeId)) continue;
     const email = order.buyerEmail || (order.buyerUserId ? await getProfileEmail(order.buyerUserId) : '');
     if (!email && !order.buyerUserId) continue;
     const marker = `order-${order.id.slice(0, 8).toUpperCase()}`;

@@ -6,6 +6,7 @@ import { useNavigate } from '@/components/RouterPolyfill';
 import { ChevronRight, Store as StoreIcon } from 'lucide-react';
 import { fetchMarketplaceData } from '@/app/actions/marketplace';
 import { needsNoOptimization } from '@/lib/imageOptimizer';
+import { storeUrl } from '@/lib/store-url';
 import { BuyerOrder } from './accountTypes';
 import { EmptyState, PanelSkeleton } from './accountUtils';
 import type { StoreData } from '@/types';
@@ -125,12 +126,12 @@ export const StoresTab: React.FC<StoresTabProps> = ({ orders, loading }) => {
           <button
             key={store.id}
             type="button"
-            onClick={() => navigate(`/store/${encodeURIComponent(slug)}`)}
+            onClick={() => navigate(storeUrl(slug))}
             className="w-full cursor-pointer rounded-2xl border border-gray-100 bg-white p-3.5 text-left shadow-sm transition-all hover:border-gray-200 hover:shadow-md active:scale-[0.99]"
             aria-label={`Voir la boutique ${store.name}`}
           >
             <div className="flex items-center gap-3">
-              <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-[14px] bg-orange-50">
+              <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-[14px] bg-[#f5f5f5]">
                 {logo ? (
                   <Image
                     src={logo}
@@ -147,11 +148,11 @@ export const StoresTab: React.FC<StoresTabProps> = ({ orders, loading }) => {
                 )}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[13px] font-bold tracking-[-0.1px] text-gray-900">
+                <p className="truncate text-[13px] font-semibold tracking-[-0.1px] text-gray-900">
                   {store.name}
                 </p>
                 <p className="mt-0.5 truncate text-[10px] font-medium text-gray-500">
-                  {businessType === 'food' ? 'Restauration' : 'Boutique'} ·{' '}
+                  {businessType === 'food' ? 'Restauration' : businessType === 'digital' ? 'Numérique' : 'Boutique'} ·{' '}
                   {store.orderCount} commande{store.orderCount > 1 ? 's' : ''}
                 </p>
               </div>

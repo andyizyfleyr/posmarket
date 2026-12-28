@@ -7,7 +7,7 @@ import { and, eq } from 'drizzle-orm';
 import { FULL_PERMISSIONS } from '@/utils/permissions';
 import NoStoreFound from '@/components/NoStoreFound';
 import { Product, Customer, StaffPermissions, StoreSettings } from '@/types';
-import { resolveCurrentStoreId, resolveCurrentStoreVertical, resolveStorePermissions } from '@/lib/current-store';
+import { resolveCurrentStoreId, resolveStorePermissions } from '@/lib/current-store';
 import { toClientProducts } from '@/lib/product-image-url';
 
 export default async function POSPage() {
@@ -17,8 +17,6 @@ export default async function POSPage() {
 
   if (!storeId) return <NoStoreFound />;
 
-  // Une boutique Services ne tient pas de caisse : elle reçoit des demandes.
-  if ((await resolveCurrentStoreVertical()) === 'service') redirect('/services');
 
   // Données POS + coupons actifs en parallèle (les coupons étaient rechargés
   // côté client au montage : ce double aller-retour est supprimé).
@@ -29,6 +27,13 @@ export default async function POSPage() {
       .from(coupons)
       .where(and(eq(coupons.storeId, storeId), eq(coupons.active, true))),
   ]);
+  /*
+   * Une boutique qui vend des fichiers n'a pas de caisse : sans comptoir, un
+   * panier mixte et un encaissement au comptoir n'ont aucun sens. La page
+   * renvoie vers les commandes plutôt que d'afficher un POS inutilisable.
+   */
+  if (store?.business_type === 'digital') redirect('/orders');
+
   const { permissions } = await resolveStorePermissions(storeId, FULL_PERMISSIONS);
 
   // Le POS recevait les 141 produits avec toutes leurs images base64 :

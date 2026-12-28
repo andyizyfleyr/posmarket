@@ -6,6 +6,8 @@ import { unstable_cache } from 'next/cache'
 import { refreshTag } from '@/lib/revalidate'
 import { toClientProduct, toClientProducts } from '@/lib/product-image-url'
 import { uploadDataUriToR2 } from '@/lib/r2'
+import { asVertical } from '@/constants'
+import type { BusinessVertical } from '@/types'
 import { db } from '@/db'
 import { products, profiles, stores, storeStaff, categories, productCategories } from '@/db/schema'
 import { lightweightProductFields } from '@/db/lightweight-product'
@@ -51,6 +53,10 @@ type ProductInput = {
   businessType?: string;
   options?: unknown;
   variants?: unknown;
+  /** Métadonnées vendues avec le fichier : licence, version, quota. */
+  digitalLicense?: string | null;
+  digitalVersion?: string | null;
+  digitalMaxDownloads?: number | string | null;
 };
 
 /**
@@ -114,7 +120,14 @@ export async function saveProductAction(product: ProductInput, storeId: string) 
       .from(stores)
       .where(eq(stores.id, storeId))
       .limit(1);
-    const storeVertical: 'shopping' | 'food' = storeRow?.businessType === 'food' ? 'food' : 'shopping';
+    const storeVertical = asVertical(storeRow?.businessType);
+    /**
+     * Boutique numérique : un fichier est toujours publié (il n'a pas de
+     * caisse), le téléchargement est immédiat après paiement, et il n'existe
+     * pas de déclinaisons. On l'impose ici : la règle ne doit pas dépendre de
+     * l'écran qui appelle (web, application mobile, API).
+     */
+    const isDigitalStore = storeVertical === 'digital';
 
     // 1. Check Limits for NEW products
     if (!product.id) {
@@ -137,8 +150,18 @@ export async function saveProductAction(product: ProductInput, storeId: string) 
     if (name.length > 140) return { success: false, error: 'Le nom ne doit pas dépasser 140 caractères.' };
 
     const price = Number(product.price);
-    if (!Number.isFinite(price) || price <= 0) {
-      return { success: false, error: 'Le prix doit être strictement supérieur à 0.' };
+    /*
+     * Un fichier peut être offert : 0 est un prix légitime pour la boutique
+     * numérique (lead magnet, démo, mise à jour offerte). Partout ailleurs le
+     * prix reste strictement positif — sinon une caisse vendrait à perte.
+     */
+    if (!Number.isFinite(price) || price < 0 || (!isDigitalStore && price <= 0)) {
+      return {
+        success: false,
+        error: isDigitalStore
+          ? 'Le prix ne peut pas être négatif.'
+          : 'Le prix doit être strictement supérieur à 0.',
+      };
     }
 
     if (Number(product.stock) < 0) return { success: false, error: 'Le stock ne peut pas être négatif.' };
@@ -155,7 +178,7 @@ export async function saveProductAction(product: ProductInput, storeId: string) 
         .from(productCategories)
         .where(inArray(productCategories.name, [...new Set(wantedCategories)]));
       for (const row of rows) {
-        if ((row.businessType === 'food' ? 'food' : 'shopping') !== storeVertical) {
+        if (asVertical(row.businessType) !== storeVertical) {
           return {
             success: false,
             error:
@@ -169,8 +192,8 @@ export async function saveProductAction(product: ProductInput, storeId: string) 
 
     // --- Variantes : cohérence serveur, sans jamais écraser la saisie ---
     const warnings: string[] = [];
-    const options = normalizeOptions(product.options);
-    const rawVariants = Array.isArray(product.variants) ? product.variants : [];
+    const options = isDigitalStore ? [] : normalizeOptions(product.options);
+    const rawVariants = isDigitalStore || !Array.isArray(product.variants) ? [] : product.variants;
 
     if (options.length > MAX_VARIANT_OPTIONS) {
       return {
@@ -365,9 +388,10 @@ export async function saveProductAction(product: ProductInput, storeId: string) 
       image: imageValue,
       images: imagesValue,
       unit: product.unit || null,
-      deliveryTime: product.deliveryTime || null,
-      preparationTime: product.preparationTime || null,
-      stock: stockValue,
+      deliveryTime: isDigitalStore ? null : product.deliveryTime || null,
+      preparationTime: isDigitalStore ? null : product.preparationTime || null,
+      // Vente sans stock : un fichier se télécharge indéfiniment.
+      stock: isDigitalStore ? 0 : stockValue,
       lowStockThreshold:
         typeof product.lowStockThreshold === 'number' &&
         Number.isFinite(product.lowStockThreshold) &&
@@ -382,13 +406,37 @@ export async function saveProductAction(product: ProductInput, storeId: string) 
       })(),
       mainCategory: product.mainCategory || product.main_category,
       description: descriptionValue,
-      isOnline: product.isOnline !== undefined ? product.isOnline : true,
+      isOnline: isDigitalStore ? true : product.isOnline !== undefined ? product.isOnline : true,
       wholesalePrice: primaryWholesaleTier ? String(primaryWholesaleTier.price) : null,
       wholesaleMinQty: primaryWholesaleTier ? primaryWholesaleTier.minQty : null,
       wholesaleTiers,
       businessType: storeVertical,
       options,
-      variants
+      variants,
+      /*
+       * Métadonnées du fichier. `undefined` (champ absent de l'appelant) laisse
+       * la valeur existante intacte : un import ou une mise à jour partielle ne
+       * doit pas effacer la licence saisie la veille.
+       */
+      digitalLicense: product.digitalLicense === undefined
+        ? undefined
+        : isDigitalStore
+          ? String(product.digitalLicense || '').trim().slice(0, 400) || null
+          : null,
+      digitalVersion: product.digitalVersion === undefined
+        ? undefined
+        : isDigitalStore
+          ? String(product.digitalVersion || '').trim().slice(0, 40) || null
+          : null,
+      digitalMaxDownloads: product.digitalMaxDownloads === undefined
+        ? undefined
+        : isDigitalStore
+          ? (() => {
+              const value = Number(product.digitalMaxDownloads);
+              if (!Number.isFinite(value) || value <= 0) return null;
+              return Math.min(Math.trunc(value), 1000);
+            })()
+          : null,
     };
 
     let savedProduct;
@@ -442,6 +490,11 @@ export async function saveProductAction(product: ProductInput, storeId: string) 
       wholesaleMinQty: savedProduct.wholesaleMinQty,
       wholesaleTiers: sanitizeWholesaleTiers(savedProduct.wholesaleTiers),
       businessType: savedProduct.businessType,
+      digitalFileName: savedProduct.digitalFileName,
+      digitalFileSize: savedProduct.digitalFileSize ? Number(savedProduct.digitalFileSize) : null,
+      digitalLicense: savedProduct.digitalLicense,
+      digitalVersion: savedProduct.digitalVersion,
+      digitalMaxDownloads: savedProduct.digitalMaxDownloads,
       options: sanitizeOptions(savedProduct.options),
       variants: sanitizeVariants(savedProduct.variants),
       createdAt: savedProduct.createdAt ? (savedProduct.createdAt instanceof Date ? savedProduct.createdAt.toISOString() : String(savedProduct.createdAt)) : null,
@@ -483,6 +536,55 @@ export async function deleteProductAction(id: string, storeId: string) {
     return { success: true };
   } catch (error: unknown) {
     console.error('Error deleting product with Drizzle:', error);
+    return { success: false, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/**
+ * Duplique un produit, fichier compris.
+ *
+ * Un vendeur de fichiers décline souvent un même contenu (formats, éditions,
+ * packs). Retaper la fiche — et re-téléverser le fichier — à chaque fois est
+ * une perte de temps : la copie reprend tout sauf les ventes et l'état de
+ * publication. La clé R2 est réutilisée telle quelle : un même objet peut
+ * servir plusieurs fiches de la même boutique.
+ */
+export async function duplicateProductAction(id: string, storeId: string) {
+  try {
+    const access = await requireStoreAccess(storeId);
+    if (!access.ok) return { success: false, error: access.error };
+    if (!id) return { success: false, error: 'Produit introuvable' };
+
+    const [source] = await db
+      .select()
+      .from(products)
+      .where(and(eq(products.id, id), eq(products.storeId, storeId)))
+      .limit(1);
+    if (!source) return { success: false, error: 'Produit introuvable' };
+
+    const { id: _id, createdAt: _createdAt, views: _views, boostedViews: _boostedViews, ...rest } = source;
+    const [copy] = await db
+      .insert(products)
+      .values({
+        ...rest,
+        name: `${source.name} (copie)`.slice(0, 160),
+        // Une copie ne part pas en ligne toute seule : le vendeur la relit
+        // d'abord (prix, fichier, description), puis la publie.
+        isOnline: false,
+        barcode: null,
+        views: 0,
+        boostedViews: 0,
+      })
+      .returning({ id: products.id });
+
+    refreshTag(`products:${storeId}`);
+    refreshTag('marketplace');
+    // Les variantes de la source sont recopiées dans le JSON par la copie de
+    // ligne ; on réaligne seulement la table de synchronisation.
+    resyncVariantsFromJson(db, [copy.id]).catch(() => undefined);
+    return { success: true, id: copy.id };
+  } catch (error: unknown) {
+    console.error('Error duplicating product:', error);
     return { success: false, error: error instanceof Error ? error.message : String(error) };
   }
 }
@@ -568,8 +670,7 @@ export async function bulkUpdateProductsAction(
       .where(eq(stores.id, storeId))
       .limit(1);
     if (!storeRow) return failure('Boutique introuvable');
-    const storeVertical: 'shopping' | 'food' =
-      storeRow.businessType === 'food' ? 'food' : 'shopping';
+    const storeVertical = asVertical(storeRow.businessType);
 
     if (patch.category) {
       const wantedCategories = [patch.category.mainCategory, patch.category.category]
@@ -581,7 +682,7 @@ export async function bulkUpdateProductsAction(
           .from(productCategories)
           .where(inArray(productCategories.name, [...new Set(wantedCategories)]));
         for (const row of categoryRows) {
-          if ((row.businessType === 'food' ? 'food' : 'shopping') !== storeVertical) {
+          if (asVertical(row.businessType) !== storeVertical) {
             return failure(
               storeVertical === 'food'
                 ? `La catégorie « ${row.name} » n'appartient pas à la restauration.`
@@ -715,7 +816,7 @@ export async function getProductsAction(
   offset: number = 0, 
   limit: number = 10, 
   search: string = '',
-  options: { productType?: 'all' | 'pos' | 'marketplace', businessType?: 'all' | 'shopping' | 'food' } = {}
+  options: { productType?: 'all' | 'pos' | 'marketplace', businessType?: 'all' | BusinessVertical } = {}
 ) {
     try {
       const access = await requireStoreAccess(storeId);
@@ -801,7 +902,7 @@ const getCachedStoreVertical = (storeId: string) =>
         .from(stores)
         .where(eq(stores.id, storeId))
         .limit(1);
-      return storeRow?.businessType === 'food' ? 'food' : 'shopping';
+      return asVertical(storeRow?.businessType);
     },
     ['store-vertical', storeId],
     {
@@ -994,7 +1095,7 @@ export async function exportStoreProductsAction(
         image: p.image || images[0] || '',
         images,
         isOnline: p.isOnline !== false,
-        businessType: (p.businessType as 'shopping' | 'food') || 'shopping',
+        businessType: asVertical(p.businessType),
         deliveryTime: p.deliveryTime || '',
         preparationTime: p.preparationTime || '',
         wholesalePrice: p.wholesalePrice ? parseFloat(p.wholesalePrice) : null,
@@ -1098,6 +1199,10 @@ export async function importProductsBatchAction(
       productMap.set(p.name.trim().toLowerCase(), p.id);
     }
 
+    // Un même visuel peut être partagé par plusieurs fiches importées : on
+    // téléverse une seule fois par lot.
+    const importUploadCache = new Map<string, string>();
+
     let createdCount = 0;
     let updatedCount = 0;
     let skippedCount = 0;
@@ -1127,6 +1232,62 @@ export async function importProductsBatchAction(
         // Ignorer si déjà inséré en concurrence
       }
       return null;
+    };
+
+    /**
+     * Les fichiers exportés contiennent des URLs internes
+     * `/api/products/{id}/image` (l'export évite de transporter des
+     * mégaoctets de base64). Réimporter ce fichier dans une autre boutique —
+     * ou après avoir supprimé les produits d'origine — créait des fiches dont
+     * l'unique photo pointait vers un produit inexistant : la carte affichait
+     * « Visuel indisponible » alors que le vendeur avait bien fourni des
+     * photos. On résout donc ces références vers les octets d'origine avant
+     * l'enregistrement ; une référence morte est écartée au lieu d'être
+     * recopiée indéfiniment.
+     */
+    const INTERNAL_IMAGE_REF_RE = /^\/api\/products\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/image(?:\?([^#]*))?$/i;
+    const referencedIds = new Set<string>();
+    const collectRefs = (value: unknown) => {
+      if (typeof value !== 'string') return;
+      const match = INTERNAL_IMAGE_REF_RE.exec(value.trim());
+      if (match) referencedIds.add(match[1]);
+    };
+    for (const item of items) {
+      collectRefs(item.image);
+      if (Array.isArray(item.images)) item.images.forEach(collectRefs);
+    }
+
+    const referencedImages = new Map<string, { image: string | null; images: string[] }>();
+    if (referencedIds.size > 0) {
+      const referencedRows = await db
+        .select({ id: products.id, image: products.image, images: products.images })
+        .from(products)
+        .where(inArray(products.id, Array.from(referencedIds)));
+      for (const row of referencedRows) {
+        referencedImages.set(row.id, {
+          image: row.image ?? null,
+          images: Array.isArray(row.images)
+            ? row.images.filter((value): value is string => typeof value === 'string' && value.length > 0)
+            : [],
+        });
+      }
+    }
+
+    const resolveImportedImage = (value: unknown, depth = 0): string => {
+      if (typeof value !== 'string') return '';
+      const ref = value.trim();
+      if (!ref) return '';
+      const match = INTERNAL_IMAGE_REF_RE.exec(ref);
+      if (!match) return ref;
+      if (depth >= 3) return '';
+      const source = referencedImages.get(match[1]);
+      if (!source) return '';
+      const indexParam = new URLSearchParams(match[2] ?? '').get('i');
+      const index = indexParam === null ? null : Number(indexParam);
+      const next = index !== null && Number.isInteger(index) && index >= 0
+        ? source.images[index] ?? (index === 0 ? source.image : null)
+        : source.image ?? source.images[0] ?? null;
+      return next ? resolveImportedImage(next, depth + 1) : '';
     };
 
     for (const item of items) {
@@ -1186,13 +1347,41 @@ export async function importProductsBatchAction(
         const categoryName = item.category || 'Général';
         const categoryId = await resolveCategoryId(categoryName);
 
-        // Images
-        const imagesList = Array.isArray(item.images) && item.images.length > 0
+        // Images : les URLs internes sont résolues en octets réels (voir la
+        // pré-analyse ci-dessus) et une référence morte est ignorée.
+        const sourceImages = Array.isArray(item.images) && item.images.length > 0
           ? item.images
           : item.image
             ? [item.image]
             : [];
-        const mainImage = item.image || imagesList[0] || null;
+        const imagesList = Array.from(
+          new Set(sourceImages.map((value) => resolveImportedImage(value)).filter(Boolean)),
+        );
+        const mainImageSource = resolveImportedImage(item.image) || imagesList[0] || null;
+
+        // Import = même traitement que l'enregistrement d'une fiche : les
+        // octets partent sur Cloudflare R2 et la base ne garde qu'une URL
+        // publique. Sans cela, un import réinjecte du base64 (fiches lourdes)
+        // ou, pire, des références `/api/products/{id}/image` qui meurent avec
+        // les produits d'origine.
+        const uploadImportedImage = async (value: string): Promise<string> => {
+          if (!value.startsWith('data:')) return value;
+          const cached = importUploadCache.get(value);
+          if (cached) return cached;
+          const r2Url = await uploadDataUriToR2(value, 'products').catch(() => null);
+          const resolved = r2Url || value;
+          importUploadCache.set(value, resolved);
+          return resolved;
+        };
+
+        const uploadedImages: string[] = [];
+        for (const value of imagesList) {
+          const uploaded = await uploadImportedImage(value);
+          if (uploaded && !uploadedImages.includes(uploaded)) uploadedImages.push(uploaded);
+        }
+        const mainImage = mainImageSource
+          ? await uploadImportedImage(mainImageSource)
+          : uploadedImages[0] || null;
 
         const dataToSave = {
           storeId: targetStoreId,
@@ -1205,7 +1394,7 @@ export async function importProductsBatchAction(
           originalPrice: item.originalPrice ? String(item.originalPrice) : null,
           stock: stockValue,
           image: mainImage,
-          images: imagesList,
+          images: uploadedImages,
           unit: item.unit || 'pièce',
           deliveryTime: item.deliveryTime || null,
           preparationTime: item.preparationTime || null,
@@ -1213,7 +1402,7 @@ export async function importProductsBatchAction(
           wholesalePrice: item.wholesalePrice ? String(item.wholesalePrice) : null,
           wholesaleMinQty: item.wholesaleMinQty || null,
           wholesaleTiers: item.wholesaleTiers || [],
-          businessType: targetStore.businessType === 'food' ? 'food' : 'shopping',
+          businessType: asVertical(targetStore.businessType),
           options: normalizedOpts,
           variants: normalizedVars,
         };
@@ -1306,8 +1495,8 @@ export async function transferProductsBetweenStoresAction(
       .from(stores)
       .where(eq(stores.id, sourceStoreId))
       .limit(1);
-    const sourceVertical = verticalRows?.source === 'food' ? 'food' : 'shopping';
-    const targetVertical = verticalRows?.target === 'food' ? 'food' : 'shopping';
+    const sourceVertical = asVertical(verticalRows?.source);
+    const targetVertical = asVertical(verticalRows?.target);
     if (sourceVertical !== targetVertical) {
       const error = "Le transfert est impossible entre une boutique commerce et une boutique restauration.";
       return { success: false, createdCount: 0, updatedCount: 0, skippedCount: 0, totalProcessed: 0, errors: [error], error };
@@ -1376,7 +1565,7 @@ export async function transferProductsBetweenStoresAction(
         image: p.image || images[0] || '',
         images,
         isOnline: p.isOnline !== false,
-        businessType: (p.businessType as 'shopping' | 'food') || 'shopping',
+        businessType: asVertical(p.businessType),
         deliveryTime: p.deliveryTime || '',
         preparationTime: p.preparationTime || '',
         wholesalePrice: p.wholesalePrice ? parseFloat(p.wholesalePrice) : null,

@@ -183,7 +183,7 @@ export function BottomSheet({
           </div>
           <div className="relative flex items-center justify-center gap-2 px-14 pb-2.5">
             {title ? (
-              <h2 className="text-sm font-bold text-gray-900 text-center truncate">{title}</h2>
+              <h2 className="text-sm font-semibold text-gray-900 text-center truncate">{title}</h2>
             ) : null}
             <button
               type="button"

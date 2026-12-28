@@ -9,7 +9,9 @@ import {
 } from '@/db/schema';
 import { decryptPaymentSecret, encryptPaymentSecret } from '@/lib/payment-secrets';
 import { publicSaspayError } from '@/lib/saspay';
-import { refreshTag } from '@/lib/revalidate';
+import { refreshTag } from '@/lib/revalidate'
+import { afterOrderPaidByOrderId } from '@/lib/marketing-server';
+import { sendDigitalAccessEmail } from '@/lib/digital-delivery';
 
 /**
  * Moyens de paiement par boutique.
@@ -799,7 +801,7 @@ export function verifyFeexpayStoreWebhookSignature(
   );
 }
 
-export type StorePaymentRow = typeof orderPayments.$inferSelect;
+export type StorePaymentRow = typeof orderPayments.$inferSelect
 
 async function markStorePaymentPaid(row: StorePaymentRow, reference: string): Promise<void> {
   await db
@@ -823,6 +825,25 @@ async function markStorePaymentPaid(row: StorePaymentRow, reference: string): Pr
     .where(eq(orders.id, row.orderId));
   // Le vendeur doit voir « Payé » sans attendre l'expiration des caches.
   refreshTag(`orders:${row.storeId}`);
+
+  /*
+   * Commande de fichiers : le lien ne s'ouvre qu'une fois la commande payée,
+   * c'est donc **maintenant** qu'il faut l'envoyer. L'envoi est dédupliqué par
+   * `access_email_sent_at`, un webhook rejoué n'en produit pas un second.
+   * Best-effort : un e-mail impossible ne doit jamais annuler un encaissement.
+   */
+  await sendDigitalAccessEmail(row.orderId).catch((error) => {
+    console.error('[paiement] envoi des liens de téléchargement impossible', error);
+  });
+
+  /*
+   * Marketing : c'est ici que le parrainage devient réellement dû (le filleul a
+   * payé), que le lien de partage est crédité et que l'offre acceptée est
+   * consommée. Best-effort : un compteur en erreur n'annule pas un encaissement.
+   */
+  await afterOrderPaidByOrderId(row.orderId).catch((error) => {
+    console.error('[paiement] conséquences marketing impossibles', error);
+  });
 }
 
 export async function markStorePaymentFailed(
@@ -1158,7 +1179,12 @@ export async function markOfflineStorePaymentCollected(orderId: string): Promise
         inArray(orders.paymentProvider, ['cod', 'ussd']),
       ),
     );
-  for (const row of rows) refreshTag(`orders:${row.storeId}`);
+  for (const row of rows) {
+    refreshTag(`orders:${row.storeId}`);
+    await afterOrderPaidByOrderId(cleanOrderId).catch((error) => {
+      console.error('[paiement] conséquences marketing impossibles', error);
+    });
+  }
 }
 
 /** Rapprochement côté webhook : retrouve le paiement par jeton ou référence. */

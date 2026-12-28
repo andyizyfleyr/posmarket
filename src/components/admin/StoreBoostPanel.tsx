@@ -40,17 +40,17 @@ type BoostState = {
 };
 
 const inputClass =
-  'w-full bg-white border border-line-strong rounded-lg px-2.5 py-2 text-xs font-bold text-ink placeholder:text-gray-300 focus:outline-none focus:border-brand focus:ring-3 focus:ring-brand/10 transition-all';
-const labelClass = 'block text-[9px] font-bold text-gray-400 uppercase tracking-[0.16em]';
-const hintClass = 'text-[9px] font-semibold text-gray-400 leading-snug';
+  'w-full bg-white border border-line-strong rounded-lg px-2.5 py-2 text-xs font-semibold text-ink placeholder:text-gray-300 focus:outline-none focus:border-brand focus:ring-3 focus:ring-brand/10 transition-all';
+const labelClass = 'block text-[10px] font-semibold text-gray-400 uppercase tracking-[0.16em]';
+const hintClass = 'text-[10px] font-semibold text-gray-400 leading-snug';
 const primaryButtonClass =
-  'inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-brand to-orange-600 disabled:opacity-40 disabled:cursor-not-allowed text-white text-[10px] font-extrabold uppercase tracking-wider px-3 py-2.5 shadow-md shadow-brand/20 transition-all hover:brightness-[1.05] active:scale-[.98]';
+  'inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-brand to-[#2e3236] disabled:opacity-40 disabled:cursor-not-allowed text-white text-[10px] font-semibold uppercase tracking-wider px-3 py-2.5 shadow-md shadow-brand/20 transition-all hover:brightness-[1.05] active:scale-[.98]';
 const dangerButtonClass =
-  'inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-white text-red-600 hover:bg-red-50 disabled:opacity-40 disabled:cursor-not-allowed text-[10px] font-extrabold uppercase tracking-wider px-3 py-2 transition-all active:scale-[.98]';
+  'inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-white text-red-600 hover:bg-red-50 disabled:opacity-40 disabled:cursor-not-allowed text-[10px] font-semibold uppercase tracking-wider px-3 py-2 transition-all active:scale-[.98]';
 const secondaryButtonClass =
-  'inline-flex items-center justify-center gap-1.5 rounded-xl border border-brand/30 bg-brand-soft text-brand hover:bg-brand-tint disabled:opacity-40 disabled:cursor-not-allowed text-[10px] font-extrabold uppercase tracking-wider px-3 py-2.5 transition-all active:scale-[.98]';
+  'inline-flex items-center justify-center gap-1.5 rounded-xl border border-brand/30 bg-brand-soft text-brand hover:bg-brand-tint disabled:opacity-40 disabled:cursor-not-allowed text-[10px] font-semibold uppercase tracking-wider px-3 py-2.5 transition-all active:scale-[.98]';
 const ghostChipClass =
-  'inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-line text-[9px] font-bold uppercase tracking-wider text-gray-500';
+  'inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-line text-[10px] font-semibold uppercase tracking-wider text-gray-500';
 
 /** Tonalités d'accent par carte (icône + pastille). */
 const TONE = {
@@ -412,7 +412,7 @@ export default function StoreBoostPanel({
         <label className={labelClass} htmlFor={cfg.id}>
           {cfg.label}
         </label>
-        <span className="text-[9px] font-bold uppercase tracking-wider text-gray-300">
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-300">
           1 – {cfg.max.toLocaleString('fr-FR')}
         </span>
       </div>
@@ -431,7 +431,7 @@ export default function StoreBoostPanel({
           className={`${inputClass} pr-20 text-sm`}
           disabled={busy !== null}
         />
-        <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[9px] font-bold uppercase tracking-wider text-gray-300">
+        <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-semibold uppercase tracking-wider text-gray-300">
           {cfg.unit}
         </span>
       </div>
@@ -447,7 +447,7 @@ export default function StoreBoostPanel({
                 cfg.onChange(String(p));
                 setFeedback(null);
               }}
-              className={`px-2 py-0.5 rounded-md border text-[9px] font-bold transition-all ${
+              className={`px-2 py-0.5 rounded-md border text-[10px] font-semibold transition-all ${
                 active
                   ? 'bg-brand-soft border-brand/40 text-brand'
                   : 'bg-white border-line text-gray-500 hover:border-brand/40 hover:text-brand'
@@ -508,7 +508,7 @@ export default function StoreBoostPanel({
                   onChange(opt.value);
                   setFeedback(null);
                 }}
-                className={`rounded-md px-1 py-1.5 text-[10px] font-extrabold uppercase tracking-wider transition-all ${
+                className={`rounded-md px-1 py-1.5 text-[10px] font-semibold uppercase tracking-wider transition-all ${
                   active
                     ? 'bg-white text-ink shadow-sm ring-1 ring-black/5'
                     : 'text-gray-400 hover:text-gray-600'
@@ -567,11 +567,11 @@ export default function StoreBoostPanel({
       {/* ── En-tête ─────────────────────────────────────────────── */}
       <header className="flex flex-col gap-3 border-b border-line px-4 py-4 sm:px-5 md:flex-row md:items-center md:justify-between">
         <div className="flex items-center gap-3">
-          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand to-orange-600 text-white shadow-md shadow-brand/25">
+          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand to-[#2e3236] text-white shadow-md shadow-brand/25">
             <Zap size={16} />
           </div>
           <div className="min-w-0">
-            <h2 className="text-sm font-extrabold uppercase tracking-tight text-ink">
+            <h2 className="text-sm font-semibold uppercase tracking-tight text-ink">
               Booster les statistiques
             </h2>
             <p className="mt-0.5 text-[11px] font-medium text-gray-400">
@@ -611,7 +611,7 @@ export default function StoreBoostPanel({
             <span className="font-medium text-gray-300">restants</span>
           </span>
           {state.pendingViews > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-sky-600">
+            <span className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-sky-600">
               <Calendar size={10} />
               {state.pendingViews.toLocaleString('fr-FR')} vues programmées
             </span>
@@ -635,7 +635,7 @@ export default function StoreBoostPanel({
                 <Eye size={15} />
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-extrabold uppercase tracking-tight text-ink">Vues</p>
+                <p className="text-xs font-semibold uppercase tracking-tight text-ink">Vues</p>
                 <p className="text-[10px] font-medium text-gray-400">Boutique & fiches produit</p>
               </div>
             </div>
@@ -667,7 +667,7 @@ export default function StoreBoostPanel({
                         else setFeedback(null);
                       }}
                       disabled={busy !== null}
-                      className={`rounded-md px-2 py-1.5 text-[10px] font-extrabold uppercase tracking-wider transition-all ${
+                      className={`rounded-md px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wider transition-all ${
                         viewsSpread === mode
                           ? 'bg-white text-ink shadow-sm ring-1 ring-black/5'
                           : 'text-gray-400 hover:text-gray-600'
@@ -735,7 +735,7 @@ export default function StoreBoostPanel({
             </div>
 
             {noProduct && (
-              <p className="mt-2 flex items-center gap-1.5 rounded-lg bg-amber-50 px-2 py-1.5 text-[9px] font-semibold text-amber-700">
+              <p className="mt-2 flex items-center gap-1.5 rounded-lg bg-amber-50 px-2 py-1.5 text-[10px] font-semibold text-amber-700">
                 <AlertCircle size={12} className="shrink-0" /> {disabledReason}
               </p>
             )}
@@ -748,7 +748,7 @@ export default function StoreBoostPanel({
               <ShoppingBag size={15} />
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-extrabold uppercase tracking-tight text-ink">Commandes</p>
+              <p className="text-xs font-semibold uppercase tracking-tight text-ink">Commandes</p>
               <p className="text-[10px] font-medium text-gray-400">Ventes livrées fictives</p>
             </div>
           </div>
@@ -791,7 +791,7 @@ export default function StoreBoostPanel({
           </div>
 
           {noProduct && (
-            <p className="mt-2 flex items-center gap-1.5 rounded-lg bg-amber-50 px-2 py-1.5 text-[9px] font-semibold text-amber-700">
+            <p className="mt-2 flex items-center gap-1.5 rounded-lg bg-amber-50 px-2 py-1.5 text-[10px] font-semibold text-amber-700">
               <AlertCircle size={12} className="shrink-0" /> {disabledReason}
             </p>
           )}
@@ -804,7 +804,7 @@ export default function StoreBoostPanel({
               <Star size={15} />
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-extrabold uppercase tracking-tight text-ink">Avis</p>
+              <p className="text-xs font-semibold uppercase tracking-tight text-ink">Avis</p>
               <p className="text-[10px] font-medium text-gray-400">Notes & commentaires clients</p>
             </div>
           </div>
@@ -829,7 +829,7 @@ export default function StoreBoostPanel({
                         setReviewMode(value);
                         setFeedback(null);
                       }}
-                      className={`rounded-md px-1 py-1.5 text-[10px] font-extrabold uppercase tracking-wider transition-all ${
+                      className={`rounded-md px-1 py-1.5 text-[10px] font-semibold uppercase tracking-wider transition-all ${
                         active ? 'bg-white text-ink shadow-sm ring-1 ring-black/5' : 'text-gray-400 hover:text-gray-600'
                       }`}
                     >
@@ -864,11 +864,11 @@ export default function StoreBoostPanel({
                     className={`${inputClass} min-h-[7.5rem] resize-y font-mono text-[10px] leading-relaxed`}
                   />,
                   jsonPreview.error ? (
-                    <p className="flex items-start gap-1.5 text-[9px] font-semibold text-red-500">
+                    <p className="flex items-start gap-1.5 text-[10px] font-semibold text-red-500">
                       <AlertCircle size={11} className="mt-px shrink-0" /> {jsonPreview.error}
                     </p>
                   ) : jsonPreview.count > 0 ? (
-                    <p className="flex items-center gap-1.5 text-[9px] font-semibold text-emerald-600">
+                    <p className="flex items-center gap-1.5 text-[10px] font-semibold text-emerald-600">
                       <CheckCircle2 size={11} className="shrink-0" /> {jsonPreview.count} avis détecté(s) — prêt à
                       importer.
                     </p>
@@ -962,7 +962,7 @@ export default function StoreBoostPanel({
           </div>
 
           {noProduct && (
-            <p className="mt-2 flex items-center gap-1.5 rounded-lg bg-amber-50 px-2 py-1.5 text-[9px] font-semibold text-amber-700">
+            <p className="mt-2 flex items-center gap-1.5 rounded-lg bg-amber-50 px-2 py-1.5 text-[10px] font-semibold text-amber-700">
               <AlertCircle size={12} className="shrink-0" /> {disabledReason}
             </p>
           )}
@@ -992,10 +992,10 @@ export default function StoreBoostPanel({
       {state && state.logs.length > 0 && (
         <div className="border-t border-line">
           <div className="flex items-center justify-between gap-3 border-b border-line bg-[#fbfbfc] px-4 py-2.5 sm:px-5">
-            <p className="flex items-center gap-2 text-[9px] font-extrabold uppercase tracking-[0.16em] text-gray-500">
+            <p className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-gray-500">
               <History size={11} className="text-brand" /> Journal des boosts
             </p>
-            <span className="text-[9px] font-semibold text-gray-300">
+            <span className="text-[10px] font-semibold text-gray-300">
               {state.logs.length} dernières actions
             </span>
           </div>
@@ -1015,12 +1015,12 @@ export default function StoreBoostPanel({
                       : `Boost · ${ACTION_LABELS[log.action] || log.action}`}
                   </span>
                   {log.voided ? (
-                    <span className="shrink-0 rounded-md border border-line px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-gray-400">
+                    <span className="shrink-0 rounded-md border border-line px-1.5 py-0.5 text-[10px] font-semibold uppercase text-gray-400">
                       Annulé
                     </span>
                   ) : (
                     log.amount > 0 && (
-                      <span className="shrink-0 rounded-md bg-brand-soft px-1.5 py-0.5 text-[9px] font-extrabold text-brand">
+                      <span className="shrink-0 rounded-md bg-brand-soft px-1.5 py-0.5 text-[10px] font-semibold text-brand">
                         +{log.amount.toLocaleString('fr-FR')}
                       </span>
                     )
@@ -1055,7 +1055,7 @@ export default function StoreBoostPanel({
             de passage et recalculent la moyenne des produits ; en mode « JSON perso », ce sont vos propres avis
             (note, auteur, réponse, date) appliqués au produit ciblé. Un quota par 24 h limite les applications ; les
             vues étalées sont créditées progressivement au fil des visites de l&apos;admin ; « Débooster » retire tout ce
-            qui a été fabriqué, recalcule les agrégats et <strong className="font-bold text-gray-500">rend les quotas
+            qui a été fabriqué, recalcule les agrégats et <strong className="font-semibold text-gray-500">rend les quotas
             24 h</strong>.
           </span>
         </p>
@@ -1064,10 +1064,10 @@ export default function StoreBoostPanel({
       {confirming && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-sm">
           <div className="w-full max-w-sm animate-in zoom-in-95 rounded-3xl bg-white p-6 shadow-2xl duration-200">
-            <div className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br from-brand to-orange-600 text-white shadow-md shadow-brand/25">
+            <div className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br from-brand to-[#2e3236] text-white shadow-md shadow-brand/25">
               <Target size={20} />
             </div>
-            <h3 className="mb-1.5 text-center text-sm font-extrabold uppercase tracking-tight text-ink">
+            <h3 className="mb-1.5 text-center text-sm font-semibold uppercase tracking-tight text-ink">
               {confirming.title}
             </h3>
             <p className="mb-5 text-center text-xs font-medium leading-relaxed text-gray-500">{confirming.detail}</p>
@@ -1075,14 +1075,14 @@ export default function StoreBoostPanel({
               <button
                 type="button"
                 onClick={() => setConfirming(null)}
-                className="flex-1 rounded-xl border border-line bg-white py-2.5 text-xs font-bold text-gray-500 transition-all hover:bg-gray-50 active:scale-[.98]"
+                className="flex-1 rounded-xl border border-line bg-white py-2.5 text-xs font-semibold text-gray-500 transition-all hover:bg-gray-50 active:scale-[.98]"
               >
                 Annuler
               </button>
               <button
                 type="button"
                 onClick={() => void confirming.run()}
-                className="flex-1 rounded-xl bg-gradient-to-r from-brand to-orange-600 py-2.5 text-xs font-extrabold text-white shadow-md shadow-brand/25 transition-all hover:brightness-105 active:scale-[.98]"
+                className="flex-1 rounded-xl bg-gradient-to-r from-brand to-[#2e3236] py-2.5 text-xs font-semibold text-white shadow-md shadow-brand/25 transition-all hover:brightness-105 active:scale-[.98]"
               >
                 {confirming.label}
               </button>
@@ -1097,7 +1097,7 @@ export default function StoreBoostPanel({
             <div className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-xl bg-red-50 text-red-500 ring-1 ring-inset ring-red-100">
               <Undo2 size={20} />
             </div>
-            <h3 className="mb-1.5 text-center text-sm font-extrabold uppercase tracking-tight text-ink">
+            <h3 className="mb-1.5 text-center text-sm font-semibold uppercase tracking-tight text-ink">
               Débooster cette boutique ?
             </h3>
             <p className="mb-5 text-center text-xs font-medium leading-relaxed text-gray-500">
@@ -1108,14 +1108,14 @@ export default function StoreBoostPanel({
               <button
                 type="button"
                 onClick={() => setConfirmingUnboost(false)}
-                className="flex-1 rounded-xl border border-line bg-white py-2.5 text-xs font-bold text-gray-500 transition-all hover:bg-gray-50 active:scale-[.98]"
+                className="flex-1 rounded-xl border border-line bg-white py-2.5 text-xs font-semibold text-gray-500 transition-all hover:bg-gray-50 active:scale-[.98]"
               >
                 Annuler
               </button>
               <button
                 type="button"
                 onClick={() => void handleUnboost()}
-                className="flex-1 rounded-xl bg-gradient-to-r from-red-500 to-red-600 py-2.5 text-xs font-extrabold text-white shadow-md shadow-red-500/25 transition-all hover:brightness-105 active:scale-[.98]"
+                className="flex-1 rounded-xl bg-gradient-to-r from-red-500 to-red-600 py-2.5 text-xs font-semibold text-white shadow-md shadow-red-500/25 transition-all hover:brightness-105 active:scale-[.98]"
               >
                 Débooster
               </button>

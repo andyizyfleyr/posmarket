@@ -89,7 +89,7 @@ export const useKkiapay = () => {
       key: opts.key,
       sandbox: opts.sandbox,
       position: opts.position || 'center',
-      theme: opts.theme || '#f56b2a',
+      theme: opts.theme || '#2e3236',
       paymentmethod: ['momo'],
       countries: ['BJ'],
       partnerId: opts.partnerId,

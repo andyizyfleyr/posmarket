@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Maquette — E-mails transactionnels PosMarket</title>
+<style>
+  :root{ --ink:#0d2b2f; --muted:#6a7b7f; --faint:#93a0a3; --line:#e4e7e7; --accent:#d64000; --bg:#eef0ee; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;padding:30px 20px 80px;-webkit-font-smoothing:antialiased}
+  header{max-width:1320px;margin:0 auto 6px}
+  h1{font-size:20px;font-weight:800;letter-spacing:-.02em}
+  .sub{color:var(--muted);font-size:12px;margin-top:6px;line-height:1.6;max-width:760px}
+  .rules{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .rules span{background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:11px;font-weight:600;color:#3d5054}
+  .grid{max-width:1320px;margin:26px auto 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:26px;align-items:start}
+  .card{background:#fff;border:1px solid #d9dcdb;border-radius:18px;overflow:hidden;box-shadow:0 12px 34px rgba(16,24,40,.10)}
+  figcaption{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:3px}
+  .tag{font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+  figcaption b{font-size:12.5px;font-weight:700}
+  .pre{font-size:10.5px;color:var(--faint);line-height:1.45}
+  iframe{border:0;width:100%;height:660px;display:block;background:#f2f3f1}
+  .note{max-width:1320px;margin:34px auto 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:26px}
+  .box{background:#fff;border:1px solid #d9dcdb;border-radius:18px;padding:16px 18px}
+  .box h2{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.09em;color:var(--faint);margin-bottom:10px}
+  pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;line-height:1.65;white-space:pre-wrap;color:#33413f}
+</style>
+</head>
+<body>
+<header>
+  <h1>E-mails transactionnels — nouveau socle</h1>
+  <p class="sub">Rendu réel des gabarits (pas une maquette) : chaque cadre est l'e-mail HTML tel qu'il part, dans un iframe de 600 px.
+  Régénérez-le depuis <code>/pam/settings → E-mails de test</code>.</p>
+  <div class="rules">
+    <span>600 px, une colonne, tables</span><span>Pré-en-tête 85–130 car.</span><span>Texte 16 px</span>
+    <span>Un seul bouton</span><span>Mode sombre explicite</span><span>Version texte structurée</span><span>Bouton VML pour Outlook</span>
+  </div>
+</header>
+<div class="grid">
+    <figure class="card">
+      <figcaption>
+        <span class="tag">Acheteur</span>
+        <b>Commande 1042 confirmée</b>
+        <span class="pre">Pré-en-tête : 12 000 FCFA · chez Ma Belle Boutique · Nous vous prévenons dès qu’elle est prête.</span>
+      </figcaption>
+      <iframe title="CONFIRMATION_COMMANDE" srcdoc="&lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;fr&quot; xmlns:v=&quot;urn:schemas-microsoft-com:vml&quot; xmlns:o=&quot;urn:schemas-microsoft-com:office:office&quot;&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;utf-8&quot; /&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width,initial-scale=1&quot; /&gt;
+&lt;meta http-equiv=&quot;Content-Type&quot; content=&quot;text/html; charset=UTF-8&quot; /&gt;
+&lt;meta name=&quot;x-apple-disable-message-reformatting&quot; /&gt;
+&lt;meta name=&quot;color-scheme&quot; content=&quot;light dark&quot; /&gt;
+&lt;meta name=&quot;supported-color-schemes&quot; content=&quot;light dark&quot; /&gt;
+&lt;title&gt;PosMarket&lt;/title&gt;
+&lt;!--[if mso]&gt;&lt;xml&gt;&lt;o:OfficeDocumentSettings&gt;&lt;o:PixelsPerInch&gt;96&lt;/o:PixelsPerInch&gt;&lt;/o:OfficeDocumentSettings&gt;&lt;/xml&gt;&lt;![endif]--&gt;
+&lt;style&gt;
+  body,table,td,a { -webkit-text-size-adjust:100%; -ms-text-size-adjust:100%; }
+  table,td { mso-table-lspace:0pt; mso-table-rspace:0pt; }
+  img { -ms-interpolation-mode:bicubic; border:0; outline:none; text-decoration:none; }
+  a { text-decoration:underline; }
+  @media only screen and (max-width:620px) {
+    .pm-gutter { padding-left:20px !important; padding-right:20px !important; }
+    .pm-card { border:0 !important; border-radius:0 !important; }
+    .pm-outer { padding:0 !important; }
+    .pm-title { font-size:21px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    .pm-page { background:#0f1416 !important; }
+    .pm-card { background:#161c1e !important; border-color:#28312f !important; }
+    .pm-panel { background:#111719 !important; border-color:#28312f !important; }
+    .pm-foot { background:#111719 !important; border-color:#28312f !important; }
+    .pm-ink { color:#f1f4f2 !important; }
+    .pm-text { color:#c6d0ce !important; }
+    .pm-muted { color:#9dabaa !important; }
+    .pm-label { color:#7f8d8c !important; }
+    .pm-chip { background:#1e2729 !important; border:1px solid #2e3a39 !important; color:#d3dcda !important; }
+    .pm-btn { background:#f1f4f2 !important; color:#0f1416 !important; }
+    .pm-dl { background:#161c1e !important; color:#f1f4f2 !important; border-color:#3b4a48 !important; }
+    .pm-link { color:#f0a98c !important; }
+  }
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body class=&quot;pm-page&quot; style=&quot;margin:0;padding:0;background:#f2f3f1;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;&quot;&gt;
+&lt;div style=&quot;display:none;font-size:1px;color:#ffffff;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;&quot;&gt;12 000 FCFA · chez Ma Belle Boutique · Nous vous prévenons dès qu’elle est prête.&lt;/div&gt;
+       &lt;div style=&quot;display:none;font-size:1px;color:#ffffff;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;&quot;&gt;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&lt;/div&gt;
+&lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot; class=&quot;pm-page&quot; style=&quot;background:#f2f3f1;&quot;&gt;
+  &lt;tr&gt;
+    &lt;td align=&quot;center&quot; class=&quot;pm-outer&quot; style=&quot;padding:28px 16px 36px;&quot;&gt;
+      &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot; class=&quot;pm-card&quot; style=&quot;width:100%;max-width:600px;background:#ffffff;border:1px solid #e4e7e7;border-radius:14px;overflow:hidden;&quot;&gt;
+        &lt;tr&gt;
+          &lt;td class=&quot;pm-gutter&quot; style=&quot;padding:24px 32px 0;&quot;&gt;
+            &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot;&gt;
+              &lt;tr&gt;
+                &lt;td align=&quot;left&quot; style=&quot;vertical-align:middle;&quot;&gt;&lt;div class=&quot;pm-ink&quot; style=&quot;color:#0d2b2f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:17px;font-weight:800;letter-spacing:-0.02em;line-height:1.2;&quot;&gt;PosMarket&lt;/div&gt;&lt;/td&gt;
+              &lt;/tr&gt;
+            &lt;/table&gt;
+          &lt;/td&gt;
+        &lt;/tr&gt;
+        &lt;tr&gt;
+          &lt;td class=&quot;pm-gutter&quot; style=&quot;padding:20px 32px 30px;&quot;&gt;
+            
+  &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot;&gt;
+    &lt;tr&gt;
+      &lt;td align=&quot;left&quot;&gt;
+        &lt;div style=&quot;margin:0 0 12px;&quot;&gt;&lt;span class=&quot;pm-chip&quot; style=&quot;display:inline-block;background:#e8f5ee;color:#0b6a44;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;padding:5px 10px;border-radius:999px;line-height:1.4;&quot;&gt;Confirmée&lt;/span&gt;&lt;/div&gt;
+        &lt;h1 class=&quot;pm-ink pm-title&quot; style=&quot;margin:0;color:#0d2b2f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:23px;line-height:1.28;font-weight:700;letter-spacing:-0.02em;&quot;&gt;Commande confirmée&lt;/h1&gt;
+        &lt;p class=&quot;pm-muted&quot; style=&quot;margin:8px 0 0;color:#6a7b7f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:13px;line-height:1.5;&quot;&gt;Commande 1042 · Ma Belle Boutique&lt;/p&gt;
+        &lt;p class=&quot;pm-text&quot; style=&quot;margin:14px 0 0;color:#3d5054;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;line-height:1.55;&quot;&gt;Merci ! Ma Belle Boutique a bien enregistré votre commande.&lt;/p&gt;
+      &lt;/td&gt;
+    &lt;/tr&gt;
+  &lt;/table&gt;
+
+  &lt;div style=&quot;margin-top:22px;&quot;&gt;
+    &lt;div class=&quot;pm-label&quot; style=&quot;margin:0 0 8px;color:#8e9b9e;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;&quot;&gt;Articles (3)&lt;/div&gt;
+    &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot; class=&quot;pm-panel&quot; style=&quot;background:#ffffff;border:1px solid #e4e7e7;border-radius:12px;overflow:hidden;&quot;&gt;
+      
+    &lt;tr&gt;
+      &lt;td style=&quot;padding:14px 16px;border-bottom:1px solid #e4e7e7;&quot;&gt;
+        &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot;&gt;
+          &lt;tr&gt;
+            &lt;td width=&quot;56&quot; valign=&quot;top&quot; style=&quot;padding:0 12px 0 0;&quot;&gt;&lt;img src=&quot;https://placehold.co/96x96/E8EAED/5F6368?text=H&quot; width=&quot;44&quot; height=&quot;44&quot; alt=&quot;&quot; style=&quot;display:block;width:44px;height:44px;border-radius:9px;object-fit:cover;border:1px solid #e4e7e7;&quot; /&gt;&lt;/td&gt;
+            &lt;td valign=&quot;top&quot;&gt;
+              &lt;a href=&quot;https://posmarket-eight.vercel.app/product/huile-d-arachide-1l-1a2b3c&quot; class=&quot;pm-ink&quot; style=&quot;color:#0d2b2f;text-decoration:none;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:14px;font-weight:600;line-height:1.35;&quot;&gt;Huile d&amp;#39;arachide 1L&lt;/a&gt;
+              
+              
+            &lt;/td&gt;
+            &lt;td valign=&quot;top&quot; align=&quot;right&quot; style=&quot;padding:0 0 0 10px;white-space:nowrap;&quot;&gt;
+              &lt;div class=&quot;pm-ink&quot; style=&quot;color:#0d2b2f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:14px;font-weight:700;line-height:1.35;&quot;&gt;2 500 FCFA&lt;/div&gt;
+              &lt;div class=&quot;pm-muted&quot; style=&quot;color:#6a7b7f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:12px;line-height:1.4;&quot;&gt;× 2 bouteille&lt;/div&gt;
+            &lt;/td&gt;
+          &lt;/tr&gt;
+        &lt;/table&gt;
+      &lt;/td&gt;
+    &lt;/tr&gt;
+    &lt;tr&gt;
+      &lt;td style=&quot;padding:14px 16px;border-bottom:1px solid #e4e7e7;&quot;&gt;
+        &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot;&gt;
+          &lt;tr&gt;
+            &lt;td width=&quot;56&quot; valign=&quot;top&quot; style=&quot;padding:0 12px 0 0;&quot;&gt;&lt;img src=&quot;https://placehold.co/96x96/E8EAED/5F6368?text=R&quot; width=&quot;44&quot; height=&quot;44&quot; alt=&quot;&quot; style=&quot;display:block;width:44px;height:44px;border-radius:9px;object-fit:cover;border:1px solid #e4e7e7;&quot; /&gt;&lt;/td&gt;
+            &lt;td valign=&quot;top&quot;&gt;
+              &lt;a href=&quot;https://posmarket-eight.vercel.app/product/riz-parfume-5kg-4d5e6f&quot; class=&quot;pm-ink&quot; style=&quot;color:#0d2b2f;text-decoration:none;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:14px;font-weight:600;line-height:1.35;&quot;&gt;Riz parfumé 5kg&lt;/a&gt;
+              
+              
+            &lt;/td&gt;
+            &lt;td valign=&quot;top&quot; align=&quot;right&quot; style=&quot;padding:0 0 0 10px;white-space:nowrap;&quot;&gt;
+              &lt;div class=&quot;pm-ink&quot; style=&quot;color:#0d2b2f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:14px;font-weight:700;line-height:1.35;&quot;&gt;7 000 FCFA&lt;/div&gt;
+              &lt;div class=&quot;pm-muted&quot; style=&quot;color:#6a7b7f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:12px;line-height:1.4;&quot;&gt;× 1 sac&lt;/div&gt;
+            &lt;/td&gt;
+          &lt;/tr&gt;
+        &lt;/table&gt;
+      &lt;/td&gt;
+    &lt;/tr&gt;
+    &lt;tr&gt;
+      &lt;td style=&quot;padding:14px 16px;&quot;&gt;
+        &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot;&gt;
+          &lt;tr&gt;
+            &lt;td width=&quot;56&quot; valign=&quot;top&quot; style=&quot;padding:0 12px 0 0;&quot;&gt;&lt;table role=&quot;presentation&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot; style=&quot;width:44px;height:44px;border-radius:9px;background:#f1f3f2;border:1px solid #e4e7e7;&quot;&gt;&lt;tr&gt;&lt;td align=&quot;center&quot; valign=&quot;middle&quot; style=&quot;color:#8e9b9e;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;font-weight:700;&quot;&gt;H&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/td&gt;
+            &lt;td valign=&quot;top&quot;&gt;
+              &lt;a href=&quot;https://posmarket-eight.vercel.app/product/huile-d-arachide-5l-7a8b9c&quot; class=&quot;pm-ink&quot; style=&quot;color:#0d2b2f;text-decoration:none;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:14px;font-weight:600;line-height:1.35;&quot;&gt;Huile d&amp;#39;arachide 5L&lt;/a&gt;
+              &lt;div class=&quot;pm-muted&quot; style=&quot;margin:2px 0 0;color:#6a7b7f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:12px;line-height:1.45;&quot;&gt;Prix de gros&lt;/div&gt;
+              
+            &lt;/td&gt;
+            &lt;td valign=&quot;top&quot; align=&quot;right&quot; style=&quot;padding:0 0 0 10px;white-space:nowrap;&quot;&gt;
+              &lt;div class=&quot;pm-ink&quot; style=&quot;color:#0d2b2f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:14px;font-weight:700;line-height:1.35;&quot;&gt;2 250 FCFA&lt;/div&gt;
+              &lt;div class=&quot;pm-muted&quot; style=&quot;color:#6a7b7f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:12px;line-height:1.4;&quot;&gt;× 12 bidon&lt;/div&gt;
+            &lt;/td&gt;
+          &lt;/tr&gt;
+        &lt;/table&gt;
+      &lt;/td&gt;
+    &lt;/tr&gt;
+    &lt;/table&gt;
+  &lt;/div&gt;
+
+  &lt;div style=&quot;margin-top:16px;&quot;&gt;
+    &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot; class=&quot;pm-panel&quot; style=&quot;background:#fafaf9;border:1px solid #e4e7e7;border-radius:12px;&quot;&gt;
+      &lt;tr&gt;
+        &lt;td style=&quot;padding:14px 16px;&quot;&gt;
+          &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot;&gt;
+            &lt;tr&gt;
+              &lt;td class=&quot;pm-muted&quot; style=&quot;color:#6a7b7f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:13px;font-weight:600;line-height:1.5;vertical-align:middle;&quot;&gt;
+                Total
+                &lt;div style=&quot;color:#8e9b9e;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:12px;font-weight:400;line-height:1.45;margin-top:1px;&quot;&gt;2 article(s) · Carte&lt;/div&gt;
+              &lt;/td&gt;
+              &lt;td align=&quot;right&quot; class=&quot;pm-ink&quot; style=&quot;padding-left:12px;color:#0d2b2f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:20px;font-weight:700;letter-spacing:-0.01em;line-height:1.3;white-space:nowrap;text-align:right;vertical-align:middle;&quot;&gt;12 000 FCFA&lt;/td&gt;
+            &lt;/tr&gt;
+          &lt;/table&gt;
+        &lt;/td&gt;
+      &lt;/tr&gt;
+    &lt;/table&gt;
+  &lt;/div&gt;
+
+  &lt;div style=&quot;margin-top:26px;&quot;&gt;
+    &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot;&gt;
+      &lt;tr&gt;
+        &lt;td align=&quot;center&quot;&gt;
+          &lt;!--[if mso]&gt;
+          &lt;v:roundrect xmlns:v=&quot;urn:schemas-microsoft-com:vml&quot; xmlns:w=&quot;urn:schemas-microsoft-com:office:word&quot; href=&quot;https://posmarket-eight.vercel.app/mon-compte&quot; style=&quot;height:48px;v-text-anchor:middle;width:260px;&quot; arcsize=&quot;21%&quot; stroke=&quot;f&quot; fillcolor=&quot;#0d2b2f&quot;&gt;
+            &lt;w:anchorlock/&gt;
+            &lt;center style=&quot;color:#ffffff;font-family:Arial,sans-serif;font-size:15px;font-weight:bold;&quot;&gt;Suivre ma commande&lt;/center&gt;
+          &lt;/v:roundrect&gt;
+          &lt;![endif]--&gt;
+          &lt;!--[if !mso]&gt;&lt;!-- --&gt;
+          &lt;a href=&quot;https://posmarket-eight.vercel.app/mon-compte&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; class=&quot;pm-btn&quot; style=&quot;display:inline-block;background:#0d2b2f;color:#ffffff;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:15px;font-weight:600;line-height:48px;padding:0 30px;border-radius:10px;text-decoration:none;min-width:200px;text-align:center;&quot;&gt;Suivre ma commande&lt;/a&gt;
+          &lt;!--&lt;![endif]--&gt;
+        &lt;/td&gt;
+      &lt;/tr&gt;
+    &lt;/table&gt;
+  &lt;/div&gt;
+          &lt;/td&gt;
+        &lt;/tr&gt;
+        &lt;tr&gt;
+          &lt;td class=&quot;pm-gutter pm-foot&quot; style=&quot;padding:18px 32px 22px;background:#fafaf9;border-top:1px solid #e4e7e7;&quot;&gt;
+            &lt;div class=&quot;pm-muted&quot; style=&quot;color:#8e9b9e;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:12px;line-height:1.65;&quot;&gt;
+              PosMarket — marché en ligne pour les commerçants du Bénin et de Côte d’Ivoire.&lt;br/&gt;Cet e-mail vous a été envoyé parce qu’une action a eu lieu sur votre compte.
+            &lt;/div&gt;
+          &lt;/td&gt;
+        &lt;/tr&gt;
+      &lt;/table&gt;
+    &lt;/td&gt;
+  &lt;/tr&gt;
+&lt;/table&gt;
+&lt;/body&gt;
+&lt;/html&gt;" loading="lazy"></iframe>
+    </figure>
+    <figure class="card">
+      <figcaption>
+        <span class="tag">Acheteur</span>
+        <b>Vos fichiers — Commande 1042</b>
+        <span class="pre">Pré-en-tête : Vos fichiers sont disponibles · chez Ma Belle Boutique · Lien personnel.</span>
+      </figcaption>
+      <iframe title="ACCES_FICHIER" srcdoc="&lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;fr&quot; xmlns:v=&quot;urn:schemas-microsoft-com:vml&quot; xmlns:o=&quot;urn:schemas-microsoft-com:office:office&quot;&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;utf-8&quot; /&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width,initial-scale=1&quot; /&gt;
+&lt;meta http-equiv=&quot;Content-Type&quot; content=&quot;text/html; charset=UTF-8&quot; /&gt;
+&lt;meta name=&quot;x-apple-disable-message-reformatting&quot; /&gt;
+&lt;meta name=&quot;color-scheme&quot; content=&quot;light dark&quot; /&gt;
+&lt;meta name=&quot;supported-color-schemes&quot; content=&quot;light dark&quot; /&gt;
+&lt;title&gt;PosMarket&lt;/title&gt;
+&lt;!--[if mso]&gt;&lt;xml&gt;&lt;o:OfficeDocumentSettings&gt;&lt;o:PixelsPerInch&gt;96&lt;/o:PixelsPerInch&gt;&lt;/o:OfficeDocumentSettings&gt;&lt;/xml&gt;&lt;![endif]--&gt;
+&lt;style&gt;
+  body,table,td,a { -webkit-text-size-adjust:100%; -ms-text-size-adjust:100%; }
+  table,td { mso-table-lspace:0pt; mso-table-rspace:0pt; }
+  img { -ms-interpolation-mode:bicubic; border:0; outline:none; text-decoration:none; }
+  a { text-decoration:underline; }
+  @media only screen and (max-width:620px) {
+    .pm-gutter { padding-left:20px !important; padding-right:20px !important; }
+    .pm-card { border:0 !important; border-radius:0 !important; }
+    .pm-outer { padding:0 !important; }
+    .pm-title { font-size:21px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    .pm-page { background:#0f1416 !important; }
+    .pm-card { background:#161c1e !important; border-color:#28312f !important; }
+    .pm-panel { background:#111719 !important; border-color:#28312f !important; }
+    .pm-foot { background:#111719 !important; border-color:#28312f !important; }
+    .pm-ink { color:#f1f4f2 !important; }
+    .pm-text { color:#c6d0ce !important; }
+    .pm-muted { color:#9dabaa !important; }
+    .pm-label { color:#7f8d8c !important; }
+    .pm-chip { background:#1e2729 !important; border:1px solid #2e3a39 !important; color:#d3dcda !important; }
+    .pm-btn { background:#f1f4f2 !important; color:#0f1416 !important; }
+    .pm-dl { background:#161c1e !important; color:#f1f4f2 !important; border-color:#3b4a48 !important; }
+    .pm-link { color:#f0a98c !important; }
+  }
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body class=&quot;pm-page&quot; style=&quot;margin:0;padding:0;background:#f2f3f1;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;&quot;&gt;
+&lt;div style=&quot;display:none;font-size:1px;color:#ffffff;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;&quot;&gt;Vos fichiers sont disponibles · chez Ma Belle Boutique · Lien personnel.&lt;/div&gt;
+       &lt;div style=&quot;display:none;font-size:1px;color:#ffffff;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;&quot;&gt;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&lt;/div&gt;
+&lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot; class=&quot;pm-page&quot; style=&quot;background:#f2f3f1;&quot;&gt;
+  &lt;tr&gt;
+    &lt;td align=&quot;center&quot; class=&quot;pm-outer&quot; style=&quot;padding:28px 16px 36px;&quot;&gt;
+      &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot; class=&quot;pm-card&quot; style=&quot;width:100%;max-width:600px;background:#ffffff;border:1px solid #e4e7e7;border-radius:14px;overflow:hidden;&quot;&gt;
+        &lt;tr&gt;
+          &lt;td class=&quot;pm-gutter&quot; style=&quot;padding:24px 32px 0;&quot;&gt;
+            &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot;&gt;
+              &lt;tr&gt;
+                &lt;td align=&quot;left&quot; style=&quot;vertical-align:middle;&quot;&gt;&lt;div class=&quot;pm-ink&quot; style=&quot;color:#0d2b2f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:17px;font-weight:800;letter-spacing:-0.02em;line-height:1.2;&quot;&gt;PosMarket&lt;/div&gt;&lt;/td&gt;
+              &lt;/tr&gt;
+            &lt;/table&gt;
+          &lt;/td&gt;
+        &lt;/tr&gt;
+        &lt;tr&gt;
+          &lt;td class=&quot;pm-gutter&quot; style=&quot;padding:20px 32px 30px;&quot;&gt;
+            
+  &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot;&gt;
+    &lt;tr&gt;
+      &lt;td align=&quot;left&quot;&gt;
+        &lt;div style=&quot;margin:0 0 12px;&quot;&gt;&lt;span class=&quot;pm-chip&quot; style=&quot;display:inline-block;background:#e8f5ee;color:#0b6a44;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;padding:5px 10px;border-radius:999px;line-height:1.4;&quot;&gt;Payé&lt;/span&gt;&lt;/div&gt;
+        &lt;h1 class=&quot;pm-ink pm-title&quot; style=&quot;margin:0;color:#0d2b2f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:23px;line-height:1.28;font-weight:700;letter-spacing:-0.02em;&quot;&gt;Vos fichiers sont prêts&lt;/h1&gt;
+        &lt;p class=&quot;pm-muted&quot; style=&quot;margin:8px 0 0;color:#6a7b7f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:13px;line-height:1.5;&quot;&gt;Commande 1042 · Ma Belle Boutique&lt;/p&gt;
+        &lt;p class=&quot;pm-text&quot; style=&quot;margin:14px 0 0;color:#3d5054;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;line-height:1.55;&quot;&gt;Paiement reçu. Téléchargez vos fichiers autant de fois que votre quota le permet.&lt;/p&gt;
+      &lt;/td&gt;
+    &lt;/tr&gt;
+  &lt;/table&gt;
+
+  &lt;div style=&quot;margin-top:22px;&quot;&gt;
+    &lt;div class=&quot;pm-label&quot; style=&quot;margin:0 0 8px;color:#8e9b9e;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;&quot;&gt;Article&lt;/div&gt;
+    &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot; class=&quot;pm-panel&quot; style=&quot;background:#ffffff;border:1px solid #e4e7e7;border-radius:12px;overflow:hidden;&quot;&gt;
+      
+    &lt;tr&gt;
+      &lt;td style=&quot;padding:14px 16px;&quot;&gt;
+        &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot;&gt;
+          &lt;tr&gt;
+            &lt;td width=&quot;56&quot; valign=&quot;top&quot; style=&quot;padding:0 12px 0 0;&quot;&gt;&lt;table role=&quot;presentation&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot; style=&quot;width:44px;height:44px;border-radius:9px;background:#f1f3f2;border:1px solid #e4e7e7;&quot;&gt;&lt;tr&gt;&lt;td align=&quot;center&quot; valign=&quot;middle&quot; style=&quot;color:#8e9b9e;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;font-weight:700;&quot;&gt;P&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/td&gt;
+            &lt;td valign=&quot;top&quot;&gt;
+              &lt;span class=&quot;pm-ink&quot; style=&quot;color:#0d2b2f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:14px;font-weight:600;line-height:1.35;&quot;&gt;Pack de 12 modèles de flyers&lt;/span&gt;
+              &lt;div class=&quot;pm-muted&quot; style=&quot;margin:2px 0 0;color:#6a7b7f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:12px;line-height:1.45;&quot;&gt;Licence commerciale&lt;/div&gt;
+              &lt;div style=&quot;margin:8px 0 0;&quot;&gt;&lt;a href=&quot;https://posmarket-eight.vercel.app/telechargement/exemple-de-jeton&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; class=&quot;pm-dl&quot; style=&quot;display:inline-block;border:1px solid #0d2b2f;color:#0d2b2f;background:#ffffff;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:12px;font-weight:700;text-decoration:none;padding:6px 14px;border-radius:999px;line-height:1.4;&quot;&gt;Télécharger&lt;/a&gt;&lt;/div&gt;
+            &lt;/td&gt;
+            &lt;td valign=&quot;top&quot; align=&quot;right&quot; style=&quot;padding:0 0 0 10px;white-space:nowrap;&quot;&gt;
+              &lt;div class=&quot;pm-ink&quot; style=&quot;color:#0d2b2f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:14px;font-weight:700;line-height:1.35;&quot;&gt;7 500 FCFA&lt;/div&gt;
+              &lt;div class=&quot;pm-muted&quot; style=&quot;color:#6a7b7f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:12px;line-height:1.4;&quot;&gt;× 1&lt;/div&gt;
+            &lt;/td&gt;
+          &lt;/tr&gt;
+        &lt;/table&gt;
+      &lt;/td&gt;
+    &lt;/tr&gt;
+    &lt;/table&gt;
+  &lt;/div&gt;
+
+  &lt;p style=&quot;margin:16px 0 0;text-align:center;color:#6a7b7f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:13px;line-height:1.5;&quot;&gt;
+    &lt;a href=&quot;https://posmarket-eight.vercel.app/mon-compte&quot; class=&quot;pm-link&quot; style=&quot;color:#a33300;text-decoration:underline;&quot;&gt;Retrouver tous mes achats&lt;/a&gt;
+  &lt;/p&gt;
+
+  &lt;p class=&quot;pm-muted&quot; style=&quot;margin:20px 0 0;color:#6a7b7f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:13px;line-height:1.6;&quot;&gt;Ces liens sont personnels : ne les partagez pas. Conservez cet e-mail pour retélécharger plus tard.&lt;/p&gt;
+          &lt;/td&gt;
+        &lt;/tr&gt;
+        &lt;tr&gt;
+          &lt;td class=&quot;pm-gutter pm-foot&quot; style=&quot;padding:18px 32px 22px;background:#fafaf9;border-top:1px solid #e4e7e7;&quot;&gt;
+            &lt;div class=&quot;pm-muted&quot; style=&quot;color:#8e9b9e;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:12px;line-height:1.65;&quot;&gt;
+              PosMarket — marché en ligne pour les commerçants du Bénin et de Côte d’Ivoire.&lt;br/&gt;Cet e-mail vous a été envoyé parce qu’une action a eu lieu sur votre compte.
+            &lt;/div&gt;
+          &lt;/td&gt;
+        &lt;/tr&gt;
+      &lt;/table&gt;
+    &lt;/td&gt;
+  &lt;/tr&gt;
+&lt;/table&gt;
+&lt;/body&gt;
+&lt;/html&gt;" loading="lazy"></iframe>
+    </figure>
+    <figure class="card">
+      <figcaption>
+        <span class="tag">Acheteur</span>
+        <b>Reçu — Commande 1042</b>
+        <span class="pre">Pré-en-tête : Paiement confirmé · 12 000 FCFA · Ce message vaut reçu.</span>
+      </figcaption>
+      <iframe title="RECU_PAIEMENT" srcdoc="&lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;fr&quot; xmlns:v=&quot;urn:schemas-microsoft-com:vml&quot; xmlns:o=&quot;urn:schemas-microsoft-com:office:office&quot;&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;utf-8&quot; /&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width,initial-scale=1&quot; /&gt;
+&lt;meta http-equiv=&quot;Content-Type&quot; content=&quot;text/html; charset=UTF-8&quot; /&gt;
+&lt;meta name=&quot;x-apple-disable-message-reformatting&quot; /&gt;
+&lt;meta name=&quot;color-scheme&quot; content=&quot;light dark&quot; /&gt;
+&lt;meta name=&quot;supported-color-schemes&quot; content=&quot;light dark&quot; /&gt;
+&lt;title&gt;PosMarket&lt;/title&gt;
+&lt;!--[if mso]&gt;&lt;xml&gt;&lt;o:OfficeDocumentSettings&gt;&lt;o:PixelsPerInch&gt;96&lt;/o:PixelsPerInch&gt;&lt;/o:OfficeDocumentSettings&gt;&lt;/xml&gt;&lt;![endif]--&gt;
+&lt;style&gt;
+  body,table,td,a { -webkit-text-size-adjust:100%; -ms-text-size-adjust:100%; }
+  table,td { mso-table-lspace:0pt; mso-table-rspace:0pt; }
+  img { -ms-interpolation-mode:bicubic; border:0; outline:none; text-decoration:none; }
+  a { text-decoration:underline; }
+  @media only screen and (max-width:620px) {
+    .pm-gutter { padding-left:20px !important; padding-right:20px !important; }
+    .pm-card { border:0 !important; border-radius:0 !important; }
+    .pm-outer { padding:0 !important; }
+    .pm-title { font-size:21px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    .pm-page { background:#0f1416 !important; }
+    .pm-card { background:#161c1e !important; border-color:#28312f !important; }
+    .pm-panel { background:#111719 !important; border-color:#28312f !important; }
+    .pm-foot { background:#111719 !important; border-color:#28312f !important; }
+    .pm-ink { color:#f1f4f2 !important; }
+    .pm-text { color:#c6d0ce !important; }
+    .pm-muted { color:#9dabaa !important; }
+    .pm-label { color:#7f8d8c !important; }
+    .pm-chip { background:#1e2729 !important; border:1px solid #2e3a39 !important; color:#d3dcda !important; }
+    .pm-btn { background:#f1f4f2 !important; color:#0f1416 !important; }
+    .pm-dl { background:#161c1e !important; color:#f1f4f2 !important; border-color:#3b4a48 !important; }
+    .pm-link { color:#f0a98c !important; }
+  }
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body class=&quot;pm-page&quot; style=&quot;margin:0;padding:0;background:#f2f3f1;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;&quot;&gt;
+&lt;div style=&quot;display:none;font-size:1px;color:#ffffff;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;&quot;&gt;Paiement confirmé · 12 000 FCFA · Ce message vaut reçu.&lt;/div&gt;
+       &lt;div style=&quot;display:none;font-size:1px;color:#ffffff;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;&quot;&gt;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&lt;/div&gt;
+&lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot; class=&quot;pm-page&quot; style=&quot;background:#f2f3f1;&quot;&gt;
+  &lt;tr&gt;
+    &lt;td align=&quot;center&quot; class=&quot;pm-outer&quot; style=&quot;padding:28px 16px 36px;&quot;&gt;
+      &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot; class=&quot;pm-card&quot; style=&quot;width:100%;max-width:600px;background:#ffffff;border:1px solid #e4e7e7;border-radius:14px;overflow:hidden;&quot;&gt;
+        &lt;tr&gt;
+          &lt;td class=&quot;pm-gutter&quot; style=&quot;padding:24px 32px 0;&quot;&gt;
+            &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot;&gt;
+              &lt;tr&gt;
+                &lt;td align=&quot;left&quot; style=&quot;vertical-align:middle;&quot;&gt;&lt;div class=&quot;pm-ink&quot; style=&quot;color:#0d2b2f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:17px;font-weight:800;letter-spacing:-0.02em;line-height:1.2;&quot;&gt;PosMarket&lt;/div&gt;&lt;/td&gt;
+              &lt;/tr&gt;
+            &lt;/table&gt;
+          &lt;/td&gt;
+        &lt;/tr&gt;
+        &lt;tr&gt;
+          &lt;td class=&quot;pm-gutter&quot; style=&quot;padding:20px 32px 30px;&quot;&gt;
+            
+  &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot;&gt;
+    &lt;tr&gt;
+      &lt;td align=&quot;left&quot;&gt;
+        
+        &lt;h1 class=&quot;pm-ink pm-title&quot; style=&quot;margin:0;color:#0d2b2f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:23px;line-height:1.28;font-weight:700;letter-spacing:-0.02em;&quot;&gt;Paiement reçu&lt;/h1&gt;
+        &lt;p class=&quot;pm-muted&quot; style=&quot;margin:8px 0 0;color:#6a7b7f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:13px;line-height:1.5;&quot;&gt;Commande 1042 · Ma Belle Boutique&lt;/p&gt;
+        &lt;p class=&quot;pm-text&quot; style=&quot;margin:14px 0 0;color:#3d5054;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;line-height:1.55;&quot;&gt;Votre paiement est encaissé.&lt;/p&gt;
+      &lt;/td&gt;
+    &lt;/tr&gt;
+  &lt;/table&gt;
+
+  &lt;div style=&quot;margin-top:16px;&quot;&gt;
+    &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot; class=&quot;pm-panel&quot; style=&quot;background:#fafaf9;border:1px solid #e4e7e7;border-radius:12px;&quot;&gt;
+      &lt;tr&gt;
+        &lt;td style=&quot;padding:14px 16px;&quot;&gt;
+          &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot;&gt;
+            &lt;tr&gt;
+              &lt;td class=&quot;pm-muted&quot; style=&quot;color:#6a7b7f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:13px;font-weight:600;line-height:1.5;vertical-align:middle;&quot;&gt;
+                Total payé
+                &lt;div style=&quot;color:#8e9b9e;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:12px;font-weight:400;line-height:1.45;margin-top:1px;&quot;&gt;Carte&lt;/div&gt;
+              &lt;/td&gt;
+              &lt;td align=&quot;right&quot; class=&quot;pm-ink&quot; style=&quot;padding-left:12px;color:#0d2b2f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:20px;font-weight:700;letter-spacing:-0.01em;line-height:1.3;white-space:nowrap;text-align:right;vertical-align:middle;&quot;&gt;12 000 FCFA&lt;/td&gt;
+            &lt;/tr&gt;
+          &lt;/table&gt;
+        &lt;/td&gt;
+      &lt;/tr&gt;
+    &lt;/table&gt;
+  &lt;/div&gt;
+
+  &lt;div style=&quot;margin-top:26px;&quot;&gt;
+    &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot;&gt;
+      &lt;tr&gt;
+        &lt;td align=&quot;center&quot;&gt;
+          &lt;!--[if mso]&gt;
+          &lt;v:roundrect xmlns:v=&quot;urn:schemas-microsoft-com:vml&quot; xmlns:w=&quot;urn:schemas-microsoft-com:office:word&quot; href=&quot;https://posmarket-eight.vercel.app/mon-compte&quot; style=&quot;height:48px;v-text-anchor:middle;width:260px;&quot; arcsize=&quot;21%&quot; stroke=&quot;f&quot; fillcolor=&quot;#0d2b2f&quot;&gt;
+            &lt;w:anchorlock/&gt;
+            &lt;center style=&quot;color:#ffffff;font-family:Arial,sans-serif;font-size:15px;font-weight:bold;&quot;&gt;Voir le reçu&lt;/center&gt;
+          &lt;/v:roundrect&gt;
+          &lt;![endif]--&gt;
+          &lt;!--[if !mso]&gt;&lt;!-- --&gt;
+          &lt;a href=&quot;https://posmarket-eight.vercel.app/mon-compte&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; class=&quot;pm-btn&quot; style=&quot;display:inline-block;background:#0d2b2f;color:#ffffff;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:15px;font-weight:600;line-height:48px;padding:0 30px;border-radius:10px;text-decoration:none;min-width:200px;text-align:center;&quot;&gt;Voir le reçu&lt;/a&gt;
+          &lt;!--&lt;![endif]--&gt;
+        &lt;/td&gt;
+      &lt;/tr&gt;
+    &lt;/table&gt;
+  &lt;/div&gt;
+
+  &lt;p class=&quot;pm-muted&quot; style=&quot;margin:20px 0 0;color:#6a7b7f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:13px;line-height:1.6;&quot;&gt;Ce message vaut reçu de paiement.&lt;/p&gt;
+          &lt;/td&gt;
+        &lt;/tr&gt;
+        &lt;tr&gt;
+          &lt;td class=&quot;pm-gutter pm-foot&quot; style=&quot;padding:18px 32px 22px;background:#fafaf9;border-top:1px solid #e4e7e7;&quot;&gt;
+            &lt;div class=&quot;pm-muted&quot; style=&quot;color:#8e9b9e;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:12px;line-height:1.65;&quot;&gt;
+              PosMarket — marché en ligne pour les commerçants du Bénin et de Côte d’Ivoire.&lt;br/&gt;Cet e-mail vous a été envoyé parce qu’une action a eu lieu sur votre compte.
+            &lt;/div&gt;
+          &lt;/td&gt;
+        &lt;/tr&gt;
+      &lt;/table&gt;
+    &lt;/td&gt;
+  &lt;/tr&gt;
+&lt;/table&gt;
+&lt;/body&gt;
+&lt;/html&gt;" loading="lazy"></iframe>
+    </figure>
+    <figure class="card">
+      <figcaption>
+        <span class="tag">Vendeur</span>
+        <b>Nouvelle commande 1042</b>
+        <span class="pre">Pré-en-tête : Awa a commandé · 12 000 FCFA · Carte</span>
+      </figcaption>
+      <iframe title="NOUVELLE_COMMANDE" srcdoc="&lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;fr&quot; xmlns:v=&quot;urn:schemas-microsoft-com:vml&quot; xmlns:o=&quot;urn:schemas-microsoft-com:office:office&quot;&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;utf-8&quot; /&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width,initial-scale=1&quot; /&gt;
+&lt;meta http-equiv=&quot;Content-Type&quot; content=&quot;text/html; charset=UTF-8&quot; /&gt;
+&lt;meta name=&quot;x-apple-disable-message-reformatting&quot; /&gt;
+&lt;meta name=&quot;color-scheme&quot; content=&quot;light dark&quot; /&gt;
+&lt;meta name=&quot;supported-color-schemes&quot; content=&quot;light dark&quot; /&gt;
+&lt;title&gt;PosMarket&lt;/title&gt;
+&lt;!--[if mso]&gt;&lt;xml&gt;&lt;o:OfficeDocumentSettings&gt;&lt;o:PixelsPerInch&gt;96&lt;/o:PixelsPerInch&gt;&lt;/o:OfficeDocumentSettings&gt;&lt;/xml&gt;&lt;![endif]--&gt;
+&lt;style&gt;
+  body,table,td,a { -webkit-text-size-adjust:100%; -ms-text-size-adjust:100%; }
+  table,td { mso-table-lspace:0pt; mso-table-rspace:0pt; }
+  img { -ms-interpolation-mode:bicubic; border:0; outline:none; text-decoration:none; }
+  a { text-decoration:underline; }
+  @media only screen and (max-width:620px) {
+    .pm-gutter { padding-left:20px !important; padding-right:20px !important; }
+    .pm-card { border:0 !important; border-radius:0 !important; }
+    .pm-outer { padding:0 !important; }
+    .pm-title { font-size:21px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    .pm-page { background:#0f1416 !important; }
+    .pm-card { background:#161c1e !important; border-color:#28312f !important; }
+    .pm-panel { background:#111719 !important; border-color:#28312f !important; }
+    .pm-foot { background:#111719 !important; border-color:#28312f !important; }
+    .pm-ink { color:#f1f4f2 !important; }
+    .pm-text { color:#c6d0ce !important; }
+    .pm-muted { color:#9dabaa !important; }
+    .pm-label { color:#7f8d8c !important; }
+    .pm-chip { background:#1e2729 !important; border:1px solid #2e3a39 !important; color:#d3dcda !important; }
+    .pm-btn { background:#f1f4f2 !important; color:#0f1416 !important; }
+    .pm-dl { background:#161c1e !important; color:#f1f4f2 !important; border-color:#3b4a48 !important; }
+    .pm-link { color:#f0a98c !important; }
+  }
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body class=&quot;pm-page&quot; style=&quot;margin:0;padding:0;background:#f2f3f1;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;&quot;&gt;
+&lt;div style=&quot;display:none;font-size:1px;color:#ffffff;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;&quot;&gt;Awa a commandé · 12 000 FCFA · Carte&lt;/div&gt;
+       &lt;div style=&quot;display:none;font-size:1px;color:#ffffff;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;&quot;&gt;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&lt;/div&gt;
+&lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot; class=&quot;pm-page&quot; style=&quot;background:#f2f3f1;&quot;&gt;
+  &lt;tr&gt;
+    &lt;td align=&quot;center&quot; class=&quot;pm-outer&quot; style=&quot;padding:28px 16px 36px;&quot;&gt;
+      &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot; class=&quot;pm-card&quot; style=&quot;width:100%;max-width:600px;background:#ffffff;border:1px solid #e4e7e7;border-radius:14px;overflow:hidden;&quot;&gt;
+        &lt;tr&gt;
+          &lt;td class=&quot;pm-gutter&quot; style=&quot;padding:24px 32px 0;&quot;&gt;
+            &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot;&gt;
+              &lt;tr&gt;
+                &lt;td align=&quot;left&quot; style=&quot;vertical-align:middle;&quot;&gt;&lt;div class=&quot;pm-ink&quot; style=&quot;color:#0d2b2f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:17px;font-weight:800;letter-spacing:-0.02em;line-height:1.2;&quot;&gt;PosMarket&lt;/div&gt;&lt;/td&gt;
+              &lt;/tr&gt;
+            &lt;/table&gt;
+          &lt;/td&gt;
+        &lt;/tr&gt;
+        &lt;tr&gt;
+          &lt;td class=&quot;pm-gutter&quot; style=&quot;padding:20px 32px 30px;&quot;&gt;
+            
+  &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot;&gt;
+    &lt;tr&gt;
+      &lt;td align=&quot;left&quot;&gt;
+        &lt;div style=&quot;margin:0 0 12px;&quot;&gt;&lt;span class=&quot;pm-chip&quot; style=&quot;display:inline-block;background:#fdf3e2;color:#8a5108;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;padding:5px 10px;border-radius:999px;line-height:1.4;&quot;&gt;À traiter&lt;/span&gt;&lt;/div&gt;
+        &lt;h1 class=&quot;pm-ink pm-title&quot; style=&quot;margin:0;color:#0d2b2f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:23px;line-height:1.28;font-weight:700;letter-spacing:-0.02em;&quot;&gt;Nouvelle commande&lt;/h1&gt;
+        &lt;p class=&quot;pm-muted&quot; style=&quot;margin:8px 0 0;color:#6a7b7f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:13px;line-height:1.5;&quot;&gt;Commande 1042 · Awa · +229 01 23 45 67&lt;/p&gt;
+        &lt;p class=&quot;pm-text&quot; style=&quot;margin:14px 0 0;color:#3d5054;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;line-height:1.55;&quot;&gt;Une commande vient d’arriver. Préparez-la puis prévenez le client.&lt;/p&gt;
+      &lt;/td&gt;
+    &lt;/tr&gt;
+  &lt;/table&gt;
+
+  &lt;div style=&quot;margin-top:22px;&quot;&gt;
+    &lt;div class=&quot;pm-label&quot; style=&quot;margin:0 0 8px;color:#8e9b9e;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;&quot;&gt;Articles (2)&lt;/div&gt;
+    &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot; class=&quot;pm-panel&quot; style=&quot;background:#ffffff;border:1px solid #e4e7e7;border-radius:12px;overflow:hidden;&quot;&gt;
+      
+    &lt;tr&gt;
+      &lt;td style=&quot;padding:14px 16px;border-bottom:1px solid #e4e7e7;&quot;&gt;
+        &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot;&gt;
+          &lt;tr&gt;
+            &lt;td width=&quot;56&quot; valign=&quot;top&quot; style=&quot;padding:0 12px 0 0;&quot;&gt;&lt;table role=&quot;presentation&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot; style=&quot;width:44px;height:44px;border-radius:9px;background:#f1f3f2;border:1px solid #e4e7e7;&quot;&gt;&lt;tr&gt;&lt;td align=&quot;center&quot; valign=&quot;middle&quot; style=&quot;color:#8e9b9e;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;font-weight:700;&quot;&gt;H&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/td&gt;
+            &lt;td valign=&quot;top&quot;&gt;
+              &lt;a href=&quot;https://posmarket-eight.vercel.app/product/huile-d-arachide-1l-1a2b3c&quot; class=&quot;pm-ink&quot; style=&quot;color:#0d2b2f;text-decoration:none;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:14px;font-weight:600;line-height:1.35;&quot;&gt;Huile d&amp;#39;arachide 1L&lt;/a&gt;
+              
+              
+            &lt;/td&gt;
+            &lt;td valign=&quot;top&quot; align=&quot;right&quot; style=&quot;padding:0 0 0 10px;white-space:nowrap;&quot;&gt;
+              &lt;div class=&quot;pm-ink&quot; style=&quot;color:#0d2b2f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:14px;font-weight:700;line-height:1.35;&quot;&gt;2 500 FCFA&lt;/div&gt;
+              &lt;div class=&quot;pm-muted&quot; style=&quot;color:#6a7b7f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:12px;line-height:1.4;&quot;&gt;× 2&lt;/div&gt;
+            &lt;/td&gt;
+          &lt;/tr&gt;
+        &lt;/table&gt;
+      &lt;/td&gt;
+    &lt;/tr&gt;
+    &lt;tr&gt;
+      &lt;td style=&quot;padding:14px 16px;&quot;&gt;
+        &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot;&gt;
+          &lt;tr&gt;
+            &lt;td width=&quot;56&quot; valign=&quot;top&quot; style=&quot;padding:0 12px 0 0;&quot;&gt;&lt;table role=&quot;presentation&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot; style=&quot;width:44px;height:44px;border-radius:9px;background:#f1f3f2;border:1px solid #e4e7e7;&quot;&gt;&lt;tr&gt;&lt;td align=&quot;center&quot; valign=&quot;middle&quot; style=&quot;color:#8e9b9e;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;font-weight:700;&quot;&gt;R&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/td&gt;
+            &lt;td valign=&quot;top&quot;&gt;
+              &lt;a href=&quot;https://posmarket-eight.vercel.app/product/riz-parfume-5kg-4d5e6f&quot; class=&quot;pm-ink&quot; style=&quot;color:#0d2b2f;text-decoration:none;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:14px;font-weight:600;line-height:1.35;&quot;&gt;Riz parfumé 5kg&lt;/a&gt;
+              
+              
+            &lt;/td&gt;
+            &lt;td valign=&quot;top&quot; align=&quot;right&quot; style=&quot;padding:0 0 0 10px;white-space:nowrap;&quot;&gt;
+              &lt;div class=&quot;pm-ink&quot; style=&quot;color:#0d2b2f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:14px;font-weight:700;line-height:1.35;&quot;&gt;7 000 FCFA&lt;/div&gt;
+              &lt;div class=&quot;pm-muted&quot; style=&quot;color:#6a7b7f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:12px;line-height:1.4;&quot;&gt;× 1&lt;/div&gt;
+            &lt;/td&gt;
+          &lt;/tr&gt;
+        &lt;/table&gt;
+      &lt;/td&gt;
+    &lt;/tr&gt;
+    &lt;/table&gt;
+  &lt;/div&gt;
+
+  &lt;div style=&quot;margin-top:16px;&quot;&gt;
+    &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot; class=&quot;pm-panel&quot; style=&quot;background:#fafaf9;border:1px solid #e4e7e7;border-radius:12px;&quot;&gt;
+      &lt;tr&gt;
+        &lt;td style=&quot;padding:14px 16px;&quot;&gt;
+          &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot;&gt;
+            &lt;tr&gt;
+              &lt;td class=&quot;pm-muted&quot; style=&quot;color:#6a7b7f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:13px;font-weight:600;line-height:1.5;vertical-align:middle;&quot;&gt;
+                À encaisser
+                &lt;div style=&quot;color:#8e9b9e;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:12px;font-weight:400;line-height:1.45;margin-top:1px;&quot;&gt;Carte&lt;/div&gt;
+              &lt;/td&gt;
+              &lt;td align=&quot;right&quot; class=&quot;pm-ink&quot; style=&quot;padding-left:12px;color:#0d2b2f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:20px;font-weight:700;letter-spacing:-0.01em;line-height:1.3;white-space:nowrap;text-align:right;vertical-align:middle;&quot;&gt;12 000 FCFA&lt;/td&gt;
+            &lt;/tr&gt;
+          &lt;/table&gt;
+        &lt;/td&gt;
+      &lt;/tr&gt;
+    &lt;/table&gt;
+  &lt;/div&gt;
+
+  &lt;div style=&quot;margin-top:26px;&quot;&gt;
+    &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot;&gt;
+      &lt;tr&gt;
+        &lt;td align=&quot;center&quot;&gt;
+          &lt;!--[if mso]&gt;
+          &lt;v:roundrect xmlns:v=&quot;urn:schemas-microsoft-com:vml&quot; xmlns:w=&quot;urn:schemas-microsoft-com:office:word&quot; href=&quot;https://posmarket-eight.vercel.app/orders&quot; style=&quot;height:48px;v-text-anchor:middle;width:260px;&quot; arcsize=&quot;21%&quot; stroke=&quot;f&quot; fillcolor=&quot;#0d2b2f&quot;&gt;
+            &lt;w:anchorlock/&gt;
+            &lt;center style=&quot;color:#ffffff;font-family:Arial,sans-serif;font-size:15px;font-weight:bold;&quot;&gt;Préparer la commande&lt;/center&gt;
+          &lt;/v:roundrect&gt;
+          &lt;![endif]--&gt;
+          &lt;!--[if !mso]&gt;&lt;!-- --&gt;
+          &lt;a href=&quot;https://posmarket-eight.vercel.app/orders&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; class=&quot;pm-btn&quot; style=&quot;display:inline-block;background:#0d2b2f;color:#ffffff;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:15px;font-weight:600;line-height:48px;padding:0 30px;border-radius:10px;text-decoration:none;min-width:200px;text-align:center;&quot;&gt;Préparer la commande&lt;/a&gt;
+          &lt;!--&lt;![endif]--&gt;
+        &lt;/td&gt;
+      &lt;/tr&gt;
+    &lt;/table&gt;
+  &lt;/div&gt;
+          &lt;/td&gt;
+        &lt;/tr&gt;
+        &lt;tr&gt;
+          &lt;td class=&quot;pm-gutter pm-foot&quot; style=&quot;padding:18px 32px 22px;background:#fafaf9;border-top:1px solid #e4e7e7;&quot;&gt;
+            &lt;div class=&quot;pm-muted&quot; style=&quot;color:#8e9b9e;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:12px;line-height:1.65;&quot;&gt;
+              PosMarket — marché en ligne pour les commerçants du Bénin et de Côte d’Ivoire.&lt;br/&gt;Cet e-mail vous a été envoyé parce qu’une action a eu lieu sur votre compte.
+            &lt;/div&gt;
+          &lt;/td&gt;
+        &lt;/tr&gt;
+      &lt;/table&gt;
+    &lt;/td&gt;
+  &lt;/tr&gt;
+&lt;/table&gt;
+&lt;/body&gt;
+&lt;/html&gt;" loading="lazy"></iframe>
+    </figure>
+    <figure class="card">
+      <figcaption>
+        <span class="tag">Vendeur</span>
+        <b>Stock bas : Sucre 1kg</b>
+        <span class="pre">Pré-en-tête : Il reste 3 unité(s) · Commandez de la marchandise avant la rupture.</span>
+      </figcaption>
+      <iframe title="ALERTE_STOCK_BAS" srcdoc="&lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;fr&quot; xmlns:v=&quot;urn:schemas-microsoft-com:vml&quot; xmlns:o=&quot;urn:schemas-microsoft-com:office:office&quot;&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;utf-8&quot; /&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width,initial-scale=1&quot; /&gt;
+&lt;meta http-equiv=&quot;Content-Type&quot; content=&quot;text/html; charset=UTF-8&quot; /&gt;
+&lt;meta name=&quot;x-apple-disable-message-reformatting&quot; /&gt;
+&lt;meta name=&quot;color-scheme&quot; content=&quot;light dark&quot; /&gt;
+&lt;meta name=&quot;supported-color-schemes&quot; content=&quot;light dark&quot; /&gt;
+&lt;title&gt;PosMarket&lt;/title&gt;
+&lt;!--[if mso]&gt;&lt;xml&gt;&lt;o:OfficeDocumentSettings&gt;&lt;o:PixelsPerInch&gt;96&lt;/o:PixelsPerInch&gt;&lt;/o:OfficeDocumentSettings&gt;&lt;/xml&gt;&lt;![endif]--&gt;
+&lt;style&gt;
+  body,table,td,a { -webkit-text-size-adjust:100%; -ms-text-size-adjust:100%; }
+  table,td { mso-table-lspace:0pt; mso-table-rspace:0pt; }
+  img { -ms-interpolation-mode:bicubic; border:0; outline:none; text-decoration:none; }
+  a { text-decoration:underline; }
+  @media only screen and (max-width:620px) {
+    .pm-gutter { padding-left:20px !important; padding-right:20px !important; }
+    .pm-card { border:0 !important; border-radius:0 !important; }
+    .pm-outer { padding:0 !important; }
+    .pm-title { font-size:21px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    .pm-page { background:#0f1416 !important; }
+    .pm-card { background:#161c1e !important; border-color:#28312f !important; }
+    .pm-panel { background:#111719 !important; border-color:#28312f !important; }
+    .pm-foot { background:#111719 !important; border-color:#28312f !important; }
+    .pm-ink { color:#f1f4f2 !important; }
+    .pm-text { color:#c6d0ce !important; }
+    .pm-muted { color:#9dabaa !important; }
+    .pm-label { color:#7f8d8c !important; }
+    .pm-chip { background:#1e2729 !important; border:1px solid #2e3a39 !important; color:#d3dcda !important; }
+    .pm-btn { background:#f1f4f2 !important; color:#0f1416 !important; }
+    .pm-dl { background:#161c1e !important; color:#f1f4f2 !important; border-color:#3b4a48 !important; }
+    .pm-link { color:#f0a98c !important; }
+  }
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body class=&quot;pm-page&quot; style=&quot;margin:0;padding:0;background:#f2f3f1;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;&quot;&gt;
+&lt;div style=&quot;display:none;font-size:1px;color:#ffffff;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;&quot;&gt;Il reste 3 unité(s) · Commandez de la marchandise avant la rupture.&lt;/div&gt;
+       &lt;div style=&quot;display:none;font-size:1px;color:#ffffff;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;&quot;&gt;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&lt;/div&gt;
+&lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot; class=&quot;pm-page&quot; style=&quot;background:#f2f3f1;&quot;&gt;
+  &lt;tr&gt;
+    &lt;td align=&quot;center&quot; class=&quot;pm-outer&quot; style=&quot;padding:28px 16px 36px;&quot;&gt;
+      &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot; class=&quot;pm-card&quot; style=&quot;width:100%;max-width:600px;background:#ffffff;border:1px solid #e4e7e7;border-radius:14px;overflow:hidden;&quot;&gt;
+        &lt;tr&gt;
+          &lt;td class=&quot;pm-gutter&quot; style=&quot;padding:24px 32px 0;&quot;&gt;
+            &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot;&gt;
+              &lt;tr&gt;
+                &lt;td align=&quot;left&quot; style=&quot;vertical-align:middle;&quot;&gt;&lt;div class=&quot;pm-ink&quot; style=&quot;color:#0d2b2f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:17px;font-weight:800;letter-spacing:-0.02em;line-height:1.2;&quot;&gt;PosMarket&lt;/div&gt;&lt;/td&gt;
+              &lt;/tr&gt;
+            &lt;/table&gt;
+          &lt;/td&gt;
+        &lt;/tr&gt;
+        &lt;tr&gt;
+          &lt;td class=&quot;pm-gutter&quot; style=&quot;padding:20px 32px 30px;&quot;&gt;
+            
+  &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot;&gt;
+    &lt;tr&gt;
+      &lt;td align=&quot;left&quot;&gt;
+        &lt;div style=&quot;margin:0 0 12px;&quot;&gt;&lt;span class=&quot;pm-chip&quot; style=&quot;display:inline-block;background:#fdf3e2;color:#8a5108;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;padding:5px 10px;border-radius:999px;line-height:1.4;&quot;&gt;À réapprovisionner&lt;/span&gt;&lt;/div&gt;
+        &lt;h1 class=&quot;pm-ink pm-title&quot; style=&quot;margin:0;color:#0d2b2f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:23px;line-height:1.28;font-weight:700;letter-spacing:-0.02em;&quot;&gt;Stock bas&lt;/h1&gt;
+        
+        &lt;p class=&quot;pm-text&quot; style=&quot;margin:14px 0 0;color:#3d5054;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;line-height:1.55;&quot;&gt;« Sucre 1kg » arrive à épuisement.&lt;/p&gt;
+      &lt;/td&gt;
+    &lt;/tr&gt;
+  &lt;/table&gt;
+
+  &lt;div style=&quot;margin-top:16px;&quot;&gt;
+    &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot; class=&quot;pm-panel&quot; style=&quot;background:#fafaf9;border:1px solid #e4e7e7;border-radius:12px;&quot;&gt;
+      &lt;tr&gt;
+        &lt;td style=&quot;padding:14px 16px;&quot;&gt;
+          &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot;&gt;
+            &lt;tr&gt;
+              &lt;td class=&quot;pm-muted&quot; style=&quot;color:#6a7b7f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:13px;font-weight:600;line-height:1.5;vertical-align:middle;&quot;&gt;
+                Stock restant
+                
+              &lt;/td&gt;
+              &lt;td align=&quot;right&quot; class=&quot;pm-ink&quot; style=&quot;padding-left:12px;color:#0d2b2f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:20px;font-weight:700;letter-spacing:-0.01em;line-height:1.3;white-space:nowrap;text-align:right;vertical-align:middle;&quot;&gt;3&lt;/td&gt;
+            &lt;/tr&gt;
+          &lt;/table&gt;
+        &lt;/td&gt;
+      &lt;/tr&gt;
+    &lt;/table&gt;
+  &lt;/div&gt;
+
+  &lt;div style=&quot;margin-top:26px;&quot;&gt;
+    &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot;&gt;
+      &lt;tr&gt;
+        &lt;td align=&quot;center&quot;&gt;
+          &lt;!--[if mso]&gt;
+          &lt;v:roundrect xmlns:v=&quot;urn:schemas-microsoft-com:vml&quot; xmlns:w=&quot;urn:schemas-microsoft-com:office:word&quot; href=&quot;https://posmarket-eight.vercel.app/inventory&quot; style=&quot;height:48px;v-text-anchor:middle;width:260px;&quot; arcsize=&quot;21%&quot; stroke=&quot;f&quot; fillcolor=&quot;#0d2b2f&quot;&gt;
+            &lt;w:anchorlock/&gt;
+            &lt;center style=&quot;color:#ffffff;font-family:Arial,sans-serif;font-size:15px;font-weight:bold;&quot;&gt;Réapprovisionner&lt;/center&gt;
+          &lt;/v:roundrect&gt;
+          &lt;![endif]--&gt;
+          &lt;!--[if !mso]&gt;&lt;!-- --&gt;
+          &lt;a href=&quot;https://posmarket-eight.vercel.app/inventory&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; class=&quot;pm-btn&quot; style=&quot;display:inline-block;background:#0d2b2f;color:#ffffff;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:15px;font-weight:600;line-height:48px;padding:0 30px;border-radius:10px;text-decoration:none;min-width:200px;text-align:center;&quot;&gt;Réapprovisionner&lt;/a&gt;
+          &lt;!--&lt;![endif]--&gt;
+        &lt;/td&gt;
+      &lt;/tr&gt;
+    &lt;/table&gt;
+  &lt;/div&gt;
+          &lt;/td&gt;
+        &lt;/tr&gt;
+        &lt;tr&gt;
+          &lt;td class=&quot;pm-gutter pm-foot&quot; style=&quot;padding:18px 32px 22px;background:#fafaf9;border-top:1px solid #e4e7e7;&quot;&gt;
+            &lt;div class=&quot;pm-muted&quot; style=&quot;color:#8e9b9e;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:12px;line-height:1.65;&quot;&gt;
+              PosMarket — marché en ligne pour les commerçants du Bénin et de Côte d’Ivoire.&lt;br/&gt;Cet e-mail vous a été envoyé parce qu’une action a eu lieu sur votre compte.
+            &lt;/div&gt;
+          &lt;/td&gt;
+        &lt;/tr&gt;
+      &lt;/table&gt;
+    &lt;/td&gt;
+  &lt;/tr&gt;
+&lt;/table&gt;
+&lt;/body&gt;
+&lt;/html&gt;" loading="lazy"></iframe>
+    </figure>
+    <figure class="card">
+      <figcaption>
+        <span class="tag">Abonnement</span>
+        <b>Abonnement : 5 jours restants</b>
+        <span class="pre">Pré-en-tête : Renouvelez pour éviter la suspension des commandes.</span>
+      </figcaption>
+      <iframe title="ABONNEMENT_EXPIRANT" srcdoc="&lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;fr&quot; xmlns:v=&quot;urn:schemas-microsoft-com:vml&quot; xmlns:o=&quot;urn:schemas-microsoft-com:office:office&quot;&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;utf-8&quot; /&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width,initial-scale=1&quot; /&gt;
+&lt;meta http-equiv=&quot;Content-Type&quot; content=&quot;text/html; charset=UTF-8&quot; /&gt;
+&lt;meta name=&quot;x-apple-disable-message-reformatting&quot; /&gt;
+&lt;meta name=&quot;color-scheme&quot; content=&quot;light dark&quot; /&gt;
+&lt;meta name=&quot;supported-color-schemes&quot; content=&quot;light dark&quot; /&gt;
+&lt;title&gt;PosMarket&lt;/title&gt;
+&lt;!--[if mso]&gt;&lt;xml&gt;&lt;o:OfficeDocumentSettings&gt;&lt;o:PixelsPerInch&gt;96&lt;/o:PixelsPerInch&gt;&lt;/o:OfficeDocumentSettings&gt;&lt;/xml&gt;&lt;![endif]--&gt;
+&lt;style&gt;
+  body,table,td,a { -webkit-text-size-adjust:100%; -ms-text-size-adjust:100%; }
+  table,td { mso-table-lspace:0pt; mso-table-rspace:0pt; }
+  img { -ms-interpolation-mode:bicubic; border:0; outline:none; text-decoration:none; }
+  a { text-decoration:underline; }
+  @media only screen and (max-width:620px) {
+    .pm-gutter { padding-left:20px !important; padding-right:20px !important; }
+    .pm-card { border:0 !important; border-radius:0 !important; }
+    .pm-outer { padding:0 !important; }
+    .pm-title { font-size:21px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    .pm-page { background:#0f1416 !important; }
+    .pm-card { background:#161c1e !important; border-color:#28312f !important; }
+    .pm-panel { background:#111719 !important; border-color:#28312f !important; }
+    .pm-foot { background:#111719 !important; border-color:#28312f !important; }
+    .pm-ink { color:#f1f4f2 !important; }
+    .pm-text { color:#c6d0ce !important; }
+    .pm-muted { color:#9dabaa !important; }
+    .pm-label { color:#7f8d8c !important; }
+    .pm-chip { background:#1e2729 !important; border:1px solid #2e3a39 !important; color:#d3dcda !important; }
+    .pm-btn { background:#f1f4f2 !important; color:#0f1416 !important; }
+    .pm-dl { background:#161c1e !important; color:#f1f4f2 !important; border-color:#3b4a48 !important; }
+    .pm-link { color:#f0a98c !important; }
+  }
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body class=&quot;pm-page&quot; style=&quot;margin:0;padding:0;background:#f2f3f1;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;&quot;&gt;
+&lt;div style=&quot;display:none;font-size:1px;color:#ffffff;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;&quot;&gt;Renouvelez pour éviter la suspension des commandes.&lt;/div&gt;
+       &lt;div style=&quot;display:none;font-size:1px;color:#ffffff;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;&quot;&gt;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&amp;#847;&amp;zwnj;&amp;nbsp;&lt;/div&gt;
+&lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot; class=&quot;pm-page&quot; style=&quot;background:#f2f3f1;&quot;&gt;
+  &lt;tr&gt;
+    &lt;td align=&quot;center&quot; class=&quot;pm-outer&quot; style=&quot;padding:28px 16px 36px;&quot;&gt;
+      &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot; class=&quot;pm-card&quot; style=&quot;width:100%;max-width:600px;background:#ffffff;border:1px solid #e4e7e7;border-radius:14px;overflow:hidden;&quot;&gt;
+        &lt;tr&gt;
+          &lt;td class=&quot;pm-gutter&quot; style=&quot;padding:24px 32px 0;&quot;&gt;
+            &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot;&gt;
+              &lt;tr&gt;
+                &lt;td align=&quot;left&quot; style=&quot;vertical-align:middle;&quot;&gt;&lt;div class=&quot;pm-ink&quot; style=&quot;color:#0d2b2f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:17px;font-weight:800;letter-spacing:-0.02em;line-height:1.2;&quot;&gt;PosMarket&lt;/div&gt;&lt;/td&gt;
+              &lt;/tr&gt;
+            &lt;/table&gt;
+          &lt;/td&gt;
+        &lt;/tr&gt;
+        &lt;tr&gt;
+          &lt;td class=&quot;pm-gutter&quot; style=&quot;padding:20px 32px 30px;&quot;&gt;
+            
+  &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot;&gt;
+    &lt;tr&gt;
+      &lt;td align=&quot;left&quot;&gt;
+        &lt;div style=&quot;margin:0 0 12px;&quot;&gt;&lt;span class=&quot;pm-chip&quot; style=&quot;display:inline-block;background:#fdf3e2;color:#8a5108;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;padding:5px 10px;border-radius:999px;line-height:1.4;&quot;&gt;5 jours restants&lt;/span&gt;&lt;/div&gt;
+        &lt;h1 class=&quot;pm-ink pm-title&quot; style=&quot;margin:0;color:#0d2b2f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:23px;line-height:1.28;font-weight:700;letter-spacing:-0.02em;&quot;&gt;Votre abonnement expire bientôt&lt;/h1&gt;
+        &lt;p class=&quot;pm-muted&quot; style=&quot;margin:8px 0 0;color:#6a7b7f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:13px;line-height:1.5;&quot;&gt;Premium&lt;/p&gt;
+        &lt;p class=&quot;pm-text&quot; style=&quot;margin:14px 0 0;color:#3d5054;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;line-height:1.55;&quot;&gt;Votre formule arrive à échéance dans 5 jours.&lt;/p&gt;
+      &lt;/td&gt;
+    &lt;/tr&gt;
+  &lt;/table&gt;
+
+  &lt;div style=&quot;margin-top:26px;&quot;&gt;
+    &lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; border=&quot;0&quot;&gt;
+      &lt;tr&gt;
+        &lt;td align=&quot;center&quot;&gt;
+          &lt;!--[if mso]&gt;
+          &lt;v:roundrect xmlns:v=&quot;urn:schemas-microsoft-com:vml&quot; xmlns:w=&quot;urn:schemas-microsoft-com:office:word&quot; href=&quot;https://posmarket-eight.vercel.app/subscription&quot; style=&quot;height:48px;v-text-anchor:middle;width:260px;&quot; arcsize=&quot;21%&quot; stroke=&quot;f&quot; fillcolor=&quot;#0d2b2f&quot;&gt;
+            &lt;w:anchorlock/&gt;
+            &lt;center style=&quot;color:#ffffff;font-family:Arial,sans-serif;font-size:15px;font-weight:bold;&quot;&gt;Renouveler&lt;/center&gt;
+          &lt;/v:roundrect&gt;
+          &lt;![endif]--&gt;
+          &lt;!--[if !mso]&gt;&lt;!-- --&gt;
+          &lt;a href=&quot;https://posmarket-eight.vercel.app/subscription&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; class=&quot;pm-btn&quot; style=&quot;display:inline-block;background:#0d2b2f;color:#ffffff;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:15px;font-weight:600;line-height:48px;padding:0 30px;border-radius:10px;text-decoration:none;min-width:200px;text-align:center;&quot;&gt;Renouveler&lt;/a&gt;
+          &lt;!--&lt;![endif]--&gt;
+        &lt;/td&gt;
+      &lt;/tr&gt;
+    &lt;/table&gt;
+  &lt;/div&gt;
+
+  &lt;p class=&quot;pm-muted&quot; style=&quot;margin:20px 0 0;color:#6a7b7f;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:13px;line-height:1.6;&quot;&gt;Passé ce délai, votre compte passe en pause et les commandes sont suspendues.&lt;/p&gt;
+          &lt;/td&gt;
+        &lt;/tr&gt;
+        &lt;tr&gt;
+          &lt;td class=&quot;pm-gutter pm-foot&quot; style=&quot;padding:18px 32px 22px;background:#fafaf9;border-top:1px solid #e4e7e7;&quot;&gt;
+            &lt;div class=&quot;pm-muted&quot; style=&quot;color:#8e9b9e;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:12px;line-height:1.65;&quot;&gt;
+              PosMarket — marché en ligne pour les commerçants du Bénin et de Côte d’Ivoire.&lt;br/&gt;Cet e-mail vous a été envoyé parce qu’une action a eu lieu sur votre compte.
+            &lt;/div&gt;
+          &lt;/td&gt;
+        &lt;/tr&gt;
+      &lt;/table&gt;
+    &lt;/td&gt;
+  &lt;/tr&gt;
+&lt;/table&gt;
+&lt;/body&gt;
+&lt;/html&gt;" loading="lazy"></iframe>
+    </figure>
+</div>
+<div class="note">
+  <div class="box"><h2>Partie texte (alternative)</h2><pre>Objet : Commande 1042 confirmée
+
+Commande confirmée
+Commande 1042 · Ma Belle Boutique
+
+Merci ! Ma Belle Boutique a bien enregistré votre commande.
+
+2 × Huile d'arachide 1L — 2 500 FCFA
+1 × Riz parfumé 5kg — 7 000 FCFA
+12 × Huile d'arachide 5L — 2 250 FCFA
+   Prix de gros
+
+Total : 12 000 FCFA (2 article(s) · Carte)
+
+Suivre ma commande : https://posmarket-eight.vercel.app/mon-compte
+
+--
+PosMarket — https://posmarket-eight.vercel.app
+Cet e-mail vous a été envoyé parce qu’une action a eu lieu sur votre compte.</pre></div>
+  <div class="box"><h2>Ce qui a changé</h2><pre>· Un seul langage : titre, phrase, données, montant, bouton.
+· Pré-en-tête sur les 31 gabarits (avant : un logo).
+· CTA en encre de marque (avant : bleu Google).
+· 16 px de corps de texte, 13 px en pied (avant 14/12).
+· Mode sombre Apple Mail / Gmail.
+· Texte brut construit depuis le même document.
+· Objets avec repère : « Reçu — Commande 1042 ».
+· Un gabarit de plus : paiement non abouti.</pre></div>
+</div>
+</body>
+</html>

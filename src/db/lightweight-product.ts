@@ -63,6 +63,13 @@ export const lightweightProductFields = {
   wholesaleTiers: products.wholesaleTiers,
   mainCategory: products.mainCategory,
   businessType: products.businessType,
+  // Jamais `digitalFileKey` : la clé privée ne sort pas du serveur.
+  digitalFileName: products.digitalFileName,
+  digitalFileSize: products.digitalFileSize,
+  digitalFileType: products.digitalFileType,
+  digitalLicense: products.digitalLicense,
+  digitalVersion: products.digitalVersion,
+  digitalMaxDownloads: products.digitalMaxDownloads,
   options: products.options,
   variants: products.variants,
   searchVector: products.searchVector,

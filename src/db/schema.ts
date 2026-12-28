@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, timestamp, numeric, integer, boolean, jsonb, AnyPgColumn, index, uniqueIndex } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, timestamp, numeric, integer, bigint, boolean, jsonb, AnyPgColumn, index, uniqueIndex, primaryKey, date } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
 
 export const profiles = pgTable('profiles', {
@@ -66,6 +66,18 @@ export const stores = pgTable('stores', {
   // sans jamais ramener le compteur sous la valeur réelle.
   boostedViews: integer('boosted_views').default(0).notNull(),
   settings: jsonb('settings').default({}),
+  /**
+   * Apparence de la vitrine choisie par le vendeur (couleur d'accent, gabarit
+   * d'en-tête, cartes produit, blocs). Objet versionné, validé à l'écriture
+   * par `normalizeAppearance` — voir `src/lib/storeAppearance.ts`.
+   */
+  appearance: jsonb('appearance').default({}).notNull(),
+  /** Brouillon : ce que le vendeur prépare sans que les clients le voient. */
+  appearanceDraft: jsonb('appearance_draft'),
+  /** Sert de signature au cache client : un thème publié s'affiche aussitôt. */
+  appearanceUpdatedAt: timestamp('appearance_updated_at', { withTimezone: true }),
+  /** Publication programmée : le brouillon devient public à cette heure-là. */
+  appearancePublishAt: timestamp('appearance_publish_at', { withTimezone: true }),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 }, (t) => [
   { userIdIdx: { columns: [t.userId], name: 'stores_user_id_idx' } as const },
@@ -127,7 +139,21 @@ export const products = pgTable('products', {
   wholesaleMinQty: integer('wholesale_min_qty'),
   wholesaleTiers: jsonb('wholesale_tiers').default([]),
   mainCategory: text('main_category'),
-  businessType: text('business_type').default('shopping').notNull(), // 'shopping' or 'food'
+  businessType: text('business_type').default('shopping').notNull(), // 'shopping' | 'food' | 'digital'
+  /**
+   * Fichier du produit digital : clé R2 **privée** (le bucket public ne doit
+   * jamais servir un fichier payant), plus les métadonnées affichées au client.
+   */
+  digitalFileKey: text('digital_file_key'),
+  digitalFileName: text('digital_file_name'),
+  digitalFileSize: bigint('digital_file_size', { mode: 'number' }),
+  digitalFileType: text('digital_file_type'),
+  /** Licence d'usage vendue avec le fichier (usage personnel, commercial…). */
+  digitalLicense: text('digital_license'),
+  /** Version du fichier : sert à annoncer une mise à jour aux acheteurs. */
+  digitalVersion: text('digital_version'),
+  /** Téléchargements autorisés par achat (null = illimité). */
+  digitalMaxDownloads: integer('digital_max_downloads'),
   options: jsonb('options').default([]),
   variants: jsonb('variants').default([]),
   searchVector: text('search_vector').notNull().default(''),
@@ -203,9 +229,68 @@ export const buyerAddresses = pgTable('buyer_addresses', {
   phone: text('phone').notNull(),
   address: text('address').notNull(),
   city: text('city').notNull(),
+  /**
+   * Quartier / commune et point de repère (« derrière la station Total »).
+   * Au Bénin, l'adresse postale ne suffit pas : c'est le repère qui permet au
+   * livreur de trouver la porte.
+   */
+  district: text('district'),
+  landmark: text('landmark'),
   isDefault: boolean('is_default').default(false).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
+
+/**
+ * Réglages de livraison d'une boutique.
+ *
+ * Une ligne par boutique, créée à la première ouverture de l'onglet Livraison.
+ * Les valeurs par défaut sont volontairement **fermées** : la livraison
+ * n'apparaît chez l'acheteur que si le vendeur l'a explicitement ouverte.
+ */
+export const storeDeliverySettings = pgTable('store_delivery_settings', {
+  storeId: uuid('store_id').primaryKey().references(() => stores.id, { onDelete: 'cascade' }),
+  pickupEnabled: boolean('pickup_enabled').default(true).notNull(),
+  deliveryEnabled: boolean('delivery_enabled').default(false).notNull(),
+  /** Réservé à la flotte de coursiers (V2) : une boutique peut s'y inscrire. */
+  courierPoolEnabled: boolean('courier_pool_enabled').default(false).notNull(),
+  /** Minutes de préparation ajoutées à chaque délai annoncé. */
+  prepTimeMin: integer('prep_time_min').default(30).notNull(),
+  /** Délai par défaut, si la zone n'en fixe pas. */
+  etaMin: integer('eta_min'),
+  etaMax: integer('eta_max'),
+  /** Livraison offerte au-delà de ce sous-total remisé (null = jamais). */
+  freeAbove: numeric('free_above', { precision: 12, scale: 2 }),
+  codEnabled: boolean('cod_enabled').default(true).notNull(),
+  /** Plafond du paiement à la livraison (FCFA) : au-delà, paiement en ligne. */
+  codMax: numeric('cod_max', { precision: 12, scale: 2 }).default('100000').notNull(),
+  /** Consignes affichées au livreur (« appeler à l'arrivée »…). */
+  instructions: text('instructions'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+/**
+ * Zone de livraison : une ville desservie et son tarif.
+ *
+ * Le quartier n'entre pas encore dans le calcul (il est saisi sur la commande
+ * pour le livreur), mais la granularité est prévue : c'est la ville qui
+ * détermine le prix, ce qui correspond à la pratique des vendeurs.
+ */
+export const deliveryZones = pgTable('delivery_zones', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  storeId: uuid('store_id').references(() => stores.id, { onDelete: 'cascade' }).notNull(),
+  countryCode: text('country_code').default('BJ').notNull(),
+  city: text('city').notNull(),
+  fee: numeric('fee', { precision: 12, scale: 2 }).default('0').notNull(),
+  /** Panier minimum pour livrer dans cette ville (null = pas de minimum). */
+  minOrder: numeric('min_order', { precision: 12, scale: 2 }),
+  etaMin: integer('eta_min'),
+  etaMax: integer('eta_max'),
+  isActive: boolean('is_active').default(true).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  { storeCityKey: uniqueIndex('delivery_zones_store_city_key').on(t.storeId, t.city) },
+  { storeActiveIdx: index('delivery_zones_store_idx').on(t.storeId, t.isActive) },
+]);
 
 export const orders = pgTable('orders', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -231,12 +316,145 @@ export const orders = pgTable('orders', {
   type: text('type').default('IN_STORE').notNull(),
   date: timestamp('date').defaultNow().notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
+  /**
+   * Empreinte (SHA-256 salé) de l'adresse IP qui a passé la commande.
+   *
+   * Jamais l'IP en clair : on ne garde qu'un moyen de rapprochement. Sert à
+   * reconnaître un acheteur invité qui revient depuis un autre appareil du
+   * même réseau, quand le cookie d'appareil ne peut pas le faire.
+   */
+  buyerIpHash: text('buyer_ip_hash'),
   // Vrai = commande fabriquée par le panneau admin « Booster les statistiques » :
   // son stock n'a jamais été décrémenté, annulation/suppression ne doit donc
   // rien réintégrer (voir `updateOrderStatusAction` / `deleteOrderAction`).
   boosted: boolean('boosted').default(false).notNull(),
+
+  /* --------------------------------------------------------------------- */
+  /* Livraison — le statut commercial (`status`) reste séparé du suivi      */
+  /* logistique (`deliveryStatus`) : filtres, exports et KPI existants      */
+  /* continuent de fonctionner sans modification.                           */
+  /* --------------------------------------------------------------------- */
+  /** PICKUP | SELLER_DELIVERY | COURIER | DIGITAL */
+  fulfillment: text('fulfillment').default('PICKUP').notNull(),
+  /** Zone de tarif appliquée (traçabilité du prix payé). */
+  deliveryZoneId: uuid('delivery_zone_id').references(() => deliveryZones.id, {
+    onDelete: 'set null',
+  }),
+  /** Frais de livraison, inclus dans `total`. */
+  deliveryFee: numeric('delivery_fee', { precision: 12, scale: 2 }).default('0').notNull(),
+  /**
+   * Adresse **figée** à la commande : destinataire, téléphone, ville,
+   * quartier, complément, repère, consignes. Un changement d'adresse du client
+   * plus tard ne réécrit pas l'historique.
+   */
+  deliveryAddress: jsonb('delivery_address'),
+  deliveryEtaMin: integer('delivery_eta_min'),
+  deliveryEtaMax: integer('delivery_eta_max'),
+  /** PENDING | PREPARING | READY | ASSIGNED | PICKED_UP | IN_TRANSIT | DELIVERED | FAILED | RETURNED | CANCELLED */
+  deliveryStatus: text('delivery_status').default('PENDING').notNull(),
+  deliveryAttempts: integer('delivery_attempts').default(0).notNull(),
+  deliveredAt: timestamp('delivered_at', { withTimezone: true }),
+  /** Preuve de remise : code vérifié, réceptionnaire, photo éventuelle. */
+  deliveryProof: jsonb('delivery_proof'),
+  /**
+   * Jeton du lien de suivi public `/suivi/<jeton>`. Opaque, non devinable, et
+   * volontairement sans lien avec l'identifiant de commande : posséder l'URL
+   * ne doit pas permettre de retrouver les autres commandes.
+   */
+  trackingToken: text('tracking_token'),
+  /**
+   * Livreur qui part avec le colis, saisi par le vendeur. Texte libre en V1
+   * (le vendeur peut confier le colis à n'importe qui) : c'est ce que
+   * l'acheteur voit sur sa page de suivi et ce qui reste en cas de litige.
+   */
+  deliveryCourierName: text('delivery_courier_name'),
+  deliveryCourierPhone: text('delivery_courier_phone'),
 }, (t) => [
   { storeDateIdx: { columns: [t.storeId, t.date], name: 'orders_store_date_idx' } as const },
+  {
+    deliveryQueueIdx: {
+      columns: [t.deliveryStatus, t.date],
+      name: 'orders_delivery_status_date_idx',
+      where: sql`${t.fulfillment} IN ('SELLER_DELIVERY', 'COURIER')`,
+    } as const,
+  },
+]);
+
+
+/**
+ * Chronologie d'une livraison.
+ *
+ * Chaque transition laisse une trace : qui (acheteur, vendeur, livreur,
+ * système, admin), quand, avec quel motif et, si disponible, où. C'est la
+ * pièce qu'on ouvre en cas de litige « je n'ai jamais reçu mon colis ».
+ */
+export const deliveryEvents = pgTable('delivery_events', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orderId: uuid('order_id').references(() => orders.id, { onDelete: 'cascade' }).notNull(),
+  status: text('status').notNull(),
+  /** BUYER | SELLER | COURIER | SYSTEM | ADMIN */
+  actorType: text('actor_type').default('SYSTEM').notNull(),
+  actorId: uuid('actor_id'),
+  note: text('note'),
+  lat: numeric('lat', { precision: 9, scale: 6 }),
+  lng: numeric('lng', { precision: 9, scale: 6 }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  { orderIdx: index('delivery_events_order_idx').on(t.orderId, t.createdAt) },
+]);
+
+/**
+ * Droit de téléchargement d'un produit digital.
+ *
+ * Créé avec la commande, il porte le jeton opaque qui sert d'URL de
+ * téléchargement. L'accès reste conditionné au paiement de la commande :
+ * révoquer le droit ou annuler la commande ferme le lien immédiatement.
+ */
+export const digitalEntitlements = pgTable('digital_entitlements', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  token: text('token').notNull().unique(),
+  orderId: uuid('order_id').references(() => orders.id, { onDelete: 'cascade' }).notNull(),
+  productId: uuid('product_id').references(() => products.id, { onDelete: 'set null' }),
+  storeId: uuid('store_id').references(() => stores.id, { onDelete: 'cascade' }).notNull(),
+  downloadCount: integer('download_count').default(0).notNull(),
+  lastDownloadAt: timestamp('last_download_at', { withTimezone: true }),
+  /** Date au-delà de laquelle le lien ne sert plus (null = sans expiration). */
+  expiresAt: timestamp('expires_at', { withTimezone: true }),
+  /** Accès coupé par le vendeur : la vente reste, le lien meurt. */
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  /** Preuve d'envoi de l'e-mail « vos fichiers sont prêts » (idempotence). */
+  accessEmailSentAt: timestamp('access_email_sent_at', { withTimezone: true }),
+  /**
+   * Quota propre à cet achat (null = celui du produit). Permet d'accorder
+   * « 5 téléchargements de plus » au cas par cas, sans changer la règle de
+   * tous les autres acheteurs du même fichier.
+   */
+  maxDownloads: integer('max_downloads'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  { orderProductIdx: { columns: [t.orderId, t.productId], name: 'digital_entitlements_order_product_key', unique: true } as const },
+  { orderIdx: { columns: [t.orderId], name: 'digital_entitlements_order_idx' } as const },
+]);
+
+/**
+ * Appareil reconnu comme acheteur, rattaché à une commande.
+ *
+ * Un invité n'a pas de compte : le seul lien durable entre lui et son achat,
+ * c'est l'appareil qui a payé. Le cookie opaque `pm_visiteur` (180 jours) est
+ * inscrit ici au moment de la commande, puis de nouveau à l'ouverture du lien
+ * reçu par e-mail — c'est ce qui permet à la fiche produit de remplacer
+ * « Acheter » par « Télécharger » au retour de l'acheteur.
+ *
+ * Plusieurs appareils peuvent être liés à une même commande (téléphone + ordi),
+ * et une commande n'appartient jamais à un seul appareil.
+ */
+export const digitalBuyerDevices = pgTable('digital_buyer_devices', {
+  visitorId: text('visitor_id').notNull(),
+  orderId: uuid('order_id').references(() => orders.id, { onDelete: 'cascade' }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  { visitorOrderIdx: { columns: [t.visitorId, t.orderId], name: 'digital_buyer_devices_visitor_order_key', unique: true } as const },
+  { orderIdx: { columns: [t.orderId], name: 'digital_buyer_devices_order_idx' } as const },
 ]);
 
 export const orderItems = pgTable('order_items', {  id: uuid('id').primaryKey().defaultRandom(),
@@ -363,8 +581,27 @@ export const coupons = pgTable('coupons', {
   storeId: uuid('store_id').references(() => stores.id, { onDelete: 'cascade' }).notNull(),
   code: text('code').notNull(),
   discountPct: numeric('discount_pct', { precision: 5, scale: 2 }).default('0').notNull(),
+  /**
+   * Remise en FCFA (parrainage, geste commercial). S'ajoute au pourcentage :
+   * 0 conserve exactement le comportement historique des coupons.
+   */
+  discountAmount: bigint('discount_amount', { mode: 'number' }).default(0).notNull(),
   active: boolean('active').default(true).notNull(),
   expiresAt: timestamp('expires_at'),
+  /*
+   * Coupon nominatif : lié à un client, éventuellement à usage unique.
+   * `ownerPhone` vide = coupon public créé par le vendeur (comportement
+   * historique inchangé).
+   */
+  ownerPhone: text('owner_phone'),
+  ownerUserId: uuid('owner_user_id'),
+  singleUse: boolean('single_use').default(false).notNull(),
+  usedCount: integer('used_count').default(0).notNull(),
+  maxUses: integer('max_uses').default(0).notNull(),
+  minOrder: bigint('min_order', { mode: 'number' }).default(0).notNull(),
+  /** Système émetteur (referral | reviews | vip | reactivation). */
+  system: text('system'),
+  label: text('label'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
@@ -546,6 +783,21 @@ export const adminUsers = pgTable('admin_users', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
+/**
+ * Historique des apparences publiées (10 dernières conservées par boutique).
+ * Le document principal reste léger : une version est une copie du jsonb.
+ */
+export const storeAppearanceVersions = pgTable('store_appearance_versions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  storeId: uuid('store_id').references(() => stores.id, { onDelete: 'cascade' }).notNull(),
+  appearance: jsonb('appearance').notNull(),
+  label: text('label'),
+  createdBy: uuid('created_by'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  { storeIdx: { columns: [t.storeId, t.createdAt], name: 'store_appearance_versions_store_idx' } as const },
+]);
+
 export const storeStaff = pgTable('store_staff', {
   id: uuid('id').primaryKey().defaultRandom(),
   storeId: uuid('store_id').references(() => stores.id, { onDelete: 'cascade' }).notNull(),
@@ -678,3 +930,223 @@ export const notificationPreferencesRelations = relations(notificationPreference
 export const notificationOutboxRelations = relations(notificationOutbox, ({ one }) => ({
   recipient: one(profiles, { fields: [notificationOutbox.recipientUserId], references: [profiles.id] }),
 }));
+
+/* ========================================================================== */
+/* Marketing vendeur (dix systèmes activables)                               */
+/* ========================================================================== */
+
+/**
+ * Réglages d'un système marketing pour une boutique.
+ *
+ * Un interrupteur (`enabled`) et une configuration libre (`config`) : ajouter
+ * un système ne demande aucune migration, seulement une ligne de plus.
+ */
+export const storeMarketing = pgTable('store_marketing', {
+  storeId: uuid('store_id').references(() => stores.id, { onDelete: 'cascade' }).notNull(),
+  /** referral | share | tiers | flash | bundle | offer | reactivation | reviews | vip | subscription */
+  system: text('system').notNull(),
+  enabled: boolean('enabled').default(false).notNull(),
+  config: jsonb('config').default({}).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [primaryKey({ columns: [t.storeId, t.system] })]);
+
+/** Journal des événements marketing : sert aux compteurs et aux plafonds d'envoi. */
+export const marketingEvents = pgTable('marketing_events', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  storeId: uuid('store_id').references(() => stores.id, { onDelete: 'cascade' }).notNull(),
+  system: text('system').notNull(),
+  /** visit | order | message | invite | reward | scan | offer | subscribe */
+  kind: text('kind').notNull(),
+  channel: text('channel'),
+  ref: text('ref'),
+  amount: bigint('amount', { mode: 'number' }).default(0).notNull(),
+  orderId: uuid('order_id'),
+  recipient: text('recipient'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  index('marketing_events_store_idx').on(t.storeId, t.system, t.createdAt),
+  index('marketing_events_recipient_idx').on(t.recipient, t.createdAt),
+]);
+
+/** Lien partageable tracé : QR, statut WhatsApp, flyer, lien simple. */
+export const marketingLinks = pgTable('marketing_links', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  storeId: uuid('store_id').references(() => stores.id, { onDelete: 'cascade' }).notNull(),
+  code: text('code').notNull().unique(),
+  channel: text('channel').default('lien').notNull(),
+  label: text('label'),
+  visits: integer('visits').default(0).notNull(),
+  orders: integer('orders').default(0).notNull(),
+  revenue: bigint('revenue', { mode: 'number' }).default(0).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  lastVisitAt: timestamp('last_visit_at', { withTimezone: true }),
+}, (t) => [index('marketing_links_store_idx').on(t.storeId, t.createdAt)]);
+
+/** Code de parrainage d'un client (un par client et par boutique). */
+export const referralCodes = pgTable('referral_codes', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  storeId: uuid('store_id').references(() => stores.id, { onDelete: 'cascade' }).notNull(),
+  code: text('code').notNull().unique(),
+  ownerPhone: text('owner_phone'),
+  ownerUserId: uuid('owner_user_id').references(() => profiles.id, { onDelete: 'set null' }),
+  ownerName: text('owner_name'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [index('referral_codes_owner_idx').on(t.storeId, t.ownerPhone)]);
+
+/** Un filleul parrainé, et la remise qui en découle (émise en coupon, jamais en argent). */
+export const referrals = pgTable('referrals', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  storeId: uuid('store_id').references(() => stores.id, { onDelete: 'cascade' }).notNull(),
+  code: text('code').notNull(),
+  referrerPhone: text('referrer_phone'),
+  referrerUserId: uuid('referrer_user_id'),
+  refereePhone: text('referee_phone'),
+  refereeUserId: uuid('referee_user_id'),
+  refereeEmail: text('referee_email'),
+  /** PENDING | QUALIFIED | REWARDED */
+  status: text('status').default('PENDING').notNull(),
+  firstOrderId: uuid('first_order_id'),
+  rewardReferrer: bigint('reward_referrer', { mode: 'number' }).default(0).notNull(),
+  rewardReferee: bigint('reward_referee', { mode: 'number' }).default(0).notNull(),
+  referrerCoupon: text('referrer_coupon'),
+  refereeCoupon: text('referee_coupon'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  qualifiedAt: timestamp('qualified_at', { withTimezone: true }),
+}, (t) => [
+  index('referrals_store_status_idx').on(t.storeId, t.status, t.createdAt),
+  uniqueIndex('referrals_referee_once_idx')
+    .on(t.storeId, t.refereePhone)
+    .where(sql`${t.refereePhone} IS NOT NULL`),
+]);
+
+/**
+ * Panier abandonné mémorisé, pour que la relance 24 h / 72 h existe vraiment.
+ *
+ * Une ligne par couple (boutique, téléphone) : le client qui revient mettre des
+ * articles à jour sa ligne au lieu d'en créer une deuxième, et la commande
+ * payée la referme (`CONVERTED`). Aucun montant n'est calculé ici : le total
+ * n'est qu'un repère pour le message.
+ */
+export const marketingCartTraps = pgTable('marketing_cart_traps', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  storeId: uuid('store_id').references(() => stores.id, { onDelete: 'cascade' }).notNull(),
+  phone: text('phone').notNull(),
+  email: text('email'),
+  name: text('name'),
+  items: jsonb('items').default([]).notNull(),
+  itemCount: integer('item_count').default(0).notNull(),
+  total: bigint('total', { mode: 'number' }).default(0).notNull(),
+  /** OPEN | CONVERTED | STOPPED */
+  status: text('status').default('OPEN').notNull(),
+  reminded24hAt: timestamp('reminded_24h_at', { withTimezone: true }),
+  reminded72hAt: timestamp('reminded_72h_at', { withTimezone: true }),
+  couponCode: text('coupon_code'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  uniqueIndex('marketing_cart_traps_store_phone_key').on(t.storeId, t.phone),
+  index('marketing_cart_traps_open_idx').on(t.storeId, t.status, t.updatedAt),
+]);
+
+/**
+ * Droit de retrait : un client qui refuse les messages marketing n'en reçoit
+ * plus aucun, chez aucun vendeur. Le jeton alimente le lien public de
+ * désinscription (pas de connexion, pas de compte).
+ */
+export const marketingOptouts = pgTable('marketing_optouts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  token: text('token').notNull().unique(),
+  phone: text('phone'),
+  email: text('email'),
+  /** Système concerné, ou 'all' pour un retrait global. */
+  system: text('system').default('all').notNull(),
+  /** false = lien préparé, pas encore confirmé : les envois continuent. */
+  active: boolean('active').default(true).notNull(),
+  reason: text('reason'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  index('marketing_optouts_phone_idx').on(t.phone),
+  index('marketing_optouts_email_idx').on(t.email),
+]);
+
+/** Vente flash : une fenêtre horaire, une remise, un stock d'articles. */
+export const flashSales = pgTable('flash_sales', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  storeId: uuid('store_id').references(() => stores.id, { onDelete: 'cascade' }).notNull(),
+  title: text('title').notNull(),
+  discountPct: numeric('discount_pct', { precision: 5, scale: 2 }).notNull(),
+  startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+  endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
+  /** 0 = pas de plafond d'articles. */
+  maxItems: integer('max_items').default(0).notNull(),
+  /** SCHEDULED | RUNNING | ENDED | CANCELLED */
+  status: text('status').default('SCHEDULED').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  index('flash_sales_store_idx').on(t.storeId, t.startsAt),
+  index('flash_sales_running_idx').on(t.status, t.startsAt, t.endsAt),
+]);
+
+export const flashSaleProducts = pgTable('flash_sale_products', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  flashId: uuid('flash_id').references(() => flashSales.id, { onDelete: 'cascade' }).notNull(),
+  productId: uuid('product_id').references(() => products.id, { onDelete: 'cascade' }).notNull(),
+}, (t) => [uniqueIndex('flash_sale_products_pair_idx').on(t.flashId, t.productId)]);
+
+/** Pack : plusieurs articles pour un prix unique. */
+export const bundles = pgTable('bundles', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  storeId: uuid('store_id').references(() => stores.id, { onDelete: 'cascade' }).notNull(),
+  name: text('name').notNull(),
+  price: bigint('price', { mode: 'number' }).notNull(),
+  active: boolean('active').default(true).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [index('bundles_store_idx').on(t.storeId, t.active)]);
+
+export const bundleItems = pgTable('bundle_items', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  bundleId: uuid('bundle_id').references(() => bundles.id, { onDelete: 'cascade' }).notNull(),
+  productId: uuid('product_id').references(() => products.id, { onDelete: 'cascade' }).notNull(),
+  quantity: integer('quantity').default(1).notNull(),
+}, (t) => [uniqueIndex('bundle_items_pair_idx').on(t.bundleId, t.productId)]);
+
+/** « Offre à faire » : proposition du client, réponse du vendeur. */
+export const productOffers = pgTable('product_offers', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  storeId: uuid('store_id').references(() => stores.id, { onDelete: 'cascade' }).notNull(),
+  productId: uuid('product_id').references(() => products.id, { onDelete: 'cascade' }).notNull(),
+  buyerPhone: text('buyer_phone').notNull(),
+  buyerUserId: uuid('buyer_user_id'),
+  amount: bigint('amount', { mode: 'number' }).notNull(),
+  counterAmount: bigint('counter_amount', { mode: 'number' }),
+  /** PENDING | ACCEPTED | COUNTERED | REFUSED | EXPIRED | USED */
+  status: text('status').default('PENDING').notNull(),
+  token: text('token').notNull().unique(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  answeredAt: timestamp('answered_at', { withTimezone: true }),
+  /** Commande qui a consommé le prix convenu : une offre ne sert qu'une fois. */
+  usedOrderId: uuid('used_order_id'),
+}, (t) => [
+  index('product_offers_store_status_idx').on(t.storeId, t.status, t.createdAt),
+  index('product_offers_token_idx').on(t.token),
+]);
+
+/** Abonnement produit : le client rachète à intervalle régulier, avec une remise. */
+export const productSubscriptions = pgTable('product_subscriptions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  storeId: uuid('store_id').references(() => stores.id, { onDelete: 'cascade' }).notNull(),
+  productId: uuid('product_id').references(() => products.id, { onDelete: 'cascade' }).notNull(),
+  buyerPhone: text('buyer_phone').notNull(),
+  buyerUserId: uuid('buyer_user_id'),
+  buyerName: text('buyer_name'),
+  quantity: integer('quantity').default(1).notNull(),
+  intervalDays: integer('interval_days').default(30).notNull(),
+  discountPct: numeric('discount_pct', { precision: 5, scale: 2 }).default('5').notNull(),
+  nextDate: date('next_date').notNull(),
+  /** ACTIVE | PAUSED | CANCELLED */
+  status: text('status').default('ACTIVE').notNull(),
+  remindedAt: timestamp('reminded_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [index('product_subscriptions_store_idx').on(t.storeId, t.status, t.nextDate)]);

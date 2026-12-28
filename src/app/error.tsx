@@ -59,7 +59,7 @@ export default function GlobalErrorPage({ error, reset }: ErrorProps) {
             <ShoppingBag className="w-4.5 h-4.5" />
           </div>
           <div className="flex flex-col">
-            <span className="font-bold text-lg tracking-tight text-slate-900 leading-none">
+            <span className="font-semibold text-lg tracking-tight text-slate-900 leading-none">
               Pos<span className="text-brand">Market</span>
             </span>
             <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wider mt-0.5">
@@ -83,12 +83,12 @@ export default function GlobalErrorPage({ error, reset }: ErrorProps) {
           <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_24px_-4px_rgba(0,0,0,0.06)] p-7 sm:p-9 text-center">
             
             {/* Status Icon */}
-            <div className="w-14 h-14 rounded-2xl bg-orange-50 border border-orange-100 flex items-center justify-center text-brand mx-auto mb-5 shadow-xs">
+            <div className="w-14 h-14 rounded-2xl bg-[#f5f5f5] border border-[#e5e5e5] flex items-center justify-center text-brand mx-auto mb-5 shadow-xs">
               <AlertCircle className="w-7 h-7 stroke-[1.75]" />
             </div>
 
             {/* Title & Description */}
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight mb-2">
+            <h1 className="text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight mb-2">
               Page temporairement indisponible
             </h1>
 
@@ -191,7 +191,7 @@ export default function GlobalErrorPage({ error, reset }: ErrorProps) {
 
                 {showTechnicalDetails && (
                   <div className="mt-2 p-3 bg-slate-900 text-slate-200 rounded-lg text-[11px] font-mono overflow-x-auto leading-relaxed">
-                    <p className="text-orange-400 font-semibold mb-1">Réf: {error.digest}</p>
+                    <p className="text-[#666666] font-semibold mb-1">Réf: {error.digest}</p>
                     <p className="text-slate-300 break-words">{error.message || 'Erreur non spécifiée'}</p>
                   </div>
                 )}

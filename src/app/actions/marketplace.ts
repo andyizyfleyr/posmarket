@@ -81,10 +81,14 @@ async function fetchMarketplaceDataUncached(): Promise<StoreData[]> {
           description: stores.description,
           views: stores.views,
           businessType: stores.businessType,
+          createdAt: stores.createdAt,
           settings: sql<
             Record<string, unknown> | null
           >`${stores.settings} - 'logo'`,
           hasLogo: sql<boolean>`TRIM(COALESCE(${stores.settings}->>'logo','')) <> ''`,
+          // Apparence publiée + signature de cache (thème de la vitrine).
+          appearance: stores.appearance,
+          appearanceUpdatedAt: stores.appearanceUpdatedAt,
           // Abonnement du propriétaire : utilisé pour masquer la vitrine
           // publique des boutiques Starter hors grâce.
           subTier: profiles.subscriptionTier,
@@ -127,10 +131,26 @@ async function fetchMarketplaceDataUncached(): Promise<StoreData[]> {
           unit: products.unit,
           deliveryTime: products.deliveryTime,
           preparationTime: products.preparationTime,
+          // Métadonnées du fichier digital : la clé R2 reste côté serveur.
+          digitalFileName: products.digitalFileName,
+          digitalFileSize: products.digitalFileSize,
+          digitalFileType: products.digitalFileType,
+          digitalLicense: products.digitalLicense,
+          digitalVersion: products.digitalVersion,
+          digitalMaxDownloads: products.digitalMaxDownloads,
           options: products.options,
           variants: products.variants,
           createdAt: products.createdAt,
-          hasImage: sql<boolean>`${products.image} IS NOT NULL`,
+          // « A une image » = une source réellement servable : photo
+          // principale (data URL ou URL distante) ou galerie non vide.
+          hasImage: sql<boolean>`(
+            (${products.image} IS NOT NULL AND TRIM(${products.image}) <> '')
+            OR (
+              ${products.images} IS NOT NULL
+              AND jsonb_typeof(${products.images}) = 'array'
+              AND jsonb_array_length(${products.images}) > 0
+            )
+          )`,
         })
         .from(products)
         .where(eq(products.isOnline, true)),
@@ -159,20 +179,26 @@ async function fetchMarketplaceDataUncached(): Promise<StoreData[]> {
       uri: string | null | undefined,
       hasImage: boolean | null | undefined,
       apiId: string
-    ): string =>
-      uri || (hasImage ? `/api/image/${apiId}` : '');
+    ): string => {
+      // Une URL distante (R2, CDN, Supabase…) se sert telle quelle.
+      const direct = typeof uri === 'string' ? uri.trim() : '';
+      if (direct && !direct.startsWith('data:')) return direct;
+      // Photo en base (data URL) ou galerie : l'endpoint dédié sert les octets
+      // à la demande et retombe sur `images[0]` quand `image` est vide. C'est
+      // lui qui évite le « Visuel indisponible » d'un produit illustré.
+      return hasImage ? `/api/products/${apiId}/image` : '';
+    };
 
-    const toGalleryRefs = (
-      uris: unknown,
-      hasImage: boolean | null | undefined,
-      apiId: string
-    ): string[] => {
+    const toGalleryRefs = (uris: unknown): string[] => {
       if (!Array.isArray(uris)) return [];
       const refs: string[] = [];
       for (const raw of uris) {
-        if (typeof raw !== 'string' || !raw || raw.startsWith('data:')) continue;
-        const ref = toImageRef(raw, hasImage, apiId);
-        if (ref && !refs.includes(ref)) refs.push(ref);
+        if (typeof raw !== 'string') continue;
+        const ref = raw.trim();
+        // Les data URLs de galerie sont servies par `/api/products/{id}/image?i=`,
+        // jamais transportées dans le payload.
+        if (!ref || ref.startsWith('data:')) continue;
+        if (!refs.includes(ref)) refs.push(ref);
       }
       return refs;
     };
@@ -220,12 +246,20 @@ async function fetchMarketplaceDataUncached(): Promise<StoreData[]> {
         slug: s.slug,
         ownerId: s.userId,
         description: description,
+        // Objet brut : la validation (et les valeurs par défaut) se fait dans
+        // `normalizeAppearance`, partagé avec l'éditeur du vendeur.
+        appearance: (s.appearance ?? null) as StoreData['appearance'],
+        appearanceUpdatedAt:
+          s.appearanceUpdatedAt instanceof Date
+            ? s.appearanceUpdatedAt.toISOString()
+            : (s.appearanceUpdatedAt ?? null),
         views: s.views || 0,
         rating: storeReviewsMap[s.id]?.rating || 0,
         reviewCount: storeReviewsMap[s.id]?.reviewCount || 0,
         isVerified: verifiedIds.has(s.id),
-        // Type de vitrine : une boutique Services se reconnaît à cette valeur
-        // (elle n'a pas de produits mais expose des prestations).
+        createdAt:
+          s.createdAt instanceof Date ? s.createdAt.toISOString() : String(s.createdAt || ''),
+        // Type de vitrine (commerce ou restauration).
         business_type:
           (s.businessType as BusinessVertical) ||
           (settingsObj.businessType as BusinessVertical) ||
@@ -249,7 +283,7 @@ async function fetchMarketplaceDataUncached(): Promise<StoreData[]> {
               price: Number(p.price) || 0,
               originalPrice: p.originalPrice ? Number(p.originalPrice) : undefined,
               image: toImageRef(p.image, p.hasImage, p.id),
-              images: toGalleryRefs(p.images, p.hasImage, p.id),
+              images: toGalleryRefs(p.images),
               storeVerified: verifiedIds.has(s.id),
               unit: p.unit || undefined,
               deliveryTime: p.deliveryTime || undefined,
@@ -269,6 +303,12 @@ async function fetchMarketplaceDataUncached(): Promise<StoreData[]> {
               options: Array.isArray(p.options) ? (p.options as ProductOption[]) : [],
               variants: Array.isArray(p.variants) ? (p.variants as ProductVariant[]) : [],
               businessType: (p.businessType as BusinessVertical) || undefined,
+              digitalFileName: p.digitalFileName || undefined,
+              digitalFileSize: p.digitalFileSize ?? undefined,
+              digitalFileType: p.digitalFileType || undefined,
+              digitalLicense: p.digitalLicense || undefined,
+              digitalVersion: p.digitalVersion || undefined,
+              digitalMaxDownloads: p.digitalMaxDownloads ?? undefined,
               createdAt:
                 p.createdAt instanceof Date
                   ? p.createdAt.toISOString()
@@ -318,6 +358,7 @@ async function fetchHomeMarketplaceDataUncached(): Promise<StoreData[]> {
           slug: stores.slug,
           views: stores.views,
           businessType: stores.businessType,
+          createdAt: stores.createdAt,
           settings: sql<Record<string, unknown> | null>`${stores.settings} - 'logo'`,
           hasLogo: sql<boolean>`TRIM(COALESCE(${stores.settings}->>'logo','')) <> ''`,
           subTier: profiles.subscriptionTier,
@@ -337,6 +378,12 @@ async function fetchHomeMarketplaceDataUncached(): Promise<StoreData[]> {
           stock: products.stock,
           mainCategory: products.mainCategory,
           businessType: products.businessType,
+          digitalFileName: products.digitalFileName,
+          digitalFileSize: products.digitalFileSize,
+          digitalFileType: products.digitalFileType,
+          digitalLicense: products.digitalLicense,
+          digitalVersion: products.digitalVersion,
+          digitalMaxDownloads: products.digitalMaxDownloads,
           wholesalePrice: products.wholesalePrice,
           wholesaleMinQty: products.wholesaleMinQty,
           wholesaleTiers: products.wholesaleTiers,
@@ -347,7 +394,16 @@ async function fetchHomeMarketplaceDataUncached(): Promise<StoreData[]> {
           options: products.options,
           variants: products.variants,
           createdAt: products.createdAt,
-          hasImage: sql<boolean>`${products.image} IS NOT NULL`,
+          // « A une image » = une source réellement servable : photo
+          // principale (data URL ou URL distante) ou galerie non vide.
+          hasImage: sql<boolean>`(
+            (${products.image} IS NOT NULL AND TRIM(${products.image}) <> '')
+            OR (
+              ${products.images} IS NOT NULL
+              AND jsonb_typeof(${products.images}) = 'array'
+              AND jsonb_array_length(${products.images}) > 0
+            )
+          )`,
         })
         .from(products)
         .where(eq(products.isOnline, true)),
@@ -376,7 +432,11 @@ async function fetchHomeMarketplaceDataUncached(): Promise<StoreData[]> {
       uri: string | null | undefined,
       hasImage: boolean | null | undefined,
       apiId: string,
-    ): string => uri || (hasImage ? `/api/image/${apiId}` : '');
+    ): string => {
+      const direct = typeof uri === 'string' ? uri.trim() : '';
+      if (direct && !direct.startsWith('data:')) return direct;
+      return hasImage ? `/api/products/${apiId}/image` : '';
+    };
 
     const productStatsMap = Object.fromEntries(
       (productStatsData || []).map((s) => [s.productId, s]),
@@ -423,8 +483,9 @@ async function fetchHomeMarketplaceDataUncached(): Promise<StoreData[]> {
           rating: storeReviewsMap[s.id]?.rating || 0,
           reviewCount: storeReviewsMap[s.id]?.reviewCount || 0,
           isVerified: verifiedIds.has(s.id),
-          // Le type vient de la colonne, pas des réglages : une boutique
-          // Services n'a pas forcément de produits et doit rester listée.
+          createdAt:
+            s.createdAt instanceof Date ? s.createdAt.toISOString() : String(s.createdAt || ''),
+          // Le type vient de la colonne, pas des réglages.
           business_type:
             (s.businessType as BusinessVertical) ||
             (settingsObj.businessType as BusinessVertical) ||
@@ -467,6 +528,12 @@ async function fetchHomeMarketplaceDataUncached(): Promise<StoreData[]> {
               options: Array.isArray(p.options) ? (p.options as ProductOption[]) : [],
               variants: Array.isArray(p.variants) ? (p.variants as ProductVariant[]) : [],
               businessType: (p.businessType as BusinessVertical) || undefined,
+              digitalFileName: p.digitalFileName || undefined,
+              digitalFileSize: p.digitalFileSize ?? undefined,
+              digitalFileType: p.digitalFileType || undefined,
+              digitalLicense: p.digitalLicense || undefined,
+              digitalVersion: p.digitalVersion || undefined,
+              digitalMaxDownloads: p.digitalMaxDownloads ?? undefined,
               createdAt:
                 p.createdAt instanceof Date
                   ? p.createdAt.toISOString()
@@ -477,12 +544,9 @@ async function fetchHomeMarketplaceDataUncached(): Promise<StoreData[]> {
           }),
         } as StoreData;
       })
-      // Une boutique Services n'a pas de produits : elle reste visible dans
-      // l'annuaire pour que ses prestations soient accessibles depuis l'accueil.
-      .filter(
-        (store) =>
-          (store.products?.length || 0) > 0 || store.business_type === 'service',
-      );
+      // Un annuaire de vitrines vides n'apporte rien : seules les boutiques
+      // qui ont au moins un produit publié sont listées.
+      .filter((store) => (store.products?.length || 0) > 0);
   } catch (error: unknown) {
     console.error('Error fetching home marketplace data:', error);
     return [];
@@ -876,6 +940,13 @@ export async function notifyPostCheckoutAction() {
   return { success: true, error: undefined };
 }
 
+/** Mode de remise exposé à l'acheteur ; toute valeur inconnue = retrait. */
+type BuyerFulfillment = 'PICKUP' | 'SELLER_DELIVERY' | 'COURIER' | 'DIGITAL';
+const toBuyerFulfillment = (value: string | null | undefined): BuyerFulfillment =>
+  value === 'SELLER_DELIVERY' || value === 'COURIER' || value === 'DIGITAL'
+    ? value
+    : 'PICKUP';
+
 export async function fetchBuyerOrdersAction(page: number = 1, pageSize: number = 10, fallbackIdOrEmail?: string) {
   const { user } = await resolveCurrentBuyer(fallbackIdOrEmail);
   if (!user) return { success: false, error: 'Unauthorized', orders: [], totalCount: 0 };
@@ -908,6 +979,14 @@ export async function fetchBuyerOrdersAction(page: number = 1, pageSize: number 
         storeId: orders.storeId,
         storeName: stores.name,
         storeBusinessType: stores.businessType,
+        // Livraison : l'acheteur doit voir les frais et l'avancement réels,
+        // pas seulement le statut commercial.
+        fulfillment: orders.fulfillment,
+        deliveryStatus: orders.deliveryStatus,
+        deliveryFee: orders.deliveryFee,
+        deliveryEtaMin: orders.deliveryEtaMin,
+        deliveryEtaMax: orders.deliveryEtaMax,
+        trackingToken: orders.trackingToken,
       })
       .from(orders)
       .innerJoin(stores, eq(orders.storeId, stores.id))
@@ -957,6 +1036,12 @@ export async function fetchBuyerOrdersAction(page: number = 1, pageSize: number 
         paymentProvider: o.paymentProvider || null,
         paymentReference: o.paymentReference || null,
         store_id: o.storeId,
+        fulfillment: toBuyerFulfillment(o.fulfillment),
+        deliveryStatus: o.deliveryStatus || 'PENDING',
+        deliveryFee: Number(o.deliveryFee) || 0,
+        deliveryEtaMin: o.deliveryEtaMin ?? null,
+        deliveryEtaMax: o.deliveryEtaMax ?? null,
+        trackingToken: o.trackingToken ?? null,
         stores: [{ name: o.storeName, business_type: o.storeBusinessType }],
         order_items: (itemsByOrder[o.id] || []).map((i) => ({
           id: i.id,
@@ -1256,8 +1341,42 @@ export async function fetchBuyerProfileAction(fallbackIdOrEmail?: string) {
   };
 }
 
-const getCachedSearchProducts = (normalized: string, limit: number) =>
-  unstable_cache(
+/** Portée de la recherche : produit (défaut), fournisseur ou unité de vente. */
+export type MarketplaceSearchScope = 'produit' | 'fournisseur' | 'unite';
+
+const getCachedSearchProducts = (
+  normalized: string,
+  limit: number,
+  scope: MarketplaceSearchScope = 'produit',
+) => {
+  /**
+   * Le filtre et le plancher de pertinence dépendent de la portée.
+   *  - `produit`   : nom / description / catégorie, comme historiquement ;
+   *  - `fournisseur` : seules les fiches des boutiques dont le nom correspond ;
+   *  - `unite`     : seules les fiches vendues dans cette unité (kg, douzaine…).
+   * Pour ces deux dernières, la pertinence texte du nom de produit est nulle :
+   * le plancher de score doit donc tomber à zéro, sinon la recherche renvoie
+   * toujours une page vide.
+   */
+  const scopeCondition =
+    scope === 'fournisseur'
+      ? sql`(
+          immutable_unaccent(s.name) LIKE ${'%' + normalized + '%'}
+          OR immutable_unaccent(s.name) % immutable_unaccent(${normalized})
+          OR s.slug ILIKE ${'%' + normalized + '%'}
+        )`
+      : scope === 'unite'
+        ? sql`immutable_unaccent(coalesce(p.unit, '')) LIKE ${'%' + normalized + '%'}`
+        : sql`(
+            p.search_vector @@ websearch_to_tsquery('french', immutable_unaccent(${normalized}))
+            OR immutable_unaccent(p.name) % immutable_unaccent(${normalized})
+            OR immutable_unaccent(coalesce(p.description, '')) % immutable_unaccent(${normalized})
+            OR p.name ILIKE ${'%' + normalized + '%'}
+            OR s.name ILIKE ${'%' + normalized + '%'}
+          )`;
+  const rankFloor = scope === 'produit' ? 0.08 : 0;
+
+  return unstable_cache(
     async () => {
       const rows = await db.execute(sql`
         WITH ranked AS (
@@ -1314,21 +1433,10 @@ const getCachedSearchProducts = (normalized: string, limit: number) =>
           LEFT JOIN product_stats ps ON ps.product_id = p.id
           WHERE
             p.is_online = true
-            AND (
-              -- FTS match (unaccented)
-              p.search_vector @@ websearch_to_tsquery('french', immutable_unaccent(${normalized}))
-              -- Trigram fuzzy on name
-              OR immutable_unaccent(p.name) % immutable_unaccent(${normalized})
-              -- Trigram fuzzy on description
-              OR immutable_unaccent(coalesce(p.description, '')) % immutable_unaccent(${normalized})
-              -- ILIKE fallback (prefix / partial)
-              OR p.name ILIKE ${'%' + normalized + '%'}
-              -- Store name match
-              OR s.name ILIKE ${'%' + normalized + '%'}
-            )
+            AND ${scopeCondition}
         )
         SELECT * FROM ranked
-        WHERE rank_score > 0.08
+        WHERE rank_score >= ${rankFloor}
         ORDER BY rank_score DESC
         LIMIT ${limit}
       `);
@@ -1367,14 +1475,19 @@ const getCachedSearchProducts = (normalized: string, limit: number) =>
         rankScore: Number(p.rank_score) || 0,
       }));
     },
-    ['search-products', normalized, String(limit)],
+    ['search-products', scope, normalized, String(limit)],
     {
       tags: ['search', CATALOG_TAG],
       revalidate: 300,
-    }
+    },
   )();
+};
 
-export async function searchProductsAction(query: string, limit: number = 30) {
+export async function searchProductsAction(
+  query: string,
+  limit: number = 30,
+  scope: MarketplaceSearchScope = 'produit',
+) {
   // Normalize: trim, collapse spaces (accent handling done in SQL via unaccent)
   const normalized = query.trim().replace(/\s+/g, ' ');
   if (!normalized || normalized.length < 2) {
@@ -1382,7 +1495,7 @@ export async function searchProductsAction(query: string, limit: number = 30) {
   }
 
   try {
-    const products = await getCachedSearchProducts(normalized, limit);
+    const products = await getCachedSearchProducts(normalized, limit, scope);
     return { success: true, error: undefined, products };
   } catch (error) {
     console.error('[searchProductsAction] error:', error);

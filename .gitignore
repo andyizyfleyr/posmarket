@@ -63,3 +63,6 @@ posmarket-mobile/android/build/
 
 # sauvegardes et rapports du script de remplacement d'images
 /backups/
+
+# sauvegardes de la migration des visuels (artefacts locaux)
+/scripts/out/

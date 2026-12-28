@@ -1,5 +1,12 @@
 "use client";
 import { storeProfileFields } from '@/lib/store-profile';
+import { fetchMarketplaceData } from '@/app/actions/marketplace';
+import { loadOwnedDigitalAction } from '@/app/actions/digital';
+import {
+  isClientRootSegment,
+  isReservedRootSegment,
+  storeUrl,
+} from '@/lib/store-url';
 import { SOCIAL_NETWORKS, normalizeSocialUrl } from '@/lib/social-links';
 import React, {
   useState,
@@ -9,7 +16,7 @@ import React, {
   useRef,
 } from "react";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
-import { highlightSegments, normalizeSearchTerm } from "@/utils/search";
+import { normalizeSearchTerm } from "@/utils/search";
 import dynamic from "next/dynamic";
 
 // Chargé uniquement au moment du paiement (pay-first) : le SDK FeexPay et sa
@@ -19,7 +26,7 @@ const FeexPayWidget = dynamic(() => import("@/components/payments/FeexPayWidget"
 });
 import Image from "next/image";
 import { ProductSkeleton } from "@/components/Skeleton";
-import { ShoppingCart, Search, Store, ChevronLeft, Star, X, CheckCircle2, User, Zap, ArrowRight, Loader2, ChevronRight, ShoppingBasketIcon, AlertCircle, RotateCcw, Mail, MailCheck, AlertTriangle } from "lucide-react";
+import { ShoppingCart, Search, Store, ChevronLeft, Star, X, CheckCircle2, User, Zap, ArrowRight, Loader2, ChevronRight, ShoppingBasketIcon, AlertCircle, RotateCcw, Mail, MailCheck, AlertTriangle, Download } from "lucide-react";
 import {
   StoreData,
   Product,
@@ -29,14 +36,24 @@ import {
   ToastNotification,
 } from "@/types";
 import { generateProductSlug } from "@/utils/slug";
-import { MAIN_CATEGORIES, verticalOfProduct } from "@/constants";
+import { MAIN_CATEGORIES, DIGITAL_MAIN_CATEGORIES, verticalOfProduct } from "@/constants";
 import { buildHomeSections } from "@/lib/home-sections";
 import { DEFAULT_HOMEPAGE_LAYOUT, type HomepageLayout } from "@/lib/homepage-layout";
-import { formatCurrency, formatNumber, formatPhoneNumber, isValidPhoneNumber, formatPhoneSN, isValidPhoneSN, playSuccessSound, maskName } from "@/utils";
+import { HomeHeader } from "@/components/home/HomeHeader";
+import { MarketplaceHome, buildMenuSections } from "@/components/home/MarketplaceHome";
+import { HomeHero, type HeroSlide } from "@/components/home/HomeHero";
+import { AllStoresPage } from "@/components/home/AllStoresPage";
+import { ProductListPage } from "@/components/home/ProductListPage";
+import type { HomeProduct, SearchScope } from "@/components/home/home-ui";
+import { formatCurrency, formatNumber, formatPhoneNumber, formatPriceLabel, isValidPhoneNumber, formatPhoneSN, isValidPhoneSN, playSuccessSound, maskName, isDigitalProduct } from "@/utils";
 import { detectCountryAction } from "@/app/actions/geo";
 import { fetchStorePaymentMethodsAction } from "@/app/actions/storePayments";
 import { type StoreCheckoutPaymentView } from "@/components/storefront/StorePaymentPanel";
-import { quoteCheckoutAction } from "@/app/actions/checkout";
+import { quoteCartTotalsAction, quoteCheckoutAction } from "@/app/actions/checkout";
+import {
+  fetchCartDeliveryOptionsAction,
+  type PublicStoreDeliveryOption,
+} from "@/app/actions/delivery";
 import { useKkiapay } from "@/hooks/useKkiapay";
 import { useFedapay } from "@/hooks/useFedapay";
 import type { FeexPayWidgetAttempt } from "@/components/payments/FeexPayWidget";
@@ -46,14 +63,14 @@ import { getTierUnitPrice } from "@/utils/wholesale";
 import { PRODUCT_BLUR_DATA_URL } from "../components/ProductImage";
 import { needsNoOptimization } from "@/lib/imageOptimizer";
 import { PartnerStoreCard } from "@/components/PartnerStoreCard";
-import {
-  clearLocalCache,
-  readLocalCache,
-  writeLocalCache,
-} from "@/lib/localCache";
-import ProductCard from "../components/ProductCard";
+import { readLocalCache, writeLocalCache } from "@/lib/localCache";
+import { ProductTile } from "@/components/storefront/ProductTile";
+import { ProductRail } from "@/components/storefront/ProductRail";
 import { trackOnceForSession, VIEWED_PRODUCTS_KEY, VIEWED_STORES_KEY } from "@/lib/view-tracking";
 import StoreProfileHeader from "@/components/store/StoreProfileHeader";
+import StorePromoStrip from "@/components/storefront/StorePromoStrip";
+import { StoreAppearanceProvider } from "@/components/store/StoreAppearanceContext";
+import { normalizeAppearance } from "@/lib/storeAppearance";
 import Toast from "../components/Toast";
 import Button from "../components/Button";
 import { BottomSheet } from "../components/BottomSheet";
@@ -99,6 +116,7 @@ const BulkOrderModal = dynamic(
 import { fetchBuyerAddressesAction } from "@/app/actions/marketplace";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useKeyboardOffset } from "@/hooks/useKeyboardOffset";
+import { digitalDownloadPath } from '@/lib/digital-link';
 
 export interface StorefrontProduct extends Product {
   storeId: string;
@@ -123,7 +141,7 @@ const NAV_LOADER_MAX_MS = 8_000;
  * pas (réseau lent, hors-ligne) — il ne doit donc jamais être trop vieux.
  */
 const MARKETPLACE_CACHE_KEY = "marketplace_data_cache";
-const MARKETPLACE_CACHE_VERSION = 2;
+const MARKETPLACE_CACHE_VERSION = 4;
 const MARKETPLACE_CACHE_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 
 export type CheckoutStoreOrderDraft = {
@@ -139,6 +157,8 @@ export type CheckoutStoreOrderDraft = {
   promoCode?: string | null;
   shippingCost?: number;
   paymentMethod?: string;
+  /** Livraison ou retrait pour cette boutique (le serveur décide du prix). */
+  fulfillment?: "PICKUP" | "DELIVERY";
   total: number;
 };
 
@@ -177,6 +197,18 @@ interface CartItem {
   variantId?: string;
   selectedOptions?: Record<string, string>;
 }
+
+/**
+ * Clé d'idempotence : une tentative de commande = au plus une commande créée.
+ * Un rejeu (double appui, réponse perdue) renvoie la même commande.
+ */
+/** Adresse e-mail proposée d'un achat de fichier à l'autre. */
+const DIGITAL_BUY_EMAIL_KEY = "posmarket_digital_email";
+
+const newIdempotencyKey = () =>
+  typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `chk-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
 // Compare deux ensembles d'options sans tenir compte de l'ordre des clés
 // (JSON.stringify dépend de l'ordre d'insertion -> fausses non-correspondances)
@@ -220,6 +252,18 @@ interface StorefrontViewProps {
   homepageLayout?: HomepageLayout;
   initialCategory?: string;
   initialStoreId?: string;
+  /**
+   * Slug de la boutique lu dans l'URL racine (`/mbc-dekoungbe`). La page
+   * serveur le fournit : le chemin ne contient plus de préfixe `/store/`
+   * permettant de le déduire côté client.
+   */
+  initialStoreSlug?: string;
+  /**
+   * Apparence publiée de la boutique ciblée, lue par le serveur sur sa fiche
+   * (fraîche : purgée à chaque publication). Prioritaire sur l'apparence du
+   * catalogue, qui peut avoir une heure de retard.
+   */
+  initialAppearance?: unknown;
   onMarketplaceCheckout: (
     ordersData: Record<string, CheckoutStoreOrderDraft>,
     customerData: CheckoutCustomerDraft,
@@ -266,6 +310,14 @@ interface StorefrontViewProps {
         variantOptionValues: Record<string, string>;
       }>;
     }>;
+    /** Fichiers achetés, avec leur jeton de téléchargement (produits digitaux). */
+    downloads?: Array<{
+      token: string;
+      orderId: string;
+      storeId: string;
+      fileName: string | null;
+      productName: string;
+    }>;
   }>;
   onNotifyCartInterest: (
     storeId: string,
@@ -290,6 +342,8 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   homepageLayout = DEFAULT_HOMEPAGE_LAYOUT,
   initialCategory,
   initialStoreId,
+  initialStoreSlug,
+  initialAppearance,
   onMarketplaceCheckout,
   onNotifyCartInterest,
   onNotifyPostCheckout,
@@ -317,6 +371,19 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   }, []);
 
   const [searchTerm, setSearchTerm] = useState("");
+  /** Portée réellement transmise au moteur (produit / fournisseur / unité). */
+  const [searchScope, setSearchScope] = useState<SearchScope>("produit");
+  /**
+   * Nombre de résultats demandés au serveur. Incrémenté par « Charger plus de
+   * résultats » : la recherche n'est plus plafonnée silencieusement à 30.
+   */
+  const [searchLimit, setSearchLimit] = useState(30);
+  /**
+   * Recherche interne à une boutique. Séparée du terme global : taper dans la
+   * boutique ne doit ni lancer la recherche du marché, ni laisser un terme
+   * fantôme en revenant à l'accueil.
+   */
+  const [storeSearchTerm, setStoreSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory || "all");
   const prefetchedProducts = useRef<Set<string>>(new Set());
 
@@ -413,12 +480,28 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     address: "",
     city: "",
     zip: "",
+    // Repères utiles au livreur : quartier et point de repère. Facultatifs,
+    // mais ce sont eux qui font gagner dix minutes sur le terrain.
+    district: "",
+    landmark: "",
   });
+  /*
+   * Livraison : un choix **par boutique**, car une boutique peut livrer et
+   * l'autre non (ou ne pas desservir la même ville). Les frais ne sont jamais
+   * calculés ici : le serveur renvoie les montants, l'écran les affiche.
+   */
+  const [storeFulfillment, setStoreFulfillment] = useState<
+    Record<string, "PICKUP" | "DELIVERY">
+  >({});
+  const [storeDeliveryOptions, setStoreDeliveryOptions] = useState<
+    Record<string, PublicStoreDeliveryOption>
+  >({});
+  const [deliveryFees, setDeliveryFees] = useState<Record<string, number>>({});
   const [promoApplied, setPromoApplied] = useState<Coupon | null>(null);
   // Le sélecteur de verticale n'est pas exposé dans l'UI marketplace :
   // la valeur reste sur "all" et le code de filtrage est conservé pour le jour où
   // le sélecteur est réintroduit (une seule source de vérité, pas de useState fantôme).
-  const selectedVertical: "all" | "shopping" | "food" = "all";
+  const selectedVertical: "all" | "shopping" | "food" | "digital" = "all";
   const [isMounted, setIsMounted] = useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [countryGate, setCountryGate] = useState<{
@@ -432,6 +515,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   // afficher des squelettes au lieu d'un écran vide ou d'un faux « aucun résultat ».
   const [isSearchPending, setIsSearchPending] = useState(false);
   const [cachedStores, setCachedStores] = useState<StoreData[]>([]);
+  /**
+   * Liste relue côté client quand la boutique demandée manque dans les données
+   * reçues du serveur (liste en retard après une activation, par exemple).
+   */
+  const [refreshedStores, setRefreshedStores] = useState<StoreData[]>([]);
+  const storeRefreshRef = useRef(false);
   const [productSwipeIdx, setProductSwipeIdx] = useState(0);
 
   // 0. Détection du pays par IP (garde UX) — le pays non desservi ne peut pas commander.
@@ -472,7 +561,13 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const isCartView = location.pathname.includes("/cart");
   const isFeedView = location.pathname.includes("/feed");
   const isAccountViewUrl = location.pathname.startsWith("/mon-compte");
-  const selectedStoreParam = storeMatch?.params.storeParam || null;
+  // Adresse racine (`/mbc-dekoungbe`) : le slug vient de la page serveur.
+  // Ancienne adresse (`/store/mbc-dekoungbe`) : il vient du chemin.
+  const selectedStoreParam =
+    storeMatch?.params.storeParam || initialStoreSlug || null;
+  /** Page boutique, quelle que soit son adresse (racine ou ancienne `/store/`). */
+  const isStoreRoutePath =
+    Boolean(selectedStoreParam) || location.pathname.startsWith("/store/");
   const { "*": splatParam } = useParams();
   const splat = Array.isArray(splatParam) ? splatParam[0] : splatParam;
   const isProductDetailPath = splat?.startsWith("product/");
@@ -488,8 +583,9 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
 
   // ⚡ Derive active data from props or cache
   const activeStores = useMemo(() => {
+    if (refreshedStores.length > 0) return refreshedStores;
     return stores && stores.length > 0 ? stores : cachedStores;
-  }, [stores, cachedStores]);
+  }, [stores, cachedStores, refreshedStores]);
 
   // Resolve store ID from param using ALL available stores (props + cache) for instant filtering
   // Also use initialStoreId passed from server for instant SSR filtering
@@ -498,8 +594,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     if (initialStoreId) return initialStoreId;
     // Second priority: resolve from URL param using available store data
     if (!selectedStoreParam) return null;
+    const wanted = selectedStoreParam.trim().toLowerCase();
     const store = activeStores.find(
-      (s) => s.id === selectedStoreParam || s.slug === selectedStoreParam,
+      (s) =>
+        s.id === selectedStoreParam ||
+        s.slug === selectedStoreParam ||
+        (typeof s.slug === "string" && s.slug.trim().toLowerCase() === wanted),
     );
     if (store) return store.id;
     return null;
@@ -509,16 +609,72 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     return activeStores.find((s) => s.id === selectedStoreId) || null;
   }, [selectedStoreId, activeStores]);
 
+  /**
+   * Apparence de la boutique courante : couleur d'accent, gabarit d'en-tête,
+   * ratio des cartes, blocs de contenu. Normalisée une seule fois — un objet
+   * enregistré par une version antérieure reste toujours affichable.
+   */
+  const storeAppearance = useMemo(() => {
+    // La fiche serveur de la boutique ciblée fait foi : elle est purgée à
+    // chaque publication, alors que la même apparence arrive aussi dans le
+    // catalogue, servi depuis un cache d'une heure. Sans cette priorité, une
+    // couleur fraîchement publiée n'apparaissait qu'au bout d'un moment.
+    const fromServer =
+      initialAppearance !== undefined && initialAppearance !== null &&
+      (!selectedStore || selectedStore.id === initialStoreId)
+        ? initialAppearance
+        : null;
+    return normalizeAppearance(fromServer ?? selectedStore?.appearance);
+  }, [initialAppearance, initialStoreId, selectedStore?.id, selectedStore?.appearance]);
+
+  /**
+   * Accent de la boutique.
+   *
+   * Les onglets Produits / Avis portent la couleur du vendeur : le filet prend
+   * la teinte exacte (`--color-brand`), le libellé prend sa déclinaison lisible
+   * (`--store-accent-text`, calculée par `appearanceStyle`). Un accent clair
+   * reste donc utilisable : l'aplat garde la couleur choisie, le texte est
+   * assombri juste ce qu'il faut pour rester lisible sur le fond de la vitrine.
+   */
+
+  /**
+   * Barre de panier collante de la vitrine (téléphone).
+   *
+   * Le panier est mono-boutique : la barre n'apparaît que s'il contient des
+   * articles et si le vendeur l'a laissée activée. Sur ordinateur, l'accès au
+   * panier est déjà dans l'en-tête.
+   */
+  const storeStickyCart = storeAppearance.layout.stickyCartBar;
+
+
+  /**
+   * Le serveur a résolu la boutique (`initialStoreId`) mais la liste reçue ne
+   * la contient pas encore : une seule relecture du catalogue, puis on s'arrête.
+   * Sans cela, une liste en retard affichait « Boutique introuvable » alors que
+   * la page venait d'être rendue par le serveur pour cette boutique.
+   */
+  useEffect(() => {
+    if (!initialStoreId || storeRefreshRef.current) return;
+    if (activeStores.length === 0) return; // premier chargement en cours
+    if (activeStores.some((s) => s.id === initialStoreId)) return;
+    storeRefreshRef.current = true;
+    fetchMarketplaceData()
+      .then((fresh) => {
+        if (Array.isArray(fresh) && fresh.length > 0) setRefreshedStores(fresh);
+      })
+      .catch((error) => {
+        console.error('[Boutique] nouvelle lecture du catalogue en échec', error);
+      });
+  }, [initialStoreId, activeStores]);
+
   // Autocomplete suggestions (fast, lightweight — fires at 150ms)
   const [suggestions, setSuggestions] = useState<Array<{ id: string; name: string; category: string; storeName: string }>>([]);
-  const [showSuggestions, setShowSuggestions] = useState(false);
   const suggestionsRef = useRef<{ abort: () => void } | null>(null);
 
   useEffect(() => {
     const normalized = searchTerm.trim().replace(/\s+/g, ' ');
     if (!normalized || normalized.length < 2) {
       setSuggestions([]);
-      setShowSuggestions(false);
       return;
     }
     const t = setTimeout(async () => {
@@ -530,7 +686,6 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         const res = await searchSuggestionsAction(normalized);
         if (!aborted && res.success) {
           setSuggestions(res.suggestions);
-          setShowSuggestions(res.suggestions.length > 0);
         }
       } catch {}
     }, 150);
@@ -551,7 +706,6 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       setFtsResults([]);
       setIsSearching(false);
       setIsSearchPending(false);
-      setShowSuggestions(false);
       return;
     }
 
@@ -561,9 +715,10 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     setIsSearchPending(true);
     setFtsResults([]);
 
-    // Clear the client-side cache so results come exclusively from the server.
-    // This prevents stale cached products from leaking into the search display.
-    clearLocalCache(MARKETPLACE_CACHE_KEY);
+    // Le cache du catalogue n'est plus vidé ici : les résultats de recherche
+    // viennent exclusivement de `ftsResults` (voir `filteredProducts`), donc
+    // aucun produit périmé ne peut s'y glisser. Vider le cache à chaque frappe
+    // obligeait l'accueil à tout re-télécharger au retour.
 
     const delayDebounceFn = setTimeout(async () => {
       if (ftsRequestRef.current) {
@@ -578,13 +733,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       try {
         const { searchProductsAction } = await import('@/app/actions/marketplace');
         // Pass normalized term — server action also normalizes, double-safe
-        const res = await searchProductsAction(normalized, 30);
+        const res = await searchProductsAction(normalized, searchLimit, searchScope);
 
         if (aborted) return;
 
         if (res.success && res.products) {
           setFtsResults(res.products);
-          setShowSuggestions(false); // dismiss autocomplete when full results arrive
         } else {
           setFtsResults([]);
         }
@@ -607,7 +761,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         ftsRequestRef.current.abort();
       }
     };
-  }, [searchTerm]);
+  }, [searchLimit, searchScope, searchTerm]);
 
 
   // ⚡ Performance: Loading state for Skeletons
@@ -639,7 +793,14 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         if (savedCart) {
           const { data, timestamp } = JSON.parse(savedCart);
           if (Date.now() - timestamp < 24 * 60 * 60 * 1000 && data?.length > 0) {
-            setCart(data);
+            /*
+             * Un fichier ne s'achète pas par le panier : les lignes numériques
+             * enregistrées par une version précédente sont écartées.
+             */
+            const physicalOnly = (data as CartItem[]).filter(
+              (item) => !isDigitalProduct(item?.product),
+            );
+            if (physicalOnly.length > 0) setCart(physicalOnly);
           }
         }
       } catch {}
@@ -707,6 +868,39 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     });
     return products;
   }, [activeStores, isSlow]);
+
+  /*
+   * Fichiers déjà payés par ce visiteur.
+   *
+   * Un acheteur invité n'a pas de compte, mais il lui reste l'appareil qui a
+   * payé (ou, à défaut, le réseau). Le serveur seul en décide : le navigateur
+   * n'envoie que des identifiants de produits, jamais une preuve d'achat.
+   * La fiche produit remplace alors « Acheter » par « Télécharger ».
+   */
+  const digitalProductIdsKey = useMemo(
+    () =>
+      Array.from(new Set(allProducts.filter((product) => isDigitalProduct(product)).map((product) => product.id)))
+        .sort()
+        .join(","),
+    [allProducts],
+  );
+  const [ownedDigital, setOwnedDigital] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    const ids = digitalProductIdsKey ? digitalProductIdsKey.split(",") : [];
+    if (ids.length === 0) return;
+    let alive = true;
+    loadOwnedDigitalAction(ids)
+      .then((result) => {
+        if (alive && result?.success && result.owned) setOwnedDigital(result.owned);
+      })
+      .catch(() => {
+        // Sans rapprochement, la fiche propose simplement l'achat.
+      });
+    return () => {
+      alive = false;
+    };
+  }, [digitalProductIdsKey]);
 
   // 2. Update Data Cache when fresh props arrive (Data Cache)
   React.useEffect(() => {
@@ -848,6 +1042,34 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     } catch {}
   }, [location.pathname, location.search]);
 
+  /**
+   * Adresse de retour utilisable, ou `null` si elle ne mène nulle part de sûr.
+   *
+   * Trois cas écartés : une valeur vide ou externe, la page courante
+   * elle-même (retour sans effet), et l'ancienne adresse `/store/{slug}` —
+   * elle fonctionne encore (308) mais on préfère naviguer directement vers
+   * l'adresse canonique `/{slug}`, pour ne pas dépendre d'une redirection
+   * serveur supplémentaire au moment du retour.
+   */
+  const resolvePreviousLocation = useCallback(
+    (raw: string | null, currentKey: string): string | null => {
+      const value = (raw || "").trim();
+      if (!value.startsWith("/") || value.startsWith("//")) return null;
+      if (value === currentKey) return null;
+      const [rawPath, ...rest] = value.split("?");
+      const search = rest.length > 0 ? `?${rest.join("?")}` : "";
+      const legacy = /^\/store\/([^/]+)\/?$/.exec(rawPath);
+      if (legacy) {
+        const slug = decodeURIComponent(legacy[1]);
+        if (!isReservedRootSegment(slug)) {
+          return `${storeUrl(slug)}${search}`;
+        }
+      }
+      return value;
+    },
+    [],
+  );
+
   const handleGoBack = useCallback(
     (fallback: string, fallbackAction?: () => void) => {
       const key = `${location.pathname}${location.search}`;
@@ -855,14 +1077,15 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       try {
         prevKey = sessionStorage.getItem(PREV_PAGE_KEY);
       } catch {}
-      if (prevKey && prevKey !== key) {
-        navigate(prevKey);
+      const target = resolvePreviousLocation(prevKey, key);
+      if (target) {
+        navigate(target);
       } else {
         fallbackAction?.();
         navigate(fallback);
       }
     },
-    [navigate, location.pathname, location.search],
+    [navigate, location.pathname, location.search, resolvePreviousLocation],
   );
 
   // 🔄 Dynamique: Couper le loader quand pathname change ET contenu visible
@@ -966,93 +1189,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       if (stockNoticeTimerRef.current) clearTimeout(stockNoticeTimerRef.current);
     };
   }, []);
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({});
-
-  // Carousel auto-play du bandeau d'affiches (accueil) : défile toutes les
-  // 5 s, en pause au survol et quand l'onglet est masqué.
-  const [currentSlide, setCurrentSlide] = useState(0);
-  const [heroPaused, setHeroPaused] = useState(false);
-  React.useEffect(() => {
-    if (location.pathname !== "/" || heroPaused || document.hidden) return;
-    const timer = setInterval(() => {
-      setCurrentSlide((prev) => (prev + 1) % 3);
-    }, 5000);
-    return () => clearInterval(timer);
-  }, [location.pathname, heroPaused]);
-
-  // Swipe tactile du bandeau d'affiches : on suit le premier contact pour
-  // distinguer un glissement horizontal d'un simple tap (qui doit continuer
-  // à ouvrir le lien de l'affiche). Aucun indicateur n'est affiché.
-  const HERO_SLIDES = 3;
-  const heroTouchRef = React.useRef({
-    x: 0,
-    y: 0,
-    active: false,
-    horizontal: false,
-  });
-  const heroSwipedRef = React.useRef(false);
-
-  const onHeroTouchStart = (e: React.TouchEvent) => {
-    const t = e.touches[0];
-    heroTouchRef.current = {
-      x: t.clientX,
-      y: t.clientY,
-      active: true,
-      horizontal: false,
-    };
-    heroSwipedRef.current = false;
-  };
-
-  const onHeroTouchMove = (e: React.TouchEvent) => {
-    const s = heroTouchRef.current;
-    if (!s.active) return;
-    const t = e.touches[0];
-    const dx = t.clientX - s.x;
-    const dy = t.clientY - s.y;
-    // Le glissement est horizontale : on met l'auto-play en pause le temps
-    // du geste (et on n'agit pas sur un scroll vertical de la page).
-    if (!s.horizontal && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
-      s.horizontal = true;
-      setHeroPaused(true);
-    }
-  };
-
-  const onHeroTouchEnd = (e: React.TouchEvent) => {
-    const s = heroTouchRef.current;
-    s.active = false;
-    if (!s.horizontal) return;
-    const dx = e.changedTouches[0].clientX - s.x;
-    const SWIPE_THRESHOLD = 40;
-    if (dx <= -SWIPE_THRESHOLD) {
-      setCurrentSlide((prev) => (prev + 1) % HERO_SLIDES);
-      heroSwipedRef.current = true;
-    } else if (dx >= SWIPE_THRESHOLD) {
-      setCurrentSlide((prev) => (prev - 1 + HERO_SLIDES) % HERO_SLIDES);
-      heroSwipedRef.current = true;
-    }
-    setHeroPaused(false);
-  };
-
-  // Après un swipe, le navigateur émet quand même un clic sur l'affiche :
-  // on l'annule pour ne pas déclencher la navigation.
-  const onHeroClickCapture = (e: React.MouseEvent) => {
-    if (heroSwipedRef.current) {
-      heroSwipedRef.current = false;
-      e.preventDefault();
-      e.stopPropagation();
-    }
-  };
-
-  // Header compact au scroll (mobile) : recherche + catégories se replient
-  // pour rendre le contenu accessible plus vite sur petits écrans.
-  const [headerCompact, setHeaderCompact] = useState(false);
-  React.useEffect(() => {
-    const onScroll = () => setHeaderCompact(window.scrollY > 120);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
 
   // ⌨️ Décalage clavier : la barre checkout remonte au-dessus du clavier
   const keyboardOffset = useKeyboardOffset();
@@ -1061,26 +1198,44 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const [tabsHidden, setTabsHidden] = useState(false);
   const lastScrollYRef = useRef(0);
   React.useEffect(() => {
+    /*
+     * Ces onglets n'existent que sur la vitrine d'une boutique : sur l'accueil
+     * de la place de marché, l'écouteur ne faisait que réveiller React à
+     * chaque image de défilement pour rien. On ne l'installe que là où il sert,
+     * et on regroupe les événements sur une image d'animation (un seul calcul
+     * par image, même quand le navigateur en émet plusieurs).
+     */
+    if (!selectedStoreParam) return;
+    let frame = 0;
     const onScroll = () => {
-      const y = window.scrollY;
-      const prev = lastScrollYRef.current;
-      lastScrollYRef.current = y;
-      if (y < 120) {
-        setTabsHidden(false);
-        return;
-      }
-      if (y - prev > 10) setTabsHidden(true);
-      else if (prev - y > 10) setTabsHidden(false);
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        const y = window.scrollY;
+        const prev = lastScrollYRef.current;
+        lastScrollYRef.current = y;
+        if (y < 120) {
+          setTabsHidden(false);
+          return;
+        }
+        if (y - prev > 10) setTabsHidden(true);
+        else if (prev - y > 10) setTabsHidden(false);
+      });
     };
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, [selectedStoreParam]);
 
   // 🔎 Recherches récentes (localStorage)
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  // Les recherches récentes alimentent le panneau de suggestions de l'en-tête :
+  // elles sont lues une fois au montage (localStorage indisponible au SSR).
   React.useEffect(() => {
-    if (isSearchOpen) setRecentSearches(loadRecentSearches());
-  }, [isSearchOpen]);
+    setRecentSearches(loadRecentSearches());
+  }, []);
 
   // 📲 Bannière d'installation PWA
   const [canInstallPwa, setCanInstallPwa] = useState(false);
@@ -1120,6 +1275,15 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   // Params logic moved to top
 
   // Post-order review state
+  const [completedDownloads, setCompletedDownloads] = useState<
+    Array<{
+      token: string;
+      orderId: string;
+      storeId: string;
+      fileName: string | null;
+      productName: string;
+    }>
+  >([]);
   const [completedOrderStores, setCompletedOrderStores] = useState<
     Array<{
       storeId: string;
@@ -1271,13 +1435,42 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const [storePaymentMethods, setStorePaymentMethods] = useState<Record<string, CheckoutPaymentMethodOption[]>>({});
   const [storePaymentSelections, setStorePaymentSelections] = useState<Record<string, string>>({});
   const [storePayments, setStorePayments] = useState<StoreCheckoutPaymentView[]>([]);
+  /*
+   * Achat direct d'un fichier : la feuille ne sert qu'à choisir le moyen de
+   * paiement de la boutique. Aucun panier n'est ouvert au passage.
+   */
+  const [digitalBuyTarget, setDigitalBuyTarget] = useState<StorefrontProduct | null>(null);
+  const [digitalBuyMethods, setDigitalBuyMethods] = useState<CheckoutPaymentMethodOption[]>([]);
+  const [digitalBuySelection, setDigitalBuySelection] = useState<string>("");
+  const [digitalBuyLoading, setDigitalBuyLoading] = useState(false);
+  /** E-mail de livraison du fichier : c'est là que part le lien de téléchargement. */
+  const [digitalBuyEmail, setDigitalBuyEmail] = useState("");
+  const [digitalBuyPhase, setDigitalBuyPhase] = useState<
+    "form" | "paying" | "success" | "error"
+  >("form");
+  const [digitalBuyError, setDigitalBuyError] = useState<string | null>(null);
+  const [digitalBuyDownloads, setDigitalBuyDownloads] = useState<
+    Array<{
+      token: string;
+      orderId: string;
+      storeId: string;
+      fileName: string | null;
+      productName: string;
+    }>
+  >([]);
+  /** Une clé par feuille : un rejeu ne crée jamais une seconde commande. */
+  const directBuyKeyRef = useRef(newIdempotencyKey());
 
   // Charge les moyens activés par les boutiques du panier (clés publiques seulement).
-  const paymentCartStoreIdsKey = useMemo(
-    () =>
-      Array.from(new Set(cart.map((i) => i.product?.storeId).filter(Boolean))).sort().join(","),
-    [cart],
-  );
+  const paymentCartStoreIdsKey = useMemo(() => {
+    /*
+     * Les moyens de paiement doivent être chargés aussi pour un achat direct
+     * d'un fichier : ce panier-là ne contient rien, le tunnel vit à part.
+     */
+    return Array.from(new Set(cart.map((i) => i.product?.storeId).filter(Boolean)))
+      .sort()
+      .join(",");
+  }, [cart]);
   useEffect(() => {
     const ids = paymentCartStoreIdsKey ? paymentCartStoreIdsKey.split(",") : [];
     if (ids.length === 0) return;
@@ -1422,8 +1615,7 @@ const [selectedDetailImage, setSelectedDetailImage] = useState<string | null>(
     window.location.reload();
   }, []);
   usePullToRefresh(
-    (location.pathname === "/" || location.pathname.startsWith("/store/")) &&
-      !isSearchOpen &&
+    (location.pathname === "/" || isStoreRoutePath) &&
       !showAuthModal &&
       !isImageModalOpen &&
       !isBulkOrderOpen,
@@ -1436,15 +1628,14 @@ const [selectedDetailImage, setSelectedDetailImage] = useState<string | null>(
   // Verrouille le scroll de la page quand un modal/overlay plein écran est
   // ouvert (sinon la page défile derrière sur iOS).
   React.useEffect(() => {
-    const locked =
-      showAuthModal || isSearchOpen || isImageModalOpen;
+    const locked = showAuthModal || isImageModalOpen;
     if (!locked) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = previous;
     };
-  }, [showAuthModal, isSearchOpen, isImageModalOpen]);
+  }, [showAuthModal, isImageModalOpen]);
 
   // Pagination & Infinite Scroll State
   const [hasMore, setHasMore] = useState(true);
@@ -1537,7 +1728,15 @@ const [selectedDetailImage, setSelectedDetailImage] = useState<string | null>(
     try { localStorage.removeItem('posmarket_buyer_user'); } catch {}
     try { localStorage.removeItem('buyer_data_cache_v2'); } catch {}
     try { localStorage.removeItem('buyer_profile_cache'); } catch {}
-    setCustomerInfo({ name: "", phone: "", address: "", city: "", zip: "" });
+    setCustomerInfo({
+      name: "",
+      phone: "",
+      address: "",
+      city: "",
+      zip: "",
+      district: "",
+      landmark: "",
+    });
     setIsAccountView(false);
     safeNavigate("/");
     localNotify("Déconnexion réussie", "info");
@@ -1874,6 +2073,12 @@ const [selectedDetailImage, setSelectedDetailImage] = useState<string | null>(
 
   /** Nombre de produits affiches par defaut dans une section. */
 const SECTION_PREVIEW_COUNT = 6;
+/**
+ * Page boutique, téléphone : une seule rangée horizontale par catégorie, assez
+ * longue pour parcourir le catalogue du doigt. À partir de `sm`, la rangée
+ * redevient une grille limitée à `SECTION_PREVIEW_COUNT` (cf. `limitFromSm`).
+ */
+const STORE_MOBILE_SECTION_COUNT = 20;
 
 const WHOLESALE_FILTER = "wholesale";
   const categories = useMemo(() => {
@@ -1886,8 +2091,11 @@ const WHOLESALE_FILTER = "wholesale";
       if (m) present.add(m);
     });
 
-    const ordered = MAIN_CATEGORIES.filter((cat) => present.has(cat));
-    const extras = [...present].filter((cat) => !MAIN_CATEGORIES.includes(cat));
+    // Ordre d'affichage : commerce, restauration, puis numérique — les trois
+    // verticales gardent leur ordre historique dans leurs propres onglets.
+    const order = [...MAIN_CATEGORIES, ...DIGITAL_MAIN_CATEGORIES];
+    const ordered = order.filter((cat) => present.has(cat));
+    const extras = [...present].filter((cat) => !order.includes(cat));
     const tabs = [...ordered, ...extras];
 
     const hasWholesale = allProducts.some(
@@ -1896,8 +2104,44 @@ const WHOLESALE_FILTER = "wholesale";
     return ["all", ...(hasWholesale ? [WHOLESALE_FILTER] : []), ...tabs];
   }, [allProducts]);
 
+  /**
+   * Produits de la boutique courante : sert aux sections « sélection » et aux
+   * pastilles de filtre. Même source que le catalogue, donc jamais désynchronisé.
+   */
+  const storeCatalogue = useMemo(() => {
+    if (!selectedStore?.id) return [] as StorefrontProduct[];
+    return allProducts.filter(
+      (product) => product.storeId === selectedStore.id && product.isOnline !== false,
+    );
+  }, [allProducts, selectedStore?.id]);
+
+  const storeCatalogueCategories = useMemo(() => {
+    const set = new Set<string>();
+    for (const product of storeCatalogue) {
+      const name = product.mainCategory || product.category;
+      if (name) set.add(name);
+    }
+    return [...set].slice(0, 12);
+  }, [storeCatalogue]);
+
   const filteredProducts = useMemo(() => {
     const normalized = searchTerm.trim().replace(/\s+/g, ' ');
+    const storeNormalized = normalizeSearchTerm(storeSearchTerm);
+
+    /**
+     * Recherche interne à une boutique : elle reste locale (nom du produit dans
+     * les fiches de cette boutique). Elle ne déclenche ni la recherche serveur
+     * du marché, ni le plancher de 30 résultats, et ne laisse aucun terme
+     * fantôme sur l'accueil.
+     */
+    if (selectedStoreId && storeNormalized.length >= 2) {
+      const term = normalizeSearchTerm(storeSearchTerm);
+      return allProducts.filter(
+        (p) =>
+          p.storeId === selectedStoreId &&
+          normalizeSearchTerm(p.name).includes(term),
+      );
+    }
 
     // 🔍 SEARCH MODE: results come exclusively from the server (ftsResults).
     // The server already applied pg_trgm + FTS + weighted ranking — no client-side
@@ -1943,8 +2187,9 @@ const WHOLESALE_FILTER = "wholesale";
         const catA = a.mainCategory || a.category || "Autre";
         const catB = b.mainCategory || b.category || "Autre";
         if (catA !== catB) {
-          const idxA = MAIN_CATEGORIES.indexOf(catA);
-          const idxB = MAIN_CATEGORIES.indexOf(catB);
+          const catOrder = [...MAIN_CATEGORIES, ...DIGITAL_MAIN_CATEGORIES];
+          const idxA = catOrder.indexOf(catA);
+          const idxB = catOrder.indexOf(catB);
           return (idxA === -1 ? 999 : idxA) - (idxB === -1 ? 999 : idxB);
         }
 
@@ -1961,6 +2206,7 @@ const WHOLESALE_FILTER = "wholesale";
     allProducts,
     ftsResults,
     searchTerm,
+    storeSearchTerm,
     selectedCategory,
     selectedStoreParam,
     selectedStoreId,
@@ -1989,6 +2235,8 @@ const WHOLESALE_FILTER = "wholesale";
   // Un terme de recherche « actif » est un terme d'au moins 2 caractères :
   // c'est la condition utilisée par le moteur de recherche serveur.
   const searchActive = searchTerm.trim().replace(/\s+/g, ' ').length >= 2;
+  /** Recherche interne à la boutique courante (locale, sans appel serveur). */
+  const storeSearchActive = normalizeSearchTerm(storeSearchTerm).length >= 2;
 
   // First batch computed synchronously on server AND client (identical output
   // => products are present in the SSR HTML, hydration-safe).
@@ -2102,9 +2350,15 @@ const WHOLESALE_FILTER = "wholesale";
     selectedStoreId,
     selectedCategory,
     searchTerm,
+    storeSearchTerm,
     location.pathname,
     loadPagedProducts,
   ]);
+
+  // Changer de boutique abandonne la recherche de la précédente.
+  useEffect(() => {
+    setStoreSearchTerm("");
+  }, [selectedStoreId]);
 
   // Synchronisation des résultats de recherche : la pagination ne se recalcule
   // qu'au changement de filtre, or la réponse serveur arrive après coup. Sans
@@ -2174,19 +2428,13 @@ const WHOLESALE_FILTER = "wholesale";
           onlineProducts.reduce((sum, product) => sum + (product.views ?? 0), 0);
         return { store, productCount: onlineProducts.length, salesCount, viewsCount };
       })
-      // Une boutique Services n'a pas de produits mais reste une vitrine :
-      // elle est proposée dans l'annuaire, avec un accès direct aux
-      // prestations (redirigé par /store/<slug>).
-      .filter(({ productCount, store }) => productCount > 0 || store.business_type === 'service')
+      // Seules les vitrines qui ont au moins un produit en ligne sont listées.
+      .filter(({ productCount }) => productCount > 0)
       .sort(
         (a, b) =>
           (b.store.rating ?? 0) - (a.store.rating ?? 0) ||
           b.productCount - a.productCount,
-      )
-      // Deux prestataires au maximum en tête de liste : ils seraient sinon
-      // relégués derrière toutes les boutiques à produits et invisibles
-      // dans la rangée limitée à six cartes.
-      .sort((a, b) => Number(b.store.business_type === 'service') - Number(a.store.business_type === 'service'));
+      );
   }, [stores]);
 
   const buzz = () => {
@@ -2199,6 +2447,12 @@ const WHOLESALE_FILTER = "wholesale";
     product: StorefrontProduct,
     variantId?: string,
   ): number | null => {
+    /*
+     * Un fichier se vend sans stock : renvoyer « inconnu » (null) évite de
+     * bloquer l'achat avec « rupture de stock » et de plafonner la quantité
+     * dans le panier. La vente est illimitée par nature.
+     */
+    if (isDigitalProduct(product)) return null;
     if (variantId && product.variants) {
       const v = product.variants.find((x) => x.id === variantId);
       if (v && typeof v.stock === "number") return v.stock;
@@ -2207,10 +2461,31 @@ const WHOLESALE_FILTER = "wholesale";
     return typeof s === "number" ? s : null;
   };
 
+  /**
+   * Fichier numérique pas encore déposé : la vente reste fermée. L'acheteur
+   * n'a pas à payer pour un lien mort (« le vendeur n'a pas encore déposé le
+   * fichier »), et le vendeur voit « Fichier manquant » dans son inventaire.
+   */
+  const digitalFilePending = (product: StorefrontProduct): boolean =>
+    isDigitalProduct(product) &&
+    !(product as unknown as { digitalFileName?: string | null }).digitalFileName;
+
   const addToCart = (
     product: StorefrontProduct,
     variantId?: string,
   ) => {
+    /*
+     * Un fichier ne s'empile pas dans un panier : tout appel résiduel bascule
+     * sur l'achat direct.
+     */
+    if (isDigitalProduct(product)) {
+      openDigitalBuySheet(product);
+      return;
+    }
+    if (digitalFilePending(product)) {
+      showStockNotice(`« ${product.name} » : le fichier est en préparation, bientôt disponible.`);
+      return;
+    }
     const stock = getStockFor(product, variantId);
     if (stock !== null && stock > 0) {
       const vid = variantId || null;
@@ -2283,31 +2558,191 @@ const WHOLESALE_FILTER = "wholesale";
     variantId?: string,
     options?: Record<string, string>,
   ) => {
+    /*
+     * Un fichier ne traverse ni panier ni page de coordonnées : la feuille
+     * d'achat direct (moyen de paiement + e-mail) règle tout d'un seul geste.
+     */
+    if (isDigitalProduct(product)) {
+      openDigitalBuySheet(product);
+      return;
+    }
+    if (digitalFilePending(product)) {
+      showStockNotice(`« ${product.name} » : le fichier est en préparation, bientôt disponible.`);
+      return;
+    }
     const stock = getStockFor(product, variantId);
     if (stock !== null && stock < 1) {
       showStockNotice(`« ${product.name} » est en rupture de stock.`);
       return;
     }
-    // Achat direct : remplace le panier et ouvre le checkout (livraison)
+    const directItem: CartItem = {
+      product,
+      quantity: 1,
+      variantId: variantId || undefined,
+      selectedOptions: options,
+    };
+    /* Achat immédiat d'un produit physique : le panier ne garde que lui. */
     safeNavigate("/cart", {
       action: () => {
-        setCart([
-          {
-            product,
-            quantity: 1,
-            variantId: variantId || undefined,
-            selectedOptions: options,
-          },
-        ]);
+        setCart([directItem]);
         setCheckoutStage("shipping");
         setIsAccountView(false);
       },
     });
   };
 
+  /**
+   * « Acheter » un fichier : on demande d'abord le moyen de paiement de la
+   * boutique. Un fichier offert (0 F) n'a rien à encaisser, il part direct.
+   */
+  const openDigitalBuySheet = (product: StorefrontProduct) => {
+    if (digitalFilePending(product)) {
+      showStockNotice(`« ${product.name} » : le fichier est en préparation, bientôt disponible.`);
+      return;
+    }
+    setDigitalBuyTarget(product);
+    setDigitalBuyMethods([]);
+    setDigitalBuySelection("");
+    setDigitalBuyPhase("form");
+    setDigitalBuyError(null);
+    setDigitalBuyDownloads([]);
+    directBuyKeyRef.current = newIdempotencyKey();
+    /* L'e-mail déjà utilisé est proposé : il ne se ressaisit pas à chaque achat. */
+    let remembered = (user?.email || "").trim();
+    try {
+      remembered =
+        (localStorage.getItem(DIGITAL_BUY_EMAIL_KEY) || "").trim() || remembered;
+    } catch {}
+    if (remembered && !digitalBuyEmail.trim()) setDigitalBuyEmail(remembered);
+    /* Fichier offert : rien à encaisser, donc aucun moyen de paiement à charger. */
+    if ((Number(product.price) || 0) <= 0) {
+      setDigitalBuyLoading(false);
+      return;
+    }
+    setDigitalBuyLoading(true);
+    fetchStorePaymentMethodsAction([product.storeId])
+      .then((res) => {
+        const methods = res?.success
+          ? (res.methods as Record<string, CheckoutPaymentMethodOption[]>)?.[product.storeId] || []
+          : [];
+        // Une boutique de fichiers ne vend pas « à la livraison » : le
+        // téléchargement resterait fermé.
+        const online = methods.filter((method) => method.provider !== "cod");
+        setDigitalBuyMethods(online);
+        setDigitalBuySelection(online[0]?.provider || "");
+      })
+      .catch(() => setDigitalBuyMethods([]))
+      .finally(() => setDigitalBuyLoading(false));
+  };
+
+  const confirmDigitalBuy = async () => {
+    const target = digitalBuyTarget;
+    if (!target) return;
+    if (digitalBuyPhase === "paying") return;
+
+    const email = digitalBuyEmail.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setDigitalBuyError(
+        "Saisissez l’adresse e-mail qui recevra le lien de téléchargement.",
+      );
+      return;
+    }
+    const price = Number(target.price) || 0;
+    const free = price <= 0;
+    const provider = free ? "" : digitalBuySelection;
+    if (!free && !provider) {
+      setDigitalBuyError("Choisissez un moyen de paiement pour continuer.");
+      return;
+    }
+    if (!countryGate.allowed) {
+      setDigitalBuyError(
+        "Le paiement n’est pas disponible depuis votre pays. Aucune somme n’a été prélevée.",
+      );
+      return;
+    }
+
+    setDigitalBuyPhase("paying");
+    setDigitalBuyError(null);
+
+    /*
+     * Le paiement est demandé ici même, dans la feuille : le guichet du
+     * fournisseur s'ouvre sur ce geste, sans page de coordonnées ni écran
+     * récapitulatif. L'e-mail fourni part avec la commande, c'est lui qui
+     * reçoit le lien de téléchargement.
+     */
+    const result = await placeOrder({
+      items: [{ product: target, quantity: 1 }],
+      customer: {
+        name: (customerInfo.name || "").trim() || email.split("@")[0],
+        email,
+        phone: (customerInfo.phone || "").replace(/\s/g, ""),
+      },
+      selections: provider ? { [target.storeId]: provider } : {},
+      promo: null,
+      baseTotal: price,
+      shipping: 0,
+      idempotencyKey: directBuyKeyRef.current,
+    });
+
+    if (!result.success) {
+      setDigitalBuyPhase("error");
+      setDigitalBuyError(result.error);
+      return;
+    }
+
+    const downloads = Array.isArray(result.response?.downloads)
+      ? result.response.downloads
+      : [];
+    setDigitalBuyDownloads(downloads);
+    /*
+     * Le fichier vient d'être payé sur cet appareil : la fiche passe tout de
+     * suite en « Télécharger » (même si la confirmation du fournisseur arrive
+     * par webhook un peu plus tard, le jeton est déjà créé).
+     */
+    const purchasedToken = downloads.find((download) => download?.token)?.token;
+    if (purchasedToken) setOwnedDigital((previous) => ({ ...previous, [target.id]: purchasedToken }));
+    setDigitalBuyPhase("success");
+    playSuccessSound();
+    /* Commande enregistrée : l'achat suivant repart sur une clé neuve. */
+    directBuyKeyRef.current = newIdempotencyKey();
+    try {
+      localStorage.setItem(DIGITAL_BUY_EMAIL_KEY, email);
+    } catch {}
+  };
+
+  /** Achat direct depuis une vignette : la feuille s'ouvre pour un fichier. */
+  const requestPurchase = (
+    product: StorefrontProduct,
+    variantId?: string,
+    options?: Record<string, string>,
+  ) => {
+    if (isDigitalProduct(product)) {
+      openDigitalBuySheet(product);
+      return;
+    }
+    buyNow(product, variantId, options);
+  };
+
   const handleCardAddToCart = (p: Product) => addToCart(p as StorefrontProduct);
 
-  const handleCardBuyNow = (p: Product) => buyNow(p as StorefrontProduct);
+  /** Achat direct depuis l'accueil classé (vignettes `HomeProduct`). */
+  const handleHomeBuyNow = (product: HomeProduct) =>
+    handleCardBuyNow(product as unknown as Product);
+
+  const handleCardBuyNow = (p: Product) => {
+    const product = p as StorefrontProduct;
+    if (isDigitalProduct(product)) {
+      // Un fichier déjà payé par ce visiteur ne se rachète pas.
+      const ownedToken = ownedDigital[product.id];
+      if (ownedToken) {
+        safeNavigate(`${digitalDownloadPath(ownedToken)}?telecharger=1`);
+        return;
+      }
+      openDigitalBuySheet(product);
+      return;
+    }
+    buyNow(product);
+  };
 
   const addWholesaleToCart = (
     product: StorefrontProduct,
@@ -2507,7 +2942,20 @@ const WHOLESALE_FILTER = "wholesale";
     );
   };
 
-  const shippingCost = 0;
+  /*
+   * Frais de livraison affichés : la somme de ce que le serveur a chiffré pour
+   * chaque boutique du panier. Tant que le devis n'est pas revenu, on affiche
+   * 0 — le total envoyé au paiement est de toute façon recalculé côté serveur.
+   */
+  const shippingCost = useMemo(
+    () =>
+      Object.values(deliveryFees).reduce(
+        (sum, fee) => sum + (Number.isFinite(Number(fee)) ? Number(fee) : 0),
+        0,
+      ),
+    [deliveryFees],
+  );
+  const [deliveryQuoteError, setDeliveryQuoteError] = useState("");
 
   const getEffectiveItemPrice = useCallback((item: CartItem) => {
     const { product, quantity, variantId } = item;
@@ -2537,6 +2985,9 @@ const WHOLESALE_FILTER = "wholesale";
     return basePrice;
   }, []);
 
+  /** Articles réellement en cours de commande. */
+  const checkoutCart = cart;
+
   const baseCartTotal = Math.max(
     0,
     cart.reduce(
@@ -2559,6 +3010,125 @@ const WHOLESALE_FILTER = "wholesale";
   const cartTotal = baseCartTotal - discountAmount + shippingCost;
   const cartItemsCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
+  /** Mêmes calculs, sur les articles réellement en cours de commande. */
+  const checkoutBaseTotal = Math.max(
+    0,
+    checkoutCart.reduce(
+      (sum, item) => sum + getEffectiveItemPrice(item) * (item.quantity || 1),
+      0,
+    ),
+  );
+  const checkoutDiscountAmount = promoApplied
+    ? checkoutCart
+        .filter((item) => item.product.storeId === promoApplied.store_id)
+        .reduce(
+          (sum, item) => sum + getEffectiveItemPrice(item) * (item.quantity || 1),
+          0,
+        ) *
+      (promoApplied.discount_pct / 100)
+    : 0;
+  const checkoutTotal = checkoutBaseTotal - checkoutDiscountAmount + shippingCost;
+  const checkoutItemsCount = checkoutCart.reduce((sum, item) => sum + (item.quantity || 1), 0);
+
+  /** Boutiques réellement présentes dans le panier. */
+  const cartStoreIds = useMemo(
+    () =>
+      Array.from(
+        new Set(checkoutCart.map((item) => item.product?.storeId).filter(Boolean)),
+      ) as string[],
+    [checkoutCart],
+  );
+
+  /*
+   * Options de livraison des boutiques du panier (villes, tarifs, délais).
+   * Chargées une fois par panier : ce sont des données publiques et rarement
+   * modifiées. La première fois, on présélectionne la livraison pour les
+   * boutiques qui la proposent, sinon le retrait.
+   */
+  useEffect(() => {
+    if (cartStoreIds.length === 0) return;
+    let cancelled = false;
+    void (async () => {
+      const result = await fetchCartDeliveryOptionsAction(cartStoreIds);
+      if (cancelled || !result.success || !result.options) return;
+      const options = result.options;
+      setStoreDeliveryOptions(options);
+      setStoreFulfillment((previous) => {
+        const next = { ...previous };
+        for (const storeId of cartStoreIds) {
+          if (next[storeId]) continue;
+          const option = options[storeId];
+          next[storeId] =
+            option?.deliveryEnabled && option.cities.length > 0 ? "DELIVERY" : "PICKUP";
+        }
+        return next;
+      });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [cartStoreIds]);
+
+  /*
+   * Devis serveur des frais. On ne calcule RIEN ici : le serveur applique la
+   * zone, le seuil de gratuité et les minimums de panier. Un léger différé
+   * évite un appel par frappe pendant la saisie de la ville.
+   */
+  useEffect(() => {
+    if (checkoutStage !== "shipping" && checkoutStage !== "payment") return;
+    if (checkoutCart.length === 0) return;
+
+    let cancelled = false;
+    const order: Record<
+      string,
+      {
+        items: Array<Record<string, unknown>>;
+        subtotal: number;
+        total: number;
+        fulfillment?: "PICKUP" | "DELIVERY";
+      }
+    > = {};
+    for (const item of checkoutCart) {
+      const storeId = item.product?.storeId;
+      if (!storeId) continue;
+      if (!order[storeId]) {
+        order[storeId] = {
+          items: [],
+          subtotal: 0,
+          total: 0,
+          fulfillment: storeFulfillment[storeId] || "PICKUP",
+        };
+      }
+      order[storeId].items.push({
+        product: { id: item.product.id, price: Number(item.product.price) },
+        price: getEffectiveItemPrice(item),
+        quantity: item.quantity,
+        variantId: item.variantId ?? null,
+        selectedOptions: item.selectedOptions ?? null,
+      });
+    }
+
+    const timer = setTimeout(() => {
+      void (async () => {
+        const result = await quoteCartTotalsAction(order, customerInfo);
+        if (cancelled) return;
+        if (!result.success || !result.stores) {
+          setDeliveryQuoteError(result.error || "");
+          return;
+        }
+        setDeliveryQuoteError("");
+        setDeliveryFees(
+          Object.fromEntries(result.stores.map((entry) => [entry.storeId, entry.shipping])),
+        );
+      })();
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [checkoutStage, checkoutCart, customerInfo, storeFulfillment, getEffectiveItemPrice]);
+
   // Économies réalisées grâce aux tarifs de gros (hors coupon).
   // La référence est le prix de la variante si elle est choisie : sinon une
   // ligne à variante afficherait un « gain » négatif (prix de variante plus
@@ -2571,7 +3141,7 @@ const WHOLESALE_FILTER = "wholesale";
     return Number(item.product.price);
   }, []);
 
-  const wholesaleSavings = cart.reduce((sum, item) => {
+  const checkoutWholesaleSavings = checkoutCart.reduce((sum, item) => {
     const saved =
       (referenceItemPrice(item) - getEffectiveItemPrice(item)) *
       (item.quantity || 1);
@@ -2579,7 +3149,7 @@ const WHOLESALE_FILTER = "wholesale";
   }, 0);
   // Sous-total au prix de détail : les remises (gros puis coupon) s'affichent
   // ensuite et l'arithmétique du récapitulatif reste exacte.
-  const retailCartTotal = baseCartTotal + wholesaleSavings;
+  const checkoutRetailTotal = checkoutBaseTotal + checkoutWholesaleSavings;
 
   const handlePromoApply = async () => {
     const inputCode = promoCodeInput.trim().toUpperCase();
@@ -2627,6 +3197,299 @@ const WHOLESALE_FILTER = "wholesale";
     }
   };
 
+  /**
+   * Cœur commun des deux tunnels : devis serveur, guichet du fournisseur, puis
+   * création de la commande avec la preuve de paiement.
+   *
+   * Aucun écran ici : le panier et l'achat direct d'un fichier posent leur
+   * propre confirmation. Rien n'est enregistré si un paiement échoue.
+   */
+  const placeOrder = async (params: {
+    items: CartItem[];
+    customer: {
+      name?: string;
+      email?: string;
+      phone?: string;
+      address?: string;
+      city?: string;
+    };
+    selections: Record<string, string>;
+    promo: Coupon | null;
+    baseTotal: number;
+    shipping: number;
+    idempotencyKey: string;
+  }): Promise<
+    | {
+        success: true;
+        response: Awaited<ReturnType<typeof onMarketplaceCheckout>>;
+        ordersData: Record<string, CheckoutStoreOrderDraft>;
+      }
+    | { success: false; error: string }
+  > => {
+    const { items, customer, selections, promo, baseTotal, shipping } = params;
+    if (!isOnline) {
+      return {
+        success: false,
+        error:
+          "Pas de connexion Internet : la commande n'a pas été envoyée. Réessayez une fois reconnecté.",
+      };
+    }
+
+    const ordersData: Record<string, CheckoutStoreOrderDraft> = {};
+    items.forEach((item) => {
+      if (!ordersData[item.product.storeId]) {
+        ordersData[item.product.storeId] = {
+          items: [],
+          subtotal: 0,
+          total: 0,
+        };
+      }
+      ordersData[item.product.storeId].items.push({
+        product: item.product,
+        quantity: item.quantity,
+        price: getEffectiveItemPrice(item),
+        variantId: item.variantId ?? null,
+        selectedOptions: item.selectedOptions ?? null,
+      });
+    });
+    Object.keys(ordersData).forEach((storeId) => {
+      const storeOrder = ordersData[storeId];
+      storeOrder.subtotal = storeOrder.items.reduce((sum, i) => {
+        const price = getEffectiveItemPrice(i as CartItem);
+        return sum + price * i.quantity;
+      }, 0);
+      // Only apply discount to the store that has the coupon
+      storeOrder.discountAmount =
+        promo && promo.store_id === storeId
+          ? storeOrder.subtotal * (promo.discount_pct / 100)
+          : 0;
+      storeOrder.promoCode =
+        promo && promo.store_id === storeId
+          ? promo.code
+          : undefined;
+      const discountedSubtotal =
+        storeOrder.subtotal - storeOrder.discountAmount;
+      const proportionalShipping =
+        baseTotal > 0
+          ? (storeOrder.subtotal / baseTotal) * shipping
+          : 0;
+      storeOrder.shippingCost = proportionalShipping;
+      storeOrder.total = discountedSubtotal + proportionalShipping;
+      // Un moyen de paiement par boutique (choix de l'étape paiement).
+      storeOrder.paymentMethod = selections[storeId] || "cod";
+      /*
+       * Livraison ou retrait, boutique par boutique. C'est un **souhait** : le
+       * serveur vérifie la zone, recalcule les frais et refuse la commande si
+       * la ville n'est pas desservie. L'écran n'envoie jamais de montant.
+       */
+      storeOrder.fulfillment = storeFulfillment[storeId] || "PICKUP";
+    });
+
+    // ------------------------------------------------------------------
+    // Flux « paiement avant commande »
+    // Un panier 100 % paiement à la livraison part tel quel. Si au moins
+    // une boutique est réglée en ligne, le client paie AVANT la création :
+    // devis serveur (montants canoniques), widgets fournisseurs, puis envoi
+    // des preuves revérifiées côté serveur avant toute écriture. Rien
+    // n'est enregistré si un paiement échoue ou est annulé.
+    // ------------------------------------------------------------------
+    // Motif concret d'échec du guichet, remonté tel quel dans le message
+    // affiché (sans lui, l'acheteur ne voit qu'un message générique).
+    let widgetFailureReason: string | null = null;
+    const widgetProviders = new Set(["kkiapay", "fedapay", "feexpay"]);
+    const onlineStoreIds = Object.keys(ordersData).filter((storeId) =>
+      widgetProviders.has(selections[storeId] || "cod"),
+    );
+    const customerPayload = {
+      ...customer,
+      phone: (customer.phone || "").replace(/\s/g, ""),
+      address: [customer.address, customer.city]
+        .filter(Boolean)
+        .join(", "),
+    };
+    const widgetEmail =
+      (customer.email || user?.email || "").trim() || "client@posmarket.com";
+    const widgetNameParts = (customer.name || "").trim().split(/\s+/).filter(Boolean);
+    const widgetFirstName = widgetNameParts[0] || "Client";
+    const widgetLastName = widgetNameParts.slice(1).join(" ") || "PosMarket";
+
+    const openProviderWidget = (
+      storeQuote: {
+        provider: string;
+        amount: number;
+        publicKey: string;
+        shopId?: string;
+        env?: "sandbox" | "live";
+      },
+      partnerId: string,
+    ): Promise<string | null> =>
+      new Promise((resolve) => {
+        if (storeQuote.provider === "kkiapay") {
+          kkiapay.openWidget({
+            amount: storeQuote.amount,
+            key: storeQuote.publicKey,
+            sandbox: storeQuote.env === "sandbox",
+            partnerId,
+            name: (customer.name || "").trim() || "Client PosMarket",
+            email: widgetEmail,
+            phone: customerPayload.phone,
+            onSuccess: (transactionId) =>
+              resolve(String(transactionId || "").trim() || null),
+            onFailed: (err) => {
+              widgetFailureReason = widgetErrorReason(
+                err,
+                "Paiement Kkiapay non finalisé — aucune commande n'a été créée.",
+              );
+              resolve(null);
+            },
+          });
+          return;
+        }
+        if (storeQuote.provider === "fedapay") {
+          fedapay.openWidget({
+            publicKey: storeQuote.publicKey,
+            amount: storeQuote.amount,
+            description: "Commande PosMarket",
+            environment: storeQuote.env === "sandbox" ? "sandbox" : "live",
+            customer: {
+              email: widgetEmail,
+              firstname: widgetFirstName,
+              lastname: widgetLastName,
+            },
+            onSuccess: (tx) => {
+              const reference = tx?.id
+                ? String(tx.id)
+                : String(tx?.reference || "");
+              resolve(reference.trim() || null);
+            },
+            onFailed: (err) => {
+              widgetFailureReason = widgetErrorReason(
+                err,
+                "Paiement FedaPay non finalisé — aucune commande n'a été créée.",
+              );
+              resolve(null);
+            },
+          });
+          return;
+        }
+        if (storeQuote.provider === "feexpay") {
+          // Monté hors écran, le guichet s'ouvre via l'événement
+          // `feexpay:trigger` (React SDK officiel v2 : l'hôte suit le mode —
+          // sandbox-api.feexpay.me en SANDBOX, api-v2.feexpay.me en LIVE).
+          setFeexpayAttempt({
+            key: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            shopId: storeQuote.shopId || "",
+            token: storeQuote.publicKey,
+            amount: storeQuote.amount,
+            mode: storeQuote.env === "sandbox" ? "SANDBOX" : "LIVE",
+            description: "Commande PosMarket",
+            callbackInfo: partnerId,
+            firstName: widgetFirstName,
+            email: widgetEmail,
+            onSettled: (reference, reason) => {
+              // Laisser le SDK refermer ses fenêtres avant de le démonter :
+              // le désinstaller en plein setState interne casse l'écran.
+              window.setTimeout(() => setFeexpayAttempt(null), 120);
+              if (!reference) {
+                if (reason === "dismissed") {
+                  widgetFailureReason =
+                    "Paiement FeexPay annulé — aucune commande n'a été créée.";
+                } else if (reason === "open_timeout") {
+                  widgetFailureReason =
+                    "Impossible d'ouvrir le guichet FeexPay — vérifiez l'identifiant boutique et la clé API (et leur mode LIVE/SANDBOX).";
+                } else {
+                  widgetFailureReason = reason
+                    ? `Paiement FeexPay non abouti — ${reason}`
+                    : "Paiement FeexPay non finalisé — aucune commande n'a été créée.";
+                }
+              }
+              resolve(reference);
+            },
+          });
+          return;
+        }
+        resolve(null);
+      });
+
+    let response: Awaited<ReturnType<typeof onMarketplaceCheckout>>;
+          if (onlineStoreIds.length > 0) {
+            // Le module du fournisseur doit être chargé AVANT d'ouvrir le
+            // widget : sinon il ne s'ouvre pas et le paiement échoue en silence.
+            const needsKkiapay = onlineStoreIds.some(
+              (storeId) =>
+                (selections[storeId] || "cod") === "kkiapay" &&
+                !kkiapay.ready,
+            );
+            const needsFedapay = onlineStoreIds.some(
+              (storeId) =>
+                (selections[storeId] || "cod") === "fedapay" &&
+                !fedapay.ready,
+            );
+            if (needsKkiapay || needsFedapay) {
+              return {
+                success: false,
+                error:
+                  "Le module de paiement se charge encore. Réessayez dans un instant.",
+              };
+            }
+            // Devis serveur : montants canoniques et clés publiques, sans
+            // aucune écriture. C'est exactement ce devis qui est facturé.
+            const quote = await quoteCheckoutAction(
+              ordersData,
+              customerPayload,
+              params.idempotencyKey,
+            );
+            if (!quote?.success) {
+              return {
+                success: false,
+                error: quote?.error || "Impossible de préparer le paiement.",
+              };
+            }
+            const proofs: Array<{
+              storeId: string;
+              provider: string;
+              reference: string;
+            }> = [];
+            for (const storeQuote of quote.stores) {
+              const reference = await openProviderWidget(
+                storeQuote,
+                quote.partnerId || params.idempotencyKey,
+              );
+              if (!reference) {
+                // Aucun enregistrement n'a eu lieu : le panier est conservé.
+                return {
+                  success: false,
+                  error:
+                    widgetFailureReason ||
+                    "Paiement non finalisé — aucune commande n'a été créée.",
+                };
+              }
+              proofs.push({
+                storeId: storeQuote.storeId,
+                provider: storeQuote.provider,
+                reference,
+              });
+            }
+            // Les preuves sont renvoyées puis revérifiées côté serveur
+            // (fournisseur, montant, référence) AVANT la moindre écriture :
+            // en cas d'échec, aucune commande n'est créée.
+            response = await onMarketplaceCheckout(
+              ordersData,
+              customerPayload,
+              params.idempotencyKey,
+              proofs,
+            );
+          } else {
+            response = await onMarketplaceCheckout(
+              ordersData,
+              customerPayload,
+              params.idempotencyKey,
+            );
+          }
+
+    return { success: true, response, ordersData };
+  };
+
   const handleCheckoutSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     // Double appui / double envoi : on ignore tout envoi déjà en cours (le
@@ -2651,11 +3514,64 @@ const WHOLESALE_FILTER = "wholesale";
         localNotify(example, "error");
         return;
       }
+      /*
+       * Livraison : sans adresse ni ville, le vendeur ne peut pas partir. On
+       * bloque ici plutôt que de laisser le serveur refuser la commande après
+       * une attente de plusieurs secondes.
+       */
+      const deliveringStores = cartStoreIds.filter(
+        (storeId) => (storeFulfillment[storeId] || "PICKUP") === "DELIVERY",
+      );
+      if (deliveringStores.length > 0) {
+        if ((customerInfo.address || "").trim().length < 5) {
+          localNotify("Indiquez votre adresse de livraison.", "error");
+          return;
+        }
+        if (!(customerInfo.city || "").trim()) {
+          localNotify("Indiquez votre ville pour la livraison.", "error");
+          return;
+        }
+      }
       handleStageChange("payment");
     } else if (checkoutStage === "payment") {
       if (!countryGate.allowed) {
         setCheckoutStage("blocked");
         return;
+      }
+      /*
+       * Plafond du paiement à la livraison : vérifié ici, boutique par
+       * boutique, avant l'envoi. Le serveur applique la même règle ; ce
+       * contrôle évite juste au client d'attendre pour un refus prévisible.
+       */
+      for (const storeId of cartStoreIds) {
+        const provider = storePaymentSelections[storeId] || "cod";
+        if (provider !== "cod") continue;
+        const cap = Number(
+          (storeDeliveryOptions[storeId] as { codMax?: number | null } | undefined)
+            ?.codMax || 0,
+        );
+        if (cap <= 0) continue;
+        const goods = checkoutCart
+          .filter((line) => line.product?.storeId === storeId)
+          .reduce(
+            (sum, line) =>
+              sum + Number(line.product?.price || 0) * (line.quantity || 1),
+            0,
+          );
+        const goodsAfterPromo =
+          promoApplied?.store_id === storeId
+            ? goods * (1 - (promoApplied?.discount_pct || 0) / 100)
+            : goods;
+        if (goodsAfterPromo + (deliveryFees[storeId] || 0) > cap) {
+          const name =
+            cart.find((line) => line.product?.storeId === storeId)?.product
+              ?.storeName || "Cette boutique";
+          localNotify(
+            `Au-delà de ${Math.round(cap).toLocaleString("fr-FR")} F, ${name} demande un paiement en ligne. Choisissez mobile money ou carte.`,
+            "error",
+          );
+          return;
+        }
       }
       // Inutile de construire puis d'envoyer la commande hors connexion :
       // l'échec serait générique et le client ne saurait pas quoi faire.
@@ -2666,257 +3582,23 @@ const WHOLESALE_FILTER = "wholesale";
         );
         return;
       }
-      const ordersData: Record<string, CheckoutStoreOrderDraft> = {};
-      cart.forEach((item) => {
-        if (!ordersData[item.product.storeId]) {
-          ordersData[item.product.storeId] = {
-            items: [],
-            subtotal: 0,
-            total: 0,
-          };
-        }
-        ordersData[item.product.storeId].items.push({
-          product: item.product,
-          quantity: item.quantity,
-          price: getEffectiveItemPrice(item),
-          variantId: item.variantId ?? null,
-          selectedOptions: item.selectedOptions ?? null,
-        });
-      });
-      Object.keys(ordersData).forEach((storeId) => {
-        const storeOrder = ordersData[storeId];
-        storeOrder.subtotal = storeOrder.items.reduce((sum, i) => {
-          const price = getEffectiveItemPrice(i as CartItem);
-          return sum + price * i.quantity;
-        }, 0);
-        // Only apply discount to the store that has the coupon
-        storeOrder.discountAmount =
-          promoApplied && promoApplied.store_id === storeId
-            ? storeOrder.subtotal * (promoApplied.discount_pct / 100)
-            : 0;
-        storeOrder.promoCode =
-          promoApplied && promoApplied.store_id === storeId
-            ? promoApplied.code
-            : undefined;
-        const discountedSubtotal =
-          storeOrder.subtotal - storeOrder.discountAmount;
-        const proportionalShipping =
-          baseCartTotal > 0
-            ? (storeOrder.subtotal / baseCartTotal) * shippingCost
-            : 0;
-        storeOrder.shippingCost = proportionalShipping;
-        storeOrder.total = discountedSubtotal + proportionalShipping;
-        // Un moyen de paiement par boutique (choix de l'étape paiement).
-        storeOrder.paymentMethod = storePaymentSelections[storeId] || "cod";
-      });
-
-      // ------------------------------------------------------------------
-      // Flux « paiement avant commande »
-      // Un panier 100 % paiement à la livraison part tel quel. Si au moins
-      // une boutique est réglée en ligne, le client paie AVANT la création :
-      // devis serveur (montants canoniques), widgets fournisseurs, puis envoi
-      // des preuves revérifiées côté serveur avant toute écriture. Rien
-      // n'est enregistré si un paiement échoue ou est annulé.
-      // ------------------------------------------------------------------
-      // Motif concret d'échec du guichet, remonté tel quel dans le message
-      // affiché (sans lui, l'acheteur ne voit qu'un message générique).
-      let widgetFailureReason: string | null = null;
-      const widgetProviders = new Set(["kkiapay", "fedapay", "feexpay"]);
-      const onlineStoreIds = Object.keys(ordersData).filter((storeId) =>
-        widgetProviders.has(storePaymentSelections[storeId] || "cod"),
-      );
-      const customerPayload = {
-        ...customerInfo,
-        phone: (customerInfo.phone || "").replace(/\s/g, ""),
-        address: [customerInfo.address, customerInfo.city]
-          .filter(Boolean)
-          .join(", "),
-      };
-      const widgetEmail = (user?.email || "").trim() || "client@posmarket.com";
-      const widgetNameParts = (customerInfo.name || "").trim().split(/\s+/).filter(Boolean);
-      const widgetFirstName = widgetNameParts[0] || "Client";
-      const widgetLastName = widgetNameParts.slice(1).join(" ") || "PosMarket";
-
-      const openProviderWidget = (
-        storeQuote: {
-          provider: string;
-          amount: number;
-          publicKey: string;
-          shopId?: string;
-          env?: "sandbox" | "live";
-        },
-        partnerId: string,
-      ): Promise<string | null> =>
-        new Promise((resolve) => {
-          if (storeQuote.provider === "kkiapay") {
-            kkiapay.openWidget({
-              amount: storeQuote.amount,
-              key: storeQuote.publicKey,
-              sandbox: storeQuote.env === "sandbox",
-              partnerId,
-              name: (customerInfo.name || "").trim() || "Client PosMarket",
-              email: widgetEmail,
-              phone: customerPayload.phone,
-              onSuccess: (transactionId) =>
-                resolve(String(transactionId || "").trim() || null),
-              onFailed: (err) => {
-                widgetFailureReason = widgetErrorReason(
-                  err,
-                  "Paiement Kkiapay non finalisé — aucune commande n'a été créée.",
-                );
-                resolve(null);
-              },
-            });
-            return;
-          }
-          if (storeQuote.provider === "fedapay") {
-            fedapay.openWidget({
-              publicKey: storeQuote.publicKey,
-              amount: storeQuote.amount,
-              description: "Commande PosMarket",
-              environment: storeQuote.env === "sandbox" ? "sandbox" : "live",
-              customer: {
-                email: widgetEmail,
-                firstname: widgetFirstName,
-                lastname: widgetLastName,
-              },
-              onSuccess: (tx) => {
-                const reference = tx?.id
-                  ? String(tx.id)
-                  : String(tx?.reference || "");
-                resolve(reference.trim() || null);
-              },
-              onFailed: (err) => {
-                widgetFailureReason = widgetErrorReason(
-                  err,
-                  "Paiement FedaPay non finalisé — aucune commande n'a été créée.",
-                );
-                resolve(null);
-              },
-            });
-            return;
-          }
-          if (storeQuote.provider === "feexpay") {
-            // Monté hors écran, le guichet s'ouvre via l'événement
-            // `feexpay:trigger` (React SDK officiel v2 : l'hôte suit le mode —
-            // sandbox-api.feexpay.me en SANDBOX, api-v2.feexpay.me en LIVE).
-            setFeexpayAttempt({
-              key: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-              shopId: storeQuote.shopId || "",
-              token: storeQuote.publicKey,
-              amount: storeQuote.amount,
-              mode: storeQuote.env === "sandbox" ? "SANDBOX" : "LIVE",
-              description: "Commande PosMarket",
-              callbackInfo: partnerId,
-              firstName: widgetFirstName,
-              email: widgetEmail,
-              onSettled: (reference, reason) => {
-                // Laisser le SDK refermer ses fenêtres avant de le démonter :
-                // le désinstaller en plein setState interne casse l'écran.
-                window.setTimeout(() => setFeexpayAttempt(null), 120);
-                if (!reference) {
-                  if (reason === "dismissed") {
-                    widgetFailureReason =
-                      "Paiement FeexPay annulé — aucune commande n'a été créée.";
-                  } else if (reason === "open_timeout") {
-                    widgetFailureReason =
-                      "Impossible d'ouvrir le guichet FeexPay — vérifiez l'identifiant boutique et la clé API (et leur mode LIVE/SANDBOX).";
-                  } else {
-                    widgetFailureReason = reason
-                      ? `Paiement FeexPay non abouti — ${reason}`
-                      : "Paiement FeexPay non finalisé — aucune commande n'a été créée.";
-                  }
-                }
-                resolve(reference);
-              },
-            });
-            return;
-          }
-          resolve(null);
-        });
-
       (async () => {
-          // Tant que l'appel serveur n'a pas rendu la main, le bouton de
-          // confirmation reste en chargement : sans cela le client pouvait
-          // appuyer plusieurs fois et ne voir aucun retour.
           setIsCheckoutSubmitting(true);
           try {
-            let response: Awaited<ReturnType<typeof onMarketplaceCheckout>>;
-            if (onlineStoreIds.length > 0) {
-              // Le module du fournisseur doit être chargé AVANT d'ouvrir le
-              // widget : sinon il ne s'ouvre pas et le paiement échoue en silence.
-              const needsKkiapay = onlineStoreIds.some(
-                (storeId) =>
-                  (storePaymentSelections[storeId] || "cod") === "kkiapay" &&
-                  !kkiapay.ready,
-              );
-              const needsFedapay = onlineStoreIds.some(
-                (storeId) =>
-                  (storePaymentSelections[storeId] || "cod") === "fedapay" &&
-                  !fedapay.ready,
-              );
-              if (needsKkiapay || needsFedapay) {
-                localNotify(
-                  "Le module de paiement se charge encore. Réessayez dans un instant.",
-                  "error",
-                );
-                return;
-              }
-              // Devis serveur : montants canoniques et clés publiques, sans
-              // aucune écriture. C'est exactement ce devis qui est facturé.
-              const quote = await quoteCheckoutAction(
-                ordersData,
-                customerPayload,
-                checkoutIdempotencyKey,
-              );
-              if (!quote?.success) {
-                localNotify(
-                  quote?.error || "Impossible de préparer le paiement.",
-                  "error",
-                );
-                return;
-              }
-              const proofs: Array<{
-                storeId: string;
-                provider: string;
-                reference: string;
-              }> = [];
-              for (const storeQuote of quote.stores) {
-                const reference = await openProviderWidget(
-                  storeQuote,
-                  quote.partnerId || checkoutIdempotencyKey,
-                );
-                if (!reference) {
-                  // Aucun enregistrement n'a eu lieu : le panier est conservé.
-                  localNotify(
-                    widgetFailureReason ||
-                      "Paiement non finalisé — aucune commande n'a été créée.",
-                    "error",
-                  );
-                  return;
-                }
-                proofs.push({
-                  storeId: storeQuote.storeId,
-                  provider: storeQuote.provider,
-                  reference,
-                });
-              }
-              // Les preuves sont renvoyées puis revérifiées côté serveur
-              // (fournisseur, montant, référence) AVANT la moindre écriture :
-              // en cas d'échec, aucune commande n'est créée.
-              response = await onMarketplaceCheckout(
-                ordersData,
-                customerPayload,
-                checkoutIdempotencyKey,
-                proofs,
-              );
-            } else {
-              response = await onMarketplaceCheckout(
-                ordersData,
-                customerPayload,
-                checkoutIdempotencyKey,
-              );
+            const result = await placeOrder({
+              items: checkoutCart,
+              customer: customerInfo,
+              selections: storePaymentSelections,
+              promo: promoApplied,
+              baseTotal: checkoutBaseTotal,
+              shipping: shippingCost,
+              idempotencyKey: checkoutIdempotencyKey,
+            });
+            if (!result.success) {
+              localNotify(result.error, "error");
+              return;
             }
+            const response = result.response;
             if (response?.success) {
               const serverPayments: StoreCheckoutPaymentView[] = Array.isArray(
                 response.payments,
@@ -2924,6 +3606,11 @@ const WHOLESALE_FILTER = "wholesale";
                 ? response.payments
                 : [];
               setStorePayments(serverPayments);
+
+              // Fichiers achetés : liens de téléchargement immédiats.
+              setCompletedDownloads(
+                Array.isArray(response.downloads) ? response.downloads : [],
+              );
 
               const serverOrders =
                 Array.isArray(response.orders) && response.orders.length > 0
@@ -3012,7 +3699,7 @@ const WHOLESALE_FILTER = "wholesale";
                       : null,
                   })),
                 );
-                setCompletedOrderTotal(cartTotal);
+                setCompletedOrderTotal(checkoutTotal);
               }
               setPromoApplied(null);
               setPromoCodeInput("");
@@ -3022,7 +3709,7 @@ const WHOLESALE_FILTER = "wholesale";
               playSuccessSound();
               setCheckoutStage("success");
               setCart([]);
-              onNotifyPostCheckout(ordersData);
+              onNotifyPostCheckout(result.ordersData);
               // Commande enregistrée : la tentative suivante est un nouvel
               // achat, il faut donc une clé neuve.
               setCheckoutIdempotencyKey(
@@ -3056,13 +3743,13 @@ const WHOLESALE_FILTER = "wholesale";
     if (!selectedStore) {
       // Catalogue chargé mais boutique inconnue -> 404 explicite (au lieu
       // d'une page blanche silencieuse)
-      if (!isInitialLoading && activeStores.length > 0) {
+      if (!isInitialLoading && activeStores.length > 0 && !initialStoreId && !initialStoreSlug) {
         return (
           <div className="flex flex-col items-center justify-center py-24 px-4 text-center">
             <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mb-4 text-gray-400">
               <Store size={30} />
             </div>
-            <p className="text-base font-bold text-gray-900">
+            <p className="text-base font-semibold text-gray-900">
               Boutique introuvable
             </p>
             <p className="text-xs text-gray-500 font-semibold mt-1 max-w-[280px]">
@@ -3084,16 +3771,22 @@ const WHOLESALE_FILTER = "wholesale";
         );
       }
       return (
-        <div className="-mx-4 mb-5 bg-white px-4 py-5 md:mx-0 md:px-8 md:py-8" role="status" aria-label="Chargement du profil de la boutique">
-          <div className="mx-auto grid max-w-[935px] grid-cols-[80px_minmax(0,1fr)] gap-x-5 gap-y-4 sm:grid-cols-[100px_minmax(0,1fr)] md:grid-cols-[minmax(150px,1fr)_minmax(0,2fr)] md:gap-x-12">
-            <div className="row-span-2 flex justify-center md:row-span-3">
-              <div className="skeleton h-20 w-20 rounded-full sm:h-[100px] sm:w-[100px] md:h-[150px] md:w-[150px]" />
+        <div
+          className="-mx-4 mb-5 overflow-hidden bg-white md:mx-0 md:mb-6 md:rounded-2xl md:border md:border-[#eff3f4]"
+          role="status"
+          aria-label="Chargement du profil de la boutique"
+        >
+          <div className="skeleton h-20 w-full sm:h-24 md:h-32" />
+          <div className="px-3 pb-3 md:px-5">
+            <div className="-mt-6 md:-mt-8">
+              <div className="skeleton h-12 w-12 rounded-full ring-[3px] ring-white md:h-16 md:w-16 md:ring-4" />
             </div>
-            <div className="skeleton h-6 w-2/3 rounded" />
-            <div className="skeleton h-9 w-full rounded" />
-            <div className="col-span-2 space-y-2 md:col-span-1 md:col-start-2">
-              <div className="skeleton h-4 w-1/3 rounded" />
-              <div className="skeleton h-4 w-2/3 rounded" />
+            <div className="mt-1.5 space-y-1.5">
+              <div className="skeleton h-5 w-32 rounded-md" />
+              <div className="skeleton h-3.5 w-24 rounded" />
+              <div className="skeleton mt-2 h-3.5 w-full max-w-[320px] rounded" />
+              <div className="skeleton h-3.5 w-3/5 max-w-[220px] rounded" />
+              <div className="skeleton mt-2 h-3.5 w-2/3 max-w-[260px] rounded" />
             </div>
           </div>
         </div>
@@ -3117,25 +3810,55 @@ const WHOLESALE_FILTER = "wholesale";
       (selectedStore.views || 0) +
       (selectedStore.products?.filter((p) => p.isOnline !== false).reduce((sum, p) => sum + (p.views || 0), 0) || 0);
     const storeName = selectedStore.settings.name || selectedStore.name || "Boutique";
+    const logo = selectedStore.settings?.logo ?? null;
+    // Photo de couverture : réglage dédié, jamais une image détournée.
+    const settingsCover = typeof selectedStore.settings?.coverImage === 'string'
+      ? selectedStore.settings.coverImage.trim()
+      : '';
+    /*
+     * Couverture : **uniquement** la photo de couverture réglée par le vendeur.
+     *
+     * Le repli précédent (première photo de fiche, puis logo) étirait une image
+     * carrée de 500 à 1 600 px sur une bande de 1 152 px de large : c'est la
+     * source exacte du flou signalé sur les vitrines. Une photo de produit n'a
+     * ni le cadrage ni la définition d'une bannière ; sans couverture, le
+     * dégradé neutre de l'en-tête est plus propre qu'une image brouillée.
+     */
+    const coverImage = settingsCover || null;
+    const locationValue = countryValue || selectedStore.address || '';
 
     return (
+      <>
       <StoreProfileHeader
         className="-mx-4 mb-5 md:mx-0 md:mb-6"
         name={storeName}
-        logo={selectedStore.settings?.logo ?? null}
+        handle={selectedStore.slug ?? null}
+        cover={coverImage}
+        logo={logo}
         verified={selectedStore.isVerified}
         description={descriptionText}
-        country={countryValue}
+        location={locationValue}
+        joinedAt={selectedStore.createdAt ?? null}
         socials={SOCIAL_NETWORKS.flatMap((network) => {
           const url = normalizeSocialUrl(network.key, selectedStore.settings.socialLinks?.[network.key] ?? '');
           return url ? [{ key: network.key, label: network.label, url }] : [];
         })}
+        appearance={storeAppearance}
         stats={[
-          { label: `Produit${onlineProductsCount > 1 ? 's' : ''}`, value: onlineProductsCount, icon: 'basket' },
-          { label: 'Vues', value: totalViews, icon: 'eye' },
-          { label: 'Avis', value: reviewCountTotal, icon: 'chat' },
+          { label: `Produit${onlineProductsCount > 1 ? 's' : ''}`, value: onlineProductsCount },
+          { label: 'Vues', value: totalViews },
+          { label: 'Avis', value: reviewCountTotal },
         ]}
       />
+      {/*
+        Bandeau d'offres et partage : c'est ici que l'acheteur comprend, en deux
+        secondes, qu'il y a une vente flash en cours et que la boutique se
+        partage. Muet si le vendeur n'a rien activé.
+      */}
+      {selectedStore.id ? (
+        <StorePromoStrip storeId={selectedStore.id} />
+      ) : null}
+      </>
     );
   };
 
@@ -3143,8 +3866,8 @@ const WHOLESALE_FILTER = "wholesale";
     <CartCheckoutView
       checkoutStage={checkoutStage}
       countryGate={countryGate}
-      cart={cart}
-      cartItemsCount={cartItemsCount}
+      cart={checkoutCart}
+      cartItemsCount={checkoutItemsCount}
       isNavigating={isNavigating}
       expandedCartStores={expandedCartStores}
       swipeState={swipeState}
@@ -3188,12 +3911,13 @@ const WHOLESALE_FILTER = "wholesale";
       setIsPromoOpen={setIsPromoOpen}
       isApplyingPromo={isApplyingPromo}
       setIsApplyingPromo={setIsApplyingPromo}
-      baseCartTotal={baseCartTotal}
-      retailCartTotal={retailCartTotal}
-      wholesaleSavings={wholesaleSavings}
-      discountAmount={discountAmount}
-      cartTotal={cartTotal}
+      baseCartTotal={checkoutBaseTotal}
+      retailCartTotal={checkoutRetailTotal}
+      wholesaleSavings={checkoutWholesaleSavings}
+      discountAmount={checkoutDiscountAmount}
+      cartTotal={checkoutTotal}
       completedOrderStores={completedOrderStores}
+      completedDownloads={completedDownloads}
       completedOrderItems={completedOrderItems}
             completedOrderTotal={completedOrderTotal}
             isCheckoutSubmitting={isCheckoutSubmitting}
@@ -3204,8 +3928,230 @@ const WHOLESALE_FILTER = "wholesale";
             }
             storePayments={storePayments}
             setStorePayments={setStorePayments}
+            shippingCost={shippingCost}
+            deliveryFees={deliveryFees}
+            deliveryQuoteError={deliveryQuoteError}
+            storeDeliveryOptions={storeDeliveryOptions}
+            storeFulfillment={storeFulfillment}
+            setStoreFulfillmentForStore={(storeId, value) =>
+              setStoreFulfillment((previous) => ({ ...previous, [storeId]: value }))
+            }
     />
   );
+
+  const homeMenu = useMemo(() => buildMenuSections(allProducts as HomeProduct[]), [allProducts]);
+
+  const homeQuickSuggestions = useMemo(() => {
+    const counts = new Map<string, number>();
+    allProducts.forEach((product) => {
+      const label = (product.mainCategory || product.category || '').trim();
+      if (label) counts.set(label, (counts.get(label) || 0) + 1);
+    });
+    const fromCategories = [...counts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([label]) => label)
+      .slice(0, 4);
+    const fallback = ['Huile essentielle', 'Poudre de nila', 'Boîte 50 g', 'Vente en gros'];
+    return (fromCategories.length > 0 ? fromCategories : fallback).slice(0, 5);
+  }, [allProducts]);
+
+  /**
+   * Diapositives du bandeau d'accueil — données, pas d'affiche.
+   *
+   * Le texte et le bouton sont rendus en HTML, l'illustration est un SVG :
+   * rien n'est peint dans une image. Deux diapositives acheteurs suffisent ;
+   * l'offre vendeur vit sur sa page dédiée, pas en tête d'un accueil d'achat.
+   */
+  const homeHeroSlides = useMemo<HeroSlide[]>(
+    () => [
+      {
+        id: 'livraison',
+        title: 'Livré le jour même',
+        accent: 'à Cotonou',
+        subtitle: 'Commandez avant 18 h : votre colis part le jour même.',
+        href: '/docs/utilisation/acheteur',
+        art: 'livraison',
+      },
+      {
+        id: 'gros',
+        title: 'Prix dégressifs',
+        accent: 'dès 12 pièces',
+        subtitle: 'Pour les revendeurs, boutiques et hôtels du Bénin.',
+        href: '/products/wholesale',
+        art: 'gros',
+      },
+      {
+        id: 'paiement',
+        title: 'Vous payez',
+        accent: 'à la réception',
+        subtitle: 'Aucun acompte : espèces ou Mobile Money à la remise du colis.',
+        href: '/docs/utilisation/fonctionnalites',
+        art: 'paiement',
+      },
+      {
+        id: 'suivi',
+        title: 'Chaque commande',
+        accent: 'suivie jusqu’à vous',
+        subtitle: 'Le vendeur expédie, vous suivez chaque étape jusqu’à la remise.',
+        href: '/mon-compte',
+        art: 'suivi',
+      },
+      {
+        id: 'aide',
+        title: 'Un souci ?',
+        accent: 'on s’en occupe',
+        subtitle: 'Retard, article différent, remboursement : on tranche avec vous.',
+        href: '/docs/utilisation/problemes',
+        art: 'aide',
+      },
+    ],
+    [],
+  );
+
+  const openHomeProduct = useCallback(
+    (product: HomeProduct) => {
+      safeNavigate(`/product/${generateProductSlug(product as StorefrontProduct)}`);
+    },
+    [safeNavigate],
+  );
+
+  /**
+   * Ajout rapide : un produit à variantes se choisit sur sa fiche (taille,
+   * couleur, format), un produit simple part directement au panier.
+   */
+  const quickAddHomeProduct = (product: HomeProduct) => {
+    const hasChoices =
+      (product.variants?.length || 0) > 0 || (product.options?.length || 0) > 0;
+    if (hasChoices) {
+      openHomeProduct(product);
+      return;
+    }
+    addToCart(product as StorefrontProduct);
+  };
+
+  /** Toute sélection de catégorie quitte l'accueil éditorial. */
+  const selectHomeCategory = useCallback(
+    (category: string) => {
+      setSelectedCategory(category);
+      if (location.pathname.includes('/product/') || location.pathname.includes('/cart')) {
+        safeNavigate('/');
+      }
+      if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [location.pathname, safeNavigate],
+  );
+
+  const selectHomeSubCategory = useCallback(
+    (_parent: string, child: string) => {
+      selectHomeCategory(child);
+    },
+    [selectHomeCategory],
+  );
+
+  /**
+   * Écrit la recherche dans l'URL (`/?q=…&scope=…`) sans recharger : un lien
+   * partagé et un F5 retrouvent les mêmes résultats, et le bouton retour
+   * défait la recherche au lieu de quitter la page.
+   */
+  const writeSearchToUrl = useCallback((term: string, scope: SearchScope) => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (term) {
+      params.set('q', term);
+      if (scope !== 'produit') params.set('scope', scope);
+      else params.delete('scope');
+    } else {
+      params.delete('q');
+      params.delete('scope');
+    }
+    const query = params.toString();
+    const target = `${window.location.pathname}${query ? `?${query}` : ''}`;
+    // `history.state` est conservé : un state nul sortait du routeur Next.
+    window.history.replaceState(window.history.state, '', target);
+  }, []);
+
+  /** Recherche lancée depuis l'en-tête : elle pilote la liste du marché. */
+  const submitHomeSearch = useCallback(
+    (term: string) => {
+      const clean = term.trim().replace(/\s+/g, ' ');
+      if (clean.length < 2) return;
+      // La barre n'expose plus de portée : une saisie manuelle cherche des
+      // produits. `?scope=` reste lu au chargement pour les liens existants.
+      const scope: SearchScope = 'produit';
+      setSearchScope(scope);
+      setSearchLimit(30);
+      setSearchTerm(clean);
+      setSelectedCategory('all');
+      setRecentSearches(saveRecentSearch(clean));
+      const onMarketplace = location.pathname === '/' || location.pathname === '';
+      if (!onMarketplace) {
+        // On part d'une page produit/boutique : la recherche appartient à la
+        // liste du marché, on y retourne avec le terme déjà dans l'URL.
+        const params = new URLSearchParams({ q: clean });
+        if (scope !== 'produit') params.set('scope', scope);
+        safeNavigate(`/?${params.toString()}`);
+        return;
+      }
+      writeSearchToUrl(clean, scope);
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    },
+    [location.pathname, safeNavigate, writeSearchToUrl],
+  );
+
+  /** Vide le champ, les résultats et le paramètre d'URL. */
+  const clearHomeSearch = useCallback(() => {
+    setSearchTerm('');
+    setSearchLimit(30);
+    writeSearchToUrl('', 'produit');
+  }, [writeSearchToUrl]);
+
+  /**
+   * Relecture de l'URL au premier rendu : une recherche partagée ou rechargée
+   * repart de `?q=`. Fait après montage pour ne pas casser l'hydratation
+   * (le serveur rend toujours un champ vide).
+   */
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const fromUrl = (params.get('q') || '').trim();
+    if (fromUrl.length < 2) return;
+    const scope = params.get('scope');
+    setSearchTerm(fromUrl);
+    setSearchScope(
+      scope === 'fournisseur' || scope === 'unite' ? (scope as SearchScope) : 'produit',
+    );
+  }, []);
+
+
+  const openHomeAccount = useCallback(() => {
+    if (user) {
+      safeNavigate('/mon-compte/apercu');
+    } else {
+      setAuthMode('login');
+      setShowAuthModal(true);
+    }
+  }, [safeNavigate, user]);
+
+  const openHomeCart = useCallback(() => {
+    if (checkoutStage === 'success') {
+      setCheckoutStage('cart');
+      setCompletedOrderStores([]);
+      setCompletedDownloads([]);
+      setCompletedOrderItems([]);
+      setCompletedOrderTotal(0);
+    }
+    safeNavigate('/cart');
+  }, [checkoutStage, safeNavigate]);
+
+  const openHomeSeller = useCallback(() => safeNavigate('/login'), [safeNavigate]);
+  const openHomeHelp = useCallback(() => safeNavigate('/docs'), [safeNavigate]);
+
+  const showEditorialHome =
+    !searchTerm.trim() &&
+    selectedCategory === 'all' &&
+    !activeHomeCategory;
 
   /**
    * La barre panier fixe ne s'affiche que sur les pages de découverte
@@ -3222,7 +4168,7 @@ const WHOLESALE_FILTER = "wholesale";
     checkoutStage !== "success" &&
     (location.pathname === "/" ||
       location.pathname === "" ||
-      location.pathname.startsWith("/store/"));
+      isStoreRoutePath);
 
   /**
    * Accueil : la seule page qui porte le footer. Sa réserve d'espace bas
@@ -3232,6 +4178,26 @@ const WHOLESALE_FILTER = "wholesale";
    */
   const isMarketplaceHomePath =
     location.pathname === "/" || location.pathname === "";
+
+  /**
+   * Répertoire des boutiques : page à part entière, avec sa propre mise en
+   * page (chapeau blanc + grille). Elle ne doit pas hériter du `container`
+   * étroit de `main`, sinon les marges intérieures seraient doublées.
+   */
+  const isStoresDirectory = location.pathname === "/boutiques";
+
+  /**
+   * Classements de l'accueil (`/liste/plus-vendus`, `/liste/promotions`…).
+   * Le slug est lu dans l'URL : le lien est partageable, le bouton Retour du
+   * navigateur fait ce qu'il annonce, et F5 retombe sur la même liste.
+   */
+  const listKind = (() => {
+    const match = /^\/liste\/([^/]+)\/?$/.exec(location.pathname || "");
+    return match ? decodeURIComponent(match[1]) : null;
+  })();
+
+  /** Pages à part entière : pleine largeur, sans le `container` de `main`. */
+  const isStandalonePage = isStoresDirectory || Boolean(listKind);
 
   /**
    * Fiche produit : rendue par la route `/product/…` (toujours une vraie page,
@@ -3256,7 +4222,7 @@ const WHOLESALE_FILTER = "wholesale";
       lastVisitedStoreRef={lastVisitedStoreRef}
       handleGoBack={handleGoBack}
       addToCart={addToCart}
-      buyNow={buyNow}
+      buyNow={requestPurchase}
       localNotify={localNotify}
       user={user}
       setAuthMode={setAuthMode}
@@ -3267,6 +4233,7 @@ const WHOLESALE_FILTER = "wholesale";
       setShowAllProductReviews={setShowAllProductReviews}
       handleCardAddToCart={handleCardAddToCart}
       handleCardBuyNow={handleCardBuyNow}
+      ownedDigitalToken={product ? ownedDigital[product.id] : undefined}
       warmProduct={warmProduct}
       safeNavigate={safeNavigate}
       setSelectedCategory={setSelectedCategory}
@@ -3290,13 +4257,13 @@ const WHOLESALE_FILTER = "wholesale";
     <div className="flex flex-col bg-gray-50 font-sans md:min-h-screen md:pb-0 overflow-x-hidden w-full max-w-[100vw]">
       {/* Global Connectivity Banner */}
       {!isOnline && (
-        <div className="bg-red-500 text-white text-[10px] font-bold uppercase tracking-widest py-2 text-center   duration-300 z-[10001]">
+        <div className="bg-red-500 text-white text-[10px] font-semibold uppercase tracking-widest py-2 text-center   duration-300 z-[10001]">
           Vous êtes hors ligne • Reconnexion en cours...
         </div>
       )}
       {/* Country Gate Banner — pays non desservi : navigation libre, achat bloqué */}
       {!countryGate.allowed && (
-        <div className="bg-amber-500 text-white text-[9px] md:text-[10px] font-bold uppercase tracking-widest py-2 px-3 text-center z-[10001]">
+        <div className="bg-amber-500 text-white text-[10px] md:text-[10px] font-semibold uppercase tracking-widest py-2 px-3 text-center z-[10001]">
           Livraison & commande indisponibles depuis votre pays
           {countryGate.countryName ? ` (${countryGate.countryName})` : ""}. Nous
           livrons uniquement au {COUNTRIES.map((c) => c.name).join(", ")}.
@@ -3305,7 +4272,7 @@ const WHOLESALE_FILTER = "wholesale";
       {/* Account Loading Skeleton if loading account page without cached session */}
       {isAccountViewUrl && !user && isSessionChecking && (
         <div className="fixed inset-0 z-[900] bg-[#fafafa] flex flex-col items-center justify-center p-6">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-brand to-orange-400 flex items-center justify-center shadow-lg shadow-brand/20 mb-4 animate-pulse">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-brand to-[#444444] flex items-center justify-center shadow-lg shadow-brand/20 mb-4 animate-pulse">
             <User className="text-white w-6 h-6" />
           </div>
           <div className="h-4 w-32 bg-gray-200 rounded-full animate-pulse mb-2" />
@@ -3355,7 +4322,7 @@ const WHOLESALE_FILTER = "wholesale";
               </div>
             </div>
             <div className="flex flex-col items-center gap-2">
-              <span className="text-[11px] font-bold text-gray-900 uppercase tracking-[0.3em] animate-pulse">
+              <span className="text-[11px] font-semibold text-gray-900 uppercase tracking-[0.3em] animate-pulse">
                 Chargement
               </span>
               <div className="flex gap-1.5">
@@ -3368,214 +4335,41 @@ const WHOLESALE_FILTER = "wholesale";
         </div>
       )}
 
-      {/* Premium Sticky Header */}
-      {(location.pathname === "/" ||
-        !location.pathname ||
-        location.pathname === "") && (
-        <header className="bg-gray-50 border-b border-gray-100 sticky top-0 z-[100] [overflow-anchor:none]" style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}>
-          <div className="container mx-auto px-4">
-            {/* Top Utility Bar - Hidden on scroll or simplified for mobile */}
-
-            {/* Main Interaction Bar */}
-            <div className="flex items-center justify-between py-4">
-              {/* Logo with modern typography */}
-              <Link
-                to="/"
-                className="flex items-center cursor-pointer group flex-shrink-0"
-                aria-label="PosMarket - Retour à l'accueil"
-                onClick={() => {
-                  setSearchTerm("");
-                  setSelectedCategory("all");
-                }}
-              >
-                <Image
-                  src="/logo-trimmed.png"
-                  alt="PosMarket - Local & Express"
-                  width={1767}
-                  height={401}
-                  priority
-                  className="h-7 md:h-9 w-auto group-hover:opacity-80 transition-opacity"
-                />
-              </Link>
-
-              {/* Search Bar - Desktop Only version */}
-              <form
-                className="hidden md:block flex-grow max-w-[600px] mx-8 relative"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  // La recherche est live : on amène l'utilisateur sur la
-                  // grille de résultats (accueil) si nécessaire.
-                  if (!location.pathname.startsWith("/store/")) {
-                    safeNavigate("/");
-                  }
-                }}
-              >
-                <div className="flex items-center bg-white rounded-2xl overflow-hidden border-[1.5px] border-line hover:border-brand focus-within:border-brand focus-within:shadow-xl focus-within:shadow-orange-100/20 transition-all group">
-                  <div className="pl-4 text-gray-600 group-focus-within:text-brand">
-                    <Search size={18} strokeWidth={2.5} />
-                  </div>
-                  <input
-                    id="desktop-search-input"
-                    type="text"
-                    aria-label="Rechercher un produit ou une boutique"
-                    placeholder="Chercher un produit, une boutique..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="w-full bg-transparent py-3 px-3 text-sm font-semibold text-gray-800 focus:outline-none placeholder-gray-400 no-global-border border-none"
-                  />
-                  <button
-                    type="submit"
-                    aria-label="Lancer la recherche"
-                    className="bg-brand hover:bg-[#d55a20] active:bg-[#c04e15] text-white px-6 py-3 font-bold text-sm transition-all cursor-pointer select-none"
-                  >
-                    Rechercher
-                  </button>
-                </div>
-              </form>
-
-              {/* Action Buttons */}
-              <div className="flex items-center gap-2">
-                <div className="relative group">
-                  <Link
-                    to="/cart"
-                    aria-label={`Panier${cartItemsCount > 0 ? ` (${cartItemsCount} articles)` : ""}`}
-                    onClick={() => {
-                      if (checkoutStage === "success") {
-                        setCheckoutStage("cart");
-                        setCompletedOrderStores([]);
-                        setCompletedOrderItems([]);
-                        setCompletedOrderTotal(0);
-                      }
-                    }}
-                    className="w-11 h-11 md:w-12 md:h-12 bg-gray-50 rounded-2xl flex items-center justify-center text-gray-900 group-hover:bg-brand group-hover:text-white transition-all active:scale-90"
-                  >
-                    <ShoppingCart
-                      size={20}
-                      className="md:hidden"
-                      strokeWidth={2.5}
-                    />
-                    <ShoppingCart
-                      size={22}
-                      className="hidden md:block"
-                      strokeWidth={2.5}
-                    />
-                    {cartItemsCount > 0 && (
-                      <div key={cartItemsCount} className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-brand border-2 border-white rounded-full flex items-center justify-center text-[10px] font-bold text-white animate-pop">
-                        {cartItemsCount}
-                      </div>
-                    )}
-                  </Link>
-                </div>
-
-                {/* User Profile Button */}
-                <div className="ml-1 md:ml-3">
-                  <button
-                    onClick={() => {
-                      if (user) {
-                        safeNavigate("/mon-compte/apercu");
-                      } else {
-                        setAuthMode("login");
-                        setShowAuthModal(true);
-                      }
-                    }}
-                    className={`flex items-center gap-2.5 p-2 md:px-4 md:py-2.5 rounded-2xl transition-all active:scale-[0.98] group/auth border-[1.5px] ${user ? "bg-brand/5 border-brand/20 text-brand" : "bg-gray-50 border-gray-100 text-gray-700 hover:bg-brand/10 hover:text-brand hover:border-brand/20"}`}
-                  >
-                    <div
-                      className={`w-7 h-7 md:w-8 md:h-8 rounded-xl flex items-center justify-center shadow-sm transition-all overflow-hidden ${user ? "bg-brand text-white" : "bg-white text-gray-400 group-hover/auth:bg-brand group-hover/auth:text-white"}`}
-                    >
-                      {user?.avatarUrl ? (
-                        <img
-                          src={user.avatarUrl}
-                          alt=""
-                          className="w-full h-full object-cover" loading="lazy" decoding="async" />
-                      ) : (
-                        <User size={18} strokeWidth={3} />
-                      )}
-                    </div>
-                    <div className="hidden md:flex flex-col items-start leading-none pr-1">
-                      <span className="text-[9px] font-bold uppercase tracking-wider opacity-60 mb-0.5">
-                        {user ? "Mon Compte" : "Bienvenue"}
-                      </span>
-                      <span className="text-xs font-bold truncate max-w-[100px]">
-                        {user ? user.name : "Se connecter"}
-                      </span>
-                    </div>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Full Width Search Bar - Mobile Only (se replie au scroll) */}
-            <div
-              className={`md:hidden overflow-hidden ${headerCompact ? "h-0 opacity-0" : "opacity-100"}`}
-            >
-              <div className="flex items-center bg-white rounded-xl overflow-hidden border-[1.5px] border-line hover:border-brand focus-within:border-brand focus-within:shadow-xl transition-all group">
-                <div className="pl-3 text-gray-600 group-focus-within:text-brand">
-                  <Search size={16} strokeWidth={2.5} />
-                </div>
-                <input
-                  id="mobile-search-input"
-                  type="text"
-                  aria-label="Rechercher un produit ou une boutique"
-                  placeholder="Je cherche..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  onFocus={() => setIsSearchOpen(true)}
-                  className="w-full bg-transparent py-2 px-3 text-[11px] font-semibold text-gray-800 focus:outline-none placeholder-gray-400 no-global-border border-none cursor-pointer"
-                />
-              </div>
-            </div>
-
-            {/* Dynamic Horizontal Categories - Desktop only (causes jitter on mobile sticky header) */}
-            <div
-              className={`relative overflow-hidden hidden md:block ${headerCompact ? "h-0 opacity-0 md:h-auto md:opacity-100" : "opacity-100"}`}
-            >
-              {/* En vue catégorie (?cat=), le header de page affiche déjà le
-                  titre : pas de rangée de chips en doublon (mobile ET desktop). */}
-              <div className={`items-center gap-2 py-2 overflow-x-auto no-scrollbar mask-fade-right -mx-4 px-4 whitespace-nowrap scroll-smooth ${!searchTerm && activeHomeCategory ? "hidden" : "flex"}`}>
-                {categories.map((cat) => (
-                <button
-                  key={cat}
-                  onClick={() => {
-                    setSelectedCategory(cat);
-                    if (
-                      location.pathname.includes("/product/") ||
-                      location.pathname.includes("/cart")
-                    ) {
-                      safeNavigate("/");
-                    }
-                  }}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-[10px] uppercase tracking-wider transition-all border-2 active:scale-95 whitespace-nowrap ${
-                    selectedCategory === cat
-                      ? cat === WHOLESALE_FILTER
-                        ? "bg-gradient-to-r from-brand to-orange-500 border-brand text-white shadow-md shadow-orange-500/20"
-                        : "bg-brand border-brand text-white shadow-md"
-                      : cat === WHOLESALE_FILTER
-                        ? "bg-orange-50 border-orange-200 text-[#d55a20] hover:border-brand"
-                        : "bg-white border-gray-100 text-gray-600 hover:border-gray-200"
-                  }`}
-                >
-                  {cat === WHOLESALE_FILTER ? (
-                    <Zap size={11} fill="currentColor" className="flex-shrink-0" />
-                  ) : (
-                    <div
-                      className={`w-1.5 h-1.5 rounded-full ${selectedCategory === cat ? "bg-white" : "bg-gray-200"}`}
-                    />
-                  )}
-                  {cat === "all" ? "Tout voir" : cat === WHOLESALE_FILTER ? "Vente en gros" : cat}
-                </button>
-              ))}
-                <button
-                  onClick={() => setIsBulkOrderOpen(true)}
-                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-[10px] uppercase tracking-wider transition-all shadow-sm active:scale-95 whitespace-nowrap ml-1 flex-shrink-0"
-                >
-                  <Zap size={12} fill="currentColor" className="flex-shrink-0" />
-                  Commande rapide
-                </button>
-              </div>
-            </div>
-          </div>
-        </header>
+      {/* En-tête du marché : uniquement sur l'accueil. Les fiches produit, le
+          panier, les boutiques, le répertoire et les classements ont leur
+          propre en-tête ; y superposer celui de l'accueil doublait la barre de
+          recherche et repoussait le contenu de 116 px. */}
+      {isMarketplaceHomePath && (
+      <HomeHeader
+        categories={categories.filter(
+          (category) => category !== "all" && category !== WHOLESALE_FILTER,
+        )}
+        menu={homeMenu}
+        quickSuggestions={homeQuickSuggestions}
+        searchTerm={searchTerm}
+        onSearchTermChange={setSearchTerm}
+        onSearchSubmit={submitHomeSearch}
+        onClearSearch={clearHomeSearch}
+        searching={isSearching || isSearchPending}
+        suggestions={suggestions}
+        recentSearches={recentSearches}
+        onClearRecentSearches={() => {
+          try {
+            localStorage.removeItem(RECENT_SEARCHES_KEY);
+          } catch {}
+          setRecentSearches([]);
+        }}
+        onSelectCategory={selectHomeCategory}
+        onSelectSubCategory={selectHomeSubCategory}
+        onOpenAccount={openHomeAccount}
+        onOpenCart={openHomeCart}
+        onOpenSeller={openHomeSeller}
+        onOpenHelp={openHomeHelp}
+        onOpenWholesale={() => safeNavigate("/products/wholesale")}
+        cartCount={cartItemsCount}
+        user={user}
+        loading={isInitialLoading}
+      />
       )}
 
       {stockNotice && (
@@ -3585,8 +4379,8 @@ const WHOLESALE_FILTER = "wholesale";
               <div className="flex items-center gap-2 min-w-0 flex-1">
                 <AlertTriangle size={15} className="text-white flex-shrink-0" />
                 <div className="min-w-0">
-                  <p className="text-[11px] font-bold text-white leading-snug">{stockNotice.message}</p>
-                  <p className="text-[9px] font-semibold text-amber-100 mt-0.5">Quantité limitée par le stock disponible.</p>
+                  <p className="text-[11px] font-semibold text-white leading-snug">{stockNotice.message}</p>
+                  <p className="text-[10px] font-semibold text-amber-100 mt-0.5">Quantité limitée par le stock disponible.</p>
                 </div>
               </div>
               <button
@@ -3629,15 +4423,15 @@ const WHOLESALE_FILTER = "wholesale";
                       className="text-green-500"
                       strokeWidth={3}
                     />
-                    <span className="text-[9px] font-bold text-green-600 uppercase tracking-widest leading-none">
+                    <span className="text-[10px] font-semibold text-green-600 uppercase tracking-widest leading-none">
                       Ajouté au panier
                     </span>
                   </div>
                   <p className="text-[11px] font-semibold text-gray-900 truncate leading-snug">
                     {lastAddedProduct.name}
                   </p>
-                  <p className="text-[11px] font-bold text-brand mt-0.5">
-                    {formatCurrency(Number(lastAddedProduct.price) || 0)}
+                  <p className="text-[11px] font-semibold text-brand mt-0.5">
+                    {formatPriceLabel(Number(lastAddedProduct.price) || 0)}
                   </p>
                 </div>
                 <button
@@ -3659,302 +4453,12 @@ const WHOLESALE_FILTER = "wholesale";
         </div>
       )}
 
-      {/* Global Search Overlay */}
-      {isSearchOpen && (
-        <div className="fixed inset-0 z-[1000] bg-white   duration-300 flex flex-col">
-          <div className="p-4 border-b border-gray-100 flex items-center gap-3">
-            <button
-              onClick={() => {
-                // Fermer = abandon : on ne garde pas un filtre fantôme qui
-                // fausserait la grille d'accueil au retour.
-                setIsSearchOpen(false);
-                setSearchTerm("");
-                setShowSuggestions(false);
-              }}
-              className="p-2 hover:bg-gray-100 rounded-full transition-colors text-gray-500"
-              aria-label="Fermer la recherche"
-            >
-              <ChevronLeft size={24} />
-            </button>
-            <div className="flex-grow relative">
-              <Search
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-brand"
-                size={18}
-              />
-              <input
-                autoFocus
-                type="text"
-                placeholder="Chercher un produit, une boutique..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full bg-gray-50 pl-10 pr-4 py-3 rounded-2xl font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-orange-100 no-global-border border-none"
-              />
-              {searchTerm && (
-                <button
-                  onClick={() => { setSearchTerm(""); setSuggestions([]); setShowSuggestions(false); }}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-600 hover:text-gray-600"
-                >
-                  <X size={16} />
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Autocomplete suggestions — closes when results arrive or user taps outside */}
-          {showSuggestions && !isSearching && ftsResults.length === 0 && suggestions.length > 0 && (
-            <div className="mx-3 mb-1 bg-white rounded-2xl overflow-hidden"
-              style={{ boxShadow: '0 4px 24px rgba(0,0,0,0.10)', border: '1px solid #fff3ed' }}>
-              {suggestions.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onMouseDown={(e) => {
-                    // Use mousedown to fire before onBlur of input
-                    e.preventDefault();
-                    setSearchTerm(s.name);
-                    setShowSuggestions(false);
-                  }}
-                  className="w-full flex items-center gap-3 px-4 py-3.5 text-left transition-colors border-b border-gray-50/80 last:border-0 active:bg-orange-50"
-                  style={{ WebkitTapHighlightColor: 'transparent' }}
-                >
-                  {/* Search icon */}
-                  <svg className="shrink-0 opacity-40" width={13} height={13} viewBox="0 0 24 24" fill="none" stroke="#f56b2a" strokeWidth={2.5}>
-                    <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
-                  </svg>
-
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[12px] font-medium text-gray-800 truncate leading-tight">
-                      {highlightSegments(s.name, searchTerm).map((seg, j) =>
-                        seg.highlight
-                          ? <mark key={j} style={{ background: '#fff3ed', color: '#f56b2a', borderRadius: 3, padding: '0 2px', fontWeight: 800, fontStyle: 'normal' }}>{seg.text}</mark>
-                          : <span key={j}>{seg.text}</span>
-                      )}
-                    </p>
-                    {s.category && (
-                      <p className="text-[10px] text-gray-400 mt-0.5 leading-none">{s.category}</p>
-                    )}
-                  </div>
-
-                  {/* Arrow up-left to fill in search */}
-                  <svg className="shrink-0 opacity-25" width={11} height={11} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                    <path d="M7 17 17 7M7 7h10v10"/>
-                  </svg>
-                </button>
-              ))}
-            </div>
-          )}
-
-          <div className="flex-grow overflow-y-auto px-4 py-6">
-            {searchTerm ? (
-              <div className="space-y-8">
-                {/* Stores Results */}
-                {globalSearchStores.length > 0 && (
-                  <div className="  duration-500">
-                    <h3 className="text-[10px] font-bold text-gray-600 uppercase tracking-widest mb-4 flex items-center gap-2">
-                      <Store size={12} /> Boutiques ({globalSearchStores.length}
-                      )
-                    </h3>
-                    <div className="grid grid-cols-2 gap-3 pb-4">
-                      {globalSearchStores.map((store) => (
-                        <div
-                          key={store.id}
-                          onClick={() => {
-                            safeNavigate(`/store/${store.slug || store.id}`, {
-                              action: () => {
-                                setIsSearchOpen(false);
-                                setSearchTerm("");
-                              },
-                            });
-                          }}
-                          className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col items-center text-center group active:scale-[0.98]"
-                        >
-                          <div className="w-14 h-14 rounded-full bg-gray-50 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform shadow-inner overflow-hidden border-2 border-orange-50 relative">
-                            {store.settings?.logo ? (
-                              <Image
-                                src={store.settings.logo ?? ""}
-                                alt={store.name || "Boutique"}
-                                fill
-                                sizes="56px"
-                                className="object-cover"
-                              unoptimized={needsNoOptimization(store.settings.logo)}
-                              />
-                            ) : (
-                              <Store className="text-brand" size={28} />
-                            )}
-                          </div>
-                          <h3 className="font-semibold text-gray-800 text-[11px] mb-1 leading-tight line-clamp-1">
-                            {store.settings?.name || "Boutique"}
-                          </h3>
-                          <div className="flex flex-col gap-0.5">
-                            <p className="text-[9px] text-gray-600 font-bold uppercase tracking-tighter">
-                              {
-                                (store.products || []).filter(
-                                  (p) => p.isOnline !== false && p.image,
-                                ).length
-                              }{" "}
-                              PROD.
-                            </p>
-                            <p className="text-[9px] text-brand font-bold tracking-wider">
-                              @{(store.slug || "boutique").toLowerCase()}
-                            </p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Products Results (FTS Powered) */}
-                {(isSearching || ftsResults.length > 0) ? (
-                  <div className="  duration-500 ">
-                    <h3 className="text-[10px] font-bold text-gray-600 uppercase tracking-widest mb-4 flex items-center gap-2">
-                      <ShoppingCart size={12} />
-                      {isSearching ? (
-                        <span className="flex items-center gap-1.5">
-                          Recherche
-                          <span className="flex gap-0.5">
-                            {[0,1,2].map(i => (
-                              <span key={i} className="w-1 h-1 rounded-full bg-orange-400 animate-bounce"
-                                style={{ animationDelay: `${i * 0.15}s` }} />
-                            ))}
-                          </span>
-                        </span>
-                      ) : (
-                        <span>{ftsResults.length > 0 ? `Produits (${ftsResults.length})` : 'Produits'}</span>
-                      )}
-                    </h3>
-                    <div className="grid grid-cols-2 gap-2">
-                      {isSearching ? (
-                        Array.from({ length: 4 }).map((_, i) => <ProductSkeleton key={i} />)
-                      ) : (
-                        ftsResults.map((product) => (
-                          <div
-                            key={product.id}
-                            onClick={() => {
-                              if (searchTerm.trim().length >= 2) setRecentSearches(saveRecentSearch(searchTerm));
-                              setShowSuggestions(false);
-                              safeNavigate(
-                                `/product/${generateProductSlug(product)}`,
-                                {
-                                  action: () => {
-                                    setIsSearchOpen(false);
-                                    setSearchTerm("");
-                                  },
-                                },
-                              );
-                            }}
-                            className="cursor-pointer"
-                          >
-                            <ProductCard
-                              product={product}
-                              onClick={() =>
-                                safeNavigate(
-                                  `/store/${product.storeSlug || product.storeId}`,
-                                  {
-                                    action: () => {
-                                      setIsSearchOpen(false);
-                                      setSearchTerm("");
-                                    },
-                                  },
-                                )
-                              }
-                              onPrefetch={() => warmProduct({ id: product.id, image: product.image })}
-                              onAddToCart={handleCardAddToCart}
-                            />
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                   !isSearching && globalSearchStores.length === 0 && searchTerm.trim().length >= 2 && (
-                    <div className="flex flex-col items-center justify-center py-16 text-center px-6">
-                      <div className="w-16 h-16 rounded-full flex items-center justify-center mb-4"
-                        style={{ background: 'linear-gradient(135deg, #fff3ed, #ffe8d6)' }}>
-                        <Search size={26} className="text-orange-400" />
-                      </div>
-                      <p className="text-gray-800 font-bold text-[15px] mb-2">
-                        Aucun résultat pour « {searchTerm} »
-                      </p>
-                      <p className="text-gray-500 text-[12px] font-normal leading-relaxed">
-                        Essayez un autre mot, vérifiez l&apos;orthographe ou cherchez par catégorie.
-                      </p>
-                    </div>
-                  )
-                )}
-              </div>
-            ) : (
-              <div className="space-y-6">
-                {/* Recherches récentes */}
-                {recentSearches.length > 0 && (
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-[10px] font-bold text-gray-600 uppercase tracking-widest flex items-center gap-1.5">
-                        <RotateCcw size={12} /> Recherches récentes
-                      </h3>
-                      <button
-                        onClick={() => {
-                          localStorage.removeItem(RECENT_SEARCHES_KEY);
-                          setRecentSearches([]);
-                        }}
-                        className="text-[9px] font-bold uppercase tracking-widest text-gray-400 hover:text-red-500 transition-colors"
-                      >
-                        Effacer
-                      </button>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {recentSearches.map((term) => (
-                        <button
-                          key={term}
-                          onClick={() => {
-                            setSearchTerm(term);
-                            setRecentSearches(saveRecentSearch(term));
-                          }}
-                          className="px-3.5 py-2 bg-white hover:bg-orange-50 hover:text-brand rounded-full text-xs font-semibold text-gray-600 border border-gray-100 transition-all active:scale-95"
-                        >
-                          {term}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                <h3 className="text-[10px] font-bold text-gray-600 uppercase tracking-widest flex items-center gap-2">
-                  <Zap
-                    size={12}
-                    className="text-orange-500"
-                    fill="currentColor"
-                  />{" "}
-                  Recherches Populaires
-                </h3>
-                <div className="flex flex-wrap gap-2">
-                  {[
-                    "iPhone",
-                    "Samsung",
-                    "Mode",
-                    "Sneakers",
-                    "Parfums",
-                    "High-Tech",
-                  ].map((tag) => (
-                    <button
-                      key={tag}
-                      onClick={() => {
-                        setSearchTerm(tag);
-                        setRecentSearches(saveRecentSearch(tag));
-                      }}
-                      className="px-4 py-2 bg-gray-50 hover:bg-orange-50 hover:text-brand rounded-full text-xs font-semibold text-gray-600 border border-gray-100 transition-all active:scale-95"
-                    >
-                      {tag}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
       <main
-        className={`container mx-auto ${selectedProductId ? "px-0" : isCartView ? "px-2 md:px-4" : "px-4"} ${selectedStoreParam || selectedProductId ? "pt-0 pb-4" : "py-4"} md:py-8 ${showStickyCartBar && !isMarketplaceHomePath ? "pb-28 md:pb-8" : ""}`}
+        className={
+          (showEditorialHome && isMarketplaceHomePath) || isStandalonePage
+            ? "w-full"
+            : `container mx-auto ${selectedProductId ? "px-0" : isCartView ? "px-2 md:px-4" : "px-4"} ${selectedStoreParam || selectedProductId ? "pt-0 pb-4" : "py-4"} md:py-8 ${showStickyCartBar && !isMarketplaceHomePath ? "pb-28 md:pb-8" : ""}`
+        }
       >
         <Routes>
           <Route
@@ -3963,89 +4467,23 @@ const WHOLESALE_FILTER = "wholesale";
               <>
                 <h1 className="sr-only">PosMarket — acheter et vendre en ligne</h1>
 
+                {showEditorialHome ? (
+                  <MarketplaceHome
+                    products={allProducts as HomeProduct[]}
+                    stores={activeStores}
+                    layout={homepageLayout}
+                    loading={isInitialLoading}
+                    slides={homeHeroSlides}
+                    onOpenProduct={openHomeProduct}
+                    onQuickAdd={quickAddHomeProduct}
+                    onBuyNow={handleHomeBuyNow}
+                    onSelectStore={(slug) => safeNavigate(storeUrl(slug))}
+                    onNavigate={(href) => safeNavigate(href)}
+                  />
+                ) : (
+                  <>
                 {!searchTerm && selectedCategory === "all" && homepageLayout.hero && (
-                  <div
-                    className="mb-6 mt-1 md:mb-10 md:mt-6 relative group overflow-hidden border border-brand-tint rounded-[24px] md:rounded-[32px]"
-                    style={{ touchAction: "pan-y" }}
-                    onMouseEnter={() => setHeroPaused(true)}
-                    onMouseLeave={() => setHeroPaused(false)}
-                    onTouchStart={onHeroTouchStart}
-                    onTouchMove={onHeroTouchMove}
-                    onTouchEnd={onHeroTouchEnd}
-                    onClickCapture={onHeroClickCapture}
-                  >
-                    <div
-                      className="relative w-full flex transition-transform duration-700 ease-in-out"
-                      style={{ transform: `translateX(-${currentSlide * 100}%)` }}
-                    >
-                      {/* Slide 1 : Offre commerçant */}
-                      <button
-                        type="button"
-                        onClick={() => safeNavigate("/login")}
-                        aria-label="Commencer maintenant — offre commerçant"
-                        className="min-w-full cursor-pointer"
-                      >
-                        <picture>
-                          <source
-                            media="(min-width: 768px)"
-                            srcSet="/affiches/affiche_desktop_1x.webp 1x, /affiches/affiche_desktop_2x.webp 2x"
-                          />
-                          <img
-                            src="/affiches/affiche_mobile_1x.webp"
-                            srcSet="/affiches/affiche_mobile_1x.webp 1x, /affiches/affiche_mobile_2x.webp 2x"
-                            alt="Offre commerçant — C'est le moment de vendre : boostez votre visibilité et attirez plus de clients dès aujourd'hui."
-                            width={720}
-                            height={560}
-                            fetchPriority="high"
-                            className="block w-full h-auto aspect-[720/560] md:aspect-[1504/340] object-cover" loading="lazy" decoding="async" />
-                        </picture>
-                      </button>
-
-                      {/* Slide 2 : Acheteurs / offre achats */}
-                      <button
-                        type="button"
-                        onClick={() => safeNavigate("/login")}
-                        aria-label="Commencer maintenant — pour les acheteurs"
-                        className="min-w-full cursor-pointer"
-                      >
-                        <picture>
-                          <source
-                            media="(min-width: 768px)"
-                            srcSet="/affiches/affiche_acheteurs_desktop_1x.webp 1x, /affiches/affiche_acheteurs_desktop_2x.webp 2x"
-                          />
-                          <img
-                            src="/affiches/affiche_acheteurs_mobile_1x.webp"
-                            srcSet="/affiches/affiche_acheteurs_mobile_1x.webp 1x, /affiches/affiche_acheteurs_mobile_2x.webp 2x"
-                            alt="Offre acheteurs — C'est le moment d'acheter : trouvez vos produits au meilleur prix."
-                            width={720}
-                            height={560}
-                            className="block w-full h-auto aspect-[720/560] md:aspect-[1504/340] object-cover" loading="lazy" decoding="async" />
-                        </picture>
-                      </button>
-
-                      {/* Slide 3 : Vente en gros */}
-                      <button
-                        type="button"
-                        onClick={() => safeNavigate("/products/wholesale")}
-                        aria-label="Voir les produits disponibles à la vente en gros"
-                        className="min-w-full cursor-pointer"
-                      >
-                        <picture>
-                          <source
-                            media="(min-width: 768px)"
-                            srcSet="/affiches/affiche_vente_gros_desktop_1x.webp 1x, /affiches/affiche_vente_gros_desktop_2x.webp 2x"
-                          />
-                          <img
-                            src="/affiches/affiche_vente_gros_mobile_1x.webp"
-                            srcSet="/affiches/affiche_vente_gros_mobile_1x.webp 1x, /affiches/affiche_vente_gros_mobile_2x.webp 2x"
-                            alt="Vente en gros — produits à acheter directement aux commerçants"
-                            width={720}
-                            height={560}
-                            className="block w-full h-auto aspect-[720/560] md:aspect-[1504/340] object-cover" loading="lazy" decoding="async" />
-                        </picture>
-                      </button>
-                    </div>
-                  </div>
+                  <HomeHero slides={homeHeroSlides} onNavigate={safeNavigate} />
                 )}
 
                 {/* Partners */}
@@ -4058,10 +4496,10 @@ const WHOLESALE_FILTER = "wholesale";
                         <span className="mr-1 h-6 w-[3px] shrink-0 rounded-full bg-brand" aria-hidden="true" />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
-                            <h2 className="text-[16px] font-extrabold tracking-[-0.35px] text-gray-900 md:text-xl">
+                            <h2 className="text-[16px] font-semibold tracking-[-0.35px] text-gray-900 md:text-xl">
                               Boutiques partenaires
                             </h2>
-                            <span className="overflow-hidden rounded-full bg-brand-soft px-[7px] py-0.5 text-[9px] font-bold text-brand">
+                            <span className="overflow-hidden rounded-full bg-brand-soft px-[7px] py-0.5 text-[10px] font-semibold text-brand">
                               {partnerStores.length}
                             </span>
                           </div>
@@ -4069,15 +4507,23 @@ const WHOLESALE_FILTER = "wholesale";
                             Des commerçants vérifiés à découvrir
                           </p>
                         </div>
+                        <button
+                          type="button"
+                          onClick={() => safeNavigate("/boutiques")}
+                          className="flex shrink-0 items-center gap-0.5 rounded px-1 py-1 text-[12px] font-medium text-[#666666] transition-colors hover:text-[#2e3236] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e3236]"
+                        >
+                          Voir tout
+                          <ChevronRight size={15} aria-hidden="true" />
+                        </button>
                       </div>
-                      <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2 md:pb-3 -mx-4 px-4 snap-x snap-mandatory">
+                      <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2 md:pb-3 -mx-4 px-4 snap-x snap-mandatory scroll-pl-4 md:scroll-pl-0">
                         {partnerStores.slice(0, 6).map(({ store, salesCount, viewsCount }) => (
                           <PartnerStoreCard
                             key={store.id}
                             store={store}
                             stats={{ salesCount, viewsCount }}
                             onOpen={(target) =>
-                              safeNavigate(`/store/${target.slug || target.id}`)
+                              safeNavigate(storeUrl(target.slug || target.id))
                             }
                           />
                         ))}
@@ -4088,7 +4534,7 @@ const WHOLESALE_FILTER = "wholesale";
                 {/* Résultats boutiques (Mode recherche) */}
                 {searchTerm && globalSearchStores.length > 0 && (
                   <div className="mb-12    duration-500">
-                    <h2 className="text-lg font-bold text-gray-900 mb-6 tracking-tight flex items-center gap-2">
+                    <h2 className="text-lg font-semibold text-gray-900 mb-6 tracking-tight flex items-center gap-2">
                       <Store className="text-brand" size={20} /> Boutiques
                       trouvées ({globalSearchStores.length})
                     </h2>
@@ -4097,11 +4543,11 @@ const WHOLESALE_FILTER = "wholesale";
                         <div
                           key={store.id}
                           onClick={() =>
-                            safeNavigate(`/store/${store.slug || store.id}`)
+                            safeNavigate(storeUrl(store.slug || store.id))
                           }
                           className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col items-center text-center group active:scale-[0.98]"
                         >
-                          <div className="w-14 h-14 rounded-full bg-gray-50 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform shadow-inner overflow-hidden border-2 border-orange-50 relative">
+                          <div className="w-14 h-14 rounded-full bg-gray-50 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform shadow-inner overflow-hidden border-2 border-[#f0f0f0] relative">
                             {store.settings?.logo ? (
                               <Image
                                 src={store.settings.logo ?? ""}
@@ -4119,7 +4565,7 @@ const WHOLESALE_FILTER = "wholesale";
                             {store.settings?.name || "Boutique"}
                           </h3>
                           <div className="flex flex-col gap-0.5">
-                            <p className="text-[9px] text-gray-600 font-bold uppercase tracking-tighter">
+                            <p className="text-[10px] text-gray-600 font-semibold uppercase tracking-tight">
                               {
                                 (store.products || []).filter(
                                   (p) => p.isOnline !== false && p.image,
@@ -4127,7 +4573,7 @@ const WHOLESALE_FILTER = "wholesale";
                               }{" "}
                               PROD.
                             </p>
-                            <p className="text-[9px] text-brand font-bold tracking-wider">
+                            <p className="text-[10px] text-brand font-semibold tracking-wider">
                               @{(store.slug || "boutique").toLowerCase()}
                             </p>
                           </div>
@@ -4141,11 +4587,17 @@ const WHOLESALE_FILTER = "wholesale";
                     car le header « ← Catégorie · N produits » fait déjà foi */}
                 {!activeHomeCategory && (searchTerm || selectedCategory !== "all") && (
                   <div className="flex items-center justify-between mb-6">
-                    <h2 className="text-lg font-bold text-gray-900 tracking-tight flex items-center gap-2">
+                    <h2 className="text-lg font-semibold text-gray-900 tracking-tight flex items-center gap-2">
                       {searchTerm ? (
                         <>
                           <ShoppingCart className="text-brand" size={20} />{" "}
                           Résultats produits
+                          {searchActive && ftsResults.length > 0 && (
+                            <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand">
+                              {formatNumber(ftsResults.length)}
+                              {ftsResults.length >= searchLimit ? '+' : ''}
+                            </span>
+                          )}
                         </>
                       ) : (
                         <>
@@ -4168,17 +4620,7 @@ const WHOLESALE_FILTER = "wholesale";
                         </div>
                         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2 md:gap-3">
                           {[1, 2, 3, 4, 5, 6].map((i) => (
-                            <div
-                              key={i}
-                              className="bg-white rounded-2xl border border-gray-100 overflow-hidden h-64 flex flex-col"
-                            >
-                              <div className="aspect-square skeleton" />
-                              <div className="p-3 space-y-2">
-                                <div className="h-3 w-3/4 skeleton rounded" />
-                                <div className="h-4 w-1/2 skeleton rounded" />
-                                <div className="h-8 w-full skeleton rounded-xl mt-2" />
-                              </div>
-                            </div>
+                            <ProductSkeleton key={i} />
                           ))}
                         </div>
                       </div>
@@ -4212,7 +4654,7 @@ const WHOLESALE_FILTER = "wholesale";
                           <span className="w-9 h-9 rounded-full bg-gray-50 border border-gray-100 flex items-center justify-center flex-shrink-0">
                             <ChevronLeft size={18} strokeWidth={3} />
                           </span>
-                          <span className="text-base md:text-xl font-bold text-gray-900 truncate max-w-[55vw]">
+                          <span className="text-base md:text-xl font-semibold text-gray-900 truncate max-w-[55vw]">
                             {activeHomeCategory}
                           </span>
                         </Link>
@@ -4224,19 +4666,19 @@ const WHOLESALE_FILTER = "wholesale";
 
                     <div className="relative space-y-7 md:space-y-12">
                       {selectedCategory === WHOLESALE_FILTER && (
-                        <div className="bg-gradient-to-r from-orange-500 via-brand to-amber-600 rounded-3xl p-5 md:p-6 text-white shadow-xl shadow-orange-500/15 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                        <div className="bg-gradient-to-r from-[#2e3236] via-[#3a4046] to-[#3a3a3a] rounded-3xl p-5 md:p-6 text-white shadow-xl shadow-black/15 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                           <div className="flex items-center gap-4">
                             <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center shrink-0">
                               <Zap size={24} className="text-white fill-white" />
                             </div>
                             <div>
-                              <h3 className="text-base md:text-lg font-bold tracking-tight">Espace Vente en Gros & Dégressif</h3>
-                              <p className="text-xs text-orange-100 font-normal">Tarifs dégressifs automatiques dès les quantités minimales atteintes</p>
+                              <h3 className="text-base md:text-lg font-semibold tracking-tight">Espace Vente en Gros & Dégressif</h3>
+                              <p className="text-xs text-[#f5f5f5] font-normal">Tarifs dégressifs automatiques dès les quantités minimales atteintes</p>
                             </div>
                           </div>
                           <button
                             onClick={() => setIsBulkOrderOpen(true)}
-                            className="px-4 py-2.5 bg-white text-orange-600 hover:bg-orange-50 rounded-xl text-xs font-bold uppercase tracking-wider shadow-md active:scale-95 transition-all flex items-center gap-2 shrink-0"
+                            className="px-4 py-2.5 bg-white text-[#2e3236] hover:bg-[#f5f5f5] rounded-xl text-xs font-semibold uppercase tracking-wider shadow-md active:scale-95 transition-all flex items-center gap-2 shrink-0"
                           >
                             <Zap size={14} fill="currentColor" />
                             Tableau Commande Rapide
@@ -4244,10 +4686,11 @@ const WHOLESALE_FILTER = "wholesale";
                         </div>
                       )}
                       {(() => {
-                        const renderCard = (product: StorefrontProduct) => (
-                          <ProductCard
+                        const renderCard = (product: StorefrontProduct, index = 0) => (
+                          <ProductTile
                             key={`${product.storeId}-${product.id}`}
                             product={product}
+                            eager={index < 3}
                             onClick={() =>
                               safeNavigate(
                                 `/product/${generateProductSlug(product)}`,
@@ -4257,7 +4700,7 @@ const WHOLESALE_FILTER = "wholesale";
                               warmProduct({ id: product.id, image: product.image })
                             }
                             onAddToCart={handleCardAddToCart}
-                            className="w-full"
+                            onBuyNow={handleCardBuyNow}
                           />
                         );
 
@@ -4298,11 +4741,16 @@ const WHOLESALE_FILTER = "wholesale";
                               return (
                                 <div key={section.key} className="duration-500">
                                   <div className="flex items-center justify-between gap-3 mb-4">
-                                    <h3 className="text-sm md:text-base font-bold text-gray-900 truncate">
+                                    <h3 className="text-sm md:text-base font-semibold text-gray-900 truncate">
                                       {section.title}
                                       {section.vertical === "food" && (
-                                        <span className="ml-2 align-middle text-[10px] font-bold uppercase tracking-wide text-brand">
+                                        <span className="ml-2 align-middle text-[10px] font-semibold uppercase tracking-wide text-[color:var(--store-accent-text,var(--color-brand))]">
                                           Restauration
+                                        </span>
+                                      )}
+                                      {section.vertical === "digital" && (
+                                        <span className="ml-2 align-middle text-[10px] font-semibold uppercase tracking-wide text-[color:var(--store-accent-text,var(--color-brand))]">
+                                          Numérique
                                         </span>
                                       )}
                                     </h3>
@@ -4328,7 +4776,7 @@ const WHOLESALE_FILTER = "wholesale";
                                             window.history.replaceState(
                                               window.history.state,
                                               "",
-                                              `/store/${selectedStoreParam}?cat=${encodeURIComponent(cat)}`,
+                                              `${storeUrl(selectedStoreParam)}?cat=${encodeURIComponent(cat)}`,
                                             );
                                             window.scrollTo({ top: 0 });
                                           } else {
@@ -4337,14 +4785,14 @@ const WHOLESALE_FILTER = "wholesale";
                                         }}
                                         onMouseEnter={() => {
                                           const catUrl = selectedStoreParam
-                                            ? `/store/${selectedStoreParam}?cat=${encodeURIComponent(cat)}`
+                                            ? `${storeUrl(selectedStoreParam)}?cat=${encodeURIComponent(cat)}`
                                             : `/category/${categoryToSlug(cat)}`;
                                           const link = document.createElement("link");
                                           link.rel = "prefetch";
                                           link.href = catUrl;
                                           document.head.appendChild(link);
                                         }}
-                                        className="flex-shrink-0 flex items-center gap-0.5 text-[11px] md:text-xs font-bold text-brand active:opacity-60 transition-opacity"
+                                        className="flex-shrink-0 flex items-center gap-0.5 text-[11px] md:text-xs font-semibold text-[color:var(--store-accent-text,var(--color-brand))] active:opacity-60 transition-opacity"
                                       >
                                         Voir tout
                                         <ChevronRight size={13} strokeWidth={3} />
@@ -4353,9 +4801,14 @@ const WHOLESALE_FILTER = "wholesale";
                                   </div>
                                   {/* 6 produits par section ; « Voir tout »
                                       ouvre la section complete. */}
-                                  <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 md:gap-3">
-                                    {section.preview.map(renderCard)}
-                                  </div>
+                                  <ProductRail
+                                    items={section.preview}
+                                    ariaLabel={section.title}
+                                    desktopColumns={6}
+                                    keyOf={(product) => `${product.storeId}-${product.id}`}
+                                    renderItem={(product, index) => renderCard(product, index)}
+                                    fullWidthItem={(product) => isDigitalProduct(product)}
+                                  />
                                 </div>
                               );
                             })
@@ -4391,9 +4844,27 @@ const WHOLESALE_FILTER = "wholesale";
                           </p>
                         </div>
                       )}
-                      {!hasMore && pagedProducts.length > 0 && (
+                      {/* Recherche : le serveur renvoie `searchLimit` résultats.
+                          Tant qu'il en renvoie autant, il peut y en avoir plus —
+                          on propose d'en charger davantage au lieu d'affirmer
+                          faussement que tout a été vu. */}
+                      {!hasMore && searchActive && ftsResults.length >= searchLimit && searchLimit < 120 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSearchLimit((limit) => Math.min(limit + 30, 120));
+                            currentPageRef.current = 0;
+                          }}
+                          className="rounded-full border border-gray-200 bg-white px-5 py-2.5 text-sm font-semibold text-gray-700 transition-colors hover:border-brand hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                        >
+                          Charger plus de résultats
+                        </button>
+                      )}
+                      {!hasMore && pagedProducts.length > 0 && !(searchActive && ftsResults.length >= searchLimit && searchLimit < 120) && (
                         <p className="text-xs font-medium text-gray-400">
-                          Vous avez vu tous les produits de cette sélection.
+                          {searchActive
+                            ? 'Tous les résultats correspondants ont été affichés.'
+                            : 'Vous avez vu tous les produits de cette sélection.'}
                         </p>
                       )}
                     </div>
@@ -4401,7 +4872,7 @@ const WHOLESALE_FILTER = "wholesale";
                 ) : activeStores.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-20 text-gray-600">
                     <AlertCircle size={64} className="opacity-20 mb-4" aria-hidden="true" />
-                    <p className="text-xl font-bold text-gray-600 text-center">
+                    <p className="text-xl font-semibold text-gray-600 text-center">
                       Aucune boutique à afficher pour le moment.
                     </p>
                     <p className="text-sm text-gray-500 mt-2 mb-6">
@@ -4432,7 +4903,7 @@ const WHOLESALE_FILTER = "wholesale";
                     <Search size={64} className="opacity-20 mb-4" aria-hidden="true" />
                     {searchTerm || selectedCategory !== "all" ? (
                       <>
-                        <p className="text-xl font-bold text-gray-600">
+                        <p className="text-xl font-semibold text-gray-600">
                           Aucun produit ne correspond à cette recherche.
                         </p>
                         <p className="text-sm text-gray-500 mt-2 mb-6">
@@ -4450,20 +4921,68 @@ const WHOLESALE_FILTER = "wholesale";
                         </Button>
                       </>
                     ) : (
-                      <p className="text-xl font-bold text-gray-600">
+                      <p className="text-xl font-semibold text-gray-600">
                         Aucune boutique ne publie encore de produit.
                       </p>
                     )}
                   </div>
                 )}
+                  </>
+                )}
               </>
             }
           />
           <Route
-            path="store/:storeParam"
+            path={["store/:storeParam", ":storeParam"]}
+            /*
+             * À la racine, un segment unique n'est une boutique que s'il ne
+             * recouvre ni une route applicative (`/product`, `/login`…) ni une
+             * vue cliente (`/cart`, `/feed`, `/boutiques`…). Sans ce filtre,
+             * `/feed` aurait affiché une boutique fantôme nommée « feed ».
+             */
+            match={(pathname: string) => {
+              /*
+               * Une adresse n'est une boutique que si le serveur y a reconnu
+               * une boutique (`initialStoreSlug`). Sans cette condition,
+               * `/xyz-inconnu` comme `/store/login` tombaient dans la vue
+               * boutique et affichaient « Boutique introuvable » au-dessus du
+               * catalogue ; la place de marché prend maintenant le relais.
+               */
+              if (!initialStoreSlug) return false;
+              const segments = pathname.split("/").filter(Boolean);
+              if (segments.length !== 1) return true;
+              const [segment] = segments;
+              return (
+                segment === initialStoreSlug ||
+                (!isReservedRootSegment(segment) &&
+                  !isClientRootSegment(segment))
+              );
+            }}
             element={
+              <StoreAppearanceProvider
+                /*
+                 * `storeAppearance` (et non `selectedStore.appearance`) : la
+                 * valeur tient compte de l'apparence lue sur la fiche de la
+                 * boutique par le serveur, donc d'une publication qui vient
+                 * d'être faite — le catalogue, lui, peut avoir une heure de
+                 * retard.
+                 */
+                value={storeAppearance}
+                className={
+                  storeStickyCart && cartItemsCount > 0
+                    ? "min-h-full pb-24 lg:pb-0"
+                    : "min-h-full"
+                }
+              >
               <>
                 {renderStoreProfile()}
+                {/*
+                 * Les sections de vitrine (hero, sélection, texte, FAQ,
+                 * horaires, paiements…) ne sont plus rendues : la fonction a
+                 * été retirée de l'éditeur d'apparence (tâche 74) et le
+                 * catalogue enchaîne directement sur les onglets. Les données
+                 * restent en base, simplement plus affichées.
+                 */}
 
                 {/* Navigation de la boutique : onglets sobres comme un profil. */}
                 <div className={`sticky top-0 z-30 -mx-4 mb-5 grid grid-cols-2 border-b border-gray-200 bg-white md:static md:mx-0 ${tabsHidden ? "-translate-y-full opacity-0 pointer-events-none" : "translate-y-0 opacity-100"} transition-all duration-300`}>
@@ -4471,7 +4990,8 @@ const WHOLESALE_FILTER = "wholesale";
                     type="button"
                     onClick={() => setStoreTab("products")}
                     aria-pressed={storeTab === "products"}
-                    className={`flex min-h-12 items-center justify-center gap-2 border-b-2 px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-600 ${storeTab === "products" ? "border-gray-900 text-gray-900" : "border-transparent text-gray-500 hover:text-gray-900"}`}
+                    className={`flex min-h-12 items-center justify-center gap-2 border-b-2 px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40 ${storeTab === "products" ? "border-brand text-gray-900" : "border-transparent text-gray-500 hover:text-gray-900"}`}
+                    style={storeTab === "products" ? { color: "var(--store-accent-text)" } : undefined}
                   >
                     <ShoppingBasketIcon size={16} aria-hidden="true" /> Produits
                   </button>
@@ -4479,7 +4999,8 @@ const WHOLESALE_FILTER = "wholesale";
                     type="button"
                     onClick={() => setStoreTab("reviews")}
                     aria-pressed={storeTab === "reviews"}
-                    className={`flex min-h-12 items-center justify-center gap-2 border-b-2 px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-600 ${storeTab === "reviews" ? "border-gray-900 text-gray-900" : "border-transparent text-gray-500 hover:text-gray-900"}`}
+                    className={`flex min-h-12 items-center justify-center gap-2 border-b-2 px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40 ${storeTab === "reviews" ? "border-brand text-gray-900" : "border-transparent text-gray-500 hover:text-gray-900"}`}
+                    style={storeTab === "reviews" ? { color: "var(--store-accent-text)" } : undefined}
                   >
                     <Star size={16} aria-hidden="true" /> Avis
                   </button>
@@ -4487,19 +5008,64 @@ const WHOLESALE_FILTER = "wholesale";
 
                 {storeTab === "products" ? (
                   <>
-                    {/* Store search */}
-                    <div className="relative group mb-4">
-                      <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-brand transition-colors">
-                        <Search size={16} strokeWidth={2.5} />
+                    {/* Recherche dans la boutique : même habillage que la
+                        barre de l'accueil — une capsule bordée d'encre, la croix
+                        pour vider et le bouton d'encre à droite. Le filtrage
+                        reste instantané ; valider referme seulement le clavier
+                        du téléphone. */}
+                    <form
+                      role="search"
+                      className="mb-4"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        const input =
+                          event.currentTarget.querySelector("input");
+                        input?.blur();
+                      }}
+                    >
+                      <div className="flex h-11 items-stretch overflow-hidden rounded-full border-[1.5px] border-brand bg-white transition-shadow focus-within:shadow-[0_0_0_3px_var(--color-brand-tint)]">
+                        <label
+                          htmlFor="store-search-input"
+                          className="sr-only"
+                        >
+                          Chercher dans cette boutique
+                        </label>
+                        <input
+                          id="store-search-input"
+                          type="search"
+                          placeholder="Chercher dans cette boutique…"
+                          value={storeSearchTerm}
+                          onChange={(e) => setStoreSearchTerm(e.target.value)}
+                          autoComplete="off"
+                          autoCorrect="off"
+                          spellCheck={false}
+                          enterKeyHint="search"
+                          className="no-global-border min-w-0 flex-1 appearance-none rounded-none border-0 bg-transparent py-0 pl-4 pr-3 text-[14px] text-[#3a4046] shadow-none outline-none placeholder:text-[#767676] [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
+                        />
+                        {storeSearchTerm.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setStoreSearchTerm("")}
+                            className="flex shrink-0 items-center justify-center px-1.5 text-[#767676] transition-colors hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                            aria-label="Effacer la recherche dans la boutique"
+                          >
+                            <X size={16} aria-hidden="true" />
+                          </button>
+                        )}
+                        <button
+                          type="submit"
+                          className="text-[color:var(--store-on-accent,#fff)] flex shrink-0 items-center justify-center gap-2 rounded-r-full bg-brand px-4 text-[13px] font-semibold transition-colors hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 sm:px-6 sm:text-[14px]"
+                          aria-label="Rechercher dans cette boutique"
+                        >
+                          <Search
+                            size={16}
+                            strokeWidth={2.5}
+                            aria-hidden="true"
+                          />
+                          <span className="hidden sm:inline">Rechercher</span>
+                        </button>
                       </div>
-                      <input
-                        type="text"
-                        placeholder="Chercher dans cette boutique..."
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        className="w-full pl-11 pr-4 py-3 bg-gray-50 border border-transparent rounded-full font-semibold text-xs md:text-sm text-gray-700 focus:bg-white focus:border-brand focus:shadow-lg focus:shadow-orange-100/40 transition-all no-global-border placeholder:text-gray-400"
-                      />
-                    </div>
+                    </form>
 
                     {/* Category page header */}
                     {activeStoreCategory && (
@@ -4515,7 +5081,7 @@ const WHOLESALE_FILTER = "wholesale";
                           <span className="w-9 h-9 rounded-full bg-gray-50 border border-gray-100 flex items-center justify-center flex-shrink-0">
                             <ChevronLeft size={18} strokeWidth={3} />
                           </span>
-                          <span className="text-base md:text-xl font-bold text-gray-900 truncate max-w-[55vw]">
+                          <span className="text-base md:text-xl font-semibold text-gray-900 truncate max-w-[55vw]">
                             {activeStoreCategory}
                           </span>
                         </a>
@@ -4525,8 +5091,35 @@ const WHOLESALE_FILTER = "wholesale";
                       </div>
                     )}
 
+                    {storeAppearance.layout.filters && storeCatalogueCategories.length > 1 && (
+                      <div className="-mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-0.5">
+                        {["all", ...storeCatalogueCategories].map((category) => {
+                          const active = selectedCategory === category;
+                          return (
+                            <button
+                              key={category}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => {
+                                setSelectedCategory(category);
+                                window.scrollTo({ top: 0 });
+                              }}
+                              className={`shrink-0 rounded-full border px-3 py-1.5 text-[12px] transition-colors ${
+                                active
+                                  ? "border-[#2e3236] bg-[#2e3236] text-white"
+                                  : "border-[#e6e6e6] bg-white text-[#333333]"
+                              }`}
+                              style={active ? { backgroundColor: "var(--store-accent)", borderColor: "var(--store-accent)" } : undefined}
+                            >
+                              {category === "all" ? "Tout" : category}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
                     <div className="relative space-y-7 md:space-y-12">
-                      {searchActive && pagedProducts.length === 0 && (isSearchPending || filteredProducts.length > 0) ? (
+                      {storeSearchActive && pagedProducts.length === 0 && filteredProducts.length > 0 ? (
                         /* Recherche en cours dans la boutique : squelettes. */
                         <div
                           className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 md:gap-3"
@@ -4541,11 +5134,12 @@ const WHOLESALE_FILTER = "wholesale";
                       ) : pagedProducts.length > 0 ? (
                         activeStoreCategory ? (
                           /* Full category grid */
-                          <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 md:gap-3">
-                            {pagedProducts.map((product) => (
-                              <ProductCard
+                          <div data-store-grid="" className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 md:gap-3">
+                            {pagedProducts.map((product, index) => (
+                              <ProductTile
                                 key={`${product.storeId}-${product.id}`}
                                 product={product}
+                                eager={index < 3}
                                 onClick={() =>
                                   safeNavigate(
                                     `/product/${generateProductSlug(product)}`,
@@ -4553,12 +5147,12 @@ const WHOLESALE_FILTER = "wholesale";
                                 }
                                 onPrefetch={() => warmProduct({ id: product.id, image: product.image })}
                                 onAddToCart={handleCardAddToCart}
-                                className="w-full"
                               />
                             ))}
                           </div>
                         ) : (
-                          /* Grouped sections - 4 products per category on mobile */
+                          /* Sections groupées : 20 produits par catégorie dans la
+                             rangée du téléphone, 6 dans la grille au-delà. */
                           (() => {
                             // La verticale entre dans la clef : une section ne doit jamais
                           // regrouper un plat et un produit de commerce sous la
@@ -4582,9 +5176,11 @@ const WHOLESALE_FILTER = "wholesale";
                             (a: string, b: string) => {
                               const [va, ca] = a.split("::");
                               const [vb, cb] = b.split("::");
-                              if (va !== vb) return va === "shopping" ? -1 : 1;
-                              const idxA = MAIN_CATEGORIES.indexOf(ca);
-                              const idxB = MAIN_CATEGORIES.indexOf(cb);
+                              const rank = (v: string) => (v === "shopping" ? 0 : v === "food" ? 1 : 2);
+                              if (va !== vb) return rank(va) - rank(vb);
+                              const catOrder = [...MAIN_CATEGORIES, ...DIGITAL_MAIN_CATEGORIES];
+                              const idxA = catOrder.indexOf(ca);
+                              const idxB = catOrder.indexOf(cb);
                               return (
                                 (idxA === -1 ? 999 : idxA) -
                                 (idxB === -1 ? 999 : idxB)
@@ -4592,10 +5188,11 @@ const WHOLESALE_FILTER = "wholesale";
                             },
                           );
 
-                            const renderCard = (product: StorefrontProduct) => (
-                              <ProductCard
+                            const renderCard = (product: StorefrontProduct, index = 0) => (
+                              <ProductTile
                                 key={`${product.storeId}-${product.id}`}
                                 product={product}
+                                eager={index < 3}
                                 onAddToCart={handleCardAddToCart}
                                 onClick={() =>
                                   safeNavigate(
@@ -4603,17 +5200,19 @@ const WHOLESALE_FILTER = "wholesale";
                                   )
                                 }
                                 onPrefetch={() => warmProduct({ id: product.id, image: product.image })}
-                                className="w-full"
                               />
                             );
 
                                                       return sortedCats.map((groupKey) => {
-                            const sectionItems = groups[groupKey].slice(0, SECTION_PREVIEW_COUNT);
+                            const sectionItems = groups[groupKey].slice(
+                              0,
+                              STORE_MOBILE_SECTION_COUNT,
+                            );
                             // La clef porte la verticale ; seul le nom de la categorie est
                             // affiche et utilise pour le filtre, sinon le titre afficherait
                             // un libelle technique.
                             const cat = groupKey.slice(groupKey.indexOf("::") + 2);
-                            const vertical = groupKey.slice(0, groupKey.indexOf("::")) as "shopping" | "food";
+                            const vertical = groupKey.slice(0, groupKey.indexOf("::")) as "shopping" | "food" | "digital";
                               // Pas de titre de groupe redondant avec la
                               // catégorie déjà filtrée via les chips.
                               const showGroupHeader =
@@ -4626,10 +5225,10 @@ const WHOLESALE_FILTER = "wholesale";
                               >
                                 {showGroupHeader && (
                                   <div className={`flex items-center justify-between gap-3 mb-4`}>
-                                    <h3 className="text-sm md:text-base font-bold text-gray-900 truncate">
+                                    <h3 className="text-sm md:text-base font-semibold text-gray-900 truncate">
                                         {cat}
                                         {vertical === "food" && (
-                                          <span className="ml-2 align-middle text-[10px] font-bold uppercase tracking-wide text-brand">
+                                          <span className="ml-2 align-middle text-[10px] font-semibold uppercase tracking-wide text-[color:var(--store-accent-text,var(--color-brand))]">
                                             Restauration
                                           </span>
                                         )}
@@ -4658,16 +5257,26 @@ const WHOLESALE_FILTER = "wholesale";
                                         link.href = catUrl;
                                         document.head.appendChild(link);
                                       }}
-                                      className="flex-shrink-0 flex items-center gap-0.5 text-[11px] md:text-xs font-bold text-brand active:opacity-60 transition-opacity"
+                                      className="flex-shrink-0 flex items-center gap-0.5 text-[11px] md:text-xs font-semibold text-[color:var(--store-accent-text,var(--color-brand))] active:opacity-60 transition-opacity"
                                     >
                                       Voir tout
                                       <ChevronRight size={13} strokeWidth={3} />
                                     </button>
                                   </div>
                                 )}
-                                <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 md:gap-3">
-                                  {sectionItems.map(renderCard)}
-                                </div>
+                                <ProductRail
+                                  items={sectionItems}
+                                  ariaLabel={cat}
+                                  desktopColumns={storeAppearance.layout.desktopColumns}
+                                  keyOf={(product) => `${product.storeId}-${product.id}`}
+                                  renderItem={(product, index) => renderCard(product, index)}
+                                  fullWidthItem={(product) => isDigitalProduct(product)}
+                                  /* Pas de puces de pagination sur la boutique :
+                                     la rangée se parcourt au doigt, sans
+                                     pagination à dix points. */
+                                  showDots={false}
+                                  limitFromSm={SECTION_PREVIEW_COUNT}
+                                />
                               </div>
                               );
                             });
@@ -4696,7 +5305,7 @@ const WHOLESALE_FILTER = "wholesale";
                             size={32}
                             className="text-brand animate-spin spinner-always"
                           />
-                          <p className="text-[10px] font-bold text-gray-600 uppercase tracking-widest">
+                          <p className="text-[10px] font-semibold text-gray-600 uppercase tracking-widest">
                             Chargement des produits...
                           </p>
                         </div>
@@ -4711,7 +5320,7 @@ const WHOLESALE_FILTER = "wholesale";
                           size={32}
                           className="text-brand animate-spin mb-4 spinner-always"
                         />
-                        <p className="text-xs font-bold text-gray-600 uppercase tracking-widest">
+                        <p className="text-xs font-semibold text-gray-600 uppercase tracking-widest">
                           Chargement des avis...
                         </p>
                       </div>
@@ -4733,7 +5342,7 @@ const WHOLESALE_FILTER = "wholesale";
                           return (
                             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 md:p-5 flex items-center gap-5">
                               <div className="text-center flex-shrink-0">
-                                <p className="text-3xl md:text-4xl font-bold text-gray-900 leading-none">
+                                <p className="text-3xl md:text-4xl font-semibold text-gray-900 leading-none">
                                   {avg.toFixed(1)}
                                 </p>
                                 <div className="flex gap-0.5 justify-center mt-1.5">
@@ -4754,7 +5363,7 @@ const WHOLESALE_FILTER = "wholesale";
                                     />
                                   ))}
                                 </div>
-                                <p className="text-[9px] font-bold text-gray-400 uppercase tracking-wider mt-1">
+                                <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mt-1">
                                   {storeReviews.length} avis
                                 </p>
                               </div>
@@ -4764,7 +5373,7 @@ const WHOLESALE_FILTER = "wholesale";
                                     key={n}
                                     className="flex items-center gap-2"
                                   >
-                                    <span className="text-[9px] font-bold text-gray-400 w-6 text-right flex items-center justify-end gap-0.5">
+                                    <span className="text-[10px] font-semibold text-gray-400 w-6 text-right flex items-center justify-end gap-0.5">
                                       {n}<Star size={8} fill="currentColor" />
                                     </span>
                                     <div className="flex-grow h-1.5 bg-gray-100 rounded-full overflow-hidden">
@@ -4775,7 +5384,7 @@ const WHOLESALE_FILTER = "wholesale";
                                         }}
                                       />
                                     </div>
-                                    <span className="text-[9px] font-semibold text-gray-400 w-4">
+                                    <span className="text-[10px] font-semibold text-gray-400 w-4">
                                       {count}
                                     </span>
                                   </div>
@@ -4796,7 +5405,7 @@ const WHOLESALE_FILTER = "wholesale";
                             >
                               <div className="flex justify-between items-start mb-3">
                                 <div className="min-w-0 overflow-hidden">
-                                    <p className="font-bold text-gray-900 text-xs leading-none mb-1 truncate max-w-[120px]">
+                                    <p className="font-semibold text-gray-900 text-xs leading-none mb-1 truncate max-w-[120px]">
                                       {maskName(review.author)}
                                     </p>
                                     <div className="flex gap-0.5">
@@ -4819,10 +5428,10 @@ const WHOLESALE_FILTER = "wholesale";
                                     </div>
                                 </div>
                                 <div className="text-right flex flex-col items-end gap-0.5 shrink-0">
-                                  <span className="text-[9px] font-semibold text-gray-400">
+                                  <span className="text-[10px] font-semibold text-gray-400">
                                     {new Date(review.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })}
                                   </span>
-                                  <div className="flex items-center gap-1 text-[9px] text-emerald-600 font-medium">
+                                  <div className="flex items-center gap-1 text-[10px] text-emerald-600 font-medium">
                                     <CheckCircle2 size={9} className="text-emerald-500" />
                                     <span>Avis vérifié</span>
                                   </div>
@@ -4832,8 +5441,8 @@ const WHOLESALE_FILTER = "wholesale";
                                 {review.comment}
                               </p>
                               {review.sellerReply && (
-                                <div className="mb-3 ml-3 pl-2.5 border-l-2 border-brand/40 bg-orange-50/40 rounded-r-lg px-2.5 py-1.5">
-                                  <p className="text-[9px] font-bold uppercase tracking-widest text-brand mb-0.5">
+                                <div className="mb-3 ml-3 pl-2.5 border-l-2 border-brand/40 bg-[#f5f5f5]/40 rounded-r-lg px-2.5 py-1.5">
+                                  <p className="text-[10px] font-semibold uppercase tracking-widest text-[color:var(--store-accent-text,var(--color-brand))] mb-0.5">
                                     Réponse du vendeur
                                   </p>
                                   <p className="text-[11px] text-gray-600 leading-relaxed">
@@ -4863,12 +5472,12 @@ const WHOLESALE_FILTER = "wholesale";
                                     />
                                   </div>
                                   <div className="flex-grow min-w-0">
-                                    <p className="text-[10px] font-bold text-gray-900 truncate">
+                                    <p className="text-[10px] font-semibold text-gray-900 truncate">
                                       {allProducts.find(
                                         (p) => p.id === review.productId,
                                       )?.name || "Produit"}
                                     </p>
-                                    <p className="text-[9px] font-semibold text-gray-600 uppercase tracking-wider">
+                                    <p className="text-[10px] font-semibold text-gray-600 uppercase tracking-wider">
                                       Voir le produit
                                     </p>
                                   </div>
@@ -4885,7 +5494,7 @@ const WHOLESALE_FILTER = "wholesale";
                         {storeReviews.length > 5 && !showAllStoreReviews && (
                           <button
                             onClick={() => setShowAllStoreReviews(true)}
-                            className="w-full py-4 bg-gray-900 text-white rounded-2xl font-bold text-sm shadow-xl transition-all hover:bg-brand flex items-center justify-center gap-2"
+                            className="w-full py-4 bg-gray-900 text-white rounded-2xl font-semibold text-sm shadow-xl transition-all hover:bg-brand flex items-center justify-center gap-2"
                           >
                             Voir plus d&apos;avis ({storeReviews.length - 5})
                             <ChevronRight size={16} className="rotate-90" />
@@ -4897,7 +5506,7 @@ const WHOLESALE_FILTER = "wholesale";
                         <div className="w-16 h-16 rounded-2xl bg-gray-50 flex items-center justify-center mb-6">
                           <Star size={32} className="text-gray-200" />
                         </div>
-                        <p className="text-sm font-bold text-gray-600 uppercase tracking-widest text-center">
+                        <p className="text-sm font-semibold text-gray-600 uppercase tracking-widest text-center">
                           Aucun avis pour le moment
                         </p>
                         <p className="text-[11px] text-gray-500 mt-2 text-center max-w-[200px]">
@@ -4909,9 +5518,69 @@ const WHOLESALE_FILTER = "wholesale";
                   </div>
                 )}
               </>
+                {storeStickyCart && cartItemsCount > 0 && (
+                  <div
+                    className="lg:hidden fixed inset-x-0 bottom-0 z-[70] border-t border-gray-100 bg-white px-3 pt-2.5"
+                    style={{ paddingBottom: "calc(10px + env(safe-area-inset-bottom, 0px))" }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => safeNavigate("/cart")}
+                      className="flex h-12 w-full items-center justify-between rounded-full bg-brand px-4 text-[color:var(--store-on-accent,#fff)] active:brightness-95 transition-[filter]"
+                    >
+                      <span className="flex items-center gap-2 text-[13px] font-medium">
+                        <ShoppingCart size={15} strokeWidth={2.5} />
+                        {cartItemsCount > 99 ? "99+" : cartItemsCount} article{cartItemsCount > 1 ? "s" : ""}
+                      </span>
+                      <span className="text-[13px] font-semibold tabular-nums">
+                        {formatCurrency(Math.max(0, baseCartTotal - discountAmount))}
+                      </span>
+                    </button>
+                  </div>
+                )}
+              </StoreAppearanceProvider>
             }
           />
-          <Route path="product/:productId" element={renderProductDetailsView(selectedProductDetails)} />
+          <Route
+            path="liste/:kind"
+            element={
+              <ProductListPage
+                kind={listKind ?? ""}
+                products={allProducts as HomeProduct[]}
+                stores={activeStores}
+                loading={isInitialLoading}
+                onOpenProduct={openHomeProduct}
+                onQuickAdd={quickAddHomeProduct}
+                onBuyNow={handleHomeBuyNow}
+                onBack={() => safeNavigate("/")}
+                onOpenList={(slug) => safeNavigate(`/liste/${slug}`)}
+              />
+            }
+          />
+          <Route
+            path="boutiques"
+            element={
+              <AllStoresPage
+                stores={activeStores}
+                loading={isInitialLoading}
+                onOpenStore={(slug) => safeNavigate(storeUrl(slug))}
+                onBack={() => safeNavigate("/")}
+              />
+            }
+          />
+          <Route
+            path="product/:productId"
+            element={
+              <StoreAppearanceProvider
+                value={
+                  activeStores.find((entry) => entry.id === selectedProductDetails?.storeId)?.appearance
+                }
+                className="min-h-full"
+              >
+                {renderProductDetailsView(selectedProductDetails)}
+              </StoreAppearanceProvider>
+            }
+          />
           <Route path="cart" element={renderCart()} />
         </Routes>
       </main>
@@ -4919,8 +5588,9 @@ const WHOLESALE_FILTER = "wholesale";
       {/* Footer - Home only */}
       {(location.pathname === "/" ||
         !location.pathname ||
-        location.pathname === "") && (
-        <MarketplaceFooter reserveCartBar={showStickyCartBar} />
+        location.pathname === "" ||
+        isStandalonePage) && (
+        <MarketplaceFooter reserveCartBar={showStickyCartBar && !isStandalonePage} />
       )}
 
       {/* Barre panier fixe : visible sur les pages de decouverte uniquement.
@@ -4929,7 +5599,7 @@ const WHOLESALE_FILTER = "wholesale";
           d'espace en bas de page ne puissent jamais diverger.
 
           Même habillage que la barre de la fiche produit : bandeau blanc,
-          filet superieur, ombre discrete, bouton orange en pilule de 48px.
+          filet superieur, ombre discrete, bouton d'encre en pilule de 48px.
           Le decalage au clavier est conserve (la barre reste au-dessus des
           champs de la page panier). */}
       {showStickyCartBar && (
@@ -4947,7 +5617,7 @@ const WHOLESALE_FILTER = "wholesale";
               safeNavigate("/cart");
             }}
             disabled={isCartButtonLoading}
-            className="pointer-events-auto w-full h-12 px-4 rounded-full bg-brand active:bg-[#e04e0f] text-white font-bold text-[13px] shadow-sm shadow-orange-500/25 flex items-center justify-center gap-1.5 transition-colors disabled:opacity-70 disabled:active:bg-brand"
+            className="pointer-events-auto w-full h-12 px-4 rounded-full bg-brand active:bg-brand-hover text-[color:var(--store-on-accent,#fff)] font-semibold text-[13px] shadow-sm shadow-black/25 flex items-center justify-center gap-1.5 transition-colors disabled:opacity-70 disabled:active:bg-brand"
           >
             {isCartButtonLoading ? (
               <>
@@ -4960,14 +5630,14 @@ const WHOLESALE_FILTER = "wholesale";
                   <ShoppingCart size={15} strokeWidth={2.5} />
                   <span
                     key={cartItemsCount}
-                    className="absolute -top-2 -right-2.5 bg-gray-900 text-white text-[9px] min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full border-2 border-brand font-bold tabular-nums"
+                    className="absolute -top-2 -right-2.5 bg-gray-900 text-white text-[10px] min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full border-2 border-brand font-semibold tabular-nums"
                   >
                     {cartItemsCount > 99 ? "99+" : cartItemsCount}
                   </span>
                 </span>
                 <span className="truncate">
                   Voir mon panier <span className="opacity-40 mx-1">•</span>{" "}
-                  {formatCurrency(Number(cartTotal) || 0)}
+                  {Number(cartTotal) > 0 ? formatCurrency(Number(cartTotal) || 0) : "Gratuit"}
                 </span>
               </>
             )}
@@ -5000,13 +5670,13 @@ const WHOLESALE_FILTER = "wholesale";
                   <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-green-100 text-green-600 mb-4">
                     <MailCheck size={28} />
                   </div>
-                  <h2 className="text-xl md:text-2xl font-bold text-gray-900 mb-1 leading-tight">
+                  <h2 className="text-xl md:text-2xl font-semibold text-gray-900 mb-1 leading-tight">
                     Vérifiez votre email
                   </h2>
                   <p className="text-gray-500 font-normal text-sm mb-6 leading-relaxed">
                     Un lien {authMode === "login" ? "de connexion" : "d’activation"} a été
                     envoyé à{" "}
-                    <span className="font-bold text-gray-700">{authForm.email}</span>. Cliquez
+                    <span className="font-semibold text-gray-700">{authForm.email}</span>. Cliquez
                     dessus pour{" "}
                     {authMode === "login" ? "vous connecter" : "activer votre compte"}.
                   </p>
@@ -5045,7 +5715,7 @@ const WHOLESALE_FILTER = "wholesale";
                             setAuthMode(mode);
                             setAuthSent(false);
                           }}
-                          className={`flex-1 py-2.5 rounded-xl text-sm font-bold transition-all ${
+                          className={`flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all ${
                             authMode === mode
                               ? "bg-white text-ink shadow-sm"
                               : "text-gray-500 hover:text-gray-700"
@@ -5058,7 +5728,7 @@ const WHOLESALE_FILTER = "wholesale";
                   </div>
 
                   <div className="text-center mb-6">
-                    <h2 className="text-xl md:text-2xl font-bold text-gray-900 mb-1 leading-tight">
+                    <h2 className="text-xl md:text-2xl font-semibold text-gray-900 mb-1 leading-tight">
                       {authMode === "login"
                         ? "Ravi de vous revoir !"
                         : "Bienvenue parmi nous"}
@@ -5073,7 +5743,7 @@ const WHOLESALE_FILTER = "wholesale";
                   <form onSubmit={handleAuthSubmit} className="space-y-4">
                     {authMode === "register" && (
                       <div>
-                        <label className="block text-xs font-bold text-gray-600 mb-1.5 uppercase tracking-wide">
+                        <label className="block text-xs font-semibold text-gray-600 mb-1.5 uppercase tracking-wide">
                           Nom complet
                         </label>
                         <div className="relative">
@@ -5096,7 +5766,7 @@ const WHOLESALE_FILTER = "wholesale";
                       </div>
                     )}
                     <div>
-                      <label className="block text-xs font-bold text-gray-600 mb-1.5 uppercase tracking-wide">
+                      <label className="block text-xs font-semibold text-gray-600 mb-1.5 uppercase tracking-wide">
                         Adresse email
                       </label>
                       <div className="relative">
@@ -5202,7 +5872,7 @@ const WHOLESALE_FILTER = "wholesale";
                     >
                       <ChevronRight size={22} strokeWidth={2.5} />
                     </button>
-                    <span className="absolute bottom-3 left-1/2 -translate-x-1/2 bg-black/50 text-white text-[10px] font-bold px-2.5 py-1 rounded-full tabular-nums">
+                    <span className="absolute bottom-3 left-1/2 -translate-x-1/2 bg-black/50 text-white text-[10px] font-semibold px-2.5 py-1 rounded-full tabular-nums">
                       {zoomIdx + 1}/{zoomGallery.length}
                     </span>
                   </>
@@ -5226,14 +5896,14 @@ const WHOLESALE_FILTER = "wholesale";
               <ShoppingBasketIcon size={18} />
             </div>
             <div className="flex-grow min-w-0">
-              <p className="text-xs font-bold">Installer PosMarket</p>
+              <p className="text-xs font-semibold">Installer PosMarket</p>
               <p className="text-[10px] text-white/60 font-semibold">
                 Accès rapide depuis ton écran d&apos;accueil
               </p>
             </div>
             <button
               onClick={installPwa}
-              className="px-3 py-2 bg-white text-gray-900 rounded-xl text-[10px] font-bold uppercase shrink-0 active:scale-95 transition-transform"
+              className="px-3 py-2 bg-white text-gray-900 rounded-xl text-[10px] font-semibold uppercase shrink-0 active:scale-95 transition-transform"
             >
               Installer
             </button>
@@ -5274,19 +5944,20 @@ const WHOLESALE_FILTER = "wholesale";
       >
         <div className="px-4 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]">
           {sheetCategoryProducts.length > 0 ? (
-            <div className="grid grid-cols-2 gap-x-2 gap-y-4">
-              {sheetCategoryProducts.map((product) => (
-                <ProductCard
+            <div className="grid grid-cols-2 gap-2">
+              {sheetCategoryProducts.map((product, index) => (
+                <ProductTile
                   key={`${product.storeId}-${product.id}`}
                   product={product}
+                  eager={index < 4}
                   onAddToCart={handleCardAddToCart}
+                  onBuyNow={handleCardBuyNow}
                   onClick={() =>
                     safeNavigate(
                       `/product/${generateProductSlug(product)}`,
                     )
                   }
                   onPrefetch={() => warmProduct({ id: product.id, image: product.image })}
-                  className="w-full"
                 />
               ))}
             </div>
@@ -5300,6 +5971,219 @@ const WHOLESALE_FILTER = "wholesale";
           )}
         </div>
       </BottomSheet>
+
+      {/* Choix du moyen de paiement — achat direct d'un fichier numérique.
+          Feuille collée en bas sur mobile, panneau centré sur grand écran. */}
+      {digitalBuyTarget && (() => {
+        /*
+         * Achat direct d'un fichier : tout se règle ici — moyen de paiement,
+         * e-mail de livraison, guichet du fournisseur, puis téléchargement.
+         * Aucune page intermédiaire (ni coordonnées, ni récapitulatif).
+         */
+        const price = Number(digitalBuyTarget.price) || 0;
+        const free = price <= 0;
+        const paying = digitalBuyPhase === "paying";
+        const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(digitalBuyEmail.trim());
+        const canPay = emailOk && (free || (digitalBuyMethods.length > 0 && !!digitalBuySelection));
+        return (
+        <div
+          className="fixed inset-0 z-[4000] flex items-end justify-center md:items-center md:p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="digital-buy-title"
+        >
+          <button
+            type="button"
+            aria-label="Fermer"
+            onClick={() => setDigitalBuyTarget(null)}
+            className="absolute inset-0 bg-black/50"
+          />
+          <div
+            className="relative max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-4 shadow-2xl md:rounded-3xl md:p-5"
+            style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom, 0px))" }}
+          >
+            <div className="mb-3 flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[10px] font-semibold uppercase tracking-widest text-brand">
+                  Achat direct
+                </p>
+                <h2
+                  id="digital-buy-title"
+                  className="mt-0.5 truncate text-[15px] font-semibold text-gray-900"
+                >
+                  {digitalBuyTarget.name}
+                </h2>
+                <p className="mt-0.5 text-xs font-semibold text-gray-500">
+                  {formatPriceLabel(digitalBuyTarget.price)} · téléchargement immédiat
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDigitalBuyTarget(null)}
+                aria-label="Fermer"
+                className="shrink-0 rounded-full bg-gray-100 p-1.5 text-gray-500 active:bg-gray-200"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {digitalBuyPhase === "success" ? (
+              <div className="text-center">
+                <div className="mx-auto mb-2 grid h-12 w-12 place-items-center rounded-full bg-emerald-50 text-emerald-600">
+                  <CheckCircle2 size={26} />
+                </div>
+                <p className="text-[15px] font-semibold text-gray-900">
+                  {free ? "Fichier obtenu" : "Paiement confirmé"}
+                </p>
+                <p className="mt-1 text-[11px] font-semibold leading-relaxed text-gray-500">
+                  Le lien de téléchargement a été envoyé à{" "}
+                  <span className="font-semibold text-gray-800">
+                    {digitalBuyEmail.trim()}
+                  </span>
+                  .
+                </p>
+                <div className="mt-3 space-y-1.5 text-left">
+                  {digitalBuyDownloads.map((download) => (
+                    <a
+                      key={download.token}
+                      href={digitalDownloadPath(download.token)}
+                      className="flex items-center gap-2 rounded-xl border border-gray-100 bg-gray-50/70 px-2.5 py-2 transition-colors hover:border-brand/40 hover:bg-[#f5f5f5]/40"
+                    >
+                      <Download size={14} className="shrink-0 text-brand" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[12px] font-semibold text-gray-900">
+                          {download.productName}
+                        </span>
+                        {download.fileName && (
+                          <span className="block truncate text-[10px] font-semibold text-gray-500">
+                            {download.fileName}
+                          </span>
+                        )}
+                      </span>
+                      <ArrowRight size={13} className="shrink-0 text-gray-400" />
+                    </a>
+                  ))}
+                </div>
+                <Button
+                  onClick={() => setDigitalBuyTarget(null)}
+                  fullWidth
+                  size="lg"
+                  className="mt-3"
+                >
+                  Terminer
+                </Button>
+              </div>
+            ) : (
+              <>
+                <label
+                  htmlFor="digital-buy-email"
+                  className="mb-1.5 block text-[10px] font-semibold uppercase tracking-widest text-gray-400"
+                >
+                  E-mail pour recevoir le fichier
+                </label>
+                <div className="relative">
+                  <Mail
+                    size={15}
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                  />
+                  <input
+                    id="digital-buy-email"
+                    type="email"
+                    inputMode="email"
+                    autoComplete="email"
+                    value={digitalBuyEmail}
+                    onChange={(event) => {
+                      setDigitalBuyEmail(event.target.value);
+                      if (digitalBuyError) setDigitalBuyError(null);
+                    }}
+                    placeholder="vous@exemple.com"
+                    className="h-11 w-full rounded-xl border border-gray-200 bg-gray-50/60 pl-9 pr-3 text-[13px] font-semibold text-gray-800 outline-none transition-colors focus:border-brand focus:bg-white"
+                  />
+                </div>
+                <p className="mt-1 text-[10px] font-medium leading-relaxed text-gray-400">
+                  Le lien de téléchargement y sera envoyé dès{" "}
+                  {free ? "la commande validée" : "le paiement confirmé"}.
+                </p>
+
+                {!free && (
+                  <>
+                    <p className="mb-1.5 mt-3 text-[10px] font-semibold uppercase tracking-widest text-gray-400">
+                      Moyen de paiement
+                    </p>
+                    {digitalBuyLoading ? (
+                      <div className="rounded-xl border border-dashed border-gray-200 bg-gray-50 px-3 py-4 text-center text-xs font-semibold text-gray-500">
+                        Chargement des moyens de paiement…
+                      </div>
+                    ) : digitalBuyMethods.length === 0 ? (
+                      <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-3 text-[11px] font-semibold leading-relaxed text-amber-800">
+                        Cette boutique n’a pas encore activé de paiement en ligne : ce fichier ne
+                        peut pas être acheté pour le moment.
+                      </p>
+                    ) : (
+                      <div className="grid gap-2">
+                        {digitalBuyMethods.map((method) => {
+                          const selected = digitalBuySelection === method.provider;
+                          return (
+                            <button
+                              key={method.provider}
+                              type="button"
+                              onClick={() => setDigitalBuySelection(method.provider)}
+                              aria-pressed={selected}
+                              className={`flex items-center gap-3 rounded-xl border-2 p-2.5 text-left transition-colors ${
+                                selected ? "border-brand bg-[#f5f5f5]" : "border-gray-100 bg-white"
+                              }`}
+                            >
+                              <span className="min-w-0 flex-1">
+                                <span className="block text-[12px] font-semibold text-gray-900">
+                                  {method.label}
+                                </span>
+                                <span className="block text-[10px] font-semibold text-gray-500">
+                                  Paiement depuis votre mobile money ou votre carte
+                                </span>
+                              </span>
+                              <span
+                                className={`grid h-4 w-4 shrink-0 place-items-center rounded-full border-2 ${
+                                  selected ? "border-brand bg-brand text-[color:var(--store-on-accent,#fff)]" : "border-gray-200"
+                                }`}
+                              >
+                                {selected && <CheckCircle2 size={11} />}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {digitalBuyError && (
+                  <p className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-semibold leading-relaxed text-red-700">
+                    {digitalBuyError}
+                  </p>
+                )}
+
+                <Button
+                  onClick={confirmDigitalBuy}
+                  loading={paying}
+                  loadingText="Paiement en cours…"
+                  disabled={!canPay}
+                  fullWidth
+                  size="lg"
+                  className="mt-3"
+                >
+                  {free ? "Obtenir le fichier" : `Payer ${formatPriceLabel(price)}`}
+                </Button>
+                <p className="mt-2 text-center text-[10px] font-medium text-gray-400">
+                  {free
+                    ? "Aucun paiement ne vous sera demandé."
+                    : "Le fichier se télécharge dès la confirmation du paiement."}
+                </p>
+              </>
+            )}
+          </div>
+        </div>
+        );
+      })()}
 
       {/* Confirmation : panier mono-boutique */}
       {pendingStoreSwitch && (
@@ -5318,17 +6202,17 @@ const WHOLESALE_FILTER = "wholesale";
           <div className="relative w-full rounded-t-3xl bg-white px-5 pb-[calc(16px+env(safe-area-inset-bottom))] pt-4 shadow-2xl md:max-w-sm md:rounded-3xl md:pb-5">
             <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-gray-200 md:hidden" aria-hidden="true" />
             <div className="flex flex-col items-center text-center">
-              <div className="mb-2 grid h-12 w-12 place-items-center rounded-full bg-orange-50 text-brand">
+              <div className="mb-2 grid h-12 w-12 place-items-center rounded-full bg-[#f5f5f5] text-brand">
                 <Store size={22} />
               </div>
-              <h3 id="store-switch-title" className="text-base font-extrabold text-gray-900">
+              <h3 id="store-switch-title" className="text-base font-semibold text-gray-900">
                 Une seule boutique par panier
               </h3>
               <p className="mt-1 text-[12px] font-medium leading-snug text-gray-500">
                 Votre panier contient déjà des articles de la boutique{" "}
-                <span className="font-bold text-gray-800">{pendingStoreSwitch.currentStore}</span>.
+                <span className="font-semibold text-gray-800">{pendingStoreSwitch.currentStore}</span>.
                 Le vider pour ajouter des articles de{" "}
-                <span className="font-bold text-gray-800">{pendingStoreSwitch.targetStore}</span> ?
+                <span className="font-semibold text-gray-800">{pendingStoreSwitch.targetStore}</span> ?
               </p>
             </div>
             <div className="mt-4 flex flex-col gap-2">
@@ -5339,14 +6223,14 @@ const WHOLESALE_FILTER = "wholesale";
                   setPendingStoreSwitch(null);
                   apply();
                 }}
-                className="h-11 w-full rounded-2xl bg-brand text-[13px] font-extrabold uppercase tracking-wide text-white transition-all hover:bg-[#e55a1d] active:scale-[0.98]"
+                className="h-11 w-full rounded-2xl bg-brand text-[13px] font-semibold uppercase tracking-wide text-[color:var(--store-on-accent,#fff)] transition-all hover:bg-brand-hover active:scale-[0.98]"
               >
                 Vider et ajouter
               </button>
               <button
                 type="button"
                 onClick={() => setPendingStoreSwitch(null)}
-                className="h-11 w-full rounded-2xl border border-gray-200 bg-white text-[13px] font-bold text-gray-700 transition-all hover:bg-gray-50 active:scale-[0.98]"
+                className="h-11 w-full rounded-2xl border border-gray-200 bg-white text-[13px] font-semibold text-gray-700 transition-all hover:bg-gray-50 active:scale-[0.98]"
               >
                 Garder mon panier
               </button>

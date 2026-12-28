@@ -12,5 +12,9 @@
 export function needsNoOptimization(
   src: string | null | undefined,
 ): boolean {
-  return typeof src === 'string' && src.startsWith('/api/image/');
+  // Les data URLs (couvertures et logos historiques enregistrés en base64) ne
+  // doivent jamais passer par l'optimiseur : il n'y a rien à réencoder, et
+  // chaque variante `srcSet` dupliquerait plusieurs mégaoctets dans le HTML.
+  if (typeof src !== 'string') return false;
+  return src.startsWith('/api/image/') || src.startsWith('data:');
 }

@@ -27,7 +27,7 @@ const Toast: React.FC<ToastProps> = memo(({ notification, onRemove }) => {
         success: 'bg-emerald-50 border-emerald-100',
         error: 'bg-rose-50 border-rose-100',
         warning: 'bg-amber-50 border-amber-100',
-        info: 'bg-orange-50 border-orange-100',
+        info: 'bg-[#f5f5f5] border-[#e5e5e5]',
     };
 
     return (
@@ -39,13 +39,13 @@ const Toast: React.FC<ToastProps> = memo(({ notification, onRemove }) => {
                 {icons[notification.type]}
             </div>
             <div className="flex-grow">
-                {notification.title && <h4 className="text-sm font-bold text-slate-800 mb-1">{notification.title}</h4>}
+                {notification.title && <h4 className="text-sm font-semibold text-slate-800 mb-1">{notification.title}</h4>}
                 <p className="text-sm font-semibold text-slate-600 leading-tight">{notification.message}</p>
             </div>
             <button
                 onClick={() => onRemove(notification.id)}
                 aria-label="Fermer la notification"
-                className="flex-shrink-0 -m-1 p-2 hover:bg-black/5 rounded-full transition-colors"
+                className="flex-shrink-0 -m-1 p-2 hover:bg-[#454b52]/5 rounded-full transition-colors"
             >
                 <X size={16} className="text-slate-400" />
             </button>

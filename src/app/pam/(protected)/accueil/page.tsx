@@ -236,7 +236,7 @@ export default function AdminHomepagePage() {
     <div className="max-w-4xl mx-auto space-y-6 pb-16">
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-gray-900 uppercase tracking-tighter">Accueil</h1>
+          <h1 className="text-2xl md:text-3xl font-semibold text-gray-900 uppercase tracking-tight">Accueil</h1>
           <p className="text-xs text-gray-400 font-semibold uppercase tracking-widest mt-1">
             Blocs, collections et catégories affichés sur la page d’accueil
           </p>
@@ -246,7 +246,7 @@ export default function AdminHomepagePage() {
             type="button"
             onClick={handleReset}
             disabled={!dirty || saving}
-            className="px-4 py-2.5 rounded-xl border border-gray-200 text-[11px] font-bold uppercase tracking-widest text-gray-500 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            className="px-4 py-2.5 rounded-xl border border-gray-200 text-[11px] font-semibold uppercase tracking-widest text-gray-500 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           >
             Annuler
           </button>
@@ -254,7 +254,7 @@ export default function AdminHomepagePage() {
             type="button"
             onClick={handleSave}
             disabled={!dirty || saving}
-            className="px-5 py-2.5 rounded-xl bg-brand text-white text-[11px] font-bold uppercase tracking-widest shadow-lg shadow-orange-500/20 hover:bg-[#e04e0f] disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
+            className="px-5 py-2.5 rounded-xl bg-brand text-white text-[11px] font-semibold uppercase tracking-widest shadow-lg shadow-black/20 hover:bg-brand-hover disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
           >
             {saving ? <Loader size="sm" /> : <Save size={14} />}
             {saving ? 'Enregistrement…' : 'Enregistrer'}
@@ -279,11 +279,11 @@ export default function AdminHomepagePage() {
       {/* ── Blocs de l'accueil ── */}
       <div className="bg-white rounded-[32px] border border-gray-100 p-6 md:p-8 shadow-sm">
         <div className="flex items-center gap-6 mb-6">
-          <div className="w-14 h-14 bg-orange-50 rounded-2xl flex items-center justify-center text-brand shadow-inner border border-orange-100">
+          <div className="w-14 h-14 bg-[#f5f5f5] rounded-2xl flex items-center justify-center text-brand shadow-inner border border-[#e5e5e5]">
             <LayoutGrid size={26} />
           </div>
           <div>
-            <h2 className="text-lg font-bold text-gray-900">Blocs de l’accueil</h2>
+            <h2 className="text-lg font-semibold text-gray-900">Blocs de l’accueil</h2>
             <p className="text-[10px] text-gray-400 font-semibold uppercase tracking-widest mt-0.5">
               Activer / désactiver chaque bloc
             </p>
@@ -294,14 +294,14 @@ export default function AdminHomepagePage() {
           {BLOCK_DEFS.map((item) => (
             <div
               key={item.key}
-              className="flex items-center justify-between gap-4 p-4 md:p-5 rounded-2xl bg-gray-50 border border-gray-100 hover:bg-orange-50/20 transition-all"
+              className="flex items-center justify-between gap-4 p-4 md:p-5 rounded-2xl bg-gray-50 border border-gray-100 hover:bg-[#f5f5f5]/20 transition-all"
             >
               <div className="flex items-center gap-4 min-w-0">
                 <div className="w-10 h-10 flex-shrink-0 rounded-xl bg-white border border-gray-100 flex items-center justify-center text-gray-500">
                   {item.icon}
                 </div>
                 <div className="min-w-0">
-                  <p className="text-xs font-bold text-gray-900 uppercase tracking-tight">
+                  <p className="text-xs font-semibold text-gray-900 uppercase tracking-tight">
                     {item.title}
                   </p>
                   <p className="text-[10px] text-gray-400 font-normal mt-0.5">
@@ -316,7 +316,7 @@ export default function AdminHomepagePage() {
                 aria-label={`${layout[item.key] ? 'Masquer' : 'Afficher'} ${item.title}`}
                 onClick={() => toggleBlock(item.key)}
                 className={`w-12 h-7 rounded-full relative p-1 transition-all flex-shrink-0 ${
-                  layout[item.key] ? 'bg-brand shadow-lg shadow-orange-100' : 'bg-gray-200'
+                  layout[item.key] ? 'bg-brand shadow-lg shadow-black/10' : 'bg-gray-200'
                 }`}
               >
                 <div
@@ -337,7 +337,7 @@ export default function AdminHomepagePage() {
             <Home size={26} />
           </div>
           <div className="min-w-0">
-            <h2 className="text-lg font-bold text-gray-900">Sections catégories</h2>
+            <h2 className="text-lg font-semibold text-gray-900">Sections catégories</h2>
             <p className="text-[10px] text-gray-400 font-semibold uppercase tracking-widest mt-0.5">
               Ordre et visibilité · {visibleCount} affichée{visibleCount > 1 ? 's' : ''}
               {hiddenCount > 0 ? ` · ${hiddenCount} masquée${hiddenCount > 1 ? 's' : ''}` : ''}
@@ -353,14 +353,14 @@ export default function AdminHomepagePage() {
             <button
               type="button"
               onClick={showAllCategories}
-              className="px-3 py-2 rounded-lg text-[10px] font-bold uppercase tracking-widest text-brand border border-brand/30 hover:bg-orange-50 transition-colors"
+              className="px-3 py-2 rounded-lg text-[10px] font-semibold uppercase tracking-widest text-brand border border-brand/30 hover:bg-[#f5f5f5] transition-colors"
             >
               Tout afficher
             </button>
             <button
               type="button"
               onClick={hideAllCategories}
-              className="px-3 py-2 rounded-lg text-[10px] font-bold uppercase tracking-widest text-gray-500 border border-gray-200 hover:bg-gray-50 transition-colors"
+              className="px-3 py-2 rounded-lg text-[10px] font-semibold uppercase tracking-widest text-gray-500 border border-gray-200 hover:bg-gray-50 transition-colors"
             >
               Tout masquer
             </button>
@@ -389,7 +389,7 @@ export default function AdminHomepagePage() {
                     hidden ? 'bg-gray-50/60' : 'bg-white'
                   }`}
                 >
-                  <span className="w-6 text-[10px] font-bold text-gray-400 tabular-nums text-center flex-shrink-0">
+                  <span className="w-6 text-[10px] font-semibold text-gray-400 tabular-nums text-center flex-shrink-0">
                     {String(index + 1).padStart(2, '0')}
                   </span>
                   <button
@@ -407,10 +407,10 @@ export default function AdminHomepagePage() {
                     {hidden ? <EyeOff size={15} /> : <Eye size={15} />}
                   </button>
                   <div className="min-w-0 flex-1">
-                    <p className={`text-xs font-bold truncate ${hidden ? 'text-gray-400 line-through' : 'text-gray-900'}`}>
+                    <p className={`text-xs font-semibold truncate ${hidden ? 'text-gray-400 line-through' : 'text-gray-900'}`}>
                       {name}
                     </p>
-                    <p className="text-[9px] text-gray-400 font-semibold uppercase tracking-widest">
+                    <p className="text-[10px] text-gray-400 font-semibold uppercase tracking-widest">
                       {count} produit{count > 1 ? 's' : ''} en ligne
                     </p>
                   </div>

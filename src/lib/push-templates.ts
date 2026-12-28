@@ -145,12 +145,67 @@ const TEMPLATES: Partial<Record<NotificationEvent, (d: PushData) => TemplateResu
         }
       : null,
 
+  ACCES_FICHIER: (d) =>
+    d.order || d.store
+      ? {
+          title: 'Vos fichiers sont prêts',
+          body: `Votre achat${d.store ? ` chez ${text(d.store)}` : ''} est disponible. Ouvrez l'application pour télécharger votre fichier.`,
+          url: orderUrl(d),
+          channelId: 'orders',
+        }
+      : null,
+
   RELANCE_PANIER_ABANDONNE: (d) => ({
     title: 'Votre panier vous attend',
     body: `${
       d.name ? `${text(d.name)}, ` : ''
     }finalisez votre commande en quelques instants${d.total ? ` pour ${money(d.total)} FCFA` : ''}.`,
     url: '/cart',
+    channelId: 'promos',
+  }),
+
+  RELANCE_CLIENT_DORMANT: () => ({
+    title: 'Vous nous avez manqué',
+    body: 'De nouveaux articles sont arrivés dans votre boutique préférée.',
+    url: '/',
+    channelId: 'promos',
+  }),
+
+  PARRAINAGE_RECOMPENSE: (d) =>
+    d.code
+      ? {
+          title: 'Votre remise de parrainage est prête',
+          body: `Un ami a commandé grâce à vous${d.amount ? ` : ${money(d.amount)} FCFA de remise` : ''}. Code ${text(d.code)}.`,
+          url: '/',
+          channelId: 'promos',
+        }
+      : null,
+
+  OFFRE_RECUE: (d) => ({
+    title: 'Une offre à examiner',
+    body: `${text(d.product) || 'Un article'} : ${d.amount ? `un client propose ${money(d.amount)} FCFA` : 'un client a proposé un prix'}.`,
+    url: '/seller/marketing',
+    channelId: 'orders',
+  }),
+
+  OFFRE_ACCEPTEE: (d) => ({
+    title: 'Réponse à votre offre',
+    body: `${text(d.body) || 'Le vendeur a répondu à votre offre.'}`,
+    url: '/',
+    channelId: 'orders',
+  }),
+
+  ABONNEMENT_RAPPEL: (d) => ({
+    title: 'Votre commande habituelle',
+    body: `C’est bientôt l’heure de votre ${text(d.product) || 'commande'}${d.store ? ` chez ${text(d.store)}` : ''}.`,
+    url: '/',
+    channelId: 'orders',
+  }),
+
+  VENTE_FLASH: (d) => ({
+    title: 'Vente flash en cours',
+    body: `${text(d.title) || 'Une vente flash a commencé'}${d.pct ? ` : ${text(d.pct)} % de remise` : ''}${d.store ? ` chez ${text(d.store)}` : ''}.`,
+    url: d.storeSlug ? `/store/${text(d.storeSlug)}` : '/',
     channelId: 'promos',
   }),
 
@@ -360,45 +415,6 @@ const TEMPLATES: Partial<Record<NotificationEvent, (d: PushData) => TemplateResu
     channelId: 'account',
   }),
 
-  // -------------------------------------------------------------- Prestations
-  SERVICE_DEMANDE_RECUE: (d) => ({
-    title: 'Nouvelle demande de prestation',
-    body: `${text(d.customer) || 'Un client'} demande ${text(d.service) || 'une prestation'}${
-      d.date ? ` le ${text(d.date)}` : ''
-    }. Confirmez ou proposez une autre date.`,
-    url: '/services/demandes',
-    channelId: 'orders',
-  }),
-
-  SERVICE_DEMANDE_MAJ: (d) => {
-    const status = text(d.status);
-    return {
-      title: status ? `Demande ${status}` : 'Demande de prestation mise à jour',
-      body: `${text(d.service) || 'Votre prestation'}${
-        d.store ? ` chez ${text(d.store)}` : ''
-      }${status ? ` : ${status}` : ''}.${d.date ? ` Rendez-vous le ${text(d.date)}.` : ''}`,
-      url: '/mes-prestations',
-      channelId: 'orders',
-    };
-  },
-
-  SERVICE_DATE_PROPOSEE: (d) => ({
-    title: 'Une autre date vous est proposée',
-    body: `${text(d.store) || 'Le prestataire'} propose ${text(d.date) || 'une nouvelle date'} pour ${
-      text(d.service) || 'votre prestation'
-    }. Acceptez ou refusez depuis votre demande.`,
-    url: '/mes-prestations',
-    channelId: 'orders',
-  }),
-
-  SERVICE_RAPPEL: (d) => ({
-    title: 'Rappel de rendez-vous',
-    body: `${text(d.service) || 'Votre prestation'}${d.date ? ` le ${text(d.date)}` : ''}${
-      d.store ? ` avec ${text(d.store)}` : ''
-    }.`,
-    url: '/mes-prestations',
-    channelId: 'orders',
-  }),
 };
 
 export function buildPushContent(event: NotificationEvent, input: BuildInput): PushContent {

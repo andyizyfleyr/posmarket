@@ -55,7 +55,7 @@ export default function ProblemesPage() {
           <Wrench size={20} />
         </div>
         <div>
-          <h1 className="text-xl md:text-2xl font-bold text-gray-900 tracking-tight">
+          <h1 className="text-xl md:text-2xl font-semibold text-gray-900 tracking-tight">
             Problèmes fréquents
           </h1>
           <p className="text-xs font-normal text-gray-500">
@@ -78,8 +78,8 @@ export default function ProblemesPage() {
                   <Icon size={16} />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-bold text-gray-900">{item.problem}</p>
-                  <span className="inline-block mt-0.5 px-2 py-0.5 rounded-full bg-gray-100 text-[9px] font-bold uppercase tracking-wider text-gray-500">
+                  <p className="text-sm font-semibold text-gray-900">{item.problem}</p>
+                  <span className="inline-block mt-0.5 px-2 py-0.5 rounded-full bg-gray-100 text-[10px] font-semibold uppercase tracking-wider text-gray-500">
                     {item.who}
                   </span>
                 </div>
@@ -96,13 +96,13 @@ export default function ProblemesPage() {
       <div className="flex justify-between pt-4 pb-4">
         <Link
           to="/docs/utilisation/fonctionnalites"
-          className="inline-flex items-center gap-2 text-xs font-bold text-gray-400 hover:text-brand transition-colors"
+          className="inline-flex items-center gap-2 text-xs font-semibold text-gray-400 hover:text-brand transition-colors"
         >
           Fonctionnalités
         </Link>
         <Link
           to="/docs/utilisation"
-          className="inline-flex items-center gap-2 text-xs font-bold text-brand hover:underline"
+          className="inline-flex items-center gap-2 text-xs font-semibold text-brand hover:underline"
         >
           Retour à l&apos;accueil du guide
         </Link>

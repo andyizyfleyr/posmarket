@@ -17,7 +17,7 @@ import {
   LayoutDashboard,
   Store as StoreIcon,
   ChevronRight,
-  CalendarCheck,
+  FileText,
 } from 'lucide-react';
 import { useBuyerData } from '@/components/buyer/useBuyerData';
 import { OrdersTab, ReviewTargetProduct } from '@/components/buyer/OrdersTab';
@@ -37,6 +37,7 @@ const AddressesTab = dynamic(() => import('@/components/buyer/AddressesTab').the
 const ReviewsTab = dynamic(() => import('@/components/buyer/ReviewsTab').then((m) => m.ReviewsTab));
 const NotificationsTab = dynamic(() => import('@/components/buyer/NotificationsTab').then((m) => m.NotificationsTab));
 const ProfileTab = dynamic(() => import('@/components/buyer/ProfileTab').then((m) => m.ProfileTab));
+const FilesTab = dynamic(() => import('@/components/buyer/FilesTab').then((m) => m.FilesTab));
 import { AddressModal } from '@/components/buyer/AddressModal';
 import { ReviewModal } from '@/components/buyer/ReviewModal';
 import { Modal } from '@/components/buyer/Modal';
@@ -83,6 +84,14 @@ const ALL_TABS: TabDef[] = [
     desc: 'Historique et suivi de vos achats',
     icon: Package,
     tileLabel: 'Mes commandes',
+  },
+  {
+    id: 'files',
+    path: 'fichiers',
+    label: 'Fichiers',
+    desc: 'Vos téléchargements, même sans l’e-mail',
+    icon: FileText,
+    tileLabel: 'Mes fichiers',
   },
   {
     id: 'addresses',
@@ -139,6 +148,8 @@ const TAB_FROM_PATH: Record<string, BuyerTabId> = {
   overview: 'overview',
   commandes: 'orders',
   orders: 'orders',
+  fichiers: 'files',
+  files: 'files',
   adresses: 'addresses',
   addresses: 'addresses',
   avis: 'reviews',
@@ -149,7 +160,7 @@ const TAB_FROM_PATH: Record<string, BuyerTabId> = {
   profil: 'profile',
 };
 
-const AVATAR_GRADIENT = 'from-brand to-orange-400';
+const AVATAR_GRADIENT = 'from-brand to-[#444444]';
 
 const avatarInitial = (name: string) => (name || 'U')[0].toUpperCase();
 
@@ -291,6 +302,7 @@ export const BuyerView: React.FC<BuyerViewProps> = ({
   const counts: Record<BuyerTabId, number> = {
     overview: 0,
     orders: data.totalOrders,
+    files: 0,
     addresses: data.addresses.length,
     reviews: data.reviews.length,
     stores: followedStoresCount,
@@ -323,7 +335,7 @@ export const BuyerView: React.FC<BuyerViewProps> = ({
         <div className="bg-red-50 border border-red-200 rounded-card p-4 flex items-start gap-3">
           <AlertTriangle size={18} className="text-red-600 shrink-0 mt-0.5" aria-hidden="true" />
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-bold text-red-700">Une erreur est survenue</p>
+            <p className="text-sm font-semibold text-red-700">Une erreur est survenue</p>
             <p className="text-sm text-red-600 mt-0.5">{data.error}</p>
             <div className="flex gap-2 mt-3">
               <button
@@ -361,43 +373,26 @@ export const BuyerView: React.FC<BuyerViewProps> = ({
                     onClick={() => handleTabChange(tile.id)}
                     className="flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl border border-gray-100 bg-white p-3.5 text-center shadow-sm transition-all hover:border-brand/40 hover:shadow-md active:scale-[0.98]"
                   >
-                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-50 text-brand">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#f5f5f5] text-brand">
                       <Icon size={15} aria-hidden="true" />
                     </span>
-                    <span className="text-[11px] font-bold text-gray-900">{tile.label}</span>
-                    <span className="text-[9.5px] font-medium text-gray-400">{tile.hint}</span>
+                    <span className="text-[11px] font-semibold text-gray-900">{tile.label}</span>
+                    <span className="text-[10px] font-medium text-gray-400">{tile.hint}</span>
                   </button>
                 );
               })}
             </div>
 
-            {/* Accès direct aux demandes de prestations (type Service). */}
-            <Link
-              href="/mes-prestations"
-              className="flex items-center gap-3 rounded-2xl border border-gray-100 bg-white p-3.5 shadow-sm transition-all hover:border-brand/40 hover:shadow-md active:scale-[0.99]"
-            >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-brand">
-                <CalendarCheck size={15} aria-hidden="true" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[11px] font-bold text-gray-900">Mes prestations</span>
-                <span className="block text-[9.5px] font-medium text-gray-400">
-                  Demandes, rendez-vous et paiements
-                </span>
-              </span>
-              <ChevronRight size={14} strokeWidth={3} className="shrink-0 text-gray-300" aria-hidden="true" />
-            </Link>
-
             {/* Dernières commandes */}
             <section>
               <div className="mb-3 flex items-center justify-between gap-3">
-                <h2 className="text-sm font-bold tracking-tight text-gray-900">
+                <h2 className="text-sm font-semibold tracking-tight text-gray-900">
                   Dernières commandes
                 </h2>
                 <button
                   type="button"
                   onClick={() => handleTabChange('orders')}
-                  className="flex items-center gap-0.5 text-[11px] font-bold text-brand transition-opacity active:opacity-60"
+                  className="flex items-center gap-0.5 text-[11px] font-semibold text-brand transition-opacity active:opacity-60"
                 >
                   Tout voir
                   <ChevronRight size={13} strokeWidth={3} />
@@ -408,7 +403,7 @@ export const BuyerView: React.FC<BuyerViewProps> = ({
                 <PanelSkeleton rows={2} />
               ) : recentOrders.length === 0 ? (
                 <div className="flex flex-col items-center rounded-2xl border border-dashed border-gray-200 bg-white px-6 py-10 text-center">
-                  <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-orange-50 text-brand">
+                  <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-[#f5f5f5] text-brand">
                     <Package size={20} aria-hidden="true" />
                   </span>
                   <p className="text-xs font-semibold text-gray-500">
@@ -417,7 +412,7 @@ export const BuyerView: React.FC<BuyerViewProps> = ({
                   <button
                     type="button"
                     onClick={() => navigate('/')}
-                    className="mt-4 rounded-full bg-brand px-5 py-2 text-[10px] font-bold uppercase tracking-widest text-white transition-opacity active:opacity-80"
+                    className="mt-4 rounded-full bg-brand px-5 py-2 text-[10px] font-semibold uppercase tracking-widest text-white transition-opacity active:opacity-80"
                   >
                     Découvrir les boutiques
                   </button>
@@ -460,6 +455,8 @@ export const BuyerView: React.FC<BuyerViewProps> = ({
             highlightOrderId={targetOrderId}
           />
         );
+      case 'files':
+        return <FilesTab />;
       case 'addresses':
         return (
           <AddressesTab
@@ -505,7 +502,7 @@ export const BuyerView: React.FC<BuyerViewProps> = ({
             <ArrowLeft size={22} />
           </button>
           <div className="text-center">
-            <h1 className="text-base font-bold text-ink tracking-tight">Mon compte</h1>
+            <h1 className="text-base font-semibold text-ink tracking-tight">Mon compte</h1>
             <p className="hidden text-[10px] font-semibold uppercase tracking-widest text-gray-400 sm:block">
               Espace client
             </p>
@@ -528,7 +525,7 @@ export const BuyerView: React.FC<BuyerViewProps> = ({
             <div className="bg-white rounded-panel p-5 md:p-6 border border-line shadow-sm relative overflow-hidden">
               <div className="relative z-10 flex items-center gap-4 lg:flex-col lg:gap-4 lg:text-center">
                 <div
-                  className={`w-14 h-14 lg:w-20 lg:h-20 bg-gradient-to-tr ${AVATAR_GRADIENT} rounded-2xl lg:rounded-full flex items-center justify-center text-white text-xl lg:text-3xl font-bold shadow-md shadow-orange-100 ring-2 ring-white`}
+                  className={`w-14 h-14 lg:w-20 lg:h-20 bg-gradient-to-tr ${AVATAR_GRADIENT} rounded-2xl lg:rounded-full flex items-center justify-center text-white text-xl lg:text-3xl font-semibold shadow-md shadow-black/10 ring-2 ring-white`}
                 >
                   {user.avatarUrl ? (
                     <img
@@ -540,7 +537,7 @@ export const BuyerView: React.FC<BuyerViewProps> = ({
                   )}
                 </div>
                 <div className="flex-1 min-w-0 lg:w-full">
-                  <p className="text-base lg:text-xl font-bold text-ink truncate tracking-tight">
+                  <p className="text-base lg:text-xl font-semibold text-ink truncate tracking-tight">
                     {user.name}
                   </p>
                   <p className="text-xs lg:text-sm text-gray-500 font-medium mt-0.5 truncate">
@@ -564,7 +561,7 @@ export const BuyerView: React.FC<BuyerViewProps> = ({
                   <React.Fragment key={s.label}>
                     {i > 0 && <div className="w-px h-5 bg-line" />}
                     <div className="text-center">
-                      <p className="text-xs lg:text-sm font-bold text-ink">
+                      <p className="text-xs lg:text-sm font-semibold text-ink">
                         {data.loading ? '–' : s.value}
                       </p>
                       <p className="text-xs text-gray-500 font-medium mt-0.5">
@@ -604,11 +601,11 @@ export const BuyerView: React.FC<BuyerViewProps> = ({
                       <Icon size={18} aria-hidden="true" />
                     </div>
                     <div className="flex-1 min-w-0 text-left">
-                      <p className="text-sm font-bold text-ink">{tab.label}</p>
+                      <p className="text-sm font-semibold text-ink">{tab.label}</p>
                       <p className="text-xs text-gray-500 font-medium truncate">{tab.desc}</p>
                     </div>
                     {counts[tab.id] > 0 && (
-                      <span className="shrink-0 text-xs font-bold px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">
+                      <span className="shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">
                         {counts[tab.id]}
                       </span>
                     )}
@@ -622,11 +619,11 @@ export const BuyerView: React.FC<BuyerViewProps> = ({
             {/* En-tête de section (mobile) : on revient à l'aperçu */}
             {activeTab !== 'overview' && (
               <div className="mb-4 flex items-start gap-3 lg:hidden">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-brand">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#f5f5f5] text-brand">
                   {React.createElement(activeTabDef.icon, { size: 16, 'aria-hidden': true })}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <h2 className="text-lg font-bold text-ink tracking-tight">
+                  <h2 className="text-lg font-semibold text-ink tracking-tight">
                     {activeTabDef.label}
                   </h2>
                   <p className="text-sm text-gray-500 font-medium">{activeTabDef.desc}</p>
@@ -634,7 +631,7 @@ export const BuyerView: React.FC<BuyerViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleTabChange('overview')}
-                  className="flex shrink-0 items-center gap-1 rounded-full bg-gray-100 px-2.5 py-1 text-[10px] font-bold text-gray-500 transition-colors active:scale-95"
+                  className="flex shrink-0 items-center gap-1 rounded-full bg-gray-100 px-2.5 py-1 text-[10px] font-semibold text-gray-500 transition-colors active:scale-95"
                 >
                   <LayoutDashboard size={12} aria-hidden="true" />
                   Aperçu

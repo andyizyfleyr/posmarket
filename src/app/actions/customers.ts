@@ -3,7 +3,7 @@
 import { revalidatePath, unstable_cache } from 'next/cache'
 import { refreshTag } from '@/lib/revalidate'
 import { db } from '@/db'
-import { customers } from '@/db/schema'
+import { customers, digitalEntitlements, orders } from '@/db/schema'
 import { eq, or, and, sql, inArray, desc } from 'drizzle-orm'
 import { requireStoreAccess } from '@/lib/authorization'
 import { validate } from '@/lib/validation'
@@ -182,4 +182,83 @@ export async function getCustomersAction(storeId: string, offset: number = 0, li
     console.error('Error fetching customers with Drizzle:', error);
     return { success: false, error: error instanceof Error ? error.message : String(error), customers: [], total: 0 };
   }
+}
+
+
+/**
+ * Acheteurs de fichiers, reconstitués depuis les commandes.
+ *
+ * La table `customers` est alimentée par le téléphone (caisse, marché) : un
+ * acheteur de fichier n'y figure donc jamais, alors que son e-mail est bien
+ * enregistré sur la commande. Cette vue répond à la seule question utile du
+ * vendeur numérique : « qui m'a acheté quoi, et a-t-il pu le télécharger ? »
+ */
+export type DigitalBuyer = {
+    email: string;
+    name: string;
+    ordersCount: number;
+    totalSpent: number;
+    filesCount: number;
+    downloads: number;
+    lastOrderDate: string | null;
+};
+
+export async function loadDigitalBuyersAction(storeId: string): Promise<{ success: boolean; buyers?: DigitalBuyer[]; error?: string }> {
+    try {
+        const access = await requireStoreAccess(storeId)
+        if (!access.ok) return { success: false, error: access.error }
+
+        const rows = await db
+            .select({
+                email: orders.buyerEmail,
+                name: customers.name,
+                orderId: orders.id,
+                date: orders.date,
+                total: orders.total,
+                paymentStatus: orders.paymentStatus,
+                entitlementId: digitalEntitlements.id,
+                downloadCount: digitalEntitlements.downloadCount,
+            })
+            .from(orders)
+            .innerJoin(digitalEntitlements, eq(digitalEntitlements.orderId, orders.id))
+            .leftJoin(customers, eq(customers.id, orders.customerId))
+            .where(eq(orders.storeId, storeId))
+            .orderBy(desc(orders.date))
+            .limit(2000)
+
+        const map = new Map<string, DigitalBuyer & { orderIds: Set<string> }>()
+        for (const row of rows) {
+            const email = String(row.email || '').trim().toLowerCase()
+            if (!email) continue
+            const entry = map.get(email) || {
+                email,
+                name: row.name || email.split('@')[0],
+                ordersCount: 0,
+                totalSpent: 0,
+                filesCount: 0,
+                downloads: 0,
+                lastOrderDate: null,
+                orderIds: new Set<string>(),
+            }
+            if (!entry.orderIds.has(row.orderId)) {
+                entry.orderIds.add(row.orderId)
+                entry.ordersCount += 1
+                entry.totalSpent += String(row.paymentStatus || '').toUpperCase() === 'PAID' ? Number(row.total) || 0 : 0
+                const date = row.date ? new Date(row.date).toISOString() : null
+                if (date && (!entry.lastOrderDate || date > entry.lastOrderDate)) entry.lastOrderDate = date
+            }
+            entry.filesCount += 1
+            entry.downloads += Number(row.downloadCount) || 0
+            map.set(email, entry)
+        }
+
+        const buyers = Array.from(map.values())
+            .map(({ orderIds: _orderIds, ...buyer }) => buyer)
+            .sort((a, b) => (b.lastOrderDate || '').localeCompare(a.lastOrderDate || ''))
+
+        return { success: true, buyers }
+    } catch (error) {
+        console.error('[customers] acheteurs de fichiers indisponibles', error)
+        return { success: false, error: 'Liste des acheteurs indisponible pour le moment.' }
+    }
 }

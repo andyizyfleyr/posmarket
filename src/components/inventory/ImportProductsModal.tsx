@@ -234,13 +234,13 @@ export default function ImportProductsModal({
     <div className="fixed inset-0 z-[120] bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 md:p-6 animate-in fade-in duration-200">
       <div className="bg-white rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl border border-gray-100 flex flex-col animate-in zoom-in-95 duration-200 max-h-[90vh]">
         {/* Header */}
-        <div className="p-6 border-b border-gray-100 flex items-center justify-between bg-gradient-to-br from-gray-50 via-white to-orange-50/20">
+        <div className="p-6 border-b border-gray-100 flex items-center justify-between bg-gradient-to-br from-gray-50 via-white to-[#fafafa]/20">
           <div className="flex items-center gap-3">
             <div className="p-3 bg-brand/10 text-brand rounded-2xl">
               <Upload size={24} />
             </div>
             <div>
-              <h2 className="text-lg md:text-xl font-bold text-gray-900">
+              <h2 className="text-lg md:text-xl font-semibold text-gray-900">
                 Importer des produits
               </h2>
               <p className="text-xs text-gray-500 mt-0.5">
@@ -273,7 +273,7 @@ export default function ImportProductsModal({
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={handleDrop}
                 onClick={() => fileInputRef.current?.click()}
-                className="border-2 border-dashed border-gray-300 hover:border-brand hover:bg-orange-50/20 rounded-3xl p-8 md:p-10 text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-4 bg-gray-50/50 group"
+                className="border-2 border-dashed border-gray-300 hover:border-brand hover:bg-[#f5f5f5]/20 rounded-3xl p-8 md:p-10 text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-4 bg-gray-50/50 group"
               >
                 <input
                   type="file"
@@ -286,7 +286,7 @@ export default function ImportProductsModal({
                   <Upload size={30} />
                 </div>
                 <div>
-                  <p className="text-sm md:text-base font-bold text-gray-800 group-hover:text-brand transition-colors">
+                  <p className="text-sm md:text-base font-semibold text-gray-800 group-hover:text-brand transition-colors">
                     Glissez votre fichier ici ou cliquez pour parcourir
                   </p>
                   <p className="text-xs text-gray-400 mt-1">
@@ -296,11 +296,11 @@ export default function ImportProductsModal({
               </div>
 
               {/* Template Helpers */}
-              <div className="bg-orange-50/40 border border-orange-100 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div className="bg-[#f5f5f5]/40 border border-[#e5e5e5] rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <FileSpreadsheet size={20} className="text-brand flex-shrink-0" />
                   <div>
-                    <span className="text-xs font-bold text-gray-900 block">
+                    <span className="text-xs font-semibold text-gray-900 block">
                       Besoin d&apos;un modèle pour vos fichiers Excel ?
                     </span>
                     <span className="text-[11px] text-gray-500">
@@ -312,14 +312,14 @@ export default function ImportProductsModal({
                   <button
                     type="button"
                     onClick={handleDownloadTemplate}
-                    className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 bg-white border border-gray-200 hover:border-gray-300 rounded-xl text-xs font-bold text-gray-700 shadow-sm transition-all"
+                    className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 bg-white border border-gray-200 hover:border-gray-300 rounded-xl text-xs font-semibold text-gray-700 shadow-sm transition-all"
                   >
                     <FileDown size={14} /> Modèle vierge
                   </button>
                   <button
                     type="button"
                     onClick={handleDownloadExample}
-                    className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 bg-brand hover:bg-[#d55a20] rounded-xl text-xs font-bold text-white shadow-sm transition-all"
+                    className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 bg-brand hover:bg-brand-hover rounded-xl text-xs font-semibold text-white shadow-sm transition-all"
                   >
                     <Sparkles size={14} /> Exemple complet
                   </button>
@@ -354,7 +354,7 @@ export default function ImportProductsModal({
                     {fileType === 'json' ? <FileCode size={20} className="text-brand" /> : <FileSpreadsheet size={20} className="text-blue-600" />}
                   </div>
                   <div>
-                    <span className="text-xs font-bold text-gray-900 block truncate max-w-[220px]">
+                    <span className="text-xs font-semibold text-gray-900 block truncate max-w-[220px]">
                       {fileName}
                     </span>
                     <span className="text-[11px] text-gray-500 uppercase tracking-wider font-semibold">
@@ -364,13 +364,13 @@ export default function ImportProductsModal({
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <span className="px-3 py-1 bg-emerald-100 text-emerald-800 rounded-full text-xs font-bold">
+                  <span className="px-3 py-1 bg-emerald-100 text-emerald-800 rounded-full text-xs font-semibold">
                     {parseResult.valid.length} valide{parseResult.valid.length > 1 ? 's' : ''}
                   </span>
                   {parseResult.errors.length > 0 && (
                     <button
                       onClick={() => setShowErrorDetails(!showErrorDetails)}
-                      className="px-3 py-1 bg-amber-100 hover:bg-amber-200 text-amber-800 rounded-full text-xs font-bold transition-colors flex items-center gap-1"
+                      className="px-3 py-1 bg-amber-100 hover:bg-amber-200 text-amber-800 rounded-full text-xs font-semibold transition-colors flex items-center gap-1"
                     >
                       {parseResult.errors.length} anomalie{parseResult.errors.length > 1 ? 's' : ''}
                     </button>
@@ -388,7 +388,7 @@ export default function ImportProductsModal({
               {/* Error Details Accordion */}
               {showErrorDetails && parseResult.errors.length > 0 && (
                 <div className="p-4 bg-amber-50/70 border border-amber-200 rounded-2xl text-xs space-y-2 max-h-40 overflow-y-auto">
-                  <div className="font-bold text-amber-900 flex items-center gap-2">
+                  <div className="font-semibold text-amber-900 flex items-center gap-2">
                     <AlertCircle size={14} /> Lignes ignorées lors de l&apos;analyse :
                   </div>
                   {parseResult.errors.map((err, idx) => (
@@ -402,14 +402,14 @@ export default function ImportProductsModal({
               {/* Preview Table */}
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <label className="text-xs font-bold text-gray-700 uppercase tracking-wider">
+                  <label className="text-xs font-semibold text-gray-700 uppercase tracking-wider">
                     Aperçu des produits ({Math.min(parseResult.valid.length, 5)} sur {parseResult.valid.length})
                   </label>
                 </div>
                 <div className="border border-gray-200 rounded-2xl overflow-hidden bg-white shadow-sm">
                   <div className="max-h-56 overflow-y-auto">
                     <table className="w-full text-left text-xs">
-                      <thead className="bg-gray-50 border-b border-gray-100 text-gray-500 font-bold sticky top-0">
+                      <thead className="bg-gray-50 border-b border-gray-100 text-gray-500 font-semibold sticky top-0">
                         <tr>
                           <th className="p-2.5 pl-3">Produit</th>
                           <th className="p-2.5">Catégorie</th>
@@ -432,11 +432,11 @@ export default function ImportProductsModal({
                             <td className="p-2.5 text-gray-500 truncate max-w-[100px]">
                               {p.category || 'Général'}
                             </td>
-                            <td className="p-2.5 font-bold text-gray-900">
+                            <td className="p-2.5 font-semibold text-gray-900">
                               {formatCurrency(p.price)}
                             </td>
                             <td className="p-2.5">
-                              <span className={`px-2 py-0.5 rounded-md font-bold text-[10px] ${
+                              <span className={`px-2 py-0.5 rounded-md font-semibold text-[10px] ${
                                 p.stock > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-600'
                               }`}>
                                 {p.stock}
@@ -444,7 +444,7 @@ export default function ImportProductsModal({
                             </td>
                             <td className="p-2.5 pr-3 text-gray-500">
                               {p.variants && p.variants.length > 0 ? (
-                                <span className="px-1.5 py-0.5 bg-blue-50 text-blue-700 font-bold rounded text-[10px]">
+                                <span className="px-1.5 py-0.5 bg-blue-50 text-blue-700 font-semibold rounded text-[10px]">
                                   {p.variants.length} var.
                                 </span>
                               ) : (
@@ -461,7 +461,7 @@ export default function ImportProductsModal({
 
               {/* Import Options */}
               <div className="space-y-4 pt-2 border-t border-gray-100">
-                <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider">
+                <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider">
                   Options d&apos;importation
                 </label>
 
@@ -480,7 +480,7 @@ export default function ImportProductsModal({
                         key={opt.id}
                         className={`p-3 rounded-xl border-2 cursor-pointer transition-all flex flex-col ${
                           duplicateStrategy === opt.id
-                            ? 'border-brand bg-orange-50/20'
+                            ? 'border-brand bg-[#f5f5f5]/20'
                             : 'border-gray-100 hover:border-gray-200 bg-white'
                         }`}
                       >
@@ -493,7 +493,7 @@ export default function ImportProductsModal({
                             onChange={() => setDuplicateStrategy(opt.id as 'skip' | 'update' | 'create_new')}
                             className="text-brand focus:ring-brand"
                           />
-                          <span className="text-xs font-bold text-gray-900">{opt.label}</span>
+                          <span className="text-xs font-semibold text-gray-900">{opt.label}</span>
                         </div>
                         <span className="text-[10px] text-gray-500 mt-1 pl-5">{opt.desc}</span>
                       </label>
@@ -504,7 +504,7 @@ export default function ImportProductsModal({
                 {/* Reset Stock Option */}
                 <div className="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-100">
                   <div>
-                    <span className="text-xs font-bold text-gray-900 block">
+                    <span className="text-xs font-semibold text-gray-900 block">
                       Réinitialiser les stocks à 0
                     </span>
                     <span className="text-[11px] text-gray-500">
@@ -534,7 +534,7 @@ export default function ImportProductsModal({
                         key={v.id}
                         type="button"
                         onClick={() => setForceOnlineStatus(v.id as 'keep' | 'online' | 'pos')}
-                        className={`px-3 py-2 rounded-xl text-xs font-bold border transition-all ${
+                        className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-all ${
                           forceOnlineStatus === v.id
                             ? 'border-brand bg-brand text-white shadow-sm'
                             : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
@@ -552,18 +552,18 @@ export default function ImportProductsModal({
           {/* STEP 3: Importing loader */}
           {step === 'importing' && (
             <div className="py-12 flex flex-col items-center justify-center text-center gap-4">
-              <div className="p-4 bg-orange-50 text-brand rounded-full animate-bounce">
+              <div className="p-4 bg-[#f5f5f5] text-brand rounded-full animate-bounce">
                 <Loader2 size={36} className="animate-spin text-brand spinner-always" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-gray-900">
+                <h3 className="text-base font-semibold text-gray-900">
                   Importation en cours...
                 </h3>
                 <p className="text-xs text-gray-500 mt-1 max-w-sm">
                   Création des fiches produits, association des catégories et calcul des matrices de variantes.
                 </p>
                 {progress.total > 0 && (
-                  <p className="text-sm font-bold text-brand mt-3">
+                  <p className="text-sm font-semibold text-brand mt-3">
                     {progress.done} / {progress.total} produits
                   </p>
                 )}
@@ -594,7 +594,7 @@ export default function ImportProductsModal({
               </div>
 
               <div>
-                <h3 className="text-lg font-bold text-gray-900">
+                <h3 className="text-lg font-semibold text-gray-900">
                   Importation terminée avec succès !
                 </h3>
                 <p className="text-xs text-gray-500 mt-1">
@@ -604,28 +604,28 @@ export default function ImportProductsModal({
 
               <div className="grid grid-cols-3 gap-3 max-w-md mx-auto">
                 <div className="p-3 bg-emerald-50 border border-emerald-100 rounded-2xl">
-                  <span className="block text-xl font-extrabold text-emerald-700">
+                  <span className="block text-xl font-semibold text-emerald-700">
                     +{importResult.createdCount}
                   </span>
-                  <span className="text-[11px] font-bold text-emerald-600">Créés</span>
+                  <span className="text-[11px] font-semibold text-emerald-600">Créés</span>
                 </div>
                 <div className="p-3 bg-blue-50 border border-blue-100 rounded-2xl">
-                  <span className="block text-xl font-extrabold text-blue-700">
+                  <span className="block text-xl font-semibold text-blue-700">
                     {importResult.updatedCount}
                   </span>
-                  <span className="text-[11px] font-bold text-blue-600">Mis à jour</span>
+                  <span className="text-[11px] font-semibold text-blue-600">Mis à jour</span>
                 </div>
                 <div className="p-3 bg-gray-50 border border-gray-200 rounded-2xl">
-                  <span className="block text-xl font-extrabold text-gray-600">
+                  <span className="block text-xl font-semibold text-gray-600">
                     {importResult.skippedCount}
                   </span>
-                  <span className="text-[11px] font-bold text-gray-500">Ignorés</span>
+                  <span className="text-[11px] font-semibold text-gray-500">Ignorés</span>
                 </div>
               </div>
 
               {importResult.errors.length > 0 && (
                 <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-left text-xs text-amber-800 max-h-32 overflow-y-auto">
-                  <div className="font-bold mb-1">Avertissements ({importResult.errors.length}) :</div>
+                  <div className="font-semibold mb-1">Avertissements ({importResult.errors.length}) :</div>
                   {importResult.errors.map((e, idx) => (
                     <div key={idx}>• {e}</div>
                   ))}
@@ -642,14 +642,14 @@ export default function ImportProductsModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2.5 rounded-xl text-xs md:text-sm font-bold text-gray-600 hover:bg-gray-200 transition-colors"
+                className="px-4 py-2.5 rounded-xl text-xs md:text-sm font-semibold text-gray-600 hover:bg-gray-200 transition-colors"
               >
                 Annuler
               </button>
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="flex items-center gap-2 px-5 py-2.5 bg-brand hover:bg-[#d55a20] rounded-xl text-xs md:text-sm font-bold text-white shadow-md shadow-orange-100 transition-all"
+                className="flex items-center gap-2 px-5 py-2.5 bg-brand hover:bg-brand-hover rounded-xl text-xs md:text-sm font-semibold text-white shadow-md shadow-black/10 transition-all"
               >
                 <Upload size={16} /> Choisir un fichier
               </button>
@@ -661,7 +661,7 @@ export default function ImportProductsModal({
               <button
                 type="button"
                 onClick={handleReset}
-                className="px-4 py-2.5 rounded-xl text-xs md:text-sm font-bold text-gray-600 hover:bg-gray-200 transition-colors"
+                className="px-4 py-2.5 rounded-xl text-xs md:text-sm font-semibold text-gray-600 hover:bg-gray-200 transition-colors"
               >
                 Retour
               </button>
@@ -669,7 +669,7 @@ export default function ImportProductsModal({
                 type="button"
                 disabled={isProcessing || !parseResult || parseResult.valid.length === 0}
                 onClick={handleConfirmImport}
-                className="flex items-center gap-2 px-6 py-3 bg-brand hover:bg-[#d55a20] rounded-2xl text-xs md:text-sm font-bold text-white shadow-lg shadow-orange-100 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex items-center gap-2 px-6 py-3 bg-brand hover:bg-brand-hover rounded-2xl text-xs md:text-sm font-semibold text-white shadow-lg shadow-black/10 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Upload size={16} /> Importer {parseResult?.valid.length} produit{(parseResult?.valid.length || 0) > 1 ? 's' : ''}
               </button>
@@ -680,7 +680,7 @@ export default function ImportProductsModal({
             <button
               type="button"
               onClick={onClose}
-              className="w-full py-3 bg-gray-900 hover:bg-black text-white rounded-2xl text-xs md:text-sm font-bold shadow-md transition-all"
+              className="w-full py-3 bg-gray-900 hover:bg-[#454b52] text-white rounded-2xl text-xs md:text-sm font-semibold shadow-md transition-all"
             >
               Fermer et voir les produits
             </button>

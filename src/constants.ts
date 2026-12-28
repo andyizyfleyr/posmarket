@@ -1,5 +1,5 @@
 
-import { SubscriptionPlan, SubscriptionTier } from '@/types';
+import { BusinessVertical, SubscriptionPlan, SubscriptionTier } from '@/types';
  
 export const MAIN_CATEGORIES = [
   'Cosmétique & Emballage',
@@ -30,18 +30,44 @@ export const FOOD_MAIN_CATEGORIES = [
   'Épicerie & Supermarché',
 ];
 
+/**
+ * Catégories des produits digitaux (fichiers, licences, contenus).
+ *
+ * Volontairement exclusives : un produit digital ne doit jamais se retrouver
+ * dans une catégorie de marchandise physique, et l'inverse est vrai aussi.
+ */
+export const DIGITAL_MAIN_CATEGORIES = [
+  'Formations & E-books',
+  'Templates & Design',
+  'Logiciels & Outils',
+  'Photo & Vidéo',
+  'Audio & Musique',
+  'Services numériques',
+];
+
 export const SHOPPING_MAIN_CATEGORIES = MAIN_CATEGORIES.filter(
-  (category) => !FOOD_MAIN_CATEGORIES.includes(category),
+  (category) =>
+    !FOOD_MAIN_CATEGORIES.includes(category) &&
+    !DIGITAL_MAIN_CATEGORIES.includes(category),
 );
 
+/** Normalise une valeur libre en verticale connue ('shopping' par défaut). */
+export function asVertical(value: unknown): BusinessVertical {
+  return value === 'food' || value === 'digital' ? value : 'shopping';
+}
+
 /** Catégories de la verticale demandée, dans l'ordre d'affichage historique. */
-export function categoriesForVertical(vertical: 'shopping' | 'food'): string[] {
-  return vertical === 'food' ? FOOD_MAIN_CATEGORIES : SHOPPING_MAIN_CATEGORIES;
+export function categoriesForVertical(vertical: BusinessVertical): string[] {
+  if (vertical === 'food') return FOOD_MAIN_CATEGORIES;
+  if (vertical === 'digital') return DIGITAL_MAIN_CATEGORIES;
+  return SHOPPING_MAIN_CATEGORIES;
 }
 
 /** Verticale déduite du nom d'une catégorie. */
-export function verticalOfCategory(category: string): 'shopping' | 'food' {
-  return FOOD_MAIN_CATEGORIES.includes(category) ? 'food' : 'shopping';
+export function verticalOfCategory(category: string): BusinessVertical {
+  if (FOOD_MAIN_CATEGORIES.includes(category)) return 'food';
+  if (DIGITAL_MAIN_CATEGORIES.includes(category)) return 'digital';
+  return 'shopping';
 }
 
 /**
@@ -52,9 +78,14 @@ export function verticalOfProduct(product: {
   businessType?: string | null;
   mainCategory?: string | null;
   category?: string | null;
-}): 'shopping' | 'food' {
-  if (product.businessType === 'food') return 'food';
-  if (product.businessType === 'shopping') return 'shopping';
+}): BusinessVertical {
+  if (
+    product.businessType === 'food' ||
+    product.businessType === 'digital' ||
+    product.businessType === 'shopping'
+  ) {
+    return product.businessType;
+  }
   return verticalOfCategory(product.mainCategory || product.category || '');
 }
 
@@ -65,17 +96,54 @@ export function verticalOfProduct(product: {
  * n'a aucun sens pour de la restauration : les textes doivent suivre le type de
  * la boutique, sinon un shop affiche du vocabulaire de resto et inversement.
  */
-export function cartNoun(vertical: 'shopping' | 'food'): string {
+export function cartNoun(vertical: BusinessVertical): string {
   return vertical === 'food' ? 'Commande' : 'Panier';
 }
 
-export function cartNounLower(vertical: 'shopping' | 'food'): string {
+export function cartNounLower(vertical: BusinessVertical): string {
   return vertical === 'food' ? 'commande' : 'panier';
 }
 
 /** Les tarifs de gros n'existent que pour le commerce. */
-export function wholesaleLabel(vertical: 'shopping' | 'food'): string {
-  return vertical === 'food' ? 'Restauration' : 'Commerce';
+export function wholesaleLabel(vertical: BusinessVertical): string {
+  if (vertical === 'food') return 'Restauration';
+  if (vertical === 'digital') return 'Numérique';
+  return 'Commerce';
+}
+
+/**
+ * Vocabulaire de la remise au client.
+ *
+ * Une boutique physique livre, une boutique digitale met à disposition : tous
+ * les écrans réutilisent ce libellé pour ne jamais parler de « livraison »
+ * d'un fichier.
+ */
+export function fulfillmentLabel(vertical: BusinessVertical): string {
+  return vertical === 'digital' ? 'Téléchargement' : 'Livraison';
+}
+
+export function fulfillmentPastLabel(vertical: BusinessVertical): string {
+  if (vertical === 'digital') return 'Disponible';
+  return vertical === 'food' ? 'Prêt' : 'Livré';
+}
+
+export function fulfillmentCopy(vertical: BusinessVertical): string {
+  if (vertical === 'digital') {
+    return 'Fichier numérique — téléchargement immédiat après paiement.';
+  }
+  if (vertical === 'food') {
+    return 'Préparé par la boutique, retrait ou livraison selon les zones desservies.';
+  }
+  return 'Expédié par la boutique, paiement à la livraison disponible.';
+}
+
+/** Un produit digital n'a ni stock ni frais d’envoi. */
+export function verticalHasStock(vertical: BusinessVertical): boolean {
+  return vertical !== 'digital';
+}
+
+export function verticalHasDeliveryAddress(vertical: BusinessVertical): boolean {
+  return vertical !== 'digital';
 }
 
 export const CATEGORY_MAPPING: Record<string, string> = {

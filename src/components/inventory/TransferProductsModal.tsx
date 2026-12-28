@@ -164,7 +164,7 @@ export default function TransferProductsModal({
               <ArrowRightLeft size={24} />
             </div>
             <div>
-              <h2 className="text-lg md:text-xl font-bold text-gray-900">
+              <h2 className="text-lg md:text-xl font-semibold text-gray-900">
                 Copier / Transférer vers une autre boutique
               </h2>
               <p className="text-xs text-gray-500 mt-0.5">
@@ -193,7 +193,7 @@ export default function TransferProductsModal({
             <>
               {/* 1. Sélection de la boutique cible */}
               <div>
-                <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">
+                <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-2">
                   1. Boutique de destination
                 </label>
 
@@ -203,7 +203,7 @@ export default function TransferProductsModal({
                   </div>
                 ) : availableStores.length === 0 ? (
                   <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-800">
-                    <p className="font-bold">Aucune autre boutique disponible</p>
+                    <p className="font-semibold">Aucune autre boutique disponible</p>
                     <p className="mt-1">
                       Vous n&apos;avez pas d&apos;autre boutique sous votre compte. Créez une nouvelle boutique depuis le menu pour pouvoir transférer des produits entre boutiques.
                     </p>
@@ -221,16 +221,16 @@ export default function TransferProductsModal({
                         }`}
                       >
                         <div className={`p-2 rounded-xl ${
-                          s.businessType === 'food' ? 'bg-yellow-100 text-yellow-700' : 'bg-orange-100 text-orange-700'
+                          s.businessType === 'food' ? 'bg-yellow-100 text-yellow-700' : 'bg-[#ededed] text-[#2e3236]'
                         }`}>
                           <Store size={18} />
                         </div>
                         <div className="min-w-0 flex-grow">
-                          <span className="block text-xs font-bold text-gray-900 truncate">
+                          <span className="block text-xs font-semibold text-gray-900 truncate">
                             {s.name}
                           </span>
                           <span className="block text-[10px] text-gray-500 uppercase tracking-wider mt-0.5">
-                            {s.businessType === 'food' ? 'Resto' : 'Shop'} • {s.isOwner ? 'Propriétaire' : 'Équipe'}
+                            {s.businessType === 'food' ? 'Resto' : s.businessType === 'digital' ? 'Numérique' : 'Shop'} • {s.isOwner ? 'Propriétaire' : 'Équipe'}
                           </span>
                         </div>
                       </div>
@@ -241,7 +241,7 @@ export default function TransferProductsModal({
 
               {/* 2. Périmètre des produits */}
               <div>
-                <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">
+                <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-2">
                   2. Produits à transférer
                 </label>
                 <div className="grid grid-cols-2 gap-2">
@@ -260,7 +260,7 @@ export default function TransferProductsModal({
                       onChange={() => setScope('all')}
                       className="text-blue-600 focus:ring-blue-500"
                     />
-                    <span className="text-xs font-bold text-gray-900">
+                    <span className="text-xs font-semibold text-gray-900">
                       Tous les produits ({totalProductsCount})
                     </span>
                   </label>
@@ -283,7 +283,7 @@ export default function TransferProductsModal({
                       onChange={() => setScope('selected')}
                       className="text-blue-600 focus:ring-blue-500"
                     />
-                    <span className="text-xs font-bold text-gray-900">
+                    <span className="text-xs font-semibold text-gray-900">
                       Sélection ({selectedProductsCount})
                     </span>
                   </label>
@@ -292,14 +292,14 @@ export default function TransferProductsModal({
 
               {/* 3. Options de transfert */}
               <div className="space-y-3.5 pt-2 border-t border-gray-100">
-                <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider">
+                <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider">
                   3. Options & Ajustements
                 </label>
 
                 {/* Gestion des stocks */}
                 <div className="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-100">
                   <div>
-                    <span className="text-xs font-bold text-gray-900 block">
+                    <span className="text-xs font-semibold text-gray-900 block">
                       Copier les quantités en stock
                     </span>
                     <span className="text-[11px] text-gray-500">
@@ -331,7 +331,7 @@ export default function TransferProductsModal({
                         key={m.id}
                         type="button"
                         onClick={() => setPriceAdjustmentType(m.id as 'none' | 'percent' | 'fixed')}
-                        className={`px-3 py-2 rounded-xl text-xs font-bold border transition-all ${
+                        className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-all ${
                           priceAdjustmentType === m.id
                             ? 'border-blue-500 bg-blue-500 text-white shadow-sm'
                             : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
@@ -352,7 +352,7 @@ export default function TransferProductsModal({
                         value={priceAdjustmentValue}
                         onChange={(e) => setPriceAdjustmentValue(parseFloat(e.target.value) || 0)}
                         placeholder="Ex: 10 ou -5"
-                        className="w-28 px-3 py-1.5 bg-white border border-gray-300 rounded-lg text-xs font-bold text-gray-900 focus:ring-2 focus:ring-blue-500"
+                        className="w-28 px-3 py-1.5 bg-white border border-gray-300 rounded-lg text-xs font-semibold text-gray-900 focus:ring-2 focus:ring-blue-500"
                       />
                       <span className="text-[11px] text-gray-500">
                         {priceAdjustmentType === 'percent' ? 'ex: +10% ou -5%' : 'ex: +1000 FCFA'}
@@ -376,7 +376,7 @@ export default function TransferProductsModal({
                         key={d.id}
                         type="button"
                         onClick={() => setDuplicateStrategy(d.id as 'skip' | 'update' | 'create_new')}
-                        className={`px-3 py-2 rounded-xl text-xs font-bold border transition-all ${
+                        className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-all ${
                           duplicateStrategy === d.id
                             ? 'border-gray-900 bg-gray-900 text-white shadow-sm'
                             : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
@@ -397,7 +397,7 @@ export default function TransferProductsModal({
               </div>
 
               <div>
-                <h3 className="text-lg font-bold text-gray-900">
+                <h3 className="text-lg font-semibold text-gray-900">
                   Transfert terminé avec succès !
                 </h3>
                 <p className="text-xs text-gray-500 mt-1">
@@ -407,28 +407,28 @@ export default function TransferProductsModal({
 
               <div className="grid grid-cols-3 gap-3 max-w-md mx-auto">
                 <div className="p-3 bg-emerald-50 border border-emerald-100 rounded-2xl">
-                  <span className="block text-xl font-extrabold text-emerald-700">
+                  <span className="block text-xl font-semibold text-emerald-700">
                     +{transferResult.createdCount}
                   </span>
-                  <span className="text-[11px] font-bold text-emerald-600">Créés</span>
+                  <span className="text-[11px] font-semibold text-emerald-600">Créés</span>
                 </div>
                 <div className="p-3 bg-blue-50 border border-blue-100 rounded-2xl">
-                  <span className="block text-xl font-extrabold text-blue-700">
+                  <span className="block text-xl font-semibold text-blue-700">
                     {transferResult.updatedCount}
                   </span>
-                  <span className="text-[11px] font-bold text-blue-600">Mis à jour</span>
+                  <span className="text-[11px] font-semibold text-blue-600">Mis à jour</span>
                 </div>
                 <div className="p-3 bg-gray-50 border border-gray-200 rounded-2xl">
-                  <span className="block text-xl font-extrabold text-gray-600">
+                  <span className="block text-xl font-semibold text-gray-600">
                     {transferResult.skippedCount}
                   </span>
-                  <span className="text-[11px] font-bold text-gray-500">Ignorés</span>
+                  <span className="text-[11px] font-semibold text-gray-500">Ignorés</span>
                 </div>
               </div>
 
               {transferResult.errors.length > 0 && (
                 <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-left text-xs text-amber-800 max-h-32 overflow-y-auto">
-                  <div className="font-bold mb-1">Avertissements ({transferResult.errors.length}) :</div>
+                  <div className="font-semibold mb-1">Avertissements ({transferResult.errors.length}) :</div>
                   {transferResult.errors.map((e, idx) => (
                     <div key={idx}>• {e}</div>
                   ))}
@@ -445,7 +445,7 @@ export default function TransferProductsModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2.5 rounded-xl text-xs md:text-sm font-bold text-gray-600 hover:bg-gray-200 transition-colors"
+                className="px-4 py-2.5 rounded-xl text-xs md:text-sm font-semibold text-gray-600 hover:bg-gray-200 transition-colors"
               >
                 Annuler
               </button>
@@ -453,7 +453,7 @@ export default function TransferProductsModal({
                 type="button"
                 disabled={isTransferring || availableStores.length === 0 || countToTransfer === 0}
                 onClick={handleTransfer}
-                className="flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 rounded-2xl text-xs md:text-sm font-bold text-white shadow-lg shadow-blue-200 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 rounded-2xl text-xs md:text-sm font-semibold text-white shadow-lg shadow-blue-200 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isTransferring ? (
                   <>
@@ -470,7 +470,7 @@ export default function TransferProductsModal({
             <button
               type="button"
               onClick={onClose}
-              className="w-full py-3 bg-gray-900 hover:bg-black text-white rounded-2xl text-xs md:text-sm font-bold shadow-md transition-all"
+              className="w-full py-3 bg-gray-900 hover:bg-[#454b52] text-white rounded-2xl text-xs md:text-sm font-semibold shadow-md transition-all"
             >
               Fermer
             </button>

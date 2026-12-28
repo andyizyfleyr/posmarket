@@ -36,7 +36,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
 
   return (
     <div className="space-y-6">
-      <Link href="/pam/orders" className="inline-flex items-center gap-2 text-sm font-bold text-gray-400 hover:text-brand transition-colors uppercase tracking-widest">
+      <Link href="/pam/orders" className="inline-flex items-center gap-2 text-sm font-semibold text-gray-400 hover:text-brand transition-colors uppercase tracking-widest">
         <ChevronLeft size={18} /> Transactions
       </Link>
 
@@ -47,37 +47,37 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-2xl md:text-3xl font-bold text-gray-900 uppercase tracking-tighter">#{order.id.split('-')[0]?.toUpperCase()}</h1>
+              <h1 className="text-2xl md:text-3xl font-semibold text-gray-900 uppercase tracking-tight">#{order.id.split('-')[0]?.toUpperCase()}</h1>
               {(order.status && statusLabels[order.status]) ? (
-                <span className={`px-3 py-1 rounded-lg text-[9px] font-bold uppercase border ${statusLabels[order.status].color}`}>
+                <span className={`px-3 py-1 rounded-lg text-[10px] font-semibold uppercase border ${statusLabels[order.status].color}`}>
                   {statusLabels[order.status].label}
                 </span>
               ) : (
-                <span className="px-3 py-1 rounded-lg text-[9px] font-bold uppercase border bg-gray-50 text-gray-500 border-gray-100">{order.status || '—'}</span>
+                <span className="px-3 py-1 rounded-lg text-[10px] font-semibold uppercase border bg-gray-50 text-gray-500 border-gray-100">{order.status || '—'}</span>
               )}
             </div>
             <div className="flex flex-wrap items-center gap-4 mt-3 text-xs font-semibold text-gray-400">
-              {date && <span className="flex items-center gap-1.5"><Calendar size={14} className="text-orange-500" /> {new Date(date).toLocaleString('fr-FR')}</span>}
+              {date && <span className="flex items-center gap-1.5"><Calendar size={14} className="text-[#333333]" /> {new Date(date).toLocaleString('fr-FR')}</span>}
               {order.type && <span>Type : {order.type === 'IN_STORE' ? 'En boutique' : 'À emporter'}</span>}
             </div>
           </div>
           <div className="text-right">
-            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Total</p>
-            <p className="text-3xl font-bold text-brand">{formatCurrency(parseFloat(order.total ?? '') || 0)}</p>
+            <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest">Total</p>
+            <p className="text-3xl font-semibold text-brand">{formatCurrency(parseFloat(order.total ?? '') || 0)}</p>
           </div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6">
-          <h3 className="text-sm font-bold text-gray-900 uppercase tracking-tight mb-4 flex items-center gap-2"><Store size={16} className="text-brand" /> Boutique</h3>
+          <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-tight mb-4 flex items-center gap-2"><Store size={16} className="text-brand" /> Boutique</h3>
           {store ? (
-            <Link href={`/pam/stores/${store.id}`} className="flex items-center gap-4 p-4 bg-gray-50/50 rounded-2xl border border-gray-100 hover:bg-orange-50/30 transition-all">
-              <div className="w-11 h-11 bg-white rounded-xl shadow-sm border border-gray-100 flex items-center justify-center text-brand font-bold">
+            <Link href={`/pam/stores/${store.id}`} className="flex items-center gap-4 p-4 bg-gray-50/50 rounded-2xl border border-gray-100 hover:bg-[#f5f5f5]/30 transition-all">
+              <div className="w-11 h-11 bg-white rounded-xl shadow-sm border border-gray-100 flex items-center justify-center text-brand font-semibold">
                 <Store size={20} />
               </div>
               <div>
-                <p className="text-sm font-bold text-gray-900">{store.name}</p>
+                <p className="text-sm font-semibold text-gray-900">{store.name}</p>
                 <p className="text-[10px] font-semibold text-gray-400 font-mono">/{store.slug}</p>
               </div>
             </Link>
@@ -87,7 +87,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
         </div>
 
         <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6">
-          <h3 className="text-sm font-bold text-gray-900 uppercase tracking-tight mb-4 flex items-center gap-2">
+          <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-tight mb-4 flex items-center gap-2">
             <ShoppingBag size={16} className="text-brand" /> Paiement
           </h3>
           <div className="p-4 bg-gray-50/50 rounded-2xl border border-gray-100 space-y-2">
@@ -96,21 +96,21 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                 {order.paymentMethod === 'CARD' ? <CreditCard size={14} /> : <Banknote size={14} />}
                 Mode de paiement
               </span>
-              <span className="font-bold text-gray-900 uppercase">{formatPaymentMethod(order.paymentMethod)}</span>
+              <span className="font-semibold text-gray-900 uppercase">{formatPaymentMethod(order.paymentMethod)}</span>
             </div>
             <div className="flex items-center justify-between text-xs">
               <span className="text-gray-400 font-semibold">Sous-total</span>
-              <span className="font-bold text-gray-900">{formatCurrency(parseFloat(order.subtotal ?? '') || 0)}</span>
+              <span className="font-semibold text-gray-900">{formatCurrency(parseFloat(order.subtotal ?? '') || 0)}</span>
             </div>
             {order.discountAmount && parseFloat(order.discountAmount) > 0 && (
               <div className="flex items-center justify-between text-xs">
                 <span className="text-gray-400 font-semibold">Remise {(order.promoCode ? `(${order.promoCode})` : '')}</span>
-                <span className="font-bold text-red-500">-{formatCurrency(parseFloat(order.discountAmount))}</span>
+                <span className="font-semibold text-red-500">-{formatCurrency(parseFloat(order.discountAmount))}</span>
               </div>
             )}
             <div className="flex items-center justify-between text-sm pt-2 border-t border-gray-100">
-              <span className="text-gray-400 font-bold">TOTAL</span>
-              <span className="font-bold text-brand">{formatCurrency(parseFloat(order.total ?? '') || 0)}</span>
+              <span className="text-gray-400 font-semibold">TOTAL</span>
+              <span className="font-semibold text-brand">{formatCurrency(parseFloat(order.total ?? '') || 0)}</span>
             </div>
           </div>
         </div>
@@ -118,18 +118,18 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
 
       {order.buyerEmail && (
         <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6">
-          <h3 className="text-sm font-bold text-gray-900 uppercase tracking-tight mb-4 flex items-center gap-2"><User size={16} className="text-brand" /> Client (compte)</h3>
+          <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-tight mb-4 flex items-center gap-2"><User size={16} className="text-brand" /> Client (compte)</h3>
           <div className="flex items-center gap-4 p-4 bg-gray-50/50 rounded-2xl border border-gray-100">
             <div className="w-11 h-11 bg-brand/10 text-brand rounded-xl flex items-center justify-center">
               <Mail size={20} />
             </div>
-            <p className="text-sm font-bold text-gray-900 lowercase">{order.buyerEmail}</p>
+            <p className="text-sm font-semibold text-gray-900 lowercase">{order.buyerEmail}</p>
           </div>
         </div>
       )}
 
       <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6">
-        <h3 className="text-sm font-bold text-gray-900 uppercase tracking-tight mb-4 flex items-center gap-2">
+        <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-tight mb-4 flex items-center gap-2">
           <Package size={16} className="text-brand" /> Articles ({items.length})
         </h3>
         <div className="space-y-3">
@@ -137,15 +137,15 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           {items.map((item) => (
             <div key={item.id} className="flex items-center justify-between p-4 bg-gray-50/50 rounded-2xl border border-gray-100">
               <div className="flex items-center gap-4">
-                <div className="w-10 h-10 bg-white rounded-xl border border-gray-100 flex items-center justify-center text-brand font-bold">
+                <div className="w-10 h-10 bg-white rounded-xl border border-gray-100 flex items-center justify-center text-brand font-semibold">
                   <Package size={18} />
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-gray-900">Produit #{item.productId?.split('-')[0]?.toUpperCase() || '—'}</p>
+                  <p className="text-xs font-semibold text-gray-900">Produit #{item.productId?.split('-')[0]?.toUpperCase() || '—'}</p>
                   <p className="text-[10px] font-semibold text-gray-400">{item.quantity} × {formatCurrency(parseFloat(item.unitPrice ?? '') || 0)}</p>
                 </div>
               </div>
-              <p className="text-xs font-bold text-gray-900">{formatCurrency(parseFloat(item.total ?? '') || 0)}</p>
+              <p className="text-xs font-semibold text-gray-900">{formatCurrency(parseFloat(item.total ?? '') || 0)}</p>
             </div>
           ))}
         </div>

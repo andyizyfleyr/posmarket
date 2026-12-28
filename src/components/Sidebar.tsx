@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { ShoppingBasket, Package, Users, Settings, LogOut, LayoutDashboard, CreditCard, ShoppingBag, CalendarDays, CalendarCheck, Clock } from 'lucide-react';
+import { ShoppingBasket, Package, Users, Settings, LogOut, LayoutDashboard, CreditCard, ShoppingBag } from 'lucide-react';
 import { ViewType, StaffRole } from '@/types';
 
 interface SidebarItemProps {
@@ -20,7 +20,7 @@ const SidebarItem: React.FC<SidebarItemProps & { id?: string }> = ({ icon, label
   >
     {active && <div className="absolute left-0 top-1/4 bottom-1/4 w-1 bg-brand rounded-r-md" />}
     <div className="mb-1">{icon}</div>
-    <span className="text-[10px] font-semibold uppercase tracking-tighter text-center">{label}</span>
+    <span className="text-[10px] font-semibold uppercase tracking-tight text-center">{label}</span>
 
     <div className="absolute left-full ml-2 px-2 py-1 bg-slate-800 text-white text-xs rounded opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap z-50 shadow-xl border border-slate-700">
       {label}
@@ -34,15 +34,20 @@ interface SidebarProps {
   onLogout?: () => void;
   userRole?: StaffRole;
   businessType?: string;
-  /** Chemin courant : les écrans Services vivent sous `/services/...`. */
+  /** Chemin courant, pour activer l'entrée correspondante. */
   currentPath?: string;
-  /** Navigation par URL, nécessaire pour `/services/demandes` et `/services/agenda`. */
+  /** Navigation par URL, pour les entrées qui n'ont pas de vue locale. */
   onNavigate?: (href: string) => void;
 }
 
 const Sidebar: React.FC<SidebarProps> = ({ currentView, onViewChange, onLogout, userRole, businessType, currentPath, onNavigate }) => {
   const isSeller = userRole === 'SELLER';
-  const isService = businessType === 'service';
+  /*
+   * Boutique de fichiers : la caisse disparaît (un fichier se vend en ligne,
+   * avec l'e-mail de l'acheteur) et « Stocks » devient le catalogue. Le reste
+   * de la navigation est inchangé.
+   */
+  const isDigital = businessType === 'digital';
   const path = currentPath || `/${currentView}`;
   const goPath = (href: string) => {
     if (onNavigate) onNavigate(href);
@@ -59,54 +64,29 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, onViewChange, onLogout, 
           active={currentView === 'dashboard'}
           onClick={() => onViewChange('dashboard')}
         />
-        {isService ? (
-          <>
-            {/* Boutique Services : le menu ne parle que de prestations. */}
-            <SidebarItem
-              id="tour-sidebar-services"
-              icon={<CalendarDays size={22} />}
-              label="Prestations"
-              active={path === '/services'}
-              onClick={() => goPath('/services')}
-            />
-            <SidebarItem
-              icon={<CalendarCheck size={22} />}
-              label="Demandes"
-              active={path === '/services/demandes'}
-              onClick={() => goPath('/services/demandes')}
-            />
-            <SidebarItem
-              icon={<Clock size={22} />}
-              label="Agenda"
-              active={path === '/services/agenda'}
-              onClick={() => goPath('/services/agenda')}
-            />
-          </>
-        ) : (
-          <>
-            <SidebarItem
-              id="tour-sidebar-pos"
-              icon={<ShoppingBasket size={22} />}
-              label="Vente"
-              active={currentView === 'pos'}
-              onClick={() => onViewChange('pos')}
-            />
-            <SidebarItem
-              id="tour-sidebar-orders"
-              icon={<ShoppingBag size={22} />}
-              label="Commandes"
-              active={currentView === 'orders'}
-              onClick={() => onViewChange('orders')}
-            />
-            <SidebarItem
-              id="tour-sidebar-inventory"
-              icon={<Package size={22} />}
-              label="Stocks"
-              active={currentView === 'inventory'}
-              onClick={() => onViewChange('inventory')}
-            />
-          </>
+        {!isDigital && (
+          <SidebarItem
+            id="tour-sidebar-pos"
+            icon={<ShoppingBasket size={22} />}
+            label="Vente"
+            active={currentView === 'pos'}
+            onClick={() => onViewChange('pos')}
+          />
         )}
+        <SidebarItem
+          id="tour-sidebar-orders"
+          icon={<ShoppingBag size={22} />}
+          label="Commandes"
+          active={currentView === 'orders'}
+          onClick={() => onViewChange('orders')}
+        />
+        <SidebarItem
+          id="tour-sidebar-inventory"
+          icon={<Package size={22} />}
+          label={isDigital ? 'Fichiers' : 'Stocks'}
+          active={currentView === 'inventory'}
+          onClick={() => onViewChange('inventory')}
+        />
         <SidebarItem
           id="tour-sidebar-customers"
           icon={<Users size={22} />}

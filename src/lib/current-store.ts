@@ -58,32 +58,6 @@ export async function resolveCurrentStoreId(): Promise<string | null> {
   return access.staffStores.length > 0 ? access.staffStores[0].id : null;
 }
 
-export type StoreVertical = 'shopping' | 'food' | 'service';
-
-/**
- * Verticale de la boutique courante (`shopping`, `food` ou `service`).
- *
- * Lue depuis `getAccountAccess`, déjà chargé par le layout : aucune requête
- * supplémentaire. Sert aux gardes qui doivent aiguiller une boutique Services
- * vers ses écrans (prestations, demandes, agenda) sans toucher aux boutiques
- * Shop / Resto.
- */
-export async function resolveCurrentStoreVertical(): Promise<StoreVertical | null> {
-  const storeId = await resolveCurrentStoreId();
-  if (!storeId) return null;
-
-  const user = await getSessionUser();
-  if (!user) return null;
-
-  const access = await getAccountAccess(user.id);
-  const store = [...access.ownedStores, ...access.staffStores].find((s) => s.id === storeId);
-  const raw = store?.businessType;
-
-  if (raw === 'service') return 'service';
-  if (raw === 'food') return 'food';
-  return raw ? 'shopping' : null;
-}
-
 export type StorePermissions = {
   permissions: Record<string, boolean>;
   role: string;
@@ -122,13 +96,20 @@ export async function resolveStorePermissions(
 
   // `permissions` est un jsonb de `store_staff`, absent d'`AccountAccess` :
   // une seule lecture ciblée reste nécessaire.
-  const [row] = await db
-    .select({ permissions: storeStaff.permissions })
-    .from(storeStaff)
-    .where(and(eq(storeStaff.storeId, storeId), eq(storeStaff.userId, user.id)))
-    .limit(1);
+  // Une lecture en échec ne doit pas faire tomber la page entière : on retombe
+  // sur les droits du rôle.
+  let stored: Record<string, boolean> | null = null;
+  try {
+    const [row] = await db
+      .select({ permissions: storeStaff.permissions })
+      .from(storeStaff)
+      .where(and(eq(storeStaff.storeId, storeId), eq(storeStaff.userId, user.id)))
+      .limit(1);
+    stored = (row?.permissions as Record<string, boolean> | null) ?? null;
+  } catch (error) {
+    console.error('[current-store] permissions illisibles', error);
+  }
 
-  const stored = (row?.permissions as Record<string, boolean> | null) ?? null;
   return {
     // Même règle qu'avant : un SELLER ne voit pas les rapports par défaut.
     permissions: stored || { ...fullPermissions, canViewReports: entry.role !== 'SELLER' },

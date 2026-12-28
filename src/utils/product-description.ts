@@ -1,5 +1,6 @@
 import { Product } from '@/types';
 import { formatCurrency, formatNumber } from '@/utils';
+import { stripDecorativeRules } from '@/lib/product-description-blocks';
 import { getNormalizedWholesaleTiers } from '@/utils/wholesale';
 
 /**
@@ -89,9 +90,10 @@ function splitIntoParagraphs(text: string): string[] {
 }
 
 export function parseDescription(raw?: string | null): DescriptionBlock[] {
-  const text = (raw || '')
-    .replace(/\r\n?/g, '\n')
-    .replace(/\u00a0/g, ' ')
+  // Les filets décoratifs (« ━━━ », « ---- ») ne doivent jamais devenir un bloc.
+  const text = stripDecorativeRules(
+    (raw || '').replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' '),
+  )
     .trim();
   if (!text) return [];
 
@@ -333,7 +335,7 @@ export function buildAutoBadges(product: Product): AutoBadge[] {
   if (rating > 0 && reviews > 0) {
     badges.push({
       id: 'rating',
-      text: `★ ${rating.toFixed(1)} · ${formatNumber(reviews)} avis`,
+      text: `Note ${rating.toFixed(1).replace('.', ',')}/5 · ${formatNumber(reviews)} avis`,
       tone: 'amber',
     });
     if (rating >= 4.5 && reviews >= 3) {

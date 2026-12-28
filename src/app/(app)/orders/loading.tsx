@@ -1,5 +1,5 @@
-import ListSkeleton from '@/components/skeletons/ListSkeleton';
+import { OrdersSkeleton } from '@/components/skeletons/VendorSkeletons';
 
 export default function Loading() {
-  return <ListSkeleton columns={3} rows={8} />;
+  return <OrdersSkeleton />;
 }

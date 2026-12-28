@@ -31,7 +31,7 @@ export default function OpengraphImage() {
             width: 420,
             height: 420,
             borderRadius: 9999,
-            background: "rgba(245,107,42,0.15)",
+            background: "rgba(17,17,17,0.08)",
             display: "flex",
           }}
         />
@@ -43,7 +43,7 @@ export default function OpengraphImage() {
             width: 380,
             height: 380,
             borderRadius: 9999,
-            background: "rgba(245,107,42,0.10)",
+            background: "rgba(17,17,17,0.06)",
             display: "flex",
           }}
         />
@@ -55,11 +55,11 @@ export default function OpengraphImage() {
             width: 120,
             height: 120,
             borderRadius: 36,
-            background: "#f56b2a",
+            background: "#2e3236",
             color: "white",
             fontSize: 64,
             marginBottom: 40,
-            boxShadow: "0 20px 50px rgba(245,107,42,0.35)",
+            boxShadow: "0 20px 50px rgba(17,17,17,0.25)",
           }}
         >
           <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
@@ -73,7 +73,7 @@ export default function OpengraphImage() {
             letterSpacing: -2,
           }}
         >
-          Pos<span style={{ color: "#f56b2a", display: "flex" }}>Market</span>
+          Pos<span style={{ color: "#2e3236", display: "flex" }}>Market</span>
         </div>
         <div
           style={{

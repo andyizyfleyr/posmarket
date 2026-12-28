@@ -35,7 +35,7 @@ export interface HomeSection<T extends HomeProduct = HomeProduct> {
   /** Clef `verticale::categorie` (ou identifiant editorial). */
   key: string;
   title: string;
-  vertical?: 'shopping' | 'food';
+  vertical?: 'shopping' | 'food' | 'digital';
   /** Produits de l'aperçu, déjà triés et diversifiés. */
   preview: T[];
   /** La section ouvre une liste complète (« Voir tout »). */
@@ -266,7 +266,7 @@ export function buildHomeSections<T extends HomeProduct>(
           return {
             key,
             title: key.slice(sep + 2),
-            vertical: key.slice(0, sep) as 'shopping' | 'food',
+            vertical: key.slice(0, sep) as 'shopping' | 'food' | 'digital',
             preview: diversifyProducts(rankProducts(items), previewCount),
             canSeeAll: true,
           } satisfies HomeSection<T>;

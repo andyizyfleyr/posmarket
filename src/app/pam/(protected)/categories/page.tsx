@@ -16,6 +16,7 @@ import {
   ArrowDown,
   UtensilsCrossed,
   ShoppingBag,
+  Download,
   Eye,
   EyeOff,
   Layers,
@@ -37,6 +38,7 @@ import {
 } from '@/app/actions/categories';
 import type { ProductCategoryNode } from '@/app/actions/categories';
 import type { CategoryRenameImpact } from '@/app/actions/categories';
+import { asVertical } from '@/constants';
 import Loader from '@/components/Loader';
 import { formatNumber } from '@/utils';
 
@@ -45,7 +47,7 @@ type Draft = {
   name: string;
   icon: string;
   parentId: string | null;
-  businessType: 'shopping' | 'food';
+  businessType: 'shopping' | 'food' | 'digital';
   isActive: boolean;
 };
 
@@ -73,15 +75,19 @@ type InlineEdit = {
 };
 
 function CategoryIcon({ businessType, size = 20 }: { businessType: string; size?: number }) {
-  return businessType === 'food' ? (
-    <UtensilsCrossed size={size} className="text-emerald-600" />
-  ) : (
-    <ShoppingBag size={size} className="text-brand" />
-  );
+  if (businessType === 'food') {
+    return <UtensilsCrossed size={size} className="text-emerald-600" />;
+  }
+  if (businessType === 'digital') {
+    return <Download size={size} className="text-brand" />;
+  }
+  return <ShoppingBag size={size} className="text-brand" />;
 }
 
 function verticalLabel(value: string) {
-  return value === 'food' ? 'Restauration' : 'Commerce';
+  if (value === 'food') return 'Restauration';
+  if (value === 'digital') return 'Numérique';
+  return 'Commerce';
 }
 
 function countLabel(count: number) {
@@ -320,7 +326,7 @@ export default function AdminCategoriesPage() {
       name: node.name,
       icon: node.icon || '',
       parentId: node.parentId,
-      businessType: node.businessType === 'food' ? 'food' : 'shopping',
+      businessType: asVertical(node.businessType),
       isActive: node.isActive,
     });
   };
@@ -447,7 +453,7 @@ export default function AdminCategoriesPage() {
       {/* En-tête */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight">Catégories</h1>
+          <h1 className="text-2xl md:text-3xl font-semibold text-gray-900 tracking-tight">Catégories</h1>
           <p className="text-sm text-gray-500 mt-1">
             {stats.roots} catégories racines, {stats.children} sous-catégories. Sélectionnez une catégorie à
             gauche pour gérer ses sous-catégories.
@@ -455,7 +461,7 @@ export default function AdminCategoriesPage() {
         </div>
         <button
           onClick={openCreate}
-          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-brand to-orange-600 text-white text-sm font-bold hover:from-orange-600 hover:to-orange-700 transition-all shadow-md active:scale-95 self-start"
+          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-brand to-[#2e3236] text-white text-sm font-semibold hover:from-[#2e3236] hover:to-black transition-all shadow-md active:scale-95 self-start"
         >
           <Plus size={16} /> Nouvelle catégorie
         </button>
@@ -471,7 +477,7 @@ export default function AdminCategoriesPage() {
             placeholder="Rechercher une catégorie ou une sous-catégorie…  ( / )"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-11 pr-4 py-3 bg-white border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-brand placeholder:text-gray-400 text-sm font-normal text-gray-900 shadow-sm transition-all"
+            className="w-full pl-11 pr-4 py-3 bg-white border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-[#2e3236]/20 focus:border-brand placeholder:text-gray-400 text-sm font-normal text-gray-900 shadow-sm transition-all"
           />
         </div>
         <select
@@ -525,13 +531,13 @@ export default function AdminCategoriesPage() {
           <div className="w-16 h-16 mx-auto bg-gray-50 rounded-2xl flex items-center justify-center text-gray-300 mb-4">
             <Tags size={28} />
           </div>
-          <p className="text-gray-900 font-bold text-lg">Aucune catégorie configurée</p>
+          <p className="text-gray-900 font-semibold text-lg">Aucune catégorie configurée</p>
           <p className="text-sm text-gray-500 mt-1">
             Créez la première catégorie pour qu’elle apparaisse dans les formulaires des vendeurs.
           </p>
           <button
             onClick={openCreate}
-            className="mt-6 inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-brand hover:bg-[#d55a20] text-white text-sm font-bold transition-all active:scale-95"
+            className="mt-6 inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-brand hover:bg-brand-hover text-white text-sm font-semibold transition-all active:scale-95"
           >
             <Plus size={16} /> Créer une catégorie
           </button>
@@ -541,10 +547,10 @@ export default function AdminCategoriesPage() {
           {/* ---------- Panneau gauche : les catégories racines ---------- */}
           <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden lg:sticky lg:top-4">
             <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
-              <p className="text-[11px] font-bold uppercase tracking-widest text-gray-400">
+              <p className="text-[11px] font-semibold uppercase tracking-widest text-gray-400">
                 Catégories racines
               </p>
-              <span className="text-[11px] font-bold text-gray-400">
+              <span className="text-[11px] font-semibold text-gray-400">
                 {stats.active} / {stats.total} visibles
               </span>
             </div>
@@ -565,7 +571,7 @@ export default function AdminCategoriesPage() {
                         setInline(null);
                       }}
                       className={`w-full text-left px-4 py-3 border-b border-gray-50 transition-colors ${
-                        isSelected ? 'bg-orange-50/70' : 'hover:bg-gray-50/70'
+                        isSelected ? 'bg-[#f5f5f5]/70' : 'hover:bg-gray-50/70'
                       }`}
                     >
                       <div className="flex items-center gap-2.5">
@@ -581,13 +587,13 @@ export default function AdminCategoriesPage() {
                           )}
                         </span>
                         <span
-                          className={`text-sm font-bold truncate flex-1 ${
+                          className={`text-sm font-semibold truncate flex-1 ${
                             parent.isActive ? (isSelected ? 'text-brand' : 'text-gray-900') : 'text-gray-400'
                           }`}
                         >
                           {parent.name}
                         </span>
-                        <span className="text-[11px] font-bold text-gray-400 tabular-nums shrink-0">
+                        <span className="text-[11px] font-semibold text-gray-400 tabular-nums shrink-0">
                           {parent.children.length}
                         </span>
                         {isSelected && <ChevronRight size={15} className="text-brand shrink-0" />}
@@ -639,7 +645,7 @@ export default function AdminCategoriesPage() {
                 <div className="flex items-start gap-4 flex-1 min-w-0">
                   <div
                     className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
-                      selected.isActive ? 'bg-orange-50' : 'bg-gray-100'
+                      selected.isActive ? 'bg-[#f5f5f5]' : 'bg-gray-100'
                     }`}
                   >
                     {selected.isActive ? (
@@ -663,7 +669,7 @@ export default function AdminCategoriesPage() {
                             }
                             if (e.key === 'Escape') setInline(null);
                           }}
-                          className="w-full px-3 py-2 bg-white border-2 border-brand rounded-xl text-base font-bold outline-none"
+                          className="w-full px-3 py-2 bg-white border-2 border-brand rounded-xl text-base font-semibold outline-none"
                         />
                         <InlineImpact
                           edit={inline}
@@ -675,7 +681,7 @@ export default function AdminCategoriesPage() {
                       <>
                         <div className="flex flex-wrap items-center gap-2">
                           <h2
-                            className={`text-lg font-bold truncate ${
+                            className={`text-lg font-semibold truncate ${
                               selected.isActive ? 'text-gray-900' : 'text-gray-400 line-through'
                             }`}
                           >
@@ -692,7 +698,7 @@ export default function AdminCategoriesPage() {
                             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
                               selected.businessType === 'food'
                                 ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
-                                : 'bg-orange-50 text-brand ring-1 ring-orange-200'
+                                : 'bg-[#f5f5f5] text-brand ring-1 ring-black/10'
                             }`}
                           >
                             <CategoryIcon businessType={selected.businessType} size={11} />
@@ -730,7 +736,7 @@ export default function AdminCategoriesPage() {
                   <button
                     onClick={() => handleToggle(selected)}
                     disabled={processing.has(selected.id)}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all disabled:opacity-50 ${
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all disabled:opacity-50 ${
                       selected.isActive
                         ? 'bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200 hover:bg-emerald-500 hover:text-white'
                         : 'bg-white text-slate-500 ring-1 ring-slate-200 hover:bg-slate-100 hover:text-slate-700'
@@ -789,7 +795,7 @@ export default function AdminCategoriesPage() {
               {/* Sous-catégories */}
               <div className="border-t border-gray-100">
                 <div className="px-5 md:px-6 py-3 bg-gray-50/50 flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-[11px] font-bold uppercase tracking-widest text-gray-400">
+                  <p className="text-[11px] font-semibold uppercase tracking-widest text-gray-400">
                     Sous-catégories
                   </p>
                   {selected.children.length > 0 && (
@@ -797,14 +803,14 @@ export default function AdminCategoriesPage() {
                       <button
                         onClick={() => handleBulkToggleChildren(true)}
                         disabled={processing.has(selected.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-gray-500 bg-white ring-1 ring-gray-200 hover:text-emerald-600 hover:ring-emerald-200 transition-all disabled:opacity-50"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-gray-500 bg-white ring-1 ring-gray-200 hover:text-emerald-600 hover:ring-emerald-200 transition-all disabled:opacity-50"
                       >
                         <Eye size={12} /> Tout afficher
                       </button>
                       <button
                         onClick={() => handleBulkToggleChildren(false)}
                         disabled={processing.has(selected.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-gray-500 bg-white ring-1 ring-gray-200 hover:text-slate-700 hover:ring-slate-300 transition-all disabled:opacity-50"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-gray-500 bg-white ring-1 ring-gray-200 hover:text-slate-700 hover:ring-slate-300 transition-all disabled:opacity-50"
                       >
                         <EyeOff size={12} /> Tout masquer
                       </button>
@@ -844,7 +850,7 @@ export default function AdminCategoriesPage() {
                                     }
                                     if (e.key === 'Escape') setInline(null);
                                   }}
-                                  className="w-full px-3 py-2 bg-white border-2 border-brand rounded-xl text-sm font-bold outline-none"
+                                  className="w-full px-3 py-2 bg-white border-2 border-brand rounded-xl text-sm font-semibold outline-none"
                                 />
                                 <InlineImpact
                                   edit={inline}
@@ -871,7 +877,7 @@ export default function AdminCategoriesPage() {
                                   title="Renommer"
                                 >
                                   <span
-                                    className={`text-sm font-bold truncate ${
+                                    className={`text-sm font-semibold truncate ${
                                       child.isActive
                                         ? 'text-gray-900 group-hover/name:text-brand'
                                         : 'text-gray-400 line-through'
@@ -892,7 +898,7 @@ export default function AdminCategoriesPage() {
                                 <span
                                   className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold ${
                                     child.productCount > 0
-                                      ? 'bg-orange-50 text-brand ring-1 ring-orange-200'
+                                      ? 'bg-[#f5f5f5] text-brand ring-1 ring-black/10'
                                       : 'bg-gray-50 text-gray-400 ring-1 ring-gray-200'
                                   }`}
                                 >
@@ -964,7 +970,7 @@ export default function AdminCategoriesPage() {
                       <button
                         onClick={submitNewChild}
                         disabled={newChild.saving}
-                        className="p-2.5 rounded-xl bg-brand text-white hover:bg-[#d55a20] transition-colors disabled:opacity-60"
+                        className="p-2.5 rounded-xl bg-brand text-white hover:bg-brand-hover transition-colors disabled:opacity-60"
                         title="Valider (Entrée)"
                       >
                         {newChild.saving ? <Loader2 size={16} className="animate-spin spinner-always" /> : <CornerDownLeft size={16} />}
@@ -979,7 +985,7 @@ export default function AdminCategoriesPage() {
                   ) : (
                     <button
                       onClick={() => setNewChild({ value: '', saving: false })}
-                      className="inline-flex items-center gap-1.5 text-sm font-bold text-brand hover:text-[#d55a20] transition-colors"
+                      className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:text-[#454b52] transition-colors"
                     >
                       <Plus size={15} /> Ajouter une sous-catégorie
                     </button>
@@ -992,7 +998,7 @@ export default function AdminCategoriesPage() {
               <div className="w-16 h-16 mx-auto bg-gray-50 rounded-2xl flex items-center justify-center text-gray-300 mb-4">
                 <Tags size={28} />
               </div>
-              <p className="text-gray-900 font-bold text-lg">Sélectionnez une catégorie</p>
+              <p className="text-gray-900 font-semibold text-lg">Sélectionnez une catégorie</p>
               <p className="text-sm text-gray-500 mt-1">Choisissez une catégorie à gauche pour la gérer.</p>
             </div>
           )}
@@ -1005,11 +1011,11 @@ export default function AdminCategoriesPage() {
           <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto custom-scrollbar animate-in zoom-in-95 duration-200">
             <div className="p-6 md:p-8 border-b border-gray-100 flex items-center justify-between">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-orange-50 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-[#f5f5f5] flex items-center justify-center shrink-0">
                   {draft.parentId ? <Layers size={19} className="text-brand" /> : <Tags size={19} className="text-brand" />}
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-lg font-bold text-gray-900 tracking-tight">
+                  <h3 className="text-lg font-semibold text-gray-900 tracking-tight">
                     {draft.id ? 'Détails de la catégorie' : 'Nouvelle catégorie'}
                   </h3>
                   <p className="text-xs text-gray-400 font-semibold mt-0.5 truncate">
@@ -1028,7 +1034,7 @@ export default function AdminCategoriesPage() {
             <form onSubmit={handleSubmit} className="p-6 md:p-8 space-y-5">
               {draft.id ? (
                 <div className="p-3 bg-gray-50 rounded-xl border border-gray-100">
-                  <p className="text-xs font-bold text-gray-500">
+                  <p className="text-xs font-semibold text-gray-500">
                     Nom : <span className="text-gray-900">{draft.name}</span>
                   </p>
                   <p className="text-[11px] text-gray-400 mt-0.5">
@@ -1038,14 +1044,14 @@ export default function AdminCategoriesPage() {
                 </div>
               ) : (
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-widest px-1">Nom</label>
+                  <label className="block text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-1">Nom</label>
                   <input
                     required
                     autoFocus
                     maxLength={80}
                     value={draft.name}
                     onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-orange-500/20 focus:border-brand focus:bg-white outline-none transition-all"
+                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-[#2e3236]/20 focus:border-brand focus:bg-white outline-none transition-all"
                     placeholder="Ex. Électronique & High-Tech"
                   />
                 </div>
@@ -1053,12 +1059,12 @@ export default function AdminCategoriesPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-widest px-1">Rattachement</label>
+                  <label className="block text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-1">Rattachement</label>
                   <select
                     value={draft.parentId ?? ''}
                     onChange={(e) => setDraft({ ...draft, parentId: e.target.value || null })}
                     disabled={!!draft.id}
-                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-orange-500/20 focus:bg-white outline-none appearance-none cursor-pointer transition-all disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-[#2e3236]/20 focus:bg-white outline-none appearance-none cursor-pointer transition-all disabled:opacity-60 disabled:cursor-not-allowed"
                   >
                     <option value="">Aucune (racine)</option>
                     {tree
@@ -1077,25 +1083,26 @@ export default function AdminCategoriesPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-widest px-1">Verticale</label>
+                  <label className="block text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-1">Verticale</label>
                   <select
                     value={draft.businessType}
-                    onChange={(e) => setDraft({ ...draft, businessType: e.target.value as 'shopping' | 'food' })}
-                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-orange-500/20 focus:bg-white outline-none appearance-none cursor-pointer transition-all"
+                    onChange={(e) => setDraft({ ...draft, businessType: e.target.value as 'shopping' | 'food' | 'digital' })}
+                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-[#2e3236]/20 focus:bg-white outline-none appearance-none cursor-pointer transition-all"
                   >
                     <option value="shopping">Commerce</option>
                     <option value="food">Restauration</option>
+                    <option value="digital">Numérique</option>
                   </select>
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-widest px-1">Icône (optionnel)</label>
+                <label className="block text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-1">Icône (optionnel)</label>
                 <input
                   maxLength={40}
                   value={draft.icon}
                   onChange={(e) => setDraft({ ...draft, icon: e.target.value })}
-                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-orange-500/20 focus:border-brand focus:bg-white outline-none transition-all"
+                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-[#2e3236]/20 focus:border-brand focus:bg-white outline-none transition-all"
                   placeholder="Nom d'icône lucide, ex. Smartphone"
                 />
               </div>
@@ -1103,7 +1110,7 @@ export default function AdminCategoriesPage() {
               <button
                 type="button"
                 onClick={() => setDraft({ ...draft, isActive: !draft.isActive })}
-                className={`w-full flex items-center justify-between px-4 py-3.5 rounded-xl border text-sm font-bold transition-all ${
+                className={`w-full flex items-center justify-between px-4 py-3.5 rounded-xl border text-sm font-semibold transition-all ${
                   draft.isActive ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-gray-50 border-gray-200 text-gray-500'
                 }`}
               >
@@ -1125,14 +1132,14 @@ export default function AdminCategoriesPage() {
                 <button
                   type="button"
                   onClick={() => setDraft(null)}
-                  className="flex-1 py-3 border-2 border-gray-100 rounded-xl font-bold text-sm text-gray-400 hover:bg-gray-50 hover:text-gray-600 transition-all active:scale-95"
+                  className="flex-1 py-3 border-2 border-gray-100 rounded-xl font-semibold text-sm text-gray-400 hover:bg-gray-50 hover:text-gray-600 transition-all active:scale-95"
                 >
                   Annuler
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="flex-1 py-3 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-brand to-orange-600 hover:from-orange-600 hover:to-orange-700 transition-all active:scale-95 shadow-md disabled:opacity-60 inline-flex items-center justify-center gap-2"
+                  className="flex-1 py-3 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-brand to-[#2e3236] hover:from-[#2e3236] hover:to-black transition-all active:scale-95 shadow-md disabled:opacity-60 inline-flex items-center justify-center gap-2"
                 >
                   {saving ? <Loader2 size={16} className="animate-spin spinner-always" /> : <CheckCircle2 size={16} />}
                   {saving ? 'Enregistrement…' : 'Enregistrer'}
@@ -1147,7 +1154,7 @@ export default function AdminCategoriesPage() {
       {toDelete && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl shadow-2xl p-8 max-w-sm w-full animate-in zoom-in-95 duration-200">
-            <h3 className="text-lg font-bold text-gray-900 mb-2">Supprimer « {toDelete.name} » ?</h3>
+            <h3 className="text-lg font-semibold text-gray-900 mb-2">Supprimer « {toDelete.name} » ?</h3>
             {toDelete.productCount > 0 || toDelete.children.length > 0 ? (
               <p className="text-sm font-semibold text-rose-600 mb-2">
                 Suppression impossible :
@@ -1167,14 +1174,14 @@ export default function AdminCategoriesPage() {
             <div className="flex gap-3 mt-6">
               <button
                 onClick={() => setToDelete(null)}
-                className="flex-1 py-3 rounded-xl text-sm font-bold text-gray-500 border border-gray-200 hover:bg-gray-50 transition-all"
+                className="flex-1 py-3 rounded-xl text-sm font-semibold text-gray-500 border border-gray-200 hover:bg-gray-50 transition-all"
               >
                 Annuler
               </button>
               <button
                 onClick={() => handleDelete(toDelete)}
                 disabled={toDelete.productCount > 0 || toDelete.children.length > 0}
-                className="flex-1 py-3 rounded-xl text-sm font-bold text-white bg-red-500 hover:bg-red-600 transition-all disabled:bg-gray-300 disabled:cursor-not-allowed"
+                className="flex-1 py-3 rounded-xl text-sm font-semibold text-white bg-red-500 hover:bg-red-600 transition-all disabled:bg-gray-300 disabled:cursor-not-allowed"
               >
                 Supprimer
               </button>
@@ -1246,7 +1253,7 @@ function InlineImpact({
 
   return (
     <div className="rounded-xl bg-amber-50 border border-amber-200 p-2.5 space-y-2">
-      <p className="flex items-start gap-1.5 text-[11px] font-bold text-amber-800">
+      <p className="flex items-start gap-1.5 text-[11px] font-semibold text-amber-800">
         <AlertTriangle size={13} className="shrink-0 mt-px" />
         <span>
           {total} produit{total > 1 ? 's' : ''} seront réaffectés
@@ -1262,13 +1269,13 @@ function InlineImpact({
         <div className="flex items-center gap-2">
           <button
             onClick={onConfirm}
-            className="px-3 py-1.5 rounded-lg bg-amber-500 text-white text-[11px] font-bold hover:bg-amber-600 transition-colors"
+            className="px-3 py-1.5 rounded-lg bg-amber-500 text-white text-[11px] font-semibold hover:bg-amber-600 transition-colors"
           >
             Renommer et réaffecter
           </button>
           <button
             onClick={onCancel}
-            className="px-3 py-1.5 rounded-lg bg-white text-amber-700 text-[11px] font-bold ring-1 ring-amber-200 hover:bg-amber-50 transition-colors"
+            className="px-3 py-1.5 rounded-lg bg-white text-amber-700 text-[11px] font-semibold ring-1 ring-amber-200 hover:bg-amber-50 transition-colors"
           >
             Annuler
           </button>
@@ -1303,7 +1310,7 @@ function IconAction({
       className={`p-2 rounded-lg transition-all disabled:opacity-25 ${
         danger
           ? 'text-gray-400 hover:text-rose-500 hover:bg-rose-50'
-          : 'text-gray-400 hover:text-brand hover:bg-orange-50'
+          : 'text-gray-400 hover:text-brand hover:bg-[#f5f5f5]'
       }`}
     >
       {children}

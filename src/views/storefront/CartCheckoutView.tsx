@@ -1,17 +1,22 @@
 import React from "react";
-import { ShoppingCart, ShieldCheck, ChevronLeft, Store, MapPin, CreditCard, User, Truck, Zap, CheckCircle2, ArrowRight, X, Check, ChevronUp, ChevronDown, Trash2, Tag, AlertTriangle, Loader2, Globe, Copy } from "lucide-react";
+import MarketingCartHints from '@/components/storefront/MarketingCartHints';
+import { ShoppingCart, ShieldCheck, ChevronLeft, Store, MapPin, CreditCard, User, Truck, Zap, CheckCircle2, ArrowRight, X, Check, ChevronUp, ChevronDown, Trash2, Tag, AlertTriangle, Loader2, Globe, Copy, Download } from "lucide-react";
 import SuccessCheckLottie from "@/components/storefront/SuccessCheckLottie";
 import { PAYMENT_PROVIDER_LOGOS } from "@/lib/payment-logos";
 import { isOnlineProvider, type StoreCheckoutPaymentView } from "@/components/storefront/StorePaymentPanel";
 import ProductImage from "@/components/ProductImage";
 import Button from "@/components/Button";
 import { PhoneInput } from "@/components/PhoneInput";
+import { recordCartTrapAction } from "@/app/actions/marketing";
 import { isValidPhoneNumber } from "@/utils";
 import { COUNTRIES, parsePhoneNumber } from "@/constants/countries";
 import { generateProductSlug } from "@/utils/slug";
 import { cartNoun, cartNounLower, verticalOfProduct } from "@/constants";
 import type { Coupon, NotificationType, StoreData } from "@/types";
 import type { StorefrontProduct } from "../StorefrontView";
+import { digitalDownloadPath } from '@/lib/digital-link';
+import { normalizePlaceName } from '@/constants/delivery';
+import type { PublicStoreDeliveryOption } from '@/app/actions/delivery';
 
 const SUPPORTED_COUNTRIES_LABEL = COUNTRIES.map((c) => c.name).join(", ");
 
@@ -34,6 +39,9 @@ type CustomerInfo = {
   address: string;
   city: string;
   zip: string;
+  /** Quartier / point de repère : sert au livreur, jamais au calcul du prix. */
+  district: string;
+  landmark: string;
 };
 
 type SwipeState = { key: string; dx: number } | null;
@@ -112,6 +120,14 @@ export interface CartCheckoutViewBundle {
   discountAmount: number;
   cartTotal: number;
   completedOrderStores: CompletedOrderStore[];
+  /** Fichiers achetés (produits digitaux) : jeton de téléchargement + libellé. */
+  completedDownloads?: Array<{
+    token: string;
+    orderId: string;
+    storeId: string;
+    fileName: string | null;
+    productName: string;
+  }>;
   completedOrderItems: CompletedOrderItem[];
   completedOrderTotal: number;
   /** Appel serveur de commande en cours : pilote le spinner de confirmation. */
@@ -122,9 +138,29 @@ export interface CartCheckoutViewBundle {
   setStorePaymentSelection: (storeId: string, provider: string) => void;
   storePayments: StoreCheckoutPaymentView[];
   setStorePayments: (payments: StoreCheckoutPaymentView[]) => void;
+  /** Somme des frais de livraison renvoyés par le serveur pour ce panier. */
+  shippingCost: number;
+  /** Frais par boutique, tels que le serveur les a chiffrés. */
+  deliveryFees: Record<string, number>;
+  /** Devis impossible (ville non desservie, panier trop petit…) : à afficher. */
+  deliveryQuoteError?: string;
+  /** Ce que chaque boutique propose : retrait, villes livrées, tarifs. */
+  storeDeliveryOptions: Record<string, PublicStoreDeliveryOption>;
+  /** Choix de l'acheteur, boutique par boutique. */
+  storeFulfillment: Record<string, "PICKUP" | "DELIVERY">;
+  setStoreFulfillmentForStore: (storeId: string, value: "PICKUP" | "DELIVERY") => void;
 }
 
 export function CartCheckoutView(props: CartCheckoutViewBundle) {
+  /**
+   * Panier 100 % numérique : le tunnel garde les mêmes étapes et les mêmes
+   * composants, mais parle de téléchargement et non de livraison.
+   */
+  const digitalOnly =
+    props.cart.length > 0 &&
+    props.cart.every((line) => line.product?.businessType === 'digital');
+  const fulfillmentWord = digitalOnly ? 'Téléchargement' : 'Livraison';
+
   const {
     checkoutStage, countryGate, cart, cartItemsCount, isNavigating, expandedCartStores,
     swipeState, swipeStartRef, customerInfo,
@@ -143,7 +179,81 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
     isCheckoutSubmitting,
     storePaymentMethods, storePaymentSelections, setStorePaymentSelection,
     storePayments, setStorePayments,
+    shippingCost, deliveryFees, deliveryQuoteError, storeDeliveryOptions, storeFulfillment,
+    setStoreFulfillmentForStore,
   } = props;
+
+  /**
+   * Panier abandonné : dès qu'un numéro valide est saisi, le serveur mémorise
+   * le panier de chaque boutique. C'est ce qui déclenche les rappels 24 h et
+   * 72 h réglés par le vendeur — sans cette ligne, ces deux interrupteurs
+   * n'envoyaient jamais rien. Le serveur décide seul s'il doit enregistrer
+   * (système actif, client non désinscrit) : ici on ne fait que prévenir.
+   */
+  React.useEffect(() => {
+    if (checkoutStage === 'success' || cart.length === 0) return;
+    if (!isValidPhoneNumber(customerInfo.phone)) return;
+    const phone = customerInfo.phone;
+    const timer = setTimeout(() => {
+      const byStore = new Map<string, { items: Array<{ productId: string; name: string; quantity: number; price: number }>; total: number }>();
+      for (const line of cart) {
+        const storeId = line.product?.storeId;
+        if (!storeId) continue;
+        const entry = byStore.get(storeId) || { items: [], total: 0 };
+        const price = Number(getEffectiveItemPrice(line)) || 0;
+        entry.items.push({
+          productId: line.product.id,
+          name: line.product.name,
+          quantity: line.quantity,
+          price,
+        });
+        entry.total += price * line.quantity;
+        byStore.set(storeId, entry);
+      }
+      for (const [storeId, entry] of byStore) {
+        void recordCartTrapAction({
+          storeId,
+          phone,
+          name: customerInfo.name,
+          email: props.user?.email || null,
+          items: entry.items,
+          total: entry.total,
+        }).catch(() => undefined);
+      }
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, [cart, customerInfo.phone, customerInfo.name, checkoutStage, getEffectiveItemPrice, props.user?.email]);
+
+  /** Boutiques du panier, dans l'ordre d'apparition. */
+  const cartStoreIds = React.useMemo(
+    () =>
+      Array.from(
+        new Set(cart.map((line) => line.product?.storeId).filter(Boolean)),
+      ) as string[],
+    [cart],
+  );
+  const isDeliveringSomewhere = cartStoreIds.some(
+    (storeId) => (storeFulfillment[storeId] || "PICKUP") === "DELIVERY",
+  );
+  const deliveryZoneOf = (storeId: string) => {
+    const option = storeDeliveryOptions[storeId];
+    if (!option) return null;
+    const wanted = normalizePlaceName(customerInfo.city);
+    if (!wanted) return null;
+    return option.cities.find((city) => normalizePlaceName(city.city) === wanted) || null;
+  };
+  const deliveryFeeOf = (storeId: string) => {
+    const quoted = Number(deliveryFees?.[storeId]);
+    if (Number.isFinite(quoted) && quoted > 0) return quoted;
+    const zone = deliveryZoneOf(storeId);
+    return zone ? Number(zone.fee) || 0 : 0;
+  };
+
+  /*
+   * Panier entièrement offert (produits numériques à 0 F) : aucun guichet à
+   * ouvrir, la commande est validée directement.
+   */
+  const isFreeCart = Number(cartTotal) <= 0;
 
   // Écran « Commande réussie » : copie de la référence de commande.
   const [referenceCopiee, setReferenceCopiee] = React.useState(false);
@@ -232,7 +342,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
   return (
 ﻿      <div className="max-w-4xl mx-auto bg-white w-full rounded-2xl shadow-md md:shadow-xl border border-gray-100 md:border-0 overflow-hidden flex flex-col">
         <div className="px-2 py-1.5 md:px-3 md:py-2 border-b border-gray-100 flex items-center justify-between bg-white text-gray-900 z-10 shrink-0">
-          <h2 className="text-[12px] md:text-sm font-bold flex items-center gap-1.5 leading-tight min-w-0">
+          <h2 className="text-[12px] md:text-sm font-semibold flex items-center gap-1.5 leading-tight min-w-0">
             {checkoutStage === "cart" ? (
               <ShoppingCart className="text-brand shrink-0" size={16} />
             ) : (
@@ -242,7 +352,9 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
               {checkoutStage === "cart"
                 ? `Mon ${cartWord}`
                 : checkoutStage === "shipping"
-                  ? "Livraison"
+                  ? digitalOnly
+                    ? "Vos coordonnées"
+                    : fulfillmentWord
                   : checkoutStage === "payment"
                     ? "Paiement"
                     : checkoutStage === "blocked"
@@ -250,7 +362,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                       : "Commande Validée"}
             </span>
             {checkoutStage === "cart" && cartItemsCount > 0 && (
-              <span className="shrink-0 px-2 py-0.5 rounded-full bg-orange-50 text-brand text-[10px] font-bold tabular-nums">
+              <span className="shrink-0 px-2 py-0.5 rounded-full bg-[#f5f5f5] text-brand text-[10px] font-semibold tabular-nums">
                 {cartItemsCount}
               </span>
             )}
@@ -267,7 +379,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                 },
               });
             }}
-            className="px-2 py-1 md:px-3 md:py-1.5 -mr-1 hover:bg-gray-100 rounded-full transition-colors text-gray-500 font-bold text-[9px] uppercase tracking-tight flex items-center gap-1 whitespace-nowrap"
+            className="px-2 py-1 md:px-3 md:py-1.5 -mr-1 hover:bg-gray-100 rounded-full transition-colors text-gray-500 font-semibold text-[10px] uppercase tracking-tight flex items-center gap-1 whitespace-nowrap"
           >
             <ChevronLeft size={12} /> Continuer les achats
           </button>
@@ -278,8 +390,15 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
           <div className="bg-gray-50/50 px-2 md:px-6 py-1 border-b border-gray-100">
             <div className="flex items-center justify-between max-w-2xl mx-auto">
               {[
-                { id: "cart", label: cartWord, icon: ShoppingCart },
-                { id: "shipping", label: "Livraison", icon: MapPin },
+                /* Un fichier s'achète directement : pas d'étape panier. */
+                ...(digitalOnly
+                  ? []
+                  : [{ id: "cart", label: cartWord, icon: ShoppingCart }]),
+                {
+                  id: "shipping",
+                  label: fulfillmentWord,
+                  icon: digitalOnly ? Download : MapPin,
+                },
                 { id: "payment", label: "Paiement", icon: CreditCard },
               ].map((stage, idx, array) => {
                 const Icon = stage.icon;
@@ -290,7 +409,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                   <React.Fragment key={stage.id}>
                     <div className="flex flex-col items-center gap-1 shrink-0">
                       <div
-                        className={`w-6 h-6 md:w-7 md:h-7 rounded-full flex items-center justify-center transition-all ${isActive ? "bg-brand text-white shadow-lg shadow-orange-100 scale-110" : isPast ? "bg-green-100 text-green-600" : "bg-white border-2 border-gray-100 text-gray-500"}`}
+                        className={`w-6 h-6 md:w-7 md:h-7 rounded-full flex items-center justify-center transition-all ${isActive ? "bg-brand text-[color:var(--store-on-accent,#fff)] shadow-lg shadow-black/10 scale-110" : isPast ? "bg-green-100 text-green-600" : "bg-white border-2 border-gray-100 text-gray-500"}`}
                       >
                         {isPast ? (
                           <CheckCircle2 size={15} />
@@ -299,7 +418,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                         )}
                       </div>
                       <span
-                        className={`text-[8px] md:text-[10px] font-bold uppercase tracking-widest ${isActive ? "text-gray-900" : isPast ? "text-green-600" : "text-gray-500"}`}
+                        className={`text-[10px] md:text-[10px] font-semibold uppercase tracking-widest ${isActive ? "text-gray-900" : isPast ? "text-green-600" : "text-gray-500"}`}
                       >
                         {stage.label}
                       </span>
@@ -364,11 +483,11 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                     <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-gray-50/70 border-b border-gray-100">
                       <div className="flex items-center gap-2 min-w-0">
                         <Store size={12} className="text-brand shrink-0" />
-                        <span className="text-[9px] md:text-[11px] font-bold text-gray-900 truncate">
+                        <span className="text-[10px] md:text-[11px] font-semibold text-gray-900 truncate">
                           {storeName}
                         </span>
                       </div>
-                      <span className="shrink-0 text-[9px] font-semibold text-gray-400 uppercase tracking-widest">
+                      <span className="shrink-0 text-[10px] font-semibold text-gray-400 uppercase tracking-widest">
                         {storeCount} article{storeCount > 1 ? "s" : ""}
                       </span>
                     </div>
@@ -413,7 +532,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                                     aria-label="Supprimer"
                                   >
                                     <Trash2 size={16} />
-                                    <span className="text-[9px] font-bold uppercase">Retirer</span>
+                                    <span className="text-[10px] font-semibold uppercase">Retirer</span>
                                   </button>
                                 </div>
                                 {/* Contenu glissant */}
@@ -486,11 +605,11 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                                       )
                                     }
                                     aria-label="Diminuer la quantité"
-                                    className="w-6 h-6 grid place-items-center rounded-full font-bold text-[13px] leading-none text-gray-500 hover:bg-white hover:text-gray-900 hover:shadow-sm transition-all"
+                                    className="w-6 h-6 grid place-items-center rounded-full font-semibold text-[13px] leading-none text-gray-500 hover:bg-white hover:text-gray-900 hover:shadow-sm transition-all"
                                   >
                                     −
                                   </button>
-                                  <span className="w-5 text-center text-[10px] font-bold text-gray-900 tabular-nums">
+                                  <span className="w-5 text-center text-[10px] font-semibold text-gray-900 tabular-nums">
                                     {qty}
                                   </span>
                                   <button
@@ -503,18 +622,18 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                                       )
                                     }
                                     aria-label="Augmenter la quantité"
-                                    className="w-6 h-6 grid place-items-center rounded-full font-bold text-[13px] leading-none text-brand hover:bg-orange-50 active:bg-orange-100 transition-all"
+                                    className="w-6 h-6 grid place-items-center rounded-full font-semibold text-[13px] leading-none text-brand hover:bg-[#f5f5f5] active:bg-[#ededed] transition-all"
                                   >
                                     +
                                   </button>
                                 </div>
                                 <div className="flex flex-col items-end gap-0.5">
-                                  <span className="text-[11px] font-bold text-gray-900 whitespace-nowrap tabular-nums">
-                                    {formatCurrency(unitPrice * qty)}
+                                  <span className="text-[11px] font-semibold text-gray-900 whitespace-nowrap tabular-nums">
+                                    {unitPrice * qty > 0 ? formatCurrency(unitPrice * qty) : "Gratuit"}
                                   </span>
                                   {hasWholesale && (
                                     <span
-                                      className={`flex items-center gap-1 text-[8px] font-bold uppercase tracking-wide ${wholesaleActive ? "text-green-600" : "text-brand"}`}
+                                      className={`flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide ${wholesaleActive ? "text-green-600" : "text-brand"}`}
                                     >
                                       {wholesaleActive ? (
                                         <>
@@ -544,7 +663,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                                 {promoApplied &&
                                   promoApplied.store_id ===
                                     item.product.storeId && (
-                                    <span className="inline-flex items-center gap-1 text-[9px] font-bold text-green-600 uppercase tracking-wider">
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-green-600 uppercase tracking-wider">
                                       <CheckCircle2 size={9} /> Coupon
                                     </span>
                                   )}
@@ -566,7 +685,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                           })
                         }
                         aria-expanded={isStoreExpanded}
-                        className="w-full flex items-center justify-center gap-1 py-1.5 border-t border-gray-50 text-[9px] font-bold uppercase tracking-widest text-brand hover:bg-orange-50/50 active:bg-orange-100/60 transition-colors"
+                        className="w-full flex items-center justify-center gap-1 py-1.5 border-t border-gray-50 text-[10px] font-semibold uppercase tracking-widest text-brand hover:bg-[#f5f5f5]/50 active:bg-[#ededed]/60 transition-colors"
                       >
                         {isStoreExpanded ? (
                           <>
@@ -588,7 +707,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                         <div className="text-[11px] text-amber-800 leading-tight">
                           <span className="font-semibold">Minimum de commande de gros :</span> {formatCurrency(storeMinOrder)}.
                           <span className="block text-amber-700 mt-0.5">
-                            Il vous manque <strong className="font-bold text-amber-900">{formatCurrency(missingForMinOrder)}</strong> pour atteindre le seuil de commande auprès de {storeName}.
+                            Il vous manque <strong className="font-semibold text-amber-900">{formatCurrency(missingForMinOrder)}</strong> pour atteindre le seuil de commande auprès de {storeName}.
                           </span>
                         </div>
                       </div>
@@ -602,12 +721,12 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
           {(checkoutStage === "cart" && cart.length === 0) && (
             <div className="h-full flex flex-col items-center justify-center py-8 px-4 text-center">
               <div className="relative mb-5">
-                <div className="absolute inset-0 bg-orange-100 rounded-full blur-2xl opacity-60 scale-125" />
+                <div className="absolute inset-0 bg-[#ededed] rounded-full blur-2xl opacity-60 scale-125" />
                 <div className="relative w-16 h-16 bg-white border border-gray-100 rounded-2xl grid place-items-center shadow-sm">
                   <ShoppingCart size={26} className="text-brand/60" />
                 </div>
               </div>
-              <p className="text-lg font-bold text-gray-900">
+              <p className="text-lg font-semibold text-gray-900">
                 Votre {cartWordLower} est vide
               </p>
               <p className="text-xs font-semibold text-gray-500 mt-1 max-w-[240px] leading-relaxed">
@@ -635,12 +754,12 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                   <Globe size={30} className="text-amber-500" />
                 </div>
               </div>
-              <p className="text-lg font-bold text-gray-900">
+              <p className="text-lg font-semibold text-gray-900">
                 Commande indisponible
               </p>
               <p className="text-xs font-semibold text-gray-500 mt-1 max-w-[280px] leading-relaxed">
                 Les commandes sont réservées aux clients situés dans :{" "}
-                <span className="text-gray-700 font-bold">
+                <span className="text-gray-700 font-semibold">
                   {SUPPORTED_COUNTRIES_LABEL}
                 </span>
                 {countryGate?.countryName
@@ -679,17 +798,17 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                   {/* Section 1: Informations Personnelles */}
                   <div className="bg-white rounded-2xl p-3 md:p-4 shadow-sm border border-gray-100">
                     <div className="flex items-center gap-1.5 mb-2">
-                      <div className="w-6 h-6 rounded-md bg-orange-50 text-brand flex items-center justify-center font-bold text-[10px]">
+                      <div className="w-6 h-6 rounded-md bg-[#f5f5f5] text-brand flex items-center justify-center font-semibold text-[10px]">
                         1
                       </div>
-                      <h3 className="text-[11px] md:text-xs font-bold text-gray-900 uppercase tracking-widest">
-                        Contact à livrer
+                      <h3 className="text-[11px] md:text-xs font-semibold text-gray-900 uppercase tracking-widest">
+                        {digitalOnly ? 'Vos coordonnées' : 'Contact à livrer'}
                       </h3>
                     </div>
 
                     <div className="grid grid-cols-1 min-[520px]:grid-cols-2 gap-2">
                       <div className="space-y-1">
-                        <label className="text-[8px] font-bold text-gray-500 uppercase ml-0.5">
+                        <label className="text-[10px] font-semibold text-gray-500 uppercase ml-0.5">
                           Nom Complet
                         </label>
                         <div className="relative group">
@@ -712,7 +831,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                         </div>
                       </div>
                       <div className="space-y-1">
-                        <label className="text-[8px] font-bold text-gray-500 uppercase ml-0.5">
+                        <label className="text-[10px] font-semibold text-gray-500 uppercase ml-0.5">
                           Téléphone Mobile
                         </label>
                         <PhoneInput
@@ -734,10 +853,193 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                       </div>
                     </div>
                   </div>
+
+                  {/* Section 2 : comment le client reçoit sa commande */}
+                  {!digitalOnly && cartStoreIds.length > 0 && (
+                    <div className="bg-white rounded-2xl p-3 md:p-4 shadow-sm border border-gray-100 space-y-3">
+                      <div className="flex items-center gap-1.5">
+                        <div className="w-6 h-6 rounded-md bg-[#f5f5f5] text-brand flex items-center justify-center font-semibold text-[10px]">
+                          2
+                        </div>
+                        <h3 className="text-[11px] md:text-xs font-semibold text-gray-900 uppercase tracking-widest">
+                          Réception
+                        </h3>
+                      </div>
+
+                      {cartStoreIds.map((storeId) => {
+                        const option = storeDeliveryOptions[storeId];
+                        const storeName =
+                          cart.find((line) => line.product?.storeId === storeId)?.product
+                            ?.storeName ||
+                          stores.find((store) => store.id === storeId)?.name ||
+                          "Boutique";
+                        const canDeliver = Boolean(
+                          option?.deliveryEnabled && option.cities.length > 0,
+                        );
+                        const canPickup = option ? option.pickupEnabled !== false : true;
+                        const choice = canDeliver
+                          ? storeFulfillment[storeId] || "PICKUP"
+                          : "PICKUP";
+                        const zone = deliveryZoneOf(storeId);
+                        const fee = deliveryFeeOf(storeId);
+                        const etaMin = zone?.etaMin ?? option?.etaMin ?? 60;
+                        const etaMax = zone?.etaMax ?? option?.etaMax ?? 120;
+                        return (
+                          <div key={storeId} className="space-y-1.5">
+                            <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest text-gray-500">
+                              <Store size={11} className="text-brand" />
+                              <span className="truncate">{storeName}</span>
+                            </div>
+
+                            {canDeliver ? (
+                              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setStoreFulfillmentForStore(storeId, "PICKUP")
+                                  }
+                                  aria-pressed={choice === "PICKUP"}
+                                  className={`rounded-xl border-2 p-2.5 text-left transition ${
+                                    choice === "PICKUP"
+                                      ? "border-brand bg-[#f5f5f5]"
+                                      : "border-gray-100 bg-white hover:border-gray-200"
+                                  }`}
+                                >
+                                  <span className="flex items-center gap-1.5 text-[12px] font-semibold text-gray-900">
+                                    <Store size={13} /> Retrait
+                                  </span>
+                                  <span className="mt-0.5 block text-[10px] font-semibold text-gray-500">
+                                    Gratuit · en boutique
+                                  </span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setStoreFulfillmentForStore(storeId, "DELIVERY")
+                                  }
+                                  aria-pressed={choice === "DELIVERY"}
+                                  className={`rounded-xl border-2 p-2.5 text-left transition ${
+                                    choice === "DELIVERY"
+                                      ? "border-brand bg-[#f5f5f5]"
+                                      : "border-gray-100 bg-white hover:border-gray-200"
+                                  }`}
+                                >
+                                  <span className="flex items-center gap-1.5 text-[12px] font-semibold text-gray-900">
+                                    <Truck size={13} /> Livraison
+                                  </span>
+                                  <span className="mt-0.5 block text-[10px] font-semibold text-gray-500">
+                                    {zone
+                                      ? `${fee > 0 ? formatCurrency(fee) : "Offerte"} · ${etaMin}–${etaMax} min`
+                                      : `Saisissez votre ville · ${etaMin}–${etaMax} min`}
+                                  </span>
+                                </button>
+                              </div>
+                            ) : (
+                              <p className="rounded-xl border border-dashed border-gray-200 bg-gray-50/70 px-3 py-2 text-[10px] font-semibold leading-relaxed text-gray-500">
+                                {canPickup
+                                  ? "Cette boutique ne propose que le retrait en boutique."
+                                  : "Cette boutique n’a pas encore ouvert la commande en ligne."}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })}
+
+                      {isDeliveringSomewhere && (
+                        <div className="space-y-2 rounded-xl border border-gray-100 bg-gray-50/50 p-2.5">
+                          <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-500">
+                            Adresse de livraison
+                          </p>
+                          <input
+                            required
+                            type="text"
+                            value={customerInfo.address}
+                            placeholder="Rue, maison, immeuble…"
+                            onChange={(event) =>
+                              setCustomerInfo({
+                                ...customerInfo,
+                                address: event.target.value,
+                              })
+                            }
+                            className="w-full h-10 px-3 text-[13px] bg-white border border-gray-200 rounded-xl font-semibold text-gray-700 placeholder-gray-400 outline-none focus:border-brand"
+                          />
+                          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
+                            <input
+                              required
+                              type="text"
+                              value={customerInfo.city}
+                              placeholder="Ville (ex. Cotonou)"
+                              onChange={(event) =>
+                                setCustomerInfo({
+                                  ...customerInfo,
+                                  city: event.target.value,
+                                })
+                              }
+                              className="w-full h-10 px-3 text-[13px] bg-white border border-gray-200 rounded-xl font-semibold text-gray-700 placeholder-gray-400 outline-none focus:border-brand"
+                            />
+                            <input
+                              type="text"
+                              value={customerInfo.district || ""}
+                              placeholder="Quartier (ex. Fidjrossè)"
+                              onChange={(event) =>
+                                setCustomerInfo({
+                                  ...customerInfo,
+                                  district: event.target.value,
+                                })
+                              }
+                              className="w-full h-10 px-3 text-[13px] bg-white border border-gray-200 rounded-xl font-semibold text-gray-700 placeholder-gray-400 outline-none focus:border-brand"
+                            />
+                          </div>
+                          <input
+                            type="text"
+                            value={customerInfo.landmark || ""}
+                            placeholder="Point de repère pour le livreur (facultatif)"
+                            onChange={(event) =>
+                              setCustomerInfo({
+                                ...customerInfo,
+                                landmark: event.target.value,
+                              })
+                            }
+                            className="w-full h-10 px-3 text-[13px] bg-white border border-gray-200 rounded-xl font-semibold text-gray-700 placeholder-gray-400 outline-none focus:border-brand"
+                          />
+                          <p className="flex items-start gap-1.5 text-[10px] leading-snug text-gray-500">
+                            <MapPin size={11} className="mt-0.5 shrink-0" />
+                            Les frais de livraison sont réglés directement au vendeur, à la
+                            remise de votre commande.
+                          </p>
+                        </div>
+                      )}
+
+                      {deliveryQuoteError && (customerInfo.city || '').trim().length >= 3 && (
+                        <p className="flex items-start gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] font-semibold leading-relaxed text-amber-800">
+                          <AlertTriangle size={12} className="mt-0.5 shrink-0" />
+                          {deliveryQuoteError}
+                        </p>
+                      )}
+                    </div>
+                  )}
                   </div>
                 )}
               {checkoutStage === "payment" && (
                 <div className="space-y-4   ">
+                  {isFreeCart && (
+                    <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+                      <div className="flex items-start gap-2.5">
+                        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
+                          <Check size={14} strokeWidth={3} />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-[13px] font-semibold text-emerald-900">
+                            Commande gratuite
+                          </p>
+                          <p className="mt-0.5 text-[11px] font-medium leading-relaxed text-emerald-800">
+                            Ces produits sont offerts : aucun paiement ne vous sera demandé.
+                            Validez votre commande, le téléchargement s’ouvre immédiatement.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                   {Array.from(
                     new Set(
                       cart
@@ -750,18 +1052,62 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                       cart.find((i) => i.product?.storeId === storeId)?.product?.storeName ||
                       storeObj?.name ||
                       "Boutique";
-                    const methods = storePaymentMethods[storeId] ||
-                      [{ provider: "cod", label: "Paiement à la livraison", isOnline: false, config: {} }];
+                    /*
+                     * Une boutique qui ne vend que des fichiers n'a pas de
+                     * « paiement à la livraison » : rien n'est remis en main
+                     * propre, et le téléchargement resterait fermé. On ne
+                     * propose donc que les moyens en ligne.
+                     */
+                    const storeIsDigital = cart
+                      .filter((i) => i.product?.storeId === storeId)
+                      .every((i) => i.product?.businessType === "digital");
+                    const methods = isFreeCart
+                      ? []
+                      : (
+                          storePaymentMethods[storeId] ||
+                          [{ provider: "cod", label: "Paiement à la livraison", isOnline: false, config: {} }]
+                        ).filter((method) => !(storeIsDigital && method.provider === "cod"));
                     const selected = storePaymentSelections[storeId] || methods[0]?.provider || "cod";
+                    /*
+                     * Plafond du paiement à la livraison : on l'annonce au lieu
+                     * de laisser le serveur refuser la commande à la fin. Le
+                     * montant comparé est celui que le livreur encaisse
+                     * (articles remisés + frais de livraison).
+                     */
+                    const codCap = Number(
+                      (storeDeliveryOptions[storeId] as { codMax?: number | null } | undefined)
+                        ?.codMax || 0,
+                    );
+                    const storeGoods = cart
+                      .filter((i) => i.product?.storeId === storeId)
+                      .reduce(
+                        (sum, item) =>
+                          sum + getEffectiveItemPrice(item) * (item.quantity || 1),
+                        0,
+                      );
+                    const storeGoodsAfterPromo =
+                      promoApplied?.store_id === storeId
+                        ? storeGoods * (1 - (promoApplied?.discount_pct || 0) / 100)
+                        : storeGoods;
+                    const storeCashTotal =
+                      storeGoodsAfterPromo + (deliveryFees[storeId] || 0);
+                    const isOverCodCap = codCap > 0 && storeCashTotal > codCap;
                     return (
                       <div key={storeId} className="bg-white rounded-2xl p-3.5 md:p-4 shadow-sm border border-gray-100">
                         <div className="flex items-center gap-2 mb-3">
                           <Store size={12} className="text-brand" />
-                          <h3 className="text-xs font-bold text-gray-900 uppercase tracking-widest">
+                          <h3 className="text-xs font-semibold text-gray-900 uppercase tracking-widest">
                             Paiement · {storeName}
                           </h3>
                         </div>
                         <div className="grid gap-3">
+                          {methods.length === 0 && !isFreeCart && (
+                            <p className="rounded-xl border border-dashed border-gray-200 bg-gray-50/70 px-3 py-2.5 text-[11px] font-semibold leading-relaxed text-gray-500">
+                              Cette boutique n’a pas encore activé de paiement en
+                              ligne. Les fichiers se téléchargent après paiement :
+                              choisissez une autre boutique ou revenez plus tard.
+                            </p>
+                          )}
                           {methods.map((method) => {
                             const isSelected = selected === method.provider;
                             const logo = PAYMENT_PROVIDER_LOGOS[method.provider];
@@ -778,7 +1124,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                                     setStorePaymentSelection(storeId, method.provider);
                                   }
                                 }}
-                                className={`p-2.5 rounded-xl border-2 cursor-pointer transition-all ${isSelected ? "border-brand bg-orange-50 shadow-sm" : "border-gray-100 bg-white hover:border-gray-200"}`}
+                                className={`p-2.5 rounded-xl border-2 cursor-pointer transition-all ${isSelected ? "border-brand bg-[#f5f5f5] shadow-sm" : "border-gray-100 bg-white hover:border-gray-200"}`}
                               >
                                 <div className="flex items-center gap-3">
                                   {logo ? (
@@ -794,23 +1140,29 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                                     </span>
                                   ) : (
                                     <span
-                                      className={`flex h-8 w-14 shrink-0 items-center justify-center rounded-lg border transition-colors ${isSelected ? "border-orange-200 bg-orange-100 text-brand" : "border-gray-100 bg-gray-50 text-gray-500"}`}
+                                      className={`flex h-8 w-14 shrink-0 items-center justify-center rounded-lg border transition-colors ${isSelected ? "border-[#e5e5e5] bg-[#ededed] text-brand" : "border-gray-100 bg-gray-50 text-gray-500"}`}
                                     >
                                       <Truck size={17} strokeWidth={2} />
                                     </span>
                                   )}
                                   <div className="min-w-0">
-                                    <div className="font-bold text-[12px] text-gray-900">
+                                    <div className="font-semibold text-[12px] text-gray-900">
                                       {method.label}
                                     </div>
                                     {method.isOnline && (
-                                      <div className="text-[9px] font-semibold leading-snug text-gray-500">
+                                      <div className="text-[10px] font-semibold leading-snug text-gray-500">
                                         Paiement depuis votre mobile money ou votre carte de crédit.
+                                      </div>
+                                    )}
+                                    {method.provider === "cod" && isOverCodCap && (
+                                      <div className="mt-0.5 text-[10px] font-semibold leading-snug text-amber-700">
+                                        Au-delà de {formatCurrency(codCap)}, cette boutique
+                                        demande un paiement en ligne.
                                       </div>
                                     )}
                                   </div>
                                   <span
-                                    className={`ml-auto w-4 h-4 rounded-full border-2 grid place-items-center shrink-0 ${isSelected ? "border-brand bg-brand text-white" : "border-gray-200"}`}
+                                    className={`ml-auto w-4 h-4 rounded-full border-2 grid place-items-center shrink-0 ${isSelected ? "border-brand bg-brand text-[color:var(--store-on-accent,#fff)]" : "border-gray-200"}`}
                                   >
                                     {isSelected && <Check size={12} />}
                                   </span>
@@ -840,7 +1192,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
               {/* Animation de confirmation — Lottie, jouée une fois */}
               <SuccessCheckLottie className="relative h-24 w-24 md:h-28 md:w-28" />
 
-              <h3 className="relative mt-1 text-xl md:text-2xl font-extrabold tracking-tight text-gray-900">
+              <h3 className="relative mt-1 text-xl md:text-2xl font-semibold tracking-tight text-gray-900">
                 Commande réussie&nbsp;!
               </h3>
               <p className="relative mt-1 text-xs font-semibold text-gray-500 md:text-sm">
@@ -852,7 +1204,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                   type="button"
                   onClick={() => copierReferenceCommande(referenceCommande)}
                   title="Copier la référence"
-                  className="relative mt-3 inline-flex items-center gap-2 rounded-full border border-gray-200/80 bg-white px-4 py-2 text-[11px] font-bold tabular-nums tracking-[0.14em] text-gray-500 transition-all hover:border-gray-300 hover:text-gray-800 active:scale-[0.98]"
+                  className="relative mt-3 inline-flex items-center gap-2 rounded-full border border-gray-200/80 bg-white px-4 py-2 text-[11px] font-semibold tabular-nums tracking-[0.14em] text-gray-500 transition-all hover:border-gray-300 hover:text-gray-800 active:scale-[0.98]"
                 >
                   RÉF. {referenceCommande}
                   {referenceCopiee ? (
@@ -861,6 +1213,44 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                     <Copy size={12} className="text-gray-400" />
                   )}
                 </button>
+              )}
+
+              {/* Produits digitaux : le fichier se télécharge tout de suite
+                  après paiement, depuis cet écran. */}
+              {(props.completedDownloads?.length ?? 0) > 0 && (
+                <div className="relative mt-4 w-full max-w-sm rounded-2xl border border-gray-100 bg-white p-3 text-left shadow-sm">
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-gray-900">
+                    <Download size={13} className="text-brand" />
+                    Vos téléchargements
+                  </p>
+                  <div className="mt-2 space-y-1.5">
+                    {props.completedDownloads!.map((download) => (
+                      <a
+                        key={download.token}
+                        href={digitalDownloadPath(download.token)}
+                        className="flex items-center gap-2 rounded-xl border border-gray-100 bg-gray-50/70 px-2.5 py-2 transition-colors hover:border-brand/40 hover:bg-[#f5f5f5]/40"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[12px] font-semibold text-gray-900">
+                            {download.productName}
+                          </span>
+                          {download.fileName && (
+                            <span className="block truncate text-[10px] font-semibold text-gray-500">
+                              {download.fileName}
+                            </span>
+                          )}
+                        </span>
+                        <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-brand">
+                          Télécharger
+                        </span>
+                      </a>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-[10px] font-semibold leading-relaxed text-gray-400">
+                    Le lien s’ouvre dès que le paiement est confirmé. Conservez
+                    cette page ou votre reçu : il reste valable.
+                  </p>
+                </div>
               )}
 
               <div className="relative mt-4 flex w-full max-w-xs gap-2 sm:max-w-sm">
@@ -937,6 +1327,17 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
         {checkoutStage !== "success" && cart.length > 0 && (
           <>
             <div className="px-2 pt-2 pb-[calc(60px+env(safe-area-inset-bottom))] md:px-3 md:pt-3 md:pb-3 bg-white border-t border-gray-100">
+              {/* Marketing vendeur : palier à atteindre, remises en cours.
+                  Les montants viennent du serveur (devis), jamais du panier. */}
+              <div className="mb-2">
+                <MarketingCartHints
+                  cart={cart}
+                  customerInfo={customerInfo}
+                  storeFulfillment={storeFulfillment}
+                  getEffectiveItemPrice={getEffectiveItemPrice}
+                  formatCurrency={formatCurrency}
+                />
+              </div>
               {/* Récapitulatif */}
               <div className="rounded-xl bg-gray-50/80 border border-gray-100 px-2.5 py-2 space-y-0.5 mb-2">
                 <div className="flex justify-between items-center text-[10px] md:text-[11px] font-semibold text-gray-500">
@@ -944,7 +1345,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                     Sous-total · {cartItemsCount} article
                     {cartItemsCount > 1 ? "s" : ""}
                   </span>
-                  <span className="font-bold text-gray-700 tabular-nums">
+                  <span className="font-semibold text-gray-700 tabular-nums">
                     {formatCurrency(Number(retailCartTotal) || 0)}
                   </span>
                 </div>
@@ -966,10 +1367,25 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                     </span>
                   </div>
                 )}
-                <div className="flex justify-between items-center pt-1 border-t border-gray-200/70 text-[13px] md:text-sm font-bold text-gray-900">
+                {(shippingCost > 0 || isDeliveringSomewhere) && (
+                  <div className="flex justify-between items-center text-[10px] md:text-[11px] font-semibold text-gray-500">
+                    <span className="flex items-center gap-1">
+                      <Truck size={11} />
+                      {shippingCost > 0
+                        ? "Livraison"
+                        : isDeliveringSomewhere
+                          ? "Livraison"
+                          : "Retrait en boutique"}
+                    </span>
+                    <span className="tabular-nums">
+                      {shippingCost > 0 ? formatCurrency(shippingCost) : "Incluse"}
+                    </span>
+                  </div>
+                )}
+                <div className="flex justify-between items-center pt-1 border-t border-gray-200/70 text-[13px] md:text-sm font-semibold text-gray-900">
                   <span>Total</span>
                   <span className="text-brand tabular-nums">
-                    {formatCurrency(Number(cartTotal) || 0)}
+                    {isFreeCart ? "Gratuit" : formatCurrency(Number(cartTotal) || 0)}
                   </span>
                 </div>
               </div>
@@ -992,7 +1408,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                         <button
                           onClick={handlePromoApply}
                           disabled={!promoCodeInput.trim() || isApplyingPromo}
-                          className="m-1.5 flex items-center justify-center w-9 h-9 shrink-0 rounded-lg bg-brand text-white shadow-sm hover:bg-[#e55a1d] active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                          className="m-1.5 flex items-center justify-center w-9 h-9 shrink-0 rounded-lg bg-brand text-[color:var(--store-on-accent,#fff)] shadow-sm hover:bg-brand-hover active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                           aria-label="Appliquer le code promo"
                         >
                           {isApplyingPromo ? <Loader2 size={15} className="animate-spin spinner-always" /> : <Check size={15} />}
@@ -1001,7 +1417,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                       {!isApplyingPromo && (
                         <button
                           onClick={() => setIsPromoOpen(false)}
-                          className="mt-1.5 ml-1 text-[10px] font-bold uppercase tracking-widest text-gray-400 hover:text-gray-600 transition-colors"
+                          className="mt-1.5 ml-1 text-[10px] font-semibold uppercase tracking-widest text-gray-400 hover:text-gray-600 transition-colors"
                         >
                           Annuler
                         </button>
@@ -1010,7 +1426,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                   ) : (
                     <button
                       onClick={() => setIsPromoOpen(true)}
-                      className="w-full flex items-center justify-center gap-2 py-2 rounded-xl border border-dashed border-gray-300/80 bg-gray-50/50 text-[10px] font-bold uppercase tracking-widest text-gray-500 hover:text-brand hover:border-brand/40 hover:bg-orange-50/30 transition-colors"
+                      className="w-full flex items-center justify-center gap-2 py-2 rounded-xl border border-dashed border-gray-300/80 bg-gray-50/50 text-[10px] font-semibold uppercase tracking-widest text-gray-500 hover:text-brand hover:border-brand/40 hover:bg-[#f5f5f5]/30 transition-colors"
                     >
                       <Tag size={11} /> Ajouter un code promo
                     </button>
@@ -1020,7 +1436,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
 
               {promoApplied && (
                 <div className="mb-2.5 flex items-center justify-between gap-2 bg-green-50 px-3.5 py-2 rounded-xl border border-green-100">
-                  <span className="flex items-center gap-1.5 text-green-700 font-bold text-xs">
+                  <span className="flex items-center gap-1.5 text-green-700 font-semibold text-xs">
                     <CheckCircle2 size={12} /> Code {promoApplied.code} appliqué
                   </span>
                   <button
@@ -1044,7 +1460,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                     icon={<ArrowRight size={16} />}
                     iconPosition="right"
                   >
-                    Passer à la livraison
+                    {digitalOnly ? 'Continuer' : 'Passer à la livraison'}
                   </Button>
                 )}
                 {(checkoutStage === "shipping" ||
@@ -1055,9 +1471,11 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                     loading={isCheckoutSubmitting}
                     loadingText={
                       checkoutStage === "payment"
-                        ? hasOnlineSelection
-                          ? "Paiement en cours..."
-                          : "Traitement en cours..."
+                        ? isFreeCart
+                          ? "Ouverture de la commande..."
+                          : hasOnlineSelection
+                            ? "Paiement en cours..."
+                            : "Traitement en cours..."
                         : "Passage au paiement..."
                     }
                     fullWidth
@@ -1065,10 +1483,14 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                     variant="secondary"
                   >
                     {checkoutStage === "shipping"
-                      ? "Passer au paiement"
-                      : hasOnlineSelection
-                        ? "Payer"
-                        : "Confirmer la commande"}
+                      ? isFreeCart
+                        ? "Valider la commande"
+                        : "Passer au paiement"
+                      : isFreeCart
+                        ? "Obtenir gratuitement"
+                        : hasOnlineSelection
+                          ? "Payer"
+                          : "Confirmer la commande"}
                   </Button>
                 )}
               </div>
@@ -1113,7 +1535,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                     icon={<ArrowRight size={16} />}
                     iconPosition="right"
                   >
-                    Passer à la livraison
+                    {digitalOnly ? 'Continuer' : 'Passer à la livraison'}
                   </Button>
                 )}
                 {(checkoutStage === "shipping" ||
@@ -1130,10 +1552,14 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                     iconPosition="right"
                   >
                     {checkoutStage === "shipping"
-                      ? "Passer au paiement"
-                      : hasOnlineSelection
-                        ? "Payer"
-                        : "Confirmer la commande"}
+                      ? isFreeCart
+                        ? "Valider la commande"
+                        : "Passer au paiement"
+                      : isFreeCart
+                        ? "Obtenir gratuitement"
+                        : hasOnlineSelection
+                          ? "Payer"
+                          : "Confirmer la commande"}
                   </Button>
                 )}
               </div>

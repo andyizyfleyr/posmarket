@@ -7,6 +7,7 @@ import {
   Loader2,
   ShoppingBag,
   UtensilsCrossed,
+  Download,
   Check,
   CircleAlert,
   CalendarDays,
@@ -28,12 +29,22 @@ const TEMPLATES = [
     icon: UtensilsCrossed,
     chips: ['Menu', 'Préparation'],
   },
-  { id: 'service' as const, label: 'SERVICES', desc: 'Prestations & rendez-vous', icon: CalendarDays, chips: ['Prestations', 'Demandes'] },
+  {
+    /*
+     * Troisième verticale : mêmes écrans, mêmes composants, mais un produit
+     * sans stock ni livraison — un fichier que l'acheteur télécharge.
+     */
+    id: 'digital' as const,
+    label: 'DIGITAL',
+    desc: 'Fichiers & Contenus numériques',
+    icon: Download,
+    chips: ['Fichiers', 'Téléchargement'],
+  },
 ];
 
 export default function NoStoreFound() {
   const [storeName, setStoreName] = useState('');
-  const [businessType, setBusinessType] = useState<'shopping' | 'food' | 'service'>('shopping');
+  const [businessType, setBusinessType] = useState<'shopping' | 'food' | 'digital'>('shopping');
   const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,7 +59,7 @@ export default function NoStoreFound() {
       const result = await quickCreateStoreAction(storeName.trim(), businessType);
       if (result.success) {
         // Success! Re-validate and reload
-        window.location.href = businessType === 'service' ? '/services' : '/dashboard';
+        window.location.href = '/dashboard';
       } else {
         setError(result.error || 'Une erreur est survenue');
       }
@@ -65,7 +76,7 @@ export default function NoStoreFound() {
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
         <div
           className="absolute -top-48 -right-40 h-[460px] w-[460px] rounded-full blur-[80px]"
-          style={{ background: 'radial-gradient(circle, rgba(245,107,42,.22), transparent 65%)' }}
+          style={{ background: 'radial-gradient(circle, rgba(17,17,17,.10), transparent 65%)' }}
         />
         <div
           className="absolute -bottom-52 -left-40 h-[420px] w-[420px] rounded-full blur-[80px]"
@@ -93,7 +104,7 @@ export default function NoStoreFound() {
           <div className="flex items-center gap-2.5 mb-6">
             <span
               className="w-9 h-9 rounded-xl flex items-center justify-center text-white"
-              style={{ background: 'linear-gradient(135deg, #f56b2a, #e55a1b)' }}
+              style={{ background: 'linear-gradient(135deg, #2e3236, #454b52)' }}
             >
               <Store size={17} strokeWidth={2.5} />
             </span>
@@ -171,11 +182,11 @@ export default function NoStoreFound() {
 
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-1.5">
-                          <span className="text-[12.5px] font-bold tracking-[0.08em] text-ink">
+                          <span className="text-[12.5px] font-semibold tracking-[0.08em] text-ink">
                             {type.label}
                           </span>
                           {selected && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-brand/12 px-1.5 py-0.5 text-[9.5px] font-bold text-brand">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-brand/12 px-1.5 py-0.5 text-[10px] font-semibold text-brand">
                               <Check size={9} strokeWidth={3.5} /> CHOISI
                             </span>
                           )}
@@ -221,7 +232,7 @@ export default function NoStoreFound() {
               className={`group w-full rounded-full py-4 px-6 text-[15px] font-semibold text-white transition-all flex items-center justify-center gap-2.5 active:scale-[0.985] disabled:cursor-not-allowed ${
                 isCreating || !storeName.trim()
                   ? 'bg-[#f7c9b0]'
-                  : 'bg-brand hover:bg-brand-hover shadow-[0_14px_28px_-14px_rgba(245,107,42,.7)] hover:shadow-[0_18px_32px_-14px_rgba(245,107,42,.8)]'
+                  : 'bg-brand hover:bg-brand-hover shadow-[0_14px_28px_-14px_rgba(17,17,17,.35)] hover:shadow-[0_18px_32px_-14px_rgba(17,17,17,.8)]'
               }`}
             >
               {isCreating ? (

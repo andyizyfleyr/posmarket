@@ -35,7 +35,7 @@ export default function ProductErrorPage({ error, reset }: ProductErrorProps) {
             <ShoppingBag className="w-4.5 h-4.5" />
           </div>
           <div className="flex flex-col">
-            <span className="font-bold text-lg tracking-tight text-slate-900 leading-none">
+            <span className="font-semibold text-lg tracking-tight text-slate-900 leading-none">
               Pos<span className="text-brand">Market</span>
             </span>
             <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wider mt-0.5">
@@ -59,11 +59,11 @@ export default function ProductErrorPage({ error, reset }: ProductErrorProps) {
           <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_24px_-4px_rgba(0,0,0,0.06)] p-7 sm:p-9 text-center">
             
             {/* Icon */}
-            <div className="w-14 h-14 mx-auto mb-5 rounded-2xl bg-orange-50 border border-orange-100 flex items-center justify-center text-brand shadow-xs">
+            <div className="w-14 h-14 mx-auto mb-5 rounded-2xl bg-[#f5f5f5] border border-[#e5e5e5] flex items-center justify-center text-brand shadow-xs">
               <PackageX className="w-7 h-7 stroke-[1.75]" />
             </div>
 
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight mb-2">
+            <h1 className="text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight mb-2">
               Impossible d&apos;afficher cet article
             </h1>
             <p className="text-sm text-slate-500 leading-relaxed max-w-sm mx-auto mb-6">

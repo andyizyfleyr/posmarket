@@ -114,73 +114,46 @@ function revalidateCatalog(table: string) {
   }
 }
 
-// Buffer mémoire pour regrouper les incréments de vues (produits / boutiques)
-// et éviter d'inonder Neon de requêtes UPDATE à chaque clic utilisateur.
-const productViewsBuffer = new Map<string, number>();
-const storeViewsBuffer = new Map<string, number>();
-let isFlushingViews = false;
-let lastFlushTime = Date.now();
-const FLUSH_INTERVAL_MS = 60_000;
-const MAX_BUFFER_SIZE = 50;
-
-async function flushViewsBuffer() {
-  if (isFlushingViews) return;
-  isFlushingViews = true;
-  try {
-    if (productViewsBuffer.size > 0) {
-      const pEntries = Array.from(productViewsBuffer.entries());
-      productViewsBuffer.clear();
-      for (const [id, count] of pEntries) {
-        try {
-          await db
-            .update(schema.products)
-            .set({ views: sql`${schema.products.views} + ${count}` })
-            .where(eq(schema.products.id, id));
-        } catch {
-          // ignore
-        }
-      }
-    }
-    if (storeViewsBuffer.size > 0) {
-      const sEntries = Array.from(storeViewsBuffer.entries());
-      storeViewsBuffer.clear();
-      for (const [id, count] of sEntries) {
-        try {
-          await db
-            .update(schema.stores)
-            .set({ views: sql`${schema.stores.views} + ${count}` })
-            .where(eq(schema.stores.id, id));
-        } catch {
-          // ignore
-        }
-      }
-    }
-  } finally {
-    isFlushingViews = false;
-    lastFlushTime = Date.now();
-  }
-}
+/*
+ * Compteurs de vues : une écriture immédiate, jamais de tampon mémoire.
+ *
+ * Les incréments étaient accumulés dans une `Map` de module puis écrits par un
+ * flush « fire and forget ». Sur Vercel, l'instance qui reçoit le clic est
+ * gelée dès la réponse rendue : le tampon partait avec elle et les vues
+ * restaient à zéro. Résultat visible sur le tableau de bord — « Les plus vus »
+ * n'affichait qu'un fichier, et « Fichiers dormants » ne se remplissait jamais.
+ * L'UPDATE porte sur une ligne par clé primaire : une requête par vue unique
+ * par session est négligeable, et la donnée survit à l'instance.
+ */
 
 async function runRpc(name: string, argsRaw: unknown): Promise<QueryResult> {
   const args = (argsRaw && typeof argsRaw === 'object' ? argsRaw : {}) as Record<string, unknown>;
   try {
     if (name === 'increment_product_views') {
-      const pId = args.p_id ? String(args.p_id) : undefined;
-      if (pId) {
-        productViewsBuffer.set(pId, (productViewsBuffer.get(pId) || 0) + 1);
-        if (productViewsBuffer.size >= MAX_BUFFER_SIZE || Date.now() - lastFlushTime > FLUSH_INTERVAL_MS) {
-          void flushViewsBuffer();
+      const productId = args.p_id ? String(args.p_id) : '';
+      if (productId) {
+        try {
+          await db
+            .update(schema.products)
+            .set({ views: sql`${schema.products.views} + 1` })
+            .where(eq(schema.products.id, productId));
+        } catch {
+          // Un compteur de vues ne doit jamais faire échouer l'affichage.
         }
       }
       return { data: null, error: null };
     }
 
     if (name === 'increment_store_views') {
-      const pId = args.p_id ? String(args.p_id) : undefined;
-      if (pId) {
-        storeViewsBuffer.set(pId, (storeViewsBuffer.get(pId) || 0) + 1);
-        if (storeViewsBuffer.size >= MAX_BUFFER_SIZE || Date.now() - lastFlushTime > FLUSH_INTERVAL_MS) {
-          void flushViewsBuffer();
+      const storeId = args.p_id ? String(args.p_id) : '';
+      if (storeId) {
+        try {
+          await db
+            .update(schema.stores)
+            .set({ views: sql`${schema.stores.views} + 1` })
+            .where(eq(schema.stores.id, storeId));
+        } catch {
+          // idem
         }
       }
       return { data: null, error: null };

@@ -46,7 +46,7 @@ export async function GET(req: NextRequest) {
 
     const result = await getProductsAction(storeId, offset, limit, search, {
       productType: productType as 'all' | 'pos' | 'marketplace',
-      businessType: businessType as 'all' | 'shopping' | 'food',
+      businessType: businessType as 'all' | 'shopping' | 'food' | 'digital',
     });
     return NextResponse.json(result);
   } catch (error) {

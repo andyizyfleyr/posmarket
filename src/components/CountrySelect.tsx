@@ -127,7 +127,7 @@ export const CountrySelect: React.FC<CountrySelectProps> = ({
                     onClick={() => handleSelect(c)}
                     className={`w-full flex items-center justify-between px-3.5 py-2.5 text-left text-xs transition-colors cursor-pointer ${
                       isSelected
-                        ? 'bg-orange-50/80 font-bold text-brand'
+                        ? 'bg-[#f5f5f5]/80 font-semibold text-brand'
                         : 'hover:bg-gray-50 text-gray-700 font-medium'
                     }`}
                   >

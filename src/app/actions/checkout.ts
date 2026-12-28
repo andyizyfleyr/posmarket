@@ -1,6 +1,6 @@
 'use server'
 
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { db } from '@/db'
 import {
   stores,
@@ -12,17 +12,39 @@ import {
   customers,
   coupons,
   checkoutIdempotency,
+  digitalBuyerDevices,
+  digitalEntitlements,
 } from '@/db/schema'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
+import { cookies } from 'next/headers'
 import { getCurrentSession } from '@/app/actions/session'
 import { notify, getStorePhone } from '@/lib/notifications'
 import { orderEmailProducts } from '@/lib/email'
+import { digitalExpiryByStore, sendDigitalAccessEmail } from '@/lib/digital-delivery'
 import { detectClientCountry, isCountryAllowed, getSupportedCountriesLabel } from '@/lib/geo'
 import { generateProductSlug } from '@/utils/slug'
 import { getEffectiveWholesaleUnitPrice } from '@/utils/wholesale'
 import { getClientIp, rateLimit, rateLimitMessage } from '@/lib/rate-limit'
+import { ensureVisitorId, hashIpAddress, ipRecognitionEnabled } from '@/lib/visitor'
 import { checkoutActionSchema } from '@/lib/schemas'
+import { quoteDelivery } from '@/lib/delivery'
+import {
+  afterOrderPaid,
+  loadAcceptedOfferForCart,
+  loadBundles,
+  loadFlashPrices,
+  loadMarketingSettings,
+  loadSubscriptionDiscounts,
+  registerReferral,
+  recordMarketingEvent,
+  resolveRefereeWelcome,
+} from '@/lib/marketing-server'
+import { computeMarketingDiscount, flashUnitPrice, roundMoney as roundMarketing } from '@/lib/marketing'
+import type { MarketingConfig } from '@/constants/marketing'
+import { DEFAULT_DELIVERY_RULES, loadDeliveryConfigs } from '@/lib/delivery-server'
+import { createTrackingToken } from '@/lib/delivery-tracking'
+import type { FulfillmentMode } from '@/constants/delivery'
 import {
   createOrderPaymentToken,
   describeStorePaymentForClient,
@@ -58,7 +80,11 @@ type CheckoutStoreOrder = {
   shippingCost?: number | string
   total?: number | string
   promoCode?: string | null
+  /** Lien tracé (`?s=CODE`) d'où vient le client, pour mesurer le canal. */
+  shareCode?: string | null
   paymentMethod?: string
+  /** Souhait de l'acheteur pour CETTE boutique (livraison ou retrait). */
+  fulfillment?: 'PICKUP' | 'DELIVERY'
 }
 
 type CheckoutCustomer = {
@@ -68,6 +94,19 @@ type CheckoutCustomer = {
   address?: string
   city?: string
   zip?: string
+  /** Souhait appliqué par défaut à toutes les boutiques du panier. */
+  fulfillment?: 'PICKUP' | 'DELIVERY'
+  district?: string
+  landmark?: string
+  instructions?: string
+}
+
+/**
+ * Jeton de téléchargement : 32 octets aléatoires, non devinable, encodé en
+ * base64url pour tenir dans une URL. Il identifie UN droit (commande + produit).
+ */
+function createDownloadToken(): string {
+  return randomBytes(32).toString('base64url')
 }
 
 type PricedLine = {
@@ -85,6 +124,8 @@ type PricedLine = {
   productUnit: string | null
   productImage: string | null
   productOptions: ProductOption[]
+  /** Verticale du produit : un digital ne consomme ni stock ni livraison. */
+  businessType: string
   wholesaleApplied: boolean
   wholesaleTiers: WholesaleTier[]
   wholesalePrice: number | null
@@ -99,13 +140,28 @@ type StoreCheckout = {
   items: PricedLine[]
   subtotal: number
   discount: number
+  /** Frais de livraison facturés sur cette commande (0 en retrait). */
   shipping: number
   total: number
   promoCode: string | null
+  shareCode: string | null
+  /** Remise marketing totale (hors coupon), et son détail par système. */
+  marketingDiscount: number
+  marketingLabels: string[]
+  marketingBreakdown: Record<string, number>
+  /** Palier à viser ensuite : sert la jauge du panier. */
+  tierNext: { min: number; pct: number } | null
+  tierMissing: number
+  freeDeliveryFrom: number
   paymentProvider: StorePaymentProvider
   paymentToken: string
   paymentId: string
   customerCreated: boolean
+  /** Mode retenu : retrait, livraison vendeur ou fichier numérique. */
+  fulfillment: FulfillmentMode
+  deliveryZoneId: string | null
+  deliveryEtaMin: number | null
+  deliveryEtaMax: number | null
 }
 
 type CheckoutOrderResponse = {
@@ -118,6 +174,9 @@ type CheckoutOrderResponse = {
   total: number
   paymentMethod: string
   status: string
+  fulfillment: FulfillmentMode
+  deliveryEtaMin: number | null
+  deliveryEtaMax: number | null
   items: Array<{
     id: string
     productId: string | null
@@ -195,6 +254,10 @@ const loadCheckoutOrders = async (orderIds: string[]): Promise<CheckoutOrderResp
       total: orders.total,
       paymentMethod: orders.paymentMethod,
       status: orders.status,
+      fulfillment: orders.fulfillment,
+      deliveryFee: orders.deliveryFee,
+      deliveryEtaMin: orders.deliveryEtaMin,
+      deliveryEtaMax: orders.deliveryEtaMax,
     })
     .from(orders)
     .innerJoin(stores, eq(orders.storeId, stores.id))
@@ -248,10 +311,13 @@ const loadCheckoutOrders = async (orderIds: string[]): Promise<CheckoutOrderResp
       storeName: row.storeName,
       subtotal: Number(row.subtotal) || 0,
       discount: Number(row.discount) || 0,
-      shipping: 0,
+      shipping: Number(row.deliveryFee) || 0,
       total: Number(row.total) || 0,
       paymentMethod: row.paymentMethod,
       status: row.status,
+      fulfillment: (row.fulfillment as FulfillmentMode) || 'PICKUP',
+      deliveryEtaMin: row.deliveryEtaMin === null ? null : Number(row.deliveryEtaMin),
+      deliveryEtaMax: row.deliveryEtaMax === null ? null : Number(row.deliveryEtaMax),
       items: itemsByOrder.get(row.id) || [],
     }))
 }
@@ -270,6 +336,17 @@ const loadCheckoutPayments = async (orderIds: string[]): Promise<StorePaymentCli
  * l'insertion. Partagée par la cotation préalable (« paiement avant commande »)
  * et la création elle-même.
  */
+type CheckoutDeliveryAddress = {
+  name: string
+  phone: string | null
+  address: string | null
+  city: string | null
+  district: string | null
+  landmark: string | null
+  instructions: string | null
+  zip: string | null
+}
+
 type ValidatedMarketplaceCheckout = {
   storeCheckouts: StoreCheckout[]
   customerName: string
@@ -277,6 +354,8 @@ type ValidatedMarketplaceCheckout = {
   buyerEmail: string | null
   buyerPhone: string | null
   address: string | null
+  /** Adresse figée sur les commandes livrées (copie, pas de lien vivant). */
+  deliveryAddress: CheckoutDeliveryAddress
 }
 
 const buildMarketplaceCheckout = async (
@@ -330,20 +409,19 @@ const storeMap = new Map(storeRows.map((row) => [row.id, row]))
 // qu'un moyen présent dans cette liste ; une boutique non configurée garde
 // le paiement à la livraison.
 const enabledMethodsByStore = await getEnabledStorePaymentMethods(storeIds)
-const paymentSelection = new Map<string, StorePaymentProvider>()
+/*
+ * Le moyen choisi est mémorisé ici mais validé plus bas, une fois le total
+ * connu : une commande entièrement gratuite n'a aucun guichet à ouvrir, donc
+ * elle ne doit exiger ni paiement en ligne configuré, ni moyen disponible.
+ */
+const requestedSelection = new Map<string, StorePaymentProvider>()
 for (const [storeId, storeOrder] of storeEntries) {
   const items = Array.isArray(storeOrder.items) ? storeOrder.items : []
   if (items.length === 0) continue
-  const requested = normalizeStorePaymentProvider(storeOrder.paymentMethod) || 'cod'
-  const available = enabledMethodsByStore[storeId] || []
-  if (!available.some((method) => method.provider === requested)) {
-    reject(
-      `Le moyen de paiement choisi n'est pas disponible pour « ${
-        storeMap.get(storeId)?.name || 'cette boutique'
-      } ».`,
-    )
-  }
-  paymentSelection.set(storeId, requested)
+  requestedSelection.set(
+    storeId,
+    normalizeStorePaymentProvider(storeOrder.paymentMethod) || 'cod',
+  )
 }
 
 for (const storeId of storeIds) {
@@ -379,6 +457,9 @@ const productRows = await db
     stock: products.stock,
     isOnline: products.isOnline,
     businessType: products.businessType,
+    // Sert uniquement à refuser la vente d'un fichier qui n'existe pas
+    // encore : mieux vaut bloquer la commande que livrer un lien mort.
+    digitalFileKey: products.digitalFileKey,
     options: products.options,
     variants: products.variants,
     wholesalePrice: products.wholesalePrice,
@@ -405,7 +486,45 @@ const address = toText(customer.address, 300) || null
 const buyerEmail = email || null
 const buyerPhone = phone || null
 
+/*
+ * Livraison : l'acheteur n'envoie qu'un **souhait** (« livrez-moi » ou « je
+ * retire »), jamais un prix. Les règles et les tarifs viennent de la base, le
+ * calcul est fait ici, avant la moindre écriture. Le montant affiché au client
+ * et le montant enregistré sortent donc de la même fonction.
+ */
+const deliveryCity = toText(customer.city, 120) || null
+const defaultFulfillment: 'PICKUP' | 'DELIVERY' =
+  customer.fulfillment === 'DELIVERY' ? 'DELIVERY' : 'PICKUP'
+const fulfillmentByStore = new Map<string, 'PICKUP' | 'DELIVERY'>()
+for (const [storeId, storeOrder] of storeEntries) {
+  const requested = storeOrder.fulfillment
+  fulfillmentByStore.set(
+    storeId,
+    requested === 'DELIVERY' || requested === 'PICKUP' ? requested : defaultFulfillment,
+  )
+}
+const deliveryConfigs = await loadDeliveryConfigs(storeIds)
+
+/** Adresse transmise au vendeur ; elle n'est écrite que pour une livraison. */
+const deliveryAddressPayload: CheckoutDeliveryAddress = {
+  name: customerName,
+  phone: buyerPhone,
+  address,
+  city: deliveryCity,
+  district: toText(customer.district, 120) || null,
+  landmark: toText(customer.landmark, 200) || null,
+  instructions: toText(customer.instructions, 300) || null,
+  zip: toText(customer.zip, 20) || null,
+}
+
 const storeCheckouts: StoreCheckout[] = []
+
+/*
+ * Codes d'arrivée : le tracker de vitrine dépose `pm_share` (canal) et
+ * `pm_ref` (parrainage) pour 60 jours. Le serveur seul décide de leur effet.
+ */
+const marketingCookies = await cookies().catch(() => null)
+const sharedCode = marketingCookies?.get('pm_share')?.value || null
 
 for (const [storeId, storeOrder] of storeEntries) {
   const items = Array.isArray(storeOrder.items) ? storeOrder.items : []
@@ -443,7 +562,11 @@ for (const [storeId, storeOrder] of storeEntries) {
     if (!row.isOnline) {
       reject(`« ${row.name} » n’est plus disponible à la vente.`)
     }
-    if (row.businessType !== 'shopping' && row.businessType !== 'food') {
+    if (
+      row.businessType !== 'shopping' &&
+      row.businessType !== 'food' &&
+      row.businessType !== 'digital'
+    ) {
       reject(`La catégorie de « ${row.name} » n’est pas supportée.`)
     }
 
@@ -521,10 +644,20 @@ for (const [storeId, storeOrder] of storeEntries) {
       expectedStock = Number(row.stock)
     }
 
-    if (!Number.isFinite(basePrice) || basePrice <= 0) {
+    /*
+     * Un fichier peut être offert (prix 0). Hors numérique, un prix nul
+     * laisserait la caisse encaisser 0 F : on refuse toujours.
+     */
+    const isDigitalLine = row.businessType === 'digital'
+    if (!Number.isFinite(basePrice) || basePrice < 0 || (!isDigitalLine && basePrice <= 0)) {
       reject(`Le prix de « ${row.name} » est invalide.`)
     }
-    if (!Number.isFinite(expectedStock) || expectedStock < quantity) {
+    if (isDigitalLine && !row.digitalFileKey) {
+      reject(
+        `« ${row.name} » n'est pas encore téléchargeable : le vendeur doit déposer le fichier.`,
+      )
+    }
+    if (!isDigitalLine && (!Number.isFinite(expectedStock) || expectedStock < quantity)) {
       const detail = variantLabel ? ` (${variantLabel})` : ''
       reject(
         `Stock insuffisant pour « ${row.name}${detail} » : ${Math.max(
@@ -578,6 +711,7 @@ for (const [storeId, storeOrder] of storeEntries) {
       productUnit: row.unit,
       productImage: row.image,
       productOptions: options,
+      businessType: row.businessType,
       wholesaleApplied: unitPrice < basePrice - 0.005,
       wholesaleTiers: tiers,
       wholesalePrice: legacyWholesalePrice,
@@ -603,33 +737,230 @@ for (const [storeId, storeOrder] of storeEntries) {
 
   const requestedPromoCode = toText(storeOrder.promoCode, 64)
   let promoLabel: string | null = null
-  let discount = 0
+  let couponDiscount = 0
   if (requestedPromoCode) {
     const [coupon] = await db
       .select({
         code: coupons.code,
         discountPct: coupons.discountPct,
+        discountAmount: coupons.discountAmount,
         active: coupons.active,
         expiresAt: coupons.expiresAt,
+        ownerPhone: coupons.ownerPhone,
+        singleUse: coupons.singleUse,
+        usedCount: coupons.usedCount,
+        maxUses: coupons.maxUses,
+        minOrder: coupons.minOrder,
       })
       .from(coupons)
       .where(and(eq(coupons.storeId, storeId), eq(coupons.code, requestedPromoCode)))
       .limit(1)
+    /*
+     * Un coupon nominatif (parrainage, avis, VIP) n'est valable que pour le
+     * client qui l'a reçu, une seule fois, au-dessus du panier minimum. Un code
+     * recopié depuis le téléphone d'un ami ne passe pas.
+     */
+    const couponOwner = String(coupon?.ownerPhone || '').replace(/\D/g, '')
+    const couponMaxUses =
+      coupon?.singleUse || Number(coupon?.maxUses) === 1
+        ? 1
+        : Math.max(0, Number(coupon?.maxUses) || 0)
+    const couponExhausted =
+      Boolean(couponMaxUses > 0) && Number(coupon?.usedCount || 0) >= couponMaxUses
+    if (coupon && couponOwner && couponOwner !== buyerPhone) {
+      reject(
+        'Ce code est personnel : il est réservé au numéro qui l’a reçu. Retirez-le pour continuer.',
+      )
+    }
+    if (coupon && couponExhausted) {
+      reject('Ce code a déjà été utilisé. Retirez-le pour continuer.')
+    }
+    const couponMinOrder = Math.max(0, Number(coupon?.minOrder) || 0)
+    if (coupon && couponMinOrder > 0 && subtotal < couponMinOrder) {
+      reject(
+        `Ce code s’applique à partir de ${new Intl.NumberFormat('fr-FR').format(
+          couponMinOrder,
+        )} FCFA d’achat. Ajoutez des articles ou retirez le code.`,
+      )
+    }
+
     const usable =
       coupon &&
       coupon.active &&
+      !couponExhausted &&
       (!coupon.expiresAt || new Date(coupon.expiresAt).getTime() > Date.now())
     if (usable && coupon) {
       const pct = Math.max(0, Math.min(Number(coupon.discountPct) || 0, 100))
-      discount = roundMoney(Math.min((subtotal * pct) / 100, subtotal))
+      // Un coupon peut porter un pourcentage, un montant fixe (parrainage,
+      // remerciement d'avis), ou les deux. Jamais plus que le panier.
+      const fixed = Math.max(0, Number(coupon.discountAmount) || 0)
+      couponDiscount = roundMoney(
+        Math.min(subtotal, Math.round((subtotal * pct) / 100) + fixed),
+      )
       promoLabel = coupon.code
     }
   }
 
-  // Les frais de livraison ne sont pas encore configurables par boutique.
-  // On ignore donc toute valeur envoyée par le client (0 par défaut).
-  const shipping = 0
-  const total = roundMoney(Math.max(0, subtotal - discount + shipping))
+  /*
+   * Remise marketing — calculée après le sous-total, jamais reçue du navigateur.
+   *
+   * Chaque famille n'existe que si le vendeur a allumé son système. L'ordre est
+   * fixe : prix flash et abonnement d'abord (ils touchent les articles), puis
+   * paliers, pack, offre acceptée et parrainage.
+   */
+  const marketing = await loadMarketingSettings(storeId)
+  const flashPrices = marketing.flash.enabled
+    ? await loadFlashPrices(storeId, buyerPhone)
+    : new Map<string, number>()
+  const subscriptionDiscounts = marketing.subscription.enabled
+    ? await loadSubscriptionDiscounts(storeId, buyerPhone)
+    : new Map<string, number>()
+  const acceptedOffer = marketing.offer.enabled
+    ? await loadAcceptedOfferForCart(storeId, buyerPhone)
+    : null
+  const welcome = marketing.referral.enabled
+    ? await resolveRefereeWelcome(storeId, buyerPhone)
+    : null
+  const bundleDefs = marketing.bundle.enabled
+    ? (await loadBundles(storeId, true)).map((bundle) => ({
+        id: bundle.id,
+        name: bundle.name,
+        price: Number(bundle.price) || 0,
+        items: bundle.items.map((item) => ({
+          productId: item.productId,
+          quantity: Number(item.quantity) || 1,
+        })),
+      }))
+    : []
+
+  const cartLines = pricedItems.map((line) => ({
+    productId: line.productId,
+    unitPrice: line.unitPrice,
+    quantity: line.quantity,
+  }))
+
+  let flashDiscount = 0
+  let subscriptionDiscount = 0
+  for (const line of cartLines) {
+    const before = line.unitPrice * line.quantity
+    const flashPct = flashPrices.get(line.productId) || 0
+    if (flashPct > 0) {
+      flashDiscount += before - flashUnitPrice(line.unitPrice, flashPct) * line.quantity
+    }
+    const subscriptionPct = subscriptionDiscounts.get(line.productId) || 0
+    if (subscriptionPct > 0) {
+      subscriptionDiscount +=
+        before - flashUnitPrice(line.unitPrice, subscriptionPct) * line.quantity
+    }
+  }
+  flashDiscount = roundMarketing(flashDiscount)
+  subscriptionDiscount = roundMarketing(subscriptionDiscount)
+
+  const priceAfterLineOffers = roundMarketing(
+    Math.max(0, subtotal - flashDiscount - subscriptionDiscount),
+  )
+  const marketingResult = computeMarketingDiscount({
+    lines: cartLines,
+    subtotal: priceAfterLineOffers,
+    tierConfig: marketing.tiers.enabled
+      ? (marketing.tiers.config as MarketingConfig['tiers'])
+      : undefined,
+    bundles: bundleDefs,
+    offer: acceptedOffer,
+    referralWelcome: welcome?.amount || 0,
+  })
+
+  const marketingBreakdown: Record<string, number> = {}
+  if (flashDiscount > 0) marketingBreakdown.flash = flashDiscount
+  if (subscriptionDiscount > 0) marketingBreakdown.subscription = subscriptionDiscount
+  if (marketingResult.tier?.amount) marketingBreakdown.tiers = marketingResult.tier.amount
+  if (marketingResult.bundle?.discount) marketingBreakdown.bundle = marketingResult.bundle.discount
+  if (marketingResult.offer > 0) marketingBreakdown.offer = marketingResult.offer
+  if (marketingResult.referral > 0) marketingBreakdown.referral = marketingResult.referral
+
+  const marketingDiscount = roundMarketing(
+    Math.min(subtotal, flashDiscount + subscriptionDiscount + marketingResult.total),
+  )
+  const marketingLabels = [
+    ...(flashDiscount > 0 ? ['Vente flash'] : []),
+    ...(subscriptionDiscount > 0 ? ['Remise abonnement'] : []),
+    ...marketingResult.labels,
+  ]
+  const discount = roundMarketing(Math.min(subtotal, marketingDiscount + couponDiscount))
+
+  /*
+   * Frais de livraison — calcul serveur, jamais celui du navigateur.
+   * Le seuil de gratuité s'applique au sous-total **après remise** : un coupon
+   * ne peut donc pas servir à payer la livraison d'un panier vide de marge.
+   * Une boutique qui ne vend que des fichiers n'a rien à livrer.
+   */
+  const subtotalAfterDiscount = roundMoney(Math.max(0, subtotal - discount))
+  const onlyDigital = pricedItems.every((line) => line.businessType === 'digital')
+  const deliveryConfig =
+    deliveryConfigs.get(storeId) ?? { rules: DEFAULT_DELIVERY_RULES, zones: [], cod: null }
+  const wantsDelivery =
+    !onlyDigital && fulfillmentByStore.get(storeId) === 'DELIVERY'
+  const quote = quoteDelivery({
+    rules: deliveryConfig.rules,
+    zones: deliveryConfig.zones,
+    city: deliveryCity,
+    subtotal: subtotalAfterDiscount,
+    wantsDelivery,
+  })
+
+  if (quote.refusal === 'disabled') {
+    reject(
+      `« ${store.name} » ne propose pas la livraison. Choisissez le retrait en boutique.`,
+    )
+  }
+  if (quote.refusal === 'no-zone') {
+    reject(
+      deliveryCity
+        ? `« ${store.name} » ne livre pas à ${deliveryCity} pour le moment. Choisissez le retrait ou une autre ville.`
+        : `Indiquez votre ville pour être livré par « ${store.name} ».`,
+    )
+  }
+  if (quote.refusal === 'min-order') {
+    const missing = roundMoney(quote.missingForMinOrder || 0)
+    const threshold = roundMoney(subtotalAfterDiscount + missing)
+    reject(
+      `« ${store.name} » livre à ${deliveryCity} à partir de ${new Intl.NumberFormat(
+        'fr-FR',
+      ).format(threshold)} FCFA d’achat. Il manque ${new Intl.NumberFormat('fr-FR').format(
+        missing,
+      )} FCFA, ou choisissez le retrait.`,
+    )
+  }
+
+  const isDelivered = quote.mode === 'SELLER_DELIVERY'
+  if (isDelivered) {
+    // Sans adresse ni téléphone, le vendeur ne peut pas honorer la commande :
+    // mieux vaut refuser ici que découvrir le problème au moment du départ.
+    if (!address || address.trim().length < 5) {
+      reject(
+        `Indiquez une adresse précise pour la livraison de « ${store.name} ».`,
+      )
+    }
+    if (!buyerPhone) {
+      reject(
+        `Un numéro de téléphone est nécessaire pour la livraison de « ${store.name} ».`,
+      )
+    }
+  }
+
+  const fulfillment: FulfillmentMode = onlyDigital
+    ? 'DIGITAL'
+    : isDelivered
+      ? 'SELLER_DELIVERY'
+      : 'PICKUP'
+  /*
+   * Palier « livraison offerte » : la livraison est due par la boutique, pas
+   * par le client. Le vendeur l'annonce dans ses paliers ; on ne l'applique
+   * jamais à un retrait, qui ne coûte rien de toute façon.
+   */
+  const freeDeliveryByTier = Boolean(marketingResult.freeDelivery) && isDelivered
+  const shipping = isDelivered && !freeDeliveryByTier ? roundMoney(quote.fee) : 0
+  const total = roundMoney(Math.max(0, subtotalAfterDiscount + shipping))
 
   const [existingCustomer] = phone
     ? await db
@@ -638,6 +969,53 @@ for (const [storeId, storeOrder] of storeEntries) {
         .where(and(eq(customers.storeId, storeId), eq(customers.phone, phone)))
         .limit(1)
     : [undefined]
+
+  const requestedProvider = requestedSelection.get(storeId) || 'cod'
+  const availableMethods = enabledMethodsByStore[storeId] || []
+  let paymentProvider: StorePaymentProvider = requestedProvider
+  if (total > 0) {
+    /*
+     * Une boutique de fichiers ne peut pas vendre « à la livraison » : il n'y
+     * a pas de remise en main propre contre paiement, et le téléchargement
+     * resterait fermé indéfiniment. Le paiement en ligne est donc obligatoire.
+     */
+    if (store.businessType === 'digital' && requestedProvider === 'cod') {
+      reject(
+        'Cette boutique vend des fichiers numériques : choisissez un paiement en ligne (mobile money ou carte).',
+      )
+    }
+    if (!availableMethods.some((method) => method.provider === requestedProvider)) {
+      reject(
+        `Le moyen de paiement choisi n'est pas disponible pour « ${store.name} ».`,
+      )
+    }
+  } else if (!availableMethods.some((method) => method.provider === requestedProvider)) {
+    // Commande offerte : aucun encaissement, on garde simplement un libellé
+    // neutre si le moyen choisi n'existe pas dans cette boutique.
+    paymentProvider = availableMethods[0]?.provider || 'cod'
+  }
+
+  /*
+   * Plafond du paiement à la livraison.
+   *
+   * Il n'est appliqué que si le vendeur a ouvert ses réglages de livraison
+   * (`cod` non nul) : impossible de refuser une vente en espèces à une boutique
+   * qui n'a jamais demandé ce réglage. Le message dit quoi faire, pas seulement
+   * « refusé ».
+   */
+  if (total > 0 && paymentProvider === 'cod' && deliveryConfig.cod) {
+    const { enabled, max } = deliveryConfig.cod;
+    if (!enabled) {
+      reject(
+        `« ${store.name} » n’accepte pas le paiement à la livraison. Choisissez un paiement en ligne.`,
+      )
+    }
+    if (max > 0 && total > max) {
+      reject(
+        `Au-delà de ${new Intl.NumberFormat('fr-FR').format(max)} F, « ${store.name} » demande un paiement en ligne. Choisissez mobile money ou carte, ou retirez la commande en boutique.`,
+      )
+    }
+  }
 
   storeCheckouts.push({
     storeId,
@@ -650,15 +1028,38 @@ for (const [storeId, storeOrder] of storeEntries) {
     shipping,
     total,
     promoCode: promoLabel,
-    paymentProvider: paymentSelection.get(storeId) || 'cod',
+    shareCode: toText(storeOrder.shareCode, 24) || sharedCode || null,
+    marketingDiscount,
+    marketingLabels,
+    marketingBreakdown,
+    tierNext: marketingResult.tier?.next
+      ? { min: marketingResult.tier.next.min, pct: marketingResult.tier.next.pct }
+      : null,
+    tierMissing: marketingResult.tier?.missingForNext || 0,
+    freeDeliveryFrom: marketing.tiers.enabled
+      ? (marketing.tiers.config as MarketingConfig['tiers']).freeDeliveryFrom
+      : 0,
+    paymentProvider,
     paymentToken: createOrderPaymentToken(),
     paymentId: randomUUID(),
     customerCreated: Boolean(phone) && !existingCustomer,
+    fulfillment,
+    deliveryZoneId: isDelivered ? quote.zoneId : null,
+    deliveryEtaMin: isDelivered ? quote.etaMin : null,
+    deliveryEtaMax: isDelivered ? quote.etaMax : null,
   })
 }
 
   if (storeCheckouts.length === 0) reject('Aucune commande n’a pu être enregistrée.')
-  return { storeCheckouts, customerName, phone, buyerEmail, buyerPhone, address }
+  return {
+    storeCheckouts,
+    customerName,
+    phone,
+    buyerEmail,
+    buyerPhone,
+    address,
+    deliveryAddress: deliveryAddressPayload,
+  }
 }
 
 /** Preuve de paiement pré-encaissé (flux « paiement avant commande »). */
@@ -718,6 +1119,15 @@ export async function submitCheckoutAction(
   const { user } = await getCurrentSession()
   const customer = validatedCustomer || {}
 
+  /*
+   * Reconnaissance de l'acheteur invité : l'appareil qui paie est mémorisé avec
+   * la commande (cookie opaque, aucun faux positif), et l'IP n'est conservée
+   * que sous forme d'empreinte salée, pour retrouver l'achat depuis un autre
+   * appareil du même réseau. Voir `src/lib/digital-ownership.ts`.
+   */
+  const visitorId = await ensureVisitorId()
+  const buyerIpHash = ipRecognitionEnabled() ? hashIpAddress(ip) : null
+
   try {
     if (key) {
       // Purge les réservations orphelines (crash, coupure réseau) : une clé
@@ -770,8 +1180,36 @@ export async function submitCheckoutAction(
       ownsKey = true
     }
 
-    const { storeCheckouts, customerName, phone, buyerEmail, buyerPhone, address } =
-      await buildMarketplaceCheckout(validatedOrder, validatedCustomer, user)
+    /*
+     * Parrainage : un code présent dans le navigateur est enregistré AVANT le
+     * calcul. La remise de bienvenue du filleul peut alors s'appliquer, tandis
+     * que la récompense du parrain n'arrive qu'une fois la commande payée.
+     */
+    const referralCode = (await cookies().catch(() => null))?.get('pm_ref')?.value || ''
+    const referralPhone = String(validatedCustomer?.phone || '').replace(/\D/g, '')
+    if (referralCode && referralPhone) {
+      await Promise.all(
+        Object.keys(validatedOrder).map((storeId) =>
+          registerReferral({
+            storeId,
+            code: referralCode,
+            phone: referralPhone,
+            userId: user?.id || null,
+            email: validatedCustomer?.email || user?.email || null,
+          }).catch(() => ({ ok: false as const })),
+        ),
+      )
+    }
+
+    const {
+      storeCheckouts,
+      customerName,
+      phone,
+      buyerEmail,
+      buyerPhone,
+      address,
+      deliveryAddress: deliveryAddressPayload,
+    } = await buildMarketplaceCheckout(validatedOrder, validatedCustomer, user)
 
     // ---------------------------------------------------------------------
     // Flux « paiement avant commande » : chaque boutique réglée en ligne est
@@ -779,8 +1217,13 @@ export async function submitCheckoutAction(
     // vérification échoue, AUCUNE commande n'est créée.
     // ---------------------------------------------------------------------
     const prepaidAmounts = new Map<string, { reference: string }>()
-    const onlineCheckouts = storeCheckouts.filter((sc) =>
-      isOnlineStorePayment(sc.paymentProvider),
+    /*
+     * Une commande offerte ne passe par aucun guichet : l'inclure ici ferait
+     * réclamer une preuve de paiement pour un montant nul, et la commande
+     * serait refusée.
+     */
+    const onlineCheckouts = storeCheckouts.filter(
+      (sc) => isOnlineStorePayment(sc.paymentProvider) && roundMoney(sc.total) > 0,
     )
     if (Array.isArray(prepaidProofs) && prepaidProofs.length > 0) {
       const proofs = new Map<string, { provider: StorePaymentProvider; reference: string }>()
@@ -867,6 +1310,8 @@ export async function submitCheckoutAction(
 
     for (const sc of storeCheckouts) {
       for (const line of sc.items) {
+        // Un fichier n'a pas de stock : ni décrément, ni garde-fou de stock.
+        if (line.businessType === 'digital') continue
         if (line.variantId) {
           const opKey = `${sc.storeId}:${line.productId}:${line.variantId}`
           const current = variantOps.get(opKey)
@@ -1051,8 +1496,26 @@ export async function submitCheckoutAction(
       )
     }
 
+    /*
+     * Expiration des liens de téléchargement, lue une fois pour toutes les
+     * boutiques concernées (réglage `stores.settings.digitalLinkExpiryDays`,
+     * absent = sans expiration).
+     */
+    const digitalStores = storeCheckouts
+      .filter((sc) => sc.items.some((line) => line.businessType === 'digital' && line.productId))
+      .map((sc) => sc.storeId)
+    const expiryByStore = digitalStores.length > 0
+      ? await digitalExpiryByStore(digitalStores).catch(() => ({} as Record<string, Date | null>))
+      : {}
+
     for (const sc of storeCheckouts) {
-      const isPrepaid = prepaidAmounts.has(sc.storeId)
+      /*
+       * Un total nul est une commande offerte : elle est réglée d'emblée, sans
+       * fournisseur. C'est ce qui ouvre le téléchargement du fichier, la route
+       * de livraison exigeant une commande payée.
+       */
+      const isFreeOrder = roundMoney(sc.total) <= 0
+      const isPrepaid = isFreeOrder || prepaidAmounts.has(sc.storeId)
       const customerIdSql = phone
         ? sql`(SELECT id FROM customers WHERE store_id = ${sc.storeId} AND phone = ${phone} ORDER BY created_at ASC LIMIT 1)`
         : null
@@ -1063,12 +1526,19 @@ export async function submitCheckoutAction(
                 id, store_id, customer_id, buyer_user_id, buyer_email, buyer_phone,
                 total, subtotal, discount_amount, promo_code, payment_method,
                 payment_status, payment_provider,
-                status, type, date
+                status, type, date, buyer_ip_hash,
+                fulfillment, delivery_zone_id, delivery_fee, delivery_address,
+                delivery_eta_min, delivery_eta_max, delivery_status, tracking_token
               ) VALUES (
                 ${sc.orderId}::uuid, ${sc.storeId}::uuid, ${customerIdSql}, ${user?.id || null}::uuid, ${buyerEmail}, ${buyerPhone},
                 ${sc.total}, ${sc.subtotal}, ${sc.discount}, ${sc.promoCode}, ${orderPaymentMethodLabel(sc.paymentProvider)},
                 ${isPrepaid ? 'PAID' : 'PENDING'}, ${sc.paymentProvider},
-                'PENDING', 'ONLINE', ${new Date()}
+                'PENDING', 'ONLINE', ${new Date()}, ${buyerIpHash},
+                ${sc.fulfillment}, ${sc.deliveryZoneId}::uuid,
+                ${roundMoney(sc.shipping)},
+                ${sc.fulfillment === 'SELLER_DELIVERY' ? JSON.stringify(deliveryAddressPayload) : null}::jsonb,
+                ${sc.deliveryEtaMin}, ${sc.deliveryEtaMax}, 'PENDING',
+                ${createTrackingToken()}
               )`,
         ),
       )
@@ -1110,11 +1580,48 @@ export async function submitCheckoutAction(
         )
       }
 
+      // Un fichier acheté ouvre un droit de téléchargement : le jeton est créé
+      // avec la commande, mais l'accès reste soumis au paiement (voir
+      // `/api/digital/[token]`). Aucune ligne « produit supprimé » n'ouvre de
+      // droit : `productId` est obligatoire ici.
+      const digitalLines = sc.items.filter(
+        (line) => line.businessType === 'digital' && line.productId,
+      )
+      if (digitalLines.length > 0) {
+        if (visitorId) {
+          batch.push(
+            db
+              .insert(digitalBuyerDevices)
+              .values({ visitorId, orderId: sc.orderId })
+              .onConflictDoNothing(),
+          )
+        }
+        batch.push(
+          db
+            .insert(digitalEntitlements)
+            .values(
+              digitalLines.map((line) => ({
+                token: createDownloadToken(),
+                orderId: sc.orderId,
+                productId: line.productId,
+                storeId: sc.storeId,
+                expiresAt: expiryByStore[sc.storeId] || null,
+              })),
+            )
+            .onConflictDoNothing(),
+        )
+      }
+
       if (phone) {
         batch.push(
           db.execute(
+            /*
+             * Le chiffre d'affaires du client, c'est la marchandise : les
+             * frais de livraison vont au vendeur mais ne sont pas du panier,
+             * et gonfler `total_spent` fausserait les paliers de fidélité.
+             */
             sql`UPDATE customers
-                SET total_spent = COALESCE(total_spent, 0) + ${sc.total},
+                SET total_spent = COALESCE(total_spent, 0) + ${roundMoney(sc.subtotal - sc.discount)},
                     orders_count = COALESCE(orders_count, 0) + 1
                 WHERE store_id = ${sc.storeId} AND phone = ${phone}`,
           ),
@@ -1162,6 +1669,53 @@ export async function submitCheckoutAction(
       refreshTag(`customers:${sc.storeId}`)
     }
 
+    /*
+     * Fichiers déjà réglés (offerts, ou payés avant la commande) : le lien est
+     * ouvert immédiatement, mais aucun `markStorePaymentPaid` ne passera. Sans
+     * cet envoi, l'acheteur n'aurait que l'e-mail de confirmation — et pour un
+     * fichier offert, aucun e-mail ne serait jamais parti.
+     */
+    for (const sc of storeCheckouts) {
+      const free = roundMoney(sc.total) <= 0
+      if (!free && !prepaidAmounts.has(sc.storeId)) continue
+      if (!sc.items.some((line) => line.businessType === 'digital' && line.productId)) continue
+      await sendDigitalAccessEmail(sc.orderId).catch((error) => {
+        console.error('[checkout] envoi des fichiers impossible', error)
+      })
+    }
+
+    /*
+     * Marketing : une commande déjà réglée (offerte ou prépayée) déclenche
+     * immédiatement ses conséquences — parrainage qualifié, lien de partage
+     * crédité, offre et stock flash consommés. Les paiements ultérieurs
+     * passent par `afterOrderPaidByOrderId` dans les webhooks.
+     */
+    for (const sc of storeCheckouts) {
+      const paidNow = roundMoney(sc.total) <= 0 || prepaidAmounts.has(sc.storeId)
+      if (!paidNow) continue
+      await afterOrderPaid({
+        storeId: sc.storeId,
+        orderId: sc.orderId,
+        phone: buyerPhone,
+        userId: user?.id || null,
+        total: sc.total,
+        linkCode: sc.shareCode,
+        promoCode: sc.promoCode,
+        items: sc.items.map((line) => ({ productId: line.productId, quantity: line.quantity })),
+      })
+      for (const [system, amount] of Object.entries(sc.marketingBreakdown)) {
+        if (amount <= 0) continue
+        await recordMarketingEvent({
+          storeId: sc.storeId,
+          system: system as 'flash' | 'tiers' | 'bundle' | 'offer' | 'referral' | 'subscription',
+          kind: 'order',
+          amount,
+          orderId: sc.orderId,
+          channel: sc.shareCode,
+        })
+      }
+    }
+
     // --- Ouverture des guichets fournisseurs (après le commit) -----------
     // Kkiapay/FedaPay s'ouvrent dans le navigateur avec leur clé publique ;
     // SasPay exige la création d'une session hébergée côté serveur.
@@ -1169,6 +1723,7 @@ export async function submitCheckoutAction(
     for (const sc of storeCheckouts) {
       if (!isOnlineStorePayment(sc.paymentProvider)) continue
       if (prepaidAmounts.has(sc.storeId)) continue // déjà payé avant la commande
+      if (roundMoney(sc.total) <= 0) continue // rien à encaisser
       const init = await initializeStorePayment({
         paymentId: sc.paymentId,
         orderId: sc.orderId,
@@ -1187,7 +1742,11 @@ export async function submitCheckoutAction(
         const shortId = sc.orderId.slice(0, 8).toUpperCase()
         const totalStr = new Intl.NumberFormat('fr-FR').format(sc.total || 0)
         const emailProducts = await orderEmailProducts(sc.orderId)
-        const paymentLabel = STORE_PAYMENT_LABELS[sc.paymentProvider]
+        // Une commande offerte n'a pas de moyen de paiement à annoncer.
+        const paymentLabel =
+          roundMoney(sc.total) <= 0
+            ? 'Gratuit'
+            : STORE_PAYMENT_LABELS[sc.paymentProvider]
 
         if (storeInfo) {
           await notify({
@@ -1250,6 +1809,14 @@ export async function submitCheckoutAction(
               paymentLabel,
               items: emailProducts.length || undefined,
               products: emailProducts,
+              // Commande de fichiers non réglée : le lien du mail ne s'ouvrira
+              // qu'au paiement, et un second e-mail partira à ce moment-là.
+              accessPending:
+                roundMoney(sc.total) > 0 &&
+                !prepaidAmounts.has(sc.storeId) &&
+                sc.items.some((line) => line.businessType === 'digital' && !!line.productId)
+                  ? '1'
+                  : undefined,
             },
           })
         }
@@ -1372,6 +1939,34 @@ export async function submitCheckoutAction(
       // `response.customer` (inexistant) et n'enregistrait jamais le jeton,
       // privant l'acheteur de tout suivi de commande.
       customer: { name: customerName, email: buyerEmail, phone: buyerPhone },
+      // Fichiers achetés : le jeton de téléchargement est renvoyé pour que
+      // l'écran de confirmation propose le lien tout de suite. L'accès reste
+      // fermé tant que la commande n'est pas payée (cf. /api/digital/[token]).
+      downloads: await (async () => {
+        try {
+          const rows = await db
+            .select({
+              token: digitalEntitlements.token,
+              orderId: digitalEntitlements.orderId,
+              storeId: digitalEntitlements.storeId,
+              fileName: products.digitalFileName,
+              productName: products.name,
+            })
+            .from(digitalEntitlements)
+            .leftJoin(products, eq(products.id, digitalEntitlements.productId))
+            .where(inArray(digitalEntitlements.orderId, createdOrderIds))
+          return rows.map((row) => ({
+            token: row.token,
+            orderId: row.orderId,
+            storeId: row.storeId,
+            fileName: row.fileName || null,
+            productName: row.productName || 'Fichier',
+          }))
+        } catch (error) {
+          console.error('[checkout] téléchargements indisponibles:', error)
+          return []
+        }
+      })(),
       error: undefined,
     }
   } catch (error) {
@@ -1399,6 +1994,94 @@ export async function submitCheckoutAction(
     }
   }
 }
+/** Une ligne de devis par boutique — strictement ce que le tunnel affiche. */
+export type CartTotalsQuote = {
+  storeId: string
+  storeName: string
+  subtotal: number
+  discount: number
+  shipping: number
+  total: number
+  fulfillment: FulfillmentMode
+  deliveryEtaMin: number | null
+  deliveryEtaMax: number | null
+  /** Remise marketing (hors coupon), son libellé et le palier à viser. */
+  marketingDiscount: number
+  marketingLabels: string[]
+  tierNext: { min: number; pct: number } | null
+  tierMissing: number
+  freeDeliveryFrom: number
+}
+
+/**
+ * Devis d'affichage du panier : « voilà ce que vous allez payer ».
+ *
+ * Même calcul que `submitCheckoutAction` (il appelle la même fonction), donc
+ * l'écran et la commande enregistrée ne peuvent pas diverger. Aucune écriture,
+ * aucun guichet : appelable à chaque changement de ville dans le tunnel.
+ */
+export async function quoteCartTotalsAction(
+  order: Record<string, CheckoutStoreOrder> = {},
+  customerData?: CheckoutCustomer,
+): Promise<{
+  success: boolean
+  stores?: CartTotalsQuote[]
+  error?: string
+}> {
+  const parsed = checkoutActionSchema.safeParse({
+    order: order ?? {},
+    customer: customerData ?? undefined,
+  })
+  if (!parsed.success) {
+    return { success: false, error: 'Données de commande invalides.' }
+  }
+  const validatedOrder = parsed.data.order as Record<string, CheckoutStoreOrder>
+  const validatedCustomer = parsed.data.customer as CheckoutCustomer | undefined
+
+  const ip = await getClientIp()
+  // Le tunnel recalcule à chaque frappe (différée de 350 ms) : le quota doit
+  // laisser passer une saisie d'adresse normale sans jamais ouvrir la porte à
+  // un balayage de villes.
+  const limit = rateLimit(`checkout-totals:${ip}`, 300, 60_000)
+  if (!limit.ok) {
+    return { success: false, error: rateLimitMessage(limit.retryAfterSeconds) }
+  }
+
+  try {
+    const { user } = await getCurrentSession()
+    const { storeCheckouts } = await buildMarketplaceCheckout(
+      validatedOrder,
+      validatedCustomer,
+      user,
+    )
+    return {
+      success: true,
+      stores: storeCheckouts.map((sc) => ({
+        storeId: sc.storeId,
+        storeName: sc.storeName,
+        subtotal: sc.subtotal,
+        discount: sc.discount,
+        shipping: sc.shipping,
+        total: sc.total,
+        fulfillment: sc.fulfillment,
+        deliveryEtaMin: sc.deliveryEtaMin,
+        deliveryEtaMax: sc.deliveryEtaMax,
+        marketingDiscount: sc.marketingDiscount,
+        marketingLabels: sc.marketingLabels,
+        tierNext: sc.tierNext,
+        tierMissing: sc.tierMissing,
+        freeDeliveryFrom: sc.freeDeliveryFrom,
+      })),
+    }
+  } catch (error) {
+    if (error instanceof CheckoutValidationError) {
+      return { success: false, error: error.message }
+    }
+    console.error('[checkout] totals error:', error)
+    return { success: false, error: 'Impossible de calculer le total. Merci de réessayer.' }
+  }
+}
+
 /**
  * Devis lecture seule pour le flux « paiement avant commande ».
  *
@@ -1460,6 +2143,8 @@ export async function quoteCheckoutAction(
       // Uniquement les moyens facturés AVANT la commande, avec widget
       // (Kkiapay, FedaPay, FeexPay). Les autres sont réglés à la remise (COD).
       if (!isOnlineStorePayment(sc.paymentProvider)) continue
+      // Commande gratuite : aucun guichet à ouvrir, donc aucune clé requise.
+      if (Math.round(sc.total) <= 0) continue
       // initializeStorePayment ne fait AUCUNE écriture : il relit la
       // configuration publique et les identifiants, puis renvoie les
       // identifiants du guichet (ou une erreur si mal configurée / sandbox).

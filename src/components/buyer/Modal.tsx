@@ -114,7 +114,7 @@ export const Modal: React.FC<ModalProps> = ({
             </div>
           )}
           <div className="flex-1 min-w-0">
-            <h3 id={titleId} className="text-base font-bold text-ink tracking-tight truncate">
+            <h3 id={titleId} className="text-base font-semibold text-ink tracking-tight truncate">
               {title}
             </h3>
             {subtitle && (

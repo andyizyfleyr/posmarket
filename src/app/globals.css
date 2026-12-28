@@ -1,25 +1,47 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/* Les variables de couleur doivent porter une valeur concrete. Une
-   auto-reference rendrait invalides les utilitaires .text-brand, .bg-brand et
-   .border-brand, qui se compilaient alors en var(--color-brand) et retombaient
-   sur transparent/inherit : d'ou des icones et des elements sans couleur.
-   Couleur de marque historique du projet : #f56b2a. */
-@theme inline {
-  --color-background: #f3f4f6;
-  --color-foreground: #171717;
+/* `@theme` SANS `inline`, volontairement.
+   Avec `inline`, Tailwind recopie la valeur littérale dans chaque utilitaire
+   (`.bg-brand { background-color: #111 }`) : les variables `--color-brand`
+   redéfinies sur un conteneur — c'est ainsi que la boutique prend l'accent
+   choisi par le vendeur — n'avaient alors aucun effet, d'où des boutons qui
+   restaient noirs malgré un thème personnalisé. Sans `inline`, les utilitaires
+   compilent en `var(--color-brand)` et la surcharge locale fonctionne.
+   Les valeurs restent concrètes (aucune auto-référence, sinon l'utilitaire
+   devient invalide et retombe sur transparent/inherit).
+   Identite : encre et graphite. L'orange historique (#f56b2a) a ete retire de
+   toute l'interface le 2026-12-16 — voir docs/COULEURS.md. Les couleurs
+   d'etat (rouge d'echec, vert de succes, ambre d'avertissement) restent. */
+@theme {
+  --color-background: #f4f5f6;
+  --color-foreground: #2b2f33;
   --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 
-  /* Marque */
-  --color-brand: #f56b2a;
-  --color-brand-hover: #e55a1b;
-  --color-brand-soft: #fff3ed;
-  --color-brand-tint: #fde4d7;
+  /* Marque : encre. Toute action primaire, tout accent, tout etat actif. */
+  --color-brand: #2e3236;
+  --color-brand-hover: #454b52;
+  --color-brand-soft: #f1f2f3;
+  --color-brand-tint: #e6e8ea;
+
+  /* Accents « place de marché » de l'accueil : meme encre, reservee aux prix,
+     CTA et onglet actif de la home. */
+  --color-market: #2e3236;
+  --color-market-hover: #454b52;
+  --color-market-mid: #2e3236;
+  --color-market-soft: #f1f2f3;
+  --color-market-tint: #e6e8ea;
+
+  /* Encre et gris de l'accueil (échelle de texte 12 / 14 / 16 / 20 / 28 / 32) */
+  --color-market-ink: #2b2f33;
+  --color-market-ink-soft: #4a4f54;
+  --color-market-muted: #6b7075;
+  --color-market-muted-soft: #7d8288;
+  --color-market-page: #f5f5f5;
 
   /* Encre (texte sombre institutionnel) */
-  --color-ink: #002f34;
+  --color-ink: #2e3236;
 
   /* Surfaces et bordures */
   --color-line: #eef0f2;
@@ -37,6 +59,113 @@
   --z-drawer: 1100;
   --z-toast: 1200;
   --z-tooltip: 1300;
+}
+
+/* ------------------------------------------------------------------ *
+ * Graphite doux — adoucissement global (2026-12-16)                   *
+ *                                                                     *
+ * Le noir #111 posé partout (boutons, titres, bandeaux, barres) était  *
+ * perçu comme trop dur. L'encre de l'interface est désormais un        *
+ * graphite (#2e3236) dont le survol s'ÉCLAIRCIT (#454b52) au lieu de   *
+ * tomber dans le noir pur.                                             *
+ *                                                                     *
+ * Les échelles `gray` et `slate` de Tailwind sont ramenées aux mêmes   *
+ * valeurs : `text-gray-900` (312 usages) et `bg-slate-900` (barres     *
+ * sombres) composent en `var(--color-gray-900)` / `var(--color-slate-900)`,
+ * donc cette déclaration hors couche suffit à les adoucir partout,     *
+ * sans toucher aux fichiers un par un.                                 *
+ * ------------------------------------------------------------------ */
+:root {
+  --color-gray-950: #23272b;
+  --color-gray-900: #2b2f33;
+  --color-slate-950: #1e2225;
+  --color-slate-900: #262b2f;
+}
+
+/* ------------------------------------------------------------------ *
+ * Thème de boutique (personnalisation vendeur)                        *
+ *                                                                     *
+ * Le vendeur choisit des presets ; ce bloc les traduit en variables    *
+ * CSS posées sur le conteneur `.store-theme`. Aucune feuille de style  *
+ * n'est générée par boutique : le coût est nul à l'exécution.          *
+ * ------------------------------------------------------------------ */
+.store-theme {
+  --store-radius: 16px;
+  --store-gap: 16px;
+  --store-heading-weight: 600;
+  --store-heading-tracking: -0.01em;
+  --store-base-size: 16px;
+  --store-duration: 160ms;
+  background-color: var(--store-surface, #ffffff);
+  font-family: var(--store-font, inherit);
+  font-size: var(--store-base-size);
+}
+
+.store-theme[data-radius='sharp'] { --store-radius: 8px; }
+.store-theme[data-radius='square'] { --store-radius: 0px; }
+.store-theme[data-density='compact'] { --store-gap: 10px; }
+.store-theme[data-density='airy'] { --store-gap: 22px; }
+
+/* Animations : aucune quand le vendeur l'a demandé, et jamais au détriment
+   des personnes qui ont désactivé les mouvements dans leur système. */
+.store-theme[data-motion='off'] * {
+  transition-duration: 0ms !important;
+  animation-duration: 0ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .store-theme * {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+}
+
+/* Bandeau d'annonce : une ligne, lisible en un coup d'œil. */
+.store-announcement {
+  background: var(--color-brand);
+  color: var(--store-on-accent, #ffffff);
+}
+
+/* Liste : une colonne, cartes pleine largeur. */
+.store-theme[data-catalogue='list'] [data-store-grid] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Surfaces arrondies selon le preset (en-tête, cartes, encarts). */
+.store-theme .store-surface { border-radius: var(--store-radius); }
+.store-theme [data-store-card] { border-radius: calc(var(--store-radius) * 0.75); }
+
+/* Espacement de la grille produit. */
+.store-theme [data-store-grid] { gap: var(--store-gap); }
+
+/* Titres : la graisse vient du preset typographique, jamais de 700+. */
+.store-theme :is(h1, h2, h3) {
+  font-weight: var(--store-heading-weight, 600);
+}
+.store-theme h1 { letter-spacing: var(--store-heading-tracking, -0.01em); }
+
+/* Colonnes produit : le vendeur choisit 1 ou 2 sur téléphone, 3 à 5 ailleurs. */
+@media (max-width: 1023px) {
+  .store-theme[data-columns-mobile='1'] [data-store-grid] {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .store-theme[data-columns='3'] [data-store-grid] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .store-theme[data-columns='4'] [data-store-grid] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .store-theme[data-columns='5'] [data-store-grid] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .store-theme[data-columns='6'] [data-store-grid] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+
+/* Une sélection de produits choisit son propre nombre de colonnes. */
+.store-sections [data-section-columns='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.store-sections [data-section-columns='3'] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.store-sections [data-section-columns='4'] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 767px) {
+  .store-sections [data-section-columns='3'],
+  .store-sections [data-section-columns='4'],
+  .store-sections [data-section-columns='6'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* Geometry shared by informational badges; colors and corner shapes remain local. */
@@ -113,6 +242,18 @@ button, a, [role="button"], input, select, textarea {
     background: #94a3b8;
 }
 
+/*
+ * Rangée sous la ligne de flottaison : le navigateur saute sa mise en page et
+ * sa peinture tant qu'elle n'approche pas de l'écran. Rien n'est retiré — le
+ * contenu est identique, seule la peinture des sections invisibles est différée.
+ * `contain-intrinsic-size: auto` mémorise la hauteur réelle une fois mesurée,
+ * ce qui évite les sauts de la barre de défilement.
+ */
+.defer-paint {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 340px;
+}
+
 .no-scrollbar::-webkit-scrollbar {
     display: none;
 }
@@ -159,6 +300,8 @@ button, a, [role="button"], input, select, textarea {
     animation: bounce-subtle 2s infinite ease-in-out;
 }
 
+/* Halo de respiration d'un element en attente. Nom historique conserve pour ne
+   pas casser les usages ; la couleur vient de --color-brand (encre). */
 @keyframes pulse-orange {
     0% { box-shadow: 0 0 0 0 rgb(from var(--color-brand) r g b / 0.4); }
     70% { box-shadow: 0 0 0 15px rgb(from var(--color-brand) r g b / 0); }
@@ -215,8 +358,18 @@ button, a, [role="button"], input, select, textarea {
         background-color: #ffffff;
     }
 
+    /*
+     * `transition: all` obligeait le navigateur à surveiller **toutes** les
+     * propriétés animables de chaque bouton du site (400 boutons sur une seule
+     * page d'accueil : deux par carte produit). Chaque survol ou appui
+     * déclenchait alors un recalcul de style complet. On liste les propriétés
+     * réellement utilisées par les états `hover`/`active` : rendu identique,
+     * coût divisé.
+     */
     button {
-        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        transition-property: color, background-color, border-color, box-shadow, opacity, transform, filter;
+        transition-duration: 0.2s;
+        transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
     }
 
     /* Feedback de pression par défaut. Un `active:scale-*` Tailwind prend le dessus. */
@@ -576,6 +729,17 @@ input[type="date"]::-webkit-clear-button {
    feuilles de style, styles inline), le spinner doit continuer de tourner. */
 .spinner-always {
     animation: spin 1s linear infinite !important;
+}
+
+/* Barre de progression sans total connu (téléchargement non mesurable) :
+   un segment qui traverse la piste, pour montrer que le transfert avance. */
+@keyframes progress-slide {
+    0% { margin-left: -35%; }
+    100% { margin-left: 100%; }
+}
+
+.progress-indeterminate {
+    animation: progress-slide 1.3s ease-in-out infinite;
 }
 
 /* Thinner font weights on mobile (one step below desktop) */

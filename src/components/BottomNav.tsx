@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ShoppingBasket, Package, Users, LayoutDashboard, ShoppingBag, MoreHorizontal, CalendarDays, CalendarCheck, Clock } from 'lucide-react';
+import { ShoppingBasket, Package, Users, LayoutDashboard, ShoppingBag, MoreHorizontal } from 'lucide-react';
 import { ViewType, StaffRole } from '@/types';
 
 interface BottomNavItemProps {
@@ -30,8 +30,8 @@ const BottomNavItem: React.FC<BottomNavItemProps> = ({ id, icon, label, active =
         strokeWidth: active ? 2.5 : 1.8
       }) : icon}
     </div>
-    <span className={`text-[9px] mt-0.5 font-semibold transition-all duration-200 ${
-      active ? 'opacity-100 font-bold' : 'opacity-60'
+    <span className={`text-[10px] mt-0.5 font-semibold transition-all duration-200 ${
+      active ? 'opacity-100 font-semibold' : 'opacity-60'
     }`}>{label}</span>
     {/* Active indicator pill */}
     {active && (
@@ -40,24 +40,26 @@ const BottomNavItem: React.FC<BottomNavItemProps> = ({ id, icon, label, active =
   </button>
 );
 
+type NavEntry = { id?: string; icon: React.ReactNode; label: string; view: ViewType; href?: string };
+
 interface OverflowMenuProps {
-  items: { icon: React.ReactNode; label: string; view: ViewType; id?: string }[];
-  currentView: ViewType;
-  onViewChange: (view: ViewType) => void;
+  items: NavEntry[];
+  isActive: (item: NavEntry) => boolean;
+  onSelect: (item: NavEntry) => void;
   onClose: () => void;
 }
 
-const OverflowMenu: React.FC<OverflowMenuProps> = ({ items, currentView, onViewChange, onClose }) => (
+const OverflowMenu: React.FC<OverflowMenuProps> = ({ items, isActive, onSelect, onClose }) => (
   <>
     <div className="fixed inset-0 bg-black/20 backdrop-blur-sm z-40" onClick={onClose} />
     <div className="fixed bottom-[72px] right-4 bg-white rounded-2xl shadow-2xl border border-gray-100 z-50 overflow-hidden animate-slide-up min-w-[180px]">
       {items.map(item => (
         <button
-          key={item.view}
-          onClick={() => { onViewChange(item.view); onClose(); }}
+          key={item.href || item.label}
+          onClick={() => { onSelect(item); onClose(); }}
           className={`w-full flex items-center gap-3 px-4 py-3.5 text-left transition-colors ${
-            currentView === item.view
-              ? 'bg-orange-50 text-brand'
+            isActive(item)
+              ? 'bg-[#f5f5f5] text-brand'
               : 'text-gray-600 active:bg-gray-50'
           }`}
         >
@@ -74,17 +76,17 @@ interface BottomNavProps {
   onViewChange: (view: ViewType) => void;
   userRole?: StaffRole;
   businessType?: string;
-  /** Chemin courant : les écrans Services vivent sous `/services/...`. */
+  /** Chemin courant, pour activer l'entrée correspondante. */
   currentPath?: string;
-  /** Navigation par URL, nécessaire pour `/services/demandes` et `/services/agenda`. */
+  /** Navigation par URL, pour les entrées qui n'ont pas de vue locale. */
   onNavigate?: (href: string) => void;
 }
 
-type NavEntry = { id?: string; icon: React.ReactNode; label: string; view: ViewType; href?: string };
-
-const BottomNav: React.FC<BottomNavProps> = ({ currentView, onViewChange, userRole, businessType, currentPath, onNavigate }) => {
-  const isSeller = userRole === 'SELLER';
-  const isService = businessType === 'service';
+const BottomNav: React.FC<BottomNavProps> = ({ currentView, onViewChange, currentPath, onNavigate, businessType }) => {
+  // Boutique de fichiers : la caisse n'a aucun sens (on ne « vend » pas un
+  // fichier au comptoir, il faut l'e-mail de l'acheteur) et « Stocks » devient
+  // un catalogue. Les deux entrées suivent donc le type de boutique.
+  const isDigital = businessType === 'digital';
   const path = currentPath || `/${currentView}`;
   const [showOverflow, setShowOverflow] = useState(false);
 
@@ -95,33 +97,25 @@ const BottomNav: React.FC<BottomNavProps> = ({ currentView, onViewChange, userRo
   const isActive = (item: NavEntry) => (item.href ? path === item.href : currentView === item.view);
 
   // Primary items (always visible, max 5)
-  // Boutique Services : le menu mobile ne parle que de prestations.
-  const primaryItems: NavEntry[] = isService
-    ? [
-        { id: 'tour-mobile-dashboard', icon: <LayoutDashboard />, label: 'Accueil', view: 'dashboard', href: '/dashboard' },
-        { icon: <CalendarDays />, label: 'Prestations', view: 'services', href: '/services' },
-        { icon: <CalendarCheck />, label: 'Demandes', view: 'services', href: '/services/demandes' },
-        { icon: <Clock />, label: 'Agenda', view: 'services', href: '/services/agenda' },
-        { icon: <Users />, label: 'Clients', view: 'customers', href: '/customers' },
-      ]
-    : [
-        { id: 'tour-mobile-dashboard', icon: <LayoutDashboard />, label: 'Accueil', view: 'dashboard' },
-        { id: 'tour-mobile-pos', icon: <ShoppingBasket />, label: 'Vente', view: 'pos' },
-        { icon: <ShoppingBag />, label: 'Commandes', view: 'orders' },
-        { id: 'tour-mobile-inventory', icon: <Package />, label: 'Stocks', view: 'inventory' },
-        { icon: <Users />, label: 'Clients', view: 'customers' },
-      ];
+  const items: NavEntry[] = [
+    { id: 'tour-mobile-dashboard', icon: <LayoutDashboard />, label: 'Accueil', view: 'dashboard' },
+    ...(isDigital ? [] : [{ id: 'tour-mobile-pos', icon: <ShoppingBasket />, label: 'Vente', view: 'pos' as ViewType }]),
+    { icon: <ShoppingBag />, label: 'Commandes', view: 'orders' },
+    { id: 'tour-mobile-inventory', icon: <Package />, label: isDigital ? 'Fichiers' : 'Stocks', view: 'inventory' },
+    { icon: <Users />, label: 'Clients', view: 'customers' },
+  ];
+  const primaryItems: NavEntry[] = items;
 
   // Overflow items (hidden behind "More" button)
   // Plus d'éléments débordant dans « Plus » depuis la suppression de la page Rapports.
-  const overflowItems: { id?: string; icon: React.ReactNode; label: string; view: ViewType }[] = [];
+  const overflowItems: NavEntry[] = [];
 
   // If there are overflow items and we'd have 6+ total, show max 4 primary + More
   const showOverflowButton = overflowItems.length > 0;
   const visiblePrimary = showOverflowButton ? primaryItems.slice(0, 4) : primaryItems;
 
   // Check if current view is in overflow
-  const isOverflowActive = overflowItems.some(item => item.view === currentView);
+  const isOverflowActive = overflowItems.some(isActive);
 
   return (
     <nav
@@ -150,12 +144,12 @@ const BottomNav: React.FC<BottomNavProps> = ({ currentView, onViewChange, userRo
             }`}
           >
             <div className={`flex items-center justify-center w-8 h-8 rounded-xl transition-all duration-200 active:scale-95 ${
-              showOverflow ? 'bg-orange-50 scale-110' : ''
+              showOverflow ? 'bg-[#f5f5f5] scale-110' : ''
             }`}>
               <MoreHorizontal size={20} strokeWidth={isOverflowActive ? 2.5 : 1.8} />
             </div>
-            <span className={`text-[9px] mt-0.5 font-semibold transition-all ${
-              isOverflowActive ? 'opacity-100 font-bold' : 'opacity-60'
+            <span className={`text-[10px] mt-0.5 font-semibold transition-all ${
+              isOverflowActive ? 'opacity-100 font-semibold' : 'opacity-60'
             }`}>Plus</span>
             {isOverflowActive && (
               <div className="nav-active-pill absolute -top-0.5 left-1/2 -translate-x-1/2 w-5 h-[3px] bg-brand rounded-full shadow-brand/40" />
@@ -167,8 +161,8 @@ const BottomNav: React.FC<BottomNavProps> = ({ currentView, onViewChange, userRo
       {showOverflow && (
         <OverflowMenu
           items={overflowItems}
-          currentView={currentView}
-          onViewChange={onViewChange}
+          isActive={isActive}
+          onSelect={go}
           onClose={() => setShowOverflow(false)}
         />
       )}

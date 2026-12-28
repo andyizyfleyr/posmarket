@@ -67,12 +67,12 @@ export const AuthView: React.FC<AuthViewProps> = ({ notify }) => {
                 <div className="max-w-[400px] w-full mx-auto lg:mx-0">
                     {/* Header Logo for Mobile */}
                     <div className="mb-10 lg:hidden text-center">
-                        <h1 className="text-3xl font-bold tracking-tight text-ink">
+                        <h1 className="text-3xl font-semibold tracking-tight text-ink">
                             lebon<span className="text-brand">coin</span>
                         </h1>
                     </div>
 
-                    <h1 className="text-[28px] md:text-[34px] font-bold text-ink leading-tight mb-12">
+                    <h1 className="text-[28px] md:text-[34px] font-semibold text-ink leading-tight mb-12">
                         {isLogin ? 'Connectez-vous' : 'Créez votre compte'}
                     </h1>
 
@@ -82,7 +82,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ notify }) => {
                                 <MailCheck className="w-10 h-10 text-green-600" />
                                 <p className="text-sm font-semibold">Lien de connexion envoyé</p>
                                 <p className="text-xs text-green-600">
-                                    Cliquez sur le lien reçu à <span className="font-bold">{sentEmail}</span> pour
+                                    Cliquez sur le lien reçu à <span className="font-semibold">{sentEmail}</span> pour
                                     {isLogin ? ' vous connecter' : ' activer votre compte commerçant'}.
                                 </p>
                             </div>
@@ -168,7 +168,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ notify }) => {
                     {[
                         { color: '#E7D6F3', icon: <Store className="w-12 h-12 text-[#9B69B9]" />, delay: '0ms' },
                         { color: '#D1F5F5', icon: <ShoppingCart className="w-12 h-12 text-[#3D9191]" />, delay: '100ms' },
-                        { color: '#FCE6D6', icon: <Zap className="w-12 h-12 text-[#E67E22]" />, delay: '200ms' },
+                        { color: '#F1F1F1', icon: <Zap className="w-12 h-12 text-[#2e3236]" />, delay: '200ms' },
                         { color: '#FDE2E4', icon: <Car className="w-12 h-12 text-[#E74C3C]" />, delay: '150ms' },
                         { color: '#FFF9E1', icon: <div className="w-16 h-12 bg-[#F1C40F] rounded-lg relative"><div className="absolute -top-2 left-1/2 -translate-x-1/2 w-8 h-2 bg-[#F1C40F] opacity-50"></div></div>, delay: '250ms' },
                         { color: '#E2E8F0', icon: <Shirt className="w-12 h-12 text-[#34495E]" />, delay: '350ms' },

@@ -1,6 +1,6 @@
 import { unstable_cache } from 'next/cache';
 import { db } from './index';
-import { products, customers, orders, orderItems, stores, profiles, productStats, invoices } from './schema';
+import { products, customers, orders, orderItems, stores, profiles, productStats, invoices, digitalEntitlements } from './schema';
 import { lightweightProductFields } from './lightweight-product';
 import { eq, desc, inArray, sql, and } from 'drizzle-orm';
 import { resyncVariantsFromJson } from './variants';
@@ -28,6 +28,23 @@ type OrderRes = {
   total: string | null;
   discountAmount: string | null;
   promoCode: string | null;
+  buyerEmail: string | null;
+  buyerPhone: string | null;
+  /* Livraison : `orders.fulfillment` (retrait / livraison) et son axe
+     logistique séparé du statut commercial. */
+  fulfillment: string;
+  deliveryStatus: string;
+  deliveryFee: string | null;
+  deliveryAddress: unknown;
+  deliveryEtaMin: number | null;
+  deliveryEtaMax: number | null;
+  trackingToken: string | null;
+  /**
+   * Toujours défini : un achat de fichier n'a ni téléphone ni fiche client, et
+   * l'e-mail saisi par l'acheteur (`orders.buyer_email`) est alors la seule
+   * coordonnée disponible. Sans ce repli, le vendeur voyait « Client de
+   * passage / Sans email » et ne pouvait joindre personne.
+   */
   customer: {
     id: string;
     name: string | null;
@@ -36,7 +53,24 @@ type OrderRes = {
     address: string;
     totalSpent: string | null;
     ordersCount: number | null;
-  } | undefined;
+  };
+};
+
+/** Droit de téléchargement tel que transporté jusqu'à l'écran vendeur. */
+type DigitalAccessRes = {
+  id: string;
+  orderId: string;
+  productId: string | null;
+  productName: string;
+  fileName: string | null;
+  fileSize: number | null;
+  token: string;
+  downloadCount: number;
+  lastDownloadAt: Date | null;
+  expiresAt: Date | null;
+  revokedAt: Date | null;
+  accessEmailSentAt: Date | null;
+  maxDownloads: number | null;
 };
 
 type OrderItemBundle = {
@@ -60,7 +94,12 @@ type OrderItemBundle = {
 
 
 
-type OrdersCacheData = { ordersRes: OrderRes[]; itemsByOrder: Record<string, OrderItemBundle[]> };
+type OrdersCacheData = {
+  ordersRes: OrderRes[];
+  itemsByOrder: Record<string, OrderItemBundle[]>;
+  /** Droits de téléchargement, groupés par commande (vide pour le physique). */
+  accessByOrder: Record<string, DigitalAccessRes[]>;
+};
 
 export async function dbFetchStores() {
   return await db.select().from(stores);
@@ -84,6 +123,9 @@ function toSnakeStore(store: StoreRow | null) {
     status: store.status,
     views: store.views,
     settings: store.settings || {},
+    // Apparence publiée : lue par la vitrine, jamais le brouillon.
+    appearance: store.appearance || {},
+    appearance_updated_at: store.appearanceUpdatedAt ?? null,
     created_at: store.createdAt,
   };
 }
@@ -382,6 +424,17 @@ async function getOrdersForStore(storeId: string, limit: number | null = 100) {
       total: orders.total,
       discountAmount: orders.discountAmount,
       promoCode: orders.promoCode,
+      buyerEmail: orders.buyerEmail,
+      buyerPhone: orders.buyerPhone,
+      fulfillment: orders.fulfillment,
+      deliveryStatus: orders.deliveryStatus,
+      deliveryFee: orders.deliveryFee,
+      deliveryAddress: orders.deliveryAddress,
+      deliveryEtaMin: orders.deliveryEtaMin,
+      deliveryEtaMax: orders.deliveryEtaMax,
+      trackingToken: orders.trackingToken,
+      deliveryCourierName: orders.deliveryCourierName,
+      deliveryCourierPhone: orders.deliveryCourierPhone,
       customerName: customers.name,
       customerEmail: customers.email,
       customerPhone: customers.phone,
@@ -410,17 +463,38 @@ async function getOrdersForStore(storeId: string, limit: number | null = 100) {
     total: o.total,
     discountAmount: o.discountAmount,
     promoCode: o.promoCode,
+    buyerEmail: o.buyerEmail,
+    buyerPhone: o.buyerPhone,
+    fulfillment: o.fulfillment,
+    deliveryStatus: o.deliveryStatus,
+    deliveryFee: o.deliveryFee,
+    deliveryAddress: o.deliveryAddress,
+    deliveryEtaMin: o.deliveryEtaMin,
+    deliveryEtaMax: o.deliveryEtaMax,
+    trackingToken: o.trackingToken,
+    deliveryCourierName: o.deliveryCourierName,
+    deliveryCourierPhone: o.deliveryCourierPhone,
+    // Repli sur les coordonnées portées par la commande elle-même : c'est le
+    // seul cas d'un achat de fichier (pas de téléphone → pas de fiche client).
     customer: o.customerId
       ? {
           id: o.customerId,
           name: o.customerName,
-          email: o.customerEmail || '',
-          phone: o.customerPhone || '',
+          email: o.customerEmail || o.buyerEmail || '',
+          phone: o.customerPhone || o.buyerPhone || '',
           address: o.customerAddress || '',
           totalSpent: o.customerTotalSpent,
           ordersCount: o.customerOrdersCount,
         }
-      : undefined,
+      : {
+          id: '',
+          name: o.buyerEmail ? o.buyerEmail.split('@')[0] : null,
+          email: o.buyerEmail || '',
+          phone: o.buyerPhone || '',
+          address: '',
+          totalSpent: null,
+          ordersCount: 0,
+        },
   }));
 
   const orderIds = ordersRes.map((o) => o.id);
@@ -475,12 +549,73 @@ async function getOrdersForStore(storeId: string, limit: number | null = 100) {
     }, {});
   }
 
-  const data = { ordersRes, itemsByOrder };
+  /*
+   * Droits de téléchargement des fichiers vendus dans ces commandes.
+   *
+   * Une seule requête supplémentaire par page (aucune pour une boutique sans
+   * fichier : le résultat est vide), pour que l'écran vendeur puisse afficher
+   * « téléchargé / jamais ouvert » et proposer copie, renvoi ou révocation
+   * sans aller-retour au moment du clic.
+   */
+  let accessByOrder: Record<string, DigitalAccessRes[]> = {};
+  if (orderIds.length > 0) {
+    try {
+      const chunks = Array.from({ length: Math.ceil(orderIds.length / 500) }, (_, index) => orderIds.slice(index * 500, (index + 1) * 500));
+      const granted = (await Promise.all(chunks.map(ids => db
+        .select({
+          id: digitalEntitlements.id,
+          orderId: digitalEntitlements.orderId,
+          productId: digitalEntitlements.productId,
+          token: digitalEntitlements.token,
+          downloadCount: digitalEntitlements.downloadCount,
+          lastDownloadAt: digitalEntitlements.lastDownloadAt,
+          expiresAt: digitalEntitlements.expiresAt,
+          revokedAt: digitalEntitlements.revokedAt,
+          accessEmailSentAt: digitalEntitlements.accessEmailSentAt,
+          productName: products.name,
+          fileName: products.digitalFileName,
+          fileSize: products.digitalFileSize,
+          maxDownloads: products.digitalMaxDownloads,
+        })
+        .from(digitalEntitlements)
+        .leftJoin(products, eq(products.id, digitalEntitlements.productId))
+        .where(inArray(digitalEntitlements.orderId, ids))))).flat();
+
+      accessByOrder = (granted || []).reduce((acc: Record<string, DigitalAccessRes[]>, row) => {
+        const list = acc[row.orderId] || (acc[row.orderId] = []);
+        list.push({
+          id: row.id,
+          orderId: row.orderId,
+          productId: row.productId,
+          productName: row.productName || 'Fichier',
+          fileName: row.fileName,
+          fileSize: row.fileSize,
+          token: row.token,
+          downloadCount: Number(row.downloadCount) || 0,
+          lastDownloadAt: row.lastDownloadAt,
+          expiresAt: row.expiresAt,
+          revokedAt: row.revokedAt,
+          accessEmailSentAt: row.accessEmailSentAt,
+          maxDownloads: row.maxDownloads,
+        });
+        return acc;
+      }, {});
+    } catch (error) {
+      // Table absente (base antérieure à 0060) : la boutique reste utilisable.
+      console.error('[orders] droits numériques indisponibles', error);
+    }
+  }
+
+  const data = { ordersRes, itemsByOrder, accessByOrder };
   ordersCache.set(key, { ts: Date.now(), data });
   return data;
 }
 
-function formatOrder(o: OrderRes, itemsByOrder: Record<string, OrderItemBundle[]>) {
+function formatOrder(
+  o: OrderRes,
+  itemsByOrder: Record<string, OrderItemBundle[]>,
+  accessByOrder: Record<string, DigitalAccessRes[]> = {},
+) {
   return {
     id: o.id,
     date: o.date,
@@ -495,6 +630,25 @@ function formatOrder(o: OrderRes, itemsByOrder: Record<string, OrderItemBundle[]
     discountAmount: o.discountAmount ? parseFloat(o.discountAmount) : 0,
     promoCode: o.promoCode,
     customer: o.customer,
+    buyerEmail: o.buyerEmail,
+    buyerPhone: o.buyerPhone,
+    fulfillment: o.fulfillment,
+    deliveryStatus: o.deliveryStatus,
+    deliveryFee: o.deliveryFee ? parseFloat(o.deliveryFee) || 0 : 0,
+    deliveryAddress: (o.deliveryAddress || null) as {
+      name?: string;
+      phone?: string | null;
+      address?: string | null;
+      city?: string | null;
+      district?: string | null;
+      landmark?: string | null;
+      instructions?: string | null;
+      zip?: string | null;
+    } | null,
+    deliveryEtaMin: o.deliveryEtaMin,
+    deliveryEtaMax: o.deliveryEtaMax,
+    trackingToken: o.trackingToken ?? null,
+    digitalAccess: accessByOrder[o.id] || [],
     items: itemsByOrder[o.id] || [],
         // Ajoute les informations de variante (label, sku) afin que l'UI puisse les afficher
         // dans le format d'item existant pour éviter de toucher le reste du code.
@@ -514,8 +668,8 @@ function formatOrder(o: OrderRes, itemsByOrder: Record<string, OrderItemBundle[]
 }
 
 export async function fetchFormattedOrders(storeId: string, limit: number | null = 100) {
-  const { ordersRes, itemsByOrder } = await getOrdersForStore(storeId, limit);
-  return (ordersRes || []).map((o) => formatOrder(o, itemsByOrder));
+  const { ordersRes, itemsByOrder, accessByOrder } = await getOrdersForStore(storeId, limit);
+  return (ordersRes || []).map((o) => formatOrder(o, itemsByOrder, accessByOrder));
 }
 
 export async function dbFetchStoreData(storeId: string, ownerId?: string, fields?: StoreDataFields) {
@@ -595,7 +749,7 @@ export async function dbFetchStoreData(storeId: string, ownerId?: string, fields
   const orderSalesRes = bundle.salesRows;
 
   const store = storeRes[0] || null;
-  const { ordersRes, itemsByOrder } = ordersData;
+  const { ordersRes, itemsByOrder, accessByOrder } = ordersData;
   let profile = profileRes[0] || null;
 
   if (!profile && ownerId && store?.userId) {
@@ -632,7 +786,7 @@ export async function dbFetchStoreData(storeId: string, ownerId?: string, fields
   });
 
   // Order items are already joined (with customer via LEFT JOIN) in getOrdersForStore
-  const formattedOrders = (ordersRes || []).map((o) => formatOrder(o, itemsByOrder));
+  const formattedOrders = (ordersRes || []).map((o) => formatOrder(o, itemsByOrder, accessByOrder));
 
   const formattedCustomers = (customersRes || []).map((c) => ({
     ...c,
@@ -663,7 +817,7 @@ export async function dbCreateStore(userId: string, name: string, businessType: 
       phone: '',
       address: '',
       ninea: '',
-      businessType: businessType === 'food' ? 'food' : businessType === 'service' ? 'service' : 'shopping',
+      businessType: businessType === 'food' || businessType === 'digital' ? businessType : 'shopping',
       settings: {},
     })
     .returning();

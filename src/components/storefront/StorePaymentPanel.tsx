@@ -238,15 +238,15 @@ function PaymentCard({
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <ProviderIcon provider={payment.provider} />
-          <span className="text-xs md:text-sm font-bold text-gray-900 truncate">{payment.providerLabel}</span>
+          <span className="text-xs md:text-sm font-semibold text-gray-900 truncate">{payment.providerLabel}</span>
         </div>
-        <span className="text-xs md:text-sm font-bold text-gray-900 tabular-nums whitespace-nowrap">
+        <span className="text-xs md:text-sm font-semibold text-gray-900 tabular-nums whitespace-nowrap">
           {formatCurrency(payment.amount)}
         </span>
       </div>
 
       {isPaid ? (
-        <p className="flex items-center gap-2 text-xs font-bold text-green-700">
+        <p className="flex items-center gap-2 text-xs font-semibold text-green-700">
           <CheckCircle2 size={16} /> Paiement confirmé
           {payment.reference ? ` · réf. ${payment.reference}` : ''}
         </p>
@@ -265,7 +265,7 @@ function PaymentCard({
           {payment.provider === 'ussd' && (
             <div className="space-y-1">
               {payment.ussdCode && (
-                <p className="text-sm font-bold text-gray-900 tracking-wide">{payment.ussdCode}</p>
+                <p className="text-sm font-semibold text-gray-900 tracking-wide">{payment.ussdCode}</p>
               )}
               <p className="text-xs font-semibold text-gray-500">
                 {payment.instructions || 'Composez ce code sur votre mobile puis suivez les instructions pour payer.'}
@@ -279,7 +279,7 @@ function PaymentCard({
               <button
                 onClick={payKkiapay}
                 disabled={busy || !kkiapay.ready}
-                className="flex items-center gap-2 px-4 py-2.5 bg-brand text-white rounded-xl text-xs font-bold shadow-lg shadow-orange-100 hover:bg-[#d55a20] disabled:opacity-50 transition-all active:scale-95"
+                className="flex items-center gap-2 px-4 py-2.5 bg-brand text-[color:var(--store-on-accent,#fff)] rounded-xl text-xs font-semibold shadow-lg shadow-black/10 hover:bg-brand-hover disabled:opacity-50 transition-all active:scale-95"
               >
                 {busy ? <Loader2 size={14} className="animate-spin spinner-always" /> : <Smartphone size={14} />}
                 Payer avec Kkiapay
@@ -289,7 +289,7 @@ function PaymentCard({
               <button
                 onClick={payFedapay}
                 disabled={busy || !fedapay.ready}
-                className="flex items-center gap-2 px-4 py-2.5 bg-brand text-white rounded-xl text-xs font-bold shadow-lg shadow-orange-100 hover:bg-[#d55a20] disabled:opacity-50 transition-all active:scale-95"
+                className="flex items-center gap-2 px-4 py-2.5 bg-brand text-[color:var(--store-on-accent,#fff)] rounded-xl text-xs font-semibold shadow-lg shadow-black/10 hover:bg-brand-hover disabled:opacity-50 transition-all active:scale-95"
               >
                 {busy ? <Loader2 size={14} className="animate-spin spinner-always" /> : <Smartphone size={14} />}
                 Payer avec FedaPay
@@ -299,7 +299,7 @@ function PaymentCard({
               <button
                 onClick={payFeexpay}
                 disabled={busy}
-                className="flex items-center gap-2 px-4 py-2.5 bg-brand text-white rounded-xl text-xs font-bold shadow-lg shadow-orange-100 hover:bg-[#d55a20] disabled:opacity-50 transition-all active:scale-95"
+                className="flex items-center gap-2 px-4 py-2.5 bg-brand text-[color:var(--store-on-accent,#fff)] rounded-xl text-xs font-semibold shadow-lg shadow-black/10 hover:bg-brand-hover disabled:opacity-50 transition-all active:scale-95"
               >
                 {busy ? <Loader2 size={14} className="animate-spin spinner-always" /> : <Smartphone size={14} />}
                 Payer avec FeexPay
@@ -308,7 +308,7 @@ function PaymentCard({
             {payment.provider === 'saspay' && payment.checkoutUrl && (
               <a
                 href={payment.checkoutUrl}
-                className="flex items-center gap-2 px-4 py-2.5 bg-brand text-white rounded-xl text-xs font-bold shadow-lg shadow-orange-100 hover:bg-[#d55a20] transition-all active:scale-95"
+                className="flex items-center gap-2 px-4 py-2.5 bg-brand text-[color:var(--store-on-accent,#fff)] rounded-xl text-xs font-semibold shadow-lg shadow-black/10 hover:bg-brand-hover transition-all active:scale-95"
               >
                 <CreditCard size={14} /> Continuer le paiement SasPay
               </a>
@@ -317,7 +317,7 @@ function PaymentCard({
               <button
                 onClick={verify}
                 disabled={busy}
-                className="flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-200 text-gray-700 rounded-xl text-xs font-bold hover:border-brand hover:text-brand disabled:opacity-50 transition-all active:scale-95"
+                className="flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-200 text-gray-700 rounded-xl text-xs font-semibold hover:border-brand hover:text-brand disabled:opacity-50 transition-all active:scale-95"
               >
                 {busy ? <Loader2 size={14} className="animate-spin spinner-always" /> : <RefreshCw size={14} />}
                 J’ai payé, vérifier
@@ -338,7 +338,7 @@ export function StorePaymentPanel({ payments, customer, formatCurrency, notify }
   if (!payments || payments.length === 0) return null;
   return (
     <div className="w-full flex flex-col items-center gap-3 mt-2">
-      <p className="text-[9px] text-gray-600 font-semibold uppercase tracking-widest text-center">
+      <p className="text-[10px] text-gray-600 font-semibold uppercase tracking-widest text-center">
         Paiement de votre commande
       </p>
       {payments.map((payment) => (

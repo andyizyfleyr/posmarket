@@ -1,4 +1,5 @@
 import type { SocialLinks } from '@/lib/social-links';
+import type { StoreAppearance } from '@/lib/storeAppearance';
 
 export interface Review {
   id: string;
@@ -13,8 +14,14 @@ export interface Review {
   sellerReply?: string | null;
 }
 
-/** Verticales de boutique : commerce, restauration et prestations de service. */
-export type BusinessVertical = 'shopping' | 'food' | 'service';
+/**
+ * Verticales de boutique.
+ *
+ * « digital » vend des fichiers (formations, templates, logiciels…) : mêmes
+ * écrans et mêmes composants que les autres, mais sans stock, sans livraison
+ * et avec un vocabulaire de téléchargement.
+ */
+export type BusinessVertical = 'shopping' | 'food' | 'digital';
 
 export interface WholesaleTier {
   minQty: number;
@@ -51,6 +58,19 @@ export interface Product {
   options?: ProductOption[];
   variants?: ProductVariant[];
   businessType?: BusinessVertical;
+  /**
+   * Produit digital : métadonnées du fichier livré. La clé R2 n'est JAMAIS
+   * exposée au client, elle ne sert qu'au serveur au moment du téléchargement.
+   */
+  digitalFileName?: string | null;
+  digitalFileSize?: number | null;
+  digitalFileType?: string | null;
+  /** Licence d'usage vendue avec le fichier (usage personnel, commercial…). */
+  digitalLicense?: string | null;
+  /** Version du fichier livré (ex. « 1.2 »), affichée à l'acheteur. */
+  digitalVersion?: string | null;
+  /** Téléchargements autorisés par achat (null / 0 = illimité). */
+  digitalMaxDownloads?: number | null;
   preparationTime?: string;
   /** Date de publication ISO — sert au classement « Nouveautés ». */
   createdAt?: string;
@@ -123,6 +143,59 @@ export interface Order {
   paymentProvider?: string | null;
   /** Référence fournisseur (transaction Kkiapay/FedaPay, paiement SasPay). */
   paymentReference?: string | null;
+  /** E-mail saisi par l'acheteur, même sans compte ni fiche client. */
+  buyerEmail?: string | null;
+  /** Téléphone saisi par l'acheteur (facultatif pour un fichier). */
+  buyerPhone?: string | null;
+  /** Droits de téléchargement rattachés à la commande (produits numériques). */
+  digitalAccess?: DigitalAccess[];
+  /* ── Livraison ─────────────────────────────────────────────────────── */
+  /** Comment la commande est remise : retrait, livraison vendeur, fichier. */
+  fulfillment?: 'PICKUP' | 'SELLER_DELIVERY' | 'COURIER' | 'DIGITAL';
+  /** Axe logistique, indépendant du statut commercial `status`. */
+  deliveryStatus?: string;
+  /** Frais de livraison facturés (0 en retrait), encaissés par le vendeur. */
+  deliveryFee?: number;
+  /** Adresse figée au moment de la commande. */
+  deliveryAddress?: {
+    name?: string;
+    phone?: string | null;
+    address?: string | null;
+    city?: string | null;
+    district?: string | null;
+    landmark?: string | null;
+    instructions?: string | null;
+    zip?: string | null;
+  } | null;
+  deliveryEtaMin?: number | null;
+  deliveryEtaMax?: number | null;
+  /** Jeton du lien de suivi public, à transmettre à l'acheteur. */
+  trackingToken?: string | null;
+  /** Livreur qui part avec le colis (texte libre saisi par le vendeur). */
+  deliveryCourierName?: string | null;
+  deliveryCourierPhone?: string | null;
+}
+
+/**
+ * Droit de téléchargement d'un fichier acheté.
+ *
+ * `token` reste sur le serveur pour construire l'URL `/api/digital/<token>` :
+ * il n'est affiché qu'au vendeur, qui peut le copier ou le renvoyer.
+ */
+export interface DigitalAccess {
+  id: string;
+  orderId: string;
+  productId: string | null;
+  productName: string;
+  fileName: string | null;
+  fileSize: number | null;
+  token: string;
+  downloadCount: number;
+  lastDownloadAt?: string | null;
+  expiresAt?: string | null;
+  revokedAt?: string | null;
+  accessEmailSentAt?: string | null;
+  maxDownloads?: number | null;
 }
 
 export interface InvoiceItem {
@@ -148,7 +221,7 @@ export interface Invoice {
   notes?: string;
 }
 
-export type ViewType = 'services' | 'dashboard' | 'pos' | 'orders' | 'inventory' | 'customers' | 'settings' | 'storefront' | 'subscription' | 'admin'; // Core application views
+export type ViewType = 'dashboard' | 'pos' | 'orders' | 'inventory' | 'customers' | 'settings' | 'storefront' | 'subscription' | 'admin'; // Core application views
 
 export interface StoreSettings {
    businessType?: BusinessVertical;
@@ -159,6 +232,8 @@ export interface StoreSettings {
   country?: string;
   ninea: string;
   logo?: string;
+  /** Photo de couverture de la boutique (optionnelle). */
+  coverImage?: string;
   socialLinks?: SocialLinks;
   currency?: string;
   language?: string;
@@ -167,6 +242,14 @@ export interface StoreSettings {
   wholesaleMinOrderAmount?: number;
   /** Seuil d'alerte stock bas par défaut de la boutique (unités). */
   lowStockThreshold?: number;
+  /** Durée de validité des liens de téléchargement (jours, 0/absent = sans expiration). */
+  digitalLinkExpiryDays?: number;
+  /** Licence proposée par défaut sur une nouvelle fiche de fichier. */
+  digitalDefaultLicense?: string;
+  /** Téléchargements autorisés par défaut (0/absent = illimité). */
+  digitalMaxDownloads?: number;
+  /** Poids maximal accepté pour un fichier (Mo, plafonné à 200 par l'infrastructure). */
+  digitalMaxUploadMb?: number;
 }
 
 // GiftCard interface removed as the feature is being deleted
@@ -174,6 +257,15 @@ export interface StoreSettings {
 export interface StoreData {
   /** Badge « vérifiée » distribué par l'admin (/pam/stores). Absent/faux = jamais de badge. */
   isVerified?: boolean;
+  /**
+   * Apparence de la vitrine (couleur, en-tête, cartes, blocs).
+   * Non normalisée ici : `StoreAppearanceProvider` la valide au rendu.
+   */
+  appearance?: StoreAppearance | null;
+  /** Brouillon d'apparence (visible du seul vendeur). */
+  appearanceDraft?: StoreAppearance | null;
+  /** Date de dernière publication du thème (signature de cache). */
+  appearanceUpdatedAt?: string | null;
   id: string;
   slug?: string;
   name?: string;
@@ -195,6 +287,8 @@ export interface StoreData {
   user_id?: string;
   status?: 'PENDING' | 'APPROVED' | 'REJECTED' | 'DISABLED';
   business_type?: BusinessVertical;
+  /** Date d'ouverture de la boutique (ISO), affichée sur le profil public. */
+  createdAt?: string;
 }
 
 export type SubscriptionDuration = 'monthly' | 'quarterly' | 'annual';
@@ -294,10 +388,15 @@ export type NotificationEvent =
   | 'ALERTE_TECHNIQUE'
   | 'PAIEMENT_INCIDENT'
   | 'PAIEMENT_ECHOUE'
-  | 'SERVICE_DEMANDE_RECUE'
-  | 'SERVICE_DEMANDE_MAJ'
-  | 'SERVICE_DATE_PROPOSEE'
-  | 'SERVICE_RAPPEL';
+  | 'ACCES_FICHIER'
+  | 'LIVRAISON_ECHEC'
+  // Marketing vendeur (relances, avis, parrainage, offres, abonnements).
+  | 'RELANCE_CLIENT_DORMANT'
+  | 'PARRAINAGE_RECOMPENSE'
+  | 'OFFRE_RECUE'
+  | 'OFFRE_ACCEPTEE'
+  | 'ABONNEMENT_RAPPEL'
+  | 'VENTE_FLASH';
 
 export interface NotificationPreference {
   id: string;

@@ -20,6 +20,17 @@ export const formatCurrency = (amount: number): string => {
   return Math.floor(amount).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " FCFA";
 };
 
+/**
+ * Prix affiché côté acheteur. Un produit numérique peut être offert : un
+ * montant nul ne s'écrit pas « 0 FCFA » mais « Gratuit », sinon l'acheteur
+ * croit à une erreur de prix.
+ */
+export const formatPriceLabel = (amount: number | string | null | undefined): string => {
+  const value = Number(amount);
+  if (!Number.isFinite(value) || value <= 0) return 'Gratuit';
+  return formatCurrency(value);
+};
+
 /** Libellé français d'un moyen de paiement (enum interne ou valeur libre). */
 export const formatPaymentMethod = (method?: string | null): string => {
   const m = String(method || '').trim().toUpperCase();
@@ -114,6 +125,30 @@ export const productDiscountPercent = (product: {
 };
 
 /**
+ * Produit numérique : businessType fait foi, sinon la catégorie principale.
+ *
+ * On ne dépend pas d'un import de `@/constants` ici : `utils` est importé par
+ * la couche de données, et cette fonction doit rester sans cycle.
+ */
+export const isDigitalProduct = (product: {
+  businessType?: string | null;
+  mainCategory?: string | null;
+  category?: string | null;
+} | null | undefined): boolean => {
+  if (!product) return false;
+  if (product.businessType) return product.businessType === 'digital';
+  const main = product.mainCategory || product.category || '';
+  return (
+    main === 'Formations & E-books' ||
+    main === 'Templates & Design' ||
+    main === 'Logiciels & Outils' ||
+    main === 'Photo & Vidéo' ||
+    main === 'Audio & Musique' ||
+    main === 'Services numériques'
+  );
+};
+
+/**
  * Produit affichable en vitrine : image, prix valide et au moins une unité
  * disponible. Les fiches à 0 FCFA sans variante tarifée sont écartées de
  * l'accueil (elles restent accessibles via la recherche).
@@ -123,13 +158,18 @@ export const isMarketableProduct = (
     image?: string | null;
     price?: number | null;
     stock?: number | null;
+    businessType?: string | null;
+    mainCategory?: string | null;
     variants?: Array<{ stock?: number | null; enabled?: boolean }> | null;
   } | null
   | undefined,
-): boolean =>
-  Boolean(product?.image) &&
-  displayPriceOf(product) > 0 &&
-  effectiveProductStock(product) > 0;
+): boolean => {
+  if (!product?.image) return false;
+  if (displayPriceOf(product) <= 0) return false;
+  // Un fichier n'a pas de stock : l'exiger le rendrait invisible à l'accueil.
+  if (isDigitalProduct(product)) return true;
+  return effectiveProductStock(product) > 0;
+};
 
 /**
  * Masque le nom complet pour préserver la vie privée des clients dans les avis.

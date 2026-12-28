@@ -1,6 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import ShareTracker from '@/components/storefront/ShareTracker';
 import { usePathname } from 'next/navigation';
 import { StoreData } from '@/types';
 import type { HomepageLayout } from '@/lib/homepage-layout';
@@ -20,6 +21,20 @@ interface StorefrontWrapperProps {
   homepageLayout?: HomepageLayout;
   initialCategory?: string;
   initialStoreId?: string;
+  /**
+   * Slug de la boutique lu dans l'URL racine (`/mbc-dekoungbe`). La vue
+   * cliente ne peut pas le déduire du chemin (un seul segment, sans préfixe) :
+   * la page serveur le fournit explicitement.
+   */
+  initialStoreSlug?: string;
+  /**
+   * Apparence **publiée** de la boutique ciblée par l'URL, lue par le serveur
+   * sur la fiche de la boutique elle-même (`getStoreSeo`, purgée à chaque
+   * publication). Elle prime sur l'apparence véhiculée par le catalogue, qui
+   * peut sortir d'un cache d'une heure : c'est ce décalage qui faisait qu'une
+   * couleur publiée par le vendeur n'apparaissait pas sur sa vitrine.
+   */
+  initialAppearance?: unknown;
   /**
    * Conservé pour la compatibilité des 5 pages qui le fournissent. La prop
    * n'était pas consommée par `StorefrontView` : elle est délibérément absente
@@ -46,16 +61,24 @@ interface StorefrontWrapperProps {
   ) => Promise<{ success: boolean; error?: string | undefined }>;
 }
 
-export function StorefrontWrapper({ stores, homepageLayout, initialCategory, initialStoreId, onMarketplaceCheckout, onNotifyCartInterest, onNotifyPostCheckout }: StorefrontWrapperProps) {
+export function StorefrontWrapper({ stores, homepageLayout, initialCategory, initialStoreId, initialStoreSlug, initialAppearance, onMarketplaceCheckout, onNotifyCartInterest, onNotifyPostCheckout }: StorefrontWrapperProps) {
   const pathname = usePathname();
 
   return (
+    <>
+    {/*
+      Codes d'arrivée (`?s=` vitrine, `?p=` parrainage) : mémorisés côté
+      navigateur, puis crédités par le serveur au moment de la commande.
+    */}
+    <ShareTracker />
     <StorefrontView
       key={pathname || '/'}
       stores={stores}
       homepageLayout={homepageLayout}
       initialCategory={initialCategory}
       initialStoreId={initialStoreId}
+      initialStoreSlug={initialStoreSlug}
+      initialAppearance={initialAppearance}
       onMarketplaceCheckout={async (ordersData, customerData, idempotencyKey, prepaidProofs) => {
         const result = await onMarketplaceCheckout(
           ordersData,
@@ -71,5 +94,6 @@ export function StorefrontWrapper({ stores, homepageLayout, initialCategory, ini
           if (process.env.NODE_ENV !== 'production') console.log(`${type}: ${msg}`);
       }}
     />
+    </>
   );
 }

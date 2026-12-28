@@ -116,13 +116,13 @@ export default function ExportProductsModal({
     <div className="fixed inset-0 z-[120] bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 md:p-6 animate-in fade-in duration-200">
       <div className="bg-white rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl border border-gray-100 flex flex-col animate-in zoom-in-95 duration-200">
         {/* Header */}
-        <div className="p-6 border-b border-gray-100 flex items-center justify-between bg-gradient-to-br from-gray-50 via-white to-orange-50/20">
+        <div className="p-6 border-b border-gray-100 flex items-center justify-between bg-gradient-to-br from-gray-50 via-white to-[#fafafa]/20">
           <div className="flex items-center gap-3">
             <div className="p-3 bg-brand/10 text-brand rounded-2xl">
               <Download size={24} />
             </div>
             <div>
-              <h2 className="text-lg md:text-xl font-bold text-gray-900">
+              <h2 className="text-lg md:text-xl font-semibold text-gray-900">
                 Exporter les produits
               </h2>
               <p className="text-xs text-gray-500 mt-0.5">
@@ -148,14 +148,14 @@ export default function ExportProductsModal({
 
           {/* 1. Périmètre */}
           <div>
-            <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-3">
+            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-3">
               1. Périmètre de l&apos;export
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label
                 className={`relative flex items-start gap-3 p-4 rounded-2xl border-2 cursor-pointer transition-all ${
                   scope === 'all'
-                    ? 'border-brand bg-orange-50/20 shadow-sm'
+                    ? 'border-brand bg-[#f5f5f5]/20 shadow-sm'
                     : 'border-gray-100 hover:border-gray-200 bg-white'
                 }`}
               >
@@ -168,7 +168,7 @@ export default function ExportProductsModal({
                   className="mt-1 text-brand focus:ring-brand"
                 />
                 <div className="min-w-0">
-                  <span className="block text-sm font-bold text-gray-900">
+                  <span className="block text-sm font-semibold text-gray-900">
                     Tous les produits
                   </span>
                   <span className="block text-xs text-gray-500 mt-0.5">
@@ -182,7 +182,7 @@ export default function ExportProductsModal({
                   selectedProductsCount === 0
                     ? 'opacity-40 cursor-not-allowed border-gray-100 bg-gray-50'
                     : scope === 'selected'
-                    ? 'border-brand bg-orange-50/20 shadow-sm cursor-pointer'
+                    ? 'border-brand bg-[#f5f5f5]/20 shadow-sm cursor-pointer'
                     : 'border-gray-100 hover:border-gray-200 bg-white cursor-pointer'
                 }`}
               >
@@ -196,7 +196,7 @@ export default function ExportProductsModal({
                   className="mt-1 text-brand focus:ring-brand"
                 />
                 <div className="min-w-0">
-                  <span className="block text-sm font-bold text-gray-900">
+                  <span className="block text-sm font-semibold text-gray-900">
                     Sélection ({selectedProductsCount})
                   </span>
                   <span className="block text-xs text-gray-500 mt-0.5">
@@ -211,7 +211,7 @@ export default function ExportProductsModal({
 
           {/* 2. Format de fichier */}
           <div>
-            <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-3">
+            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-3">
               2. Format de fichier
             </label>
             <div className="space-y-3">
@@ -220,7 +220,7 @@ export default function ExportProductsModal({
                 onClick={() => setFormat('json')}
                 className={`p-4 rounded-2xl border-2 cursor-pointer transition-all flex items-start gap-3.5 ${
                   format === 'json'
-                    ? 'border-brand bg-orange-50/20 shadow-sm'
+                    ? 'border-brand bg-[#f5f5f5]/20 shadow-sm'
                     : 'border-gray-100 hover:border-gray-200 bg-white'
                 }`}
               >
@@ -229,10 +229,10 @@ export default function ExportProductsModal({
                 </div>
                 <div className="flex-grow min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-gray-900">
+                    <span className="text-sm font-semibold text-gray-900">
                       JSON Structuré
                     </span>
-                    <span className="px-2 py-0.5 bg-emerald-100 text-emerald-700 text-[10px] font-extrabold rounded-full uppercase">
+                    <span className="px-2 py-0.5 bg-emerald-100 text-emerald-700 text-[10px] font-semibold rounded-full uppercase">
                       Recommandé
                     </span>
                   </div>
@@ -247,7 +247,7 @@ export default function ExportProductsModal({
                 onClick={() => setFormat('csv')}
                 className={`p-4 rounded-2xl border-2 cursor-pointer transition-all flex items-start gap-3.5 ${
                   format === 'csv'
-                    ? 'border-brand bg-orange-50/20 shadow-sm'
+                    ? 'border-brand bg-[#f5f5f5]/20 shadow-sm'
                     : 'border-gray-100 hover:border-gray-200 bg-white'
                 }`}
               >
@@ -256,10 +256,10 @@ export default function ExportProductsModal({
                 </div>
                 <div className="flex-grow min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-gray-900">
+                    <span className="text-sm font-semibold text-gray-900">
                       Tableur CSV (Excel / Sheets)
                     </span>
-                    <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-[10px] font-extrabold rounded-full uppercase">
+                    <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-[10px] font-semibold rounded-full uppercase">
                       Tableur
                     </span>
                   </div>
@@ -285,7 +285,7 @@ export default function ExportProductsModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2.5 rounded-xl text-xs md:text-sm font-bold text-gray-600 hover:bg-gray-200 transition-colors"
+            className="px-4 py-2.5 rounded-xl text-xs md:text-sm font-semibold text-gray-600 hover:bg-gray-200 transition-colors"
           >
             Annuler
           </button>
@@ -293,10 +293,10 @@ export default function ExportProductsModal({
             type="button"
             disabled={isExporting || countToExport === 0}
             onClick={handleExport}
-            className={`flex items-center justify-center gap-2 px-6 py-3 rounded-2xl text-xs md:text-sm font-bold text-white transition-all shadow-lg ${
+            className={`flex items-center justify-center gap-2 px-6 py-3 rounded-2xl text-xs md:text-sm font-semibold text-white transition-all shadow-lg ${
               exportSuccess
                 ? 'bg-emerald-600 shadow-emerald-200'
-                : 'bg-brand hover:bg-[#d55a20] shadow-orange-200 disabled:opacity-50 disabled:cursor-not-allowed'
+                : 'bg-brand hover:bg-brand-hover shadow-black/10 disabled:opacity-50 disabled:cursor-not-allowed'
             }`}
           >
             {isExporting ? (

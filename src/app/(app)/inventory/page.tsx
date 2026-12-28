@@ -4,8 +4,9 @@ import { fetchStoreData } from '@/app/actions/store';
 import { FULL_PERMISSIONS } from '@/utils/permissions';
 import NoStoreFound from '@/components/NoStoreFound';
 import { BusinessVertical, Product, StaffRole, StaffPermissions } from '@/types';
-import { resolveCurrentStoreId, resolveCurrentStoreVertical, resolveStorePermissions } from '@/lib/current-store';
+import { resolveCurrentStoreId, resolveStorePermissions } from '@/lib/current-store';
 import { toClientProducts } from '@/lib/product-image-url';
+import { digitalProductStats } from '@/lib/digital-delivery';
 
 export default async function InventoryPage() {
   // La boutique courante est dédupliquée par requête : le layout a déjà
@@ -14,9 +15,6 @@ export default async function InventoryPage() {
 
   if (!storeId) return <NoStoreFound />;
 
-  // Pas de stock pour une boutique Services : son catalogue se gère dans
-  // `/services`, avec ses durées, lieux et modes de réservation.
-  if ((await resolveCurrentStoreVertical()) === 'service') redirect('/services');
   
   const { products, productsTotal, subscription, store } = await fetchStoreData(storeId, undefined, { orders: false, customers: false, invoices: false, productsLimit: 10 });
   const { permissions, role } = await resolveStorePermissions(storeId, FULL_PERMISSIONS);
@@ -25,6 +23,12 @@ export default async function InventoryPage() {
 
   // Évite d'injecter les data URLs base64 des produits dans le HTML.
   const clientProducts = toClientProducts(products as unknown as Product[]);
+
+  // Compteurs de téléchargement par fichier : « combien de fois ce fichier a
+  // été récupéré » est l'information qui manque le plus souvent au vendeur.
+  const digitalStats = store?.business_type === 'digital'
+    ? await digitalProductStats(storeId).catch(() => ({}))
+    : {};
 
   return (
     <InventoryView 
@@ -37,6 +41,11 @@ export default async function InventoryPage() {
       storeName={store?.name}
       lowStockThreshold={threshold}
       totalProducts={productsTotal}
+      digitalStats={digitalStats}
+      digitalDefaults={{
+        license: (store?.settings as { digitalDefaultLicense?: string } | undefined)?.digitalDefaultLicense || '',
+        maxDownloads: (store?.settings as { digitalMaxDownloads?: number } | undefined)?.digitalMaxDownloads || undefined,
+      }}
     />
   );
 }

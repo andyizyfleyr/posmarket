@@ -306,11 +306,11 @@ export default function VariantMatrixEditor({
       {/* ── EN-TÊTE DE SECTION ─────────────────────────────────────── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-orange-100 flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-[#ededed] flex items-center justify-center shrink-0">
             <Layers size={17} className="text-brand" />
           </div>
           <div>
-            <h4 className="text-sm font-black text-gray-900 leading-tight">Options &amp; Variantes</h4>
+            <h4 className="text-sm font-semibold text-gray-900 leading-tight">Options &amp; Variantes</h4>
             <p className="text-[10px] text-gray-400 font-semibold mt-0.5">
               Taille, couleur… prix et stock par combinaison
             </p>
@@ -320,7 +320,7 @@ export default function VariantMatrixEditor({
           type="button"
           onClick={addOption}
           disabled={options.length >= MAX_OPTIONS}
-          className="self-start sm:self-auto inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-br from-brand to-[#e0571a] text-white rounded-xl text-xs font-bold shadow-md shadow-orange-200/60 hover:shadow-orange-300/70 hover:from-[#e0571a] hover:to-[#c94a0d] transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none"
+          className="self-start sm:self-auto inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-br from-brand to-[#454b52] text-white rounded-xl text-xs font-semibold shadow-md shadow-black/60 hover:shadow-black/70 hover:from-[#454b52] hover:to-[#454b52] transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none"
         >
           <Plus size={14} strokeWidth={3} /> Ajouter une option
         </button>
@@ -337,7 +337,7 @@ export default function VariantMatrixEditor({
               }`}
             />
           ))}
-          <span className="text-[10px] font-bold text-gray-400 shrink-0 ml-1">
+          <span className="text-[10px] font-semibold text-gray-400 shrink-0 ml-1">
             {options.length}/{MAX_OPTIONS}
           </span>
         </div>
@@ -359,7 +359,7 @@ export default function VariantMatrixEditor({
           <div className="w-12 h-12 rounded-2xl bg-gray-100 flex items-center justify-center mx-auto mb-3">
             <Package size={22} className="text-gray-300" />
           </div>
-          <p className="text-sm font-bold text-gray-500 mb-1">Aucune variante</p>
+          <p className="text-sm font-semibold text-gray-500 mb-1">Aucune variante</p>
           <p className="text-xs text-gray-400">
             Ce produit se vend en un seul prix. Ajoutez <strong>Taille</strong> ou <strong>Couleur</strong> pour créer des variantes.
           </p>
@@ -379,10 +379,10 @@ export default function VariantMatrixEditor({
             {/* Header de l'option */}
             <div className="flex items-center justify-between px-4 py-3 bg-gray-50 border-b border-gray-100">
               <div className="flex items-center gap-2">
-                <span className="w-6 h-6 rounded-lg bg-brand text-white text-[10px] font-black flex items-center justify-center shrink-0">
+                <span className="w-6 h-6 rounded-lg bg-brand text-white text-[10px] font-semibold flex items-center justify-center shrink-0">
                   {index + 1}
                 </span>
-                <span className="text-xs font-bold text-gray-600 uppercase tracking-wider">
+                <span className="text-xs font-semibold text-gray-600 uppercase tracking-wider">
                   Option {index + 1}
                   {option.name && ` — ${option.name}`}
                 </span>
@@ -390,7 +390,7 @@ export default function VariantMatrixEditor({
               <button
                 type="button"
                 onClick={() => removeOption(index)}
-                className="flex items-center gap-1 px-2.5 py-1.5 text-gray-400 hover:text-rose-500 hover:bg-rose-50 rounded-lg transition-colors text-[10px] font-bold"
+                className="flex items-center gap-1 px-2.5 py-1.5 text-gray-400 hover:text-rose-500 hover:bg-rose-50 rounded-lg transition-colors text-[10px] font-semibold"
                 title="Supprimer l'option"
               >
                 <Trash2 size={12} /> Supprimer
@@ -400,7 +400,7 @@ export default function VariantMatrixEditor({
             <div className="p-4 space-y-4">
               {/* Sélecteur de type */}
               <div>
-                <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">
+                <label className="block text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-1.5">
                   Type d&apos;option
                 </label>
                 <div className="relative">
@@ -431,7 +431,7 @@ export default function VariantMatrixEditor({
               {/* Nom personnalisé */}
               {!isPreset && (
                 <div className="animate-in slide-in-from-top-2 duration-200">
-                  <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">
+                  <label className="block text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-1.5">
                     Nom de l&apos;option
                   </label>
                   <input
@@ -440,17 +440,17 @@ export default function VariantMatrixEditor({
                     value={option.name}
                     onChange={(e) => updateOption(index, { name: e.target.value })}
                     placeholder="Ex : Pointure, Matière, Parfum…"
-                    className="w-full px-4 py-3 bg-white border-2 border-orange-100 rounded-xl text-sm font-semibold focus:border-brand outline-none transition-all placeholder:text-gray-300"
+                    className="w-full px-4 py-3 bg-white border-2 border-[#e5e5e5] rounded-xl text-sm font-semibold focus:border-brand outline-none transition-all placeholder:text-gray-300"
                   />
                 </div>
               )}
 
               {/* Zone de valeurs */}
               <div>
-                <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">
+                <label className="block text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-2">
                   Valeurs ajoutées
                   {option.values.length > 0 && (
-                    <span className="ml-2 px-1.5 py-0.5 bg-orange-100 text-brand rounded-md text-[9px]">
+                    <span className="ml-2 px-1.5 py-0.5 bg-[#ededed] text-brand rounded-md text-[10px]">
                       {option.values.length}
                     </span>
                   )}
@@ -461,7 +461,7 @@ export default function VariantMatrixEditor({
                   {option.values.map((value) => (
                     <span
                       key={value}
-                      className="inline-flex items-center gap-1.5 pl-3 pr-2 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-bold text-gray-800 shadow-sm"
+                      className="inline-flex items-center gap-1.5 pl-3 pr-2 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-semibold text-gray-800 shadow-sm"
                     >
                       {value}
                       <button
@@ -495,7 +495,7 @@ export default function VariantMatrixEditor({
                 {/* Suggestions de presets */}
                 {suggestions.length > 0 && (
                   <div>
-                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">
+                    <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-2">
                       Suggestions rapides
                     </p>
                     <div className="flex flex-wrap gap-1.5">
@@ -510,10 +510,10 @@ export default function VariantMatrixEditor({
                                 ? removeValue(option, suggestion)
                                 : updateOption(index, { values: [...option.values, suggestion] })
                             }
-                            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all border ${
+                            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all border ${
                               active
-                                ? 'bg-brand text-white border-brand shadow-sm shadow-orange-200'
-                                : 'bg-white text-gray-500 border-gray-200 hover:border-orange-300 hover:text-brand hover:bg-orange-50'
+                                ? 'bg-brand text-white border-brand shadow-sm shadow-black/10'
+                                : 'bg-white text-gray-500 border-gray-200 hover:border-[#d4d4d4] hover:text-brand hover:bg-[#f5f5f5]'
                             }`}
                           >
                             {active ? <Check size={11} /> : <Plus size={11} />}
@@ -551,24 +551,24 @@ export default function VariantMatrixEditor({
 
           {/* Stats en pills */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 rounded-xl text-xs font-bold text-gray-600">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 rounded-xl text-xs font-semibold text-gray-600">
               <Package size={13} className="text-brand" />
               {variants.length} variante{variants.length > 1 ? 's' : ''}
             </div>
             {stats.total > 0 && (
-              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 border border-emerald-100 rounded-xl text-xs font-bold text-emerald-700">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 border border-emerald-100 rounded-xl text-xs font-semibold text-emerald-700">
                 <BarChart3 size={13} />
                 {stats.total} en stock
               </div>
             )}
             {stats.outOfStock > 0 && (
-              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 border border-rose-100 rounded-xl text-xs font-bold text-rose-600">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 border border-rose-100 rounded-xl text-xs font-semibold text-rose-600">
                 <AlertTriangle size={12} />
                 {stats.outOfStock} en rupture
               </div>
             )}
             {variants.length > 0 && stats.min > 0 && (
-              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-orange-50 border border-orange-100 rounded-xl text-xs font-bold text-brand">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#f5f5f5] border border-[#e5e5e5] rounded-xl text-xs font-semibold text-brand">
                 <Tag size={12} />
                 {stats.min === stats.max
                   ? `${stats.min.toLocaleString('fr-FR')} XOF`
@@ -580,7 +580,7 @@ export default function VariantMatrixEditor({
           {/* Bulk Actions */}
           {variants.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 p-3 bg-gray-50 rounded-xl border border-gray-100">
-              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mr-1">Actions groupées :</span>
+              <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mr-1">Actions groupées :</span>
               <input
                 ref={csvFileRef}
                 type="file"
@@ -594,7 +594,7 @@ export default function VariantMatrixEditor({
               <button
                 type="button"
                 onClick={() => csvFileRef.current?.click()}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[10px] font-bold text-gray-600 bg-white ring-1 ring-gray-200 hover:text-brand hover:ring-orange-300 transition-all"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[10px] font-semibold text-gray-600 bg-white ring-1 ring-gray-200 hover:text-brand hover:ring-black/15 transition-all"
                 title="Importer une matrice depuis un CSV"
               >
                 <Upload size={11} /> Importer
@@ -603,7 +603,7 @@ export default function VariantMatrixEditor({
                 type="button"
                 onClick={exportVariantsCsv}
                 disabled={variants.length === 0}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[10px] font-bold text-gray-600 bg-white ring-1 ring-gray-200 hover:text-brand hover:ring-orange-300 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[10px] font-semibold text-gray-600 bg-white ring-1 ring-gray-200 hover:text-brand hover:ring-black/15 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                 title="Exporter la matrice en CSV"
               >
                 <Download size={11} /> Exporter
@@ -614,11 +614,11 @@ export default function VariantMatrixEditor({
                     Aligner tous les prix sur {basePrice.toLocaleString('fr-FR')} XOF ?
                   </span>
                   <button type="button" onClick={setAllPrices}
-                    className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-brand text-white">
+                    className="px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-brand text-white">
                     Confirmer
                   </button>
                   <button type="button" onClick={() => setBulkConfirm(null)}
-                    className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-gray-200 text-gray-600">
+                    className="px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-gray-200 text-gray-600">
                     Annuler
                   </button>
                 </div>
@@ -628,11 +628,11 @@ export default function VariantMatrixEditor({
                     Remettre tout le stock à 0 ?
                   </span>
                   <button type="button" onClick={() => setAllStock(0)}
-                    className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-rose-500 text-white">
+                    className="px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-rose-500 text-white">
                     Confirmer
                   </button>
                   <button type="button" onClick={() => setBulkConfirm(null)}
-                    className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-gray-200 text-gray-600">
+                    className="px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-gray-200 text-gray-600">
                     Annuler
                   </button>
                 </div>
@@ -641,14 +641,14 @@ export default function VariantMatrixEditor({
                   <button
                     type="button"
                     onClick={() => setBulkConfirm('price')}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-bold text-gray-600 bg-white ring-1 ring-gray-200 hover:text-brand hover:ring-orange-300 transition-all"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-semibold text-gray-600 bg-white ring-1 ring-gray-200 hover:text-brand hover:ring-black/15 transition-all"
                   >
                     <Tag size={11} /> Prix → {basePrice.toLocaleString('fr-FR')} XOF
                   </button>
                   <button
                     type="button"
                     onClick={() => setBulkConfirm('stock')}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-bold text-gray-600 bg-white ring-1 ring-gray-200 hover:text-rose-500 hover:ring-rose-200 transition-all"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-semibold text-gray-600 bg-white ring-1 ring-gray-200 hover:text-rose-500 hover:ring-rose-200 transition-all"
                   >
                     <Package size={11} /> Stock → 0
                   </button>
@@ -660,12 +660,12 @@ export default function VariantMatrixEditor({
           {/* Tableau des variantes */}
           {variants.length === 0 ? (
             <div className="border-2 border-dashed border-gray-200 rounded-2xl px-6 py-8 text-center bg-gray-50/50">
-              <p className="text-sm font-bold text-gray-400 mb-1">La matrice est vide</p>
+              <p className="text-sm font-semibold text-gray-400 mb-1">La matrice est vide</p>
               <p className="text-xs text-gray-400">
                 Ajoutez au moins une valeur à chaque option pour générer les variantes automatiquement.
                 <br />
-                <span className="text-[10px] text-emerald-600 font-semibold">
-                  ✓ Vos prix, stocks et références sont toujours préservés.
+                <span className="inline-flex items-center gap-1 text-[10px] text-emerald-600 font-semibold">
+                  <Check size={11} aria-hidden="true" /> Vos prix, stocks et références sont toujours préservés.
                 </span>
               </p>
             </div>
@@ -673,10 +673,10 @@ export default function VariantMatrixEditor({
             <div className="rounded-2xl border-2 border-gray-100 overflow-hidden shadow-sm">
               {/* Header de colonnes */}
               <div className="grid grid-cols-[1fr_120px_72px_1fr_48px] gap-0 bg-gray-50 border-b-2 border-gray-100 px-3 py-2.5">
-                <div className="text-[10px] font-bold text-gray-400 uppercase tracking-widest pl-2">Variante</div>
-                <div className="text-[10px] font-bold text-gray-400 uppercase tracking-widest text-center">Prix XOF</div>
-                <div className="text-[10px] font-bold text-gray-400 uppercase tracking-widest text-center">Stock</div>
-                <div className="text-[10px] font-bold text-gray-400 uppercase tracking-widest pl-2">Référence SKU</div>
+                <div className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest pl-2">Variante</div>
+                <div className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest text-center">Prix XOF</div>
+                <div className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest text-center">Stock</div>
+                <div className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest pl-2">Référence SKU</div>
                 <div className="text-sm font-semibold text-gray-500 text-center">Photo</div>
               </div>
 
@@ -691,7 +691,7 @@ export default function VariantMatrixEditor({
                   return (
                     <div
                       key={variant.id}
-                      className={`grid grid-cols-[1fr_120px_72px_1fr_48px] gap-0 items-center px-3 py-2.5 transition-colors hover:bg-orange-50/30 ${index % 2 === 0 ? 'bg-white' : 'bg-gray-50/40'} ${variant.enabled === false ? 'opacity-45' : ''}`}
+                      className={`grid grid-cols-[1fr_120px_72px_1fr_48px] gap-0 items-center px-3 py-2.5 transition-colors hover:bg-[#f5f5f5]/30 ${index % 2 === 0 ? 'bg-white' : 'bg-gray-50/40'} ${variant.enabled === false ? 'opacity-45' : ''}`}
                     >
                       {/* Nom de la variante — éditable (C1) */}
                       <div className="flex items-center gap-2.5 min-w-0 pl-1">
@@ -704,18 +704,18 @@ export default function VariantMatrixEditor({
                               updateVariant(variant.id, { name: e.target.value, nameCustom: true })
                             }
                             placeholder={options.map((o) => variant.optionValues[o.id]).filter(Boolean).join(' / ') || 'Nom de la variante'}
-                            className="w-full text-sm font-bold text-gray-800 truncate leading-tight bg-transparent border-b border-dashed border-transparent focus:border-brand focus:outline-none transition-colors"
+                            className="w-full text-sm font-semibold text-gray-800 truncate leading-tight bg-transparent border-b border-dashed border-transparent focus:border-brand focus:outline-none transition-colors"
                             title="Nom d'affichage (modifiable)"
                           />
                           <p className="flex items-center gap-1 mt-0.5">
                             {variant.enabled === false && (
-                              <span className="text-[9px] font-bold text-gray-400 uppercase tracking-wider">Masquée</span>
+                              <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Masquée</span>
                             )}
                             {priceNumber === 0 && (
-                              <span className="text-[9px] font-bold text-rose-500 leading-tight">Prix manquant</span>
+                              <span className="text-[10px] font-semibold text-rose-500 leading-tight">Prix manquant</span>
                             )}
                             {stock === 0 && priceNumber > 0 && variant.enabled !== false && (
-                              <span className="text-[9px] font-bold text-amber-500 leading-tight">Épuisé</span>
+                              <span className="text-[10px] font-semibold text-amber-500 leading-tight">Épuisé</span>
                             )}
                           </p>
                         </div>
@@ -743,7 +743,7 @@ export default function VariantMatrixEditor({
                                 price: Number.isFinite(parsed) && parsed > 0 ? parsed : 0,
                               });
                             }}
-                            className={`w-full px-2.5 py-2 bg-white border-2 rounded-xl text-xs font-bold text-right outline-none transition-all focus:ring-2 focus:ring-orange-100 ${
+                            className={`w-full px-2.5 py-2 bg-white border-2 rounded-xl text-xs font-semibold text-right outline-none transition-all focus:ring-2 focus:ring-black/10 ${
                               priceNumber > 0
                                 ? 'border-gray-200 text-brand focus:border-brand'
                                 : 'border-rose-200 text-rose-500 focus:border-rose-400'
@@ -769,12 +769,12 @@ export default function VariantMatrixEditor({
                                 updateVariant(variant.id, { stock: Math.round(parsed) });
                               }
                             }}
-                            className={`w-full px-2 py-2 border-2 rounded-xl text-xs font-bold text-center outline-none transition-all focus:ring-2 ${
+                            className={`w-full px-2 py-2 border-2 rounded-xl text-xs font-semibold text-center outline-none transition-all focus:ring-2 ${
                               stockStatus === 'empty'
                                 ? 'bg-rose-50 border-rose-200 text-rose-500 focus:ring-rose-100 focus:border-rose-400'
                                 : stockStatus === 'low'
                                   ? 'bg-amber-50 border-amber-200 text-amber-600 focus:ring-amber-100 focus:border-amber-400'
-                                  : 'bg-white border-gray-200 text-gray-800 focus:ring-orange-100 focus:border-brand'
+                                  : 'bg-white border-gray-200 text-gray-800 focus:ring-black/10 focus:border-brand'
                             }`}
                             title="Stock disponible"
                           />
@@ -788,7 +788,7 @@ export default function VariantMatrixEditor({
                           value={variant.sku || ''}
                           onChange={(e) => updateVariant(variant.id, { sku: e.target.value })}
                           placeholder={`ex: ${options.map((o) => (variant.optionValues[o.id] || '').slice(0, 3).toUpperCase()).join('-')}`}
-                          className="w-full px-2.5 py-2 bg-white border-2 border-gray-200 rounded-xl text-xs font-semibold text-gray-700 focus:border-brand outline-none transition-all focus:ring-2 focus:ring-orange-100 placeholder:text-gray-300"
+                          className="w-full px-2.5 py-2 bg-white border-2 border-gray-200 rounded-xl text-xs font-semibold text-gray-700 focus:border-brand outline-none transition-all focus:ring-2 focus:ring-black/10 placeholder:text-gray-300"
                           title="Référence interne SKU"
                         />
                         {/* Bouton copier SKU */}
@@ -796,7 +796,7 @@ export default function VariantMatrixEditor({
                           <button
                             type="button"
                             onClick={() => copySkuFromIndex(index)}
-                            className="p-2 rounded-lg text-gray-300 hover:text-brand hover:bg-orange-50 transition-colors shrink-0"
+                            className="p-2 rounded-lg text-gray-300 hover:text-brand hover:bg-[#f5f5f5] transition-colors shrink-0"
                             title="Copier cette référence pour la ligne suivante"
                           >
                             <Copy size={12} />
@@ -840,7 +840,7 @@ export default function VariantMatrixEditor({
                             className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all ${
                               variant.image
                                 ? 'ring-2 ring-brand ring-offset-1'
-                                : 'text-gray-300 hover:text-brand hover:bg-orange-50 border-2 border-dashed border-gray-200'
+                                : 'text-gray-300 hover:text-brand hover:bg-[#f5f5f5] border-2 border-dashed border-gray-200'
                             }`}
                             title="Photo de cette variante"
                           >
@@ -855,7 +855,7 @@ export default function VariantMatrixEditor({
                           {/* Picker de photo — indépendant de la galerie : URL libre + raccourcis */}
                           {imagePickerFor === variant.id && (
                             <div className="absolute right-0 top-full mt-2 z-30 w-60 bg-white rounded-2xl shadow-xl border border-gray-100 p-3">
-                              <p className="text-[9px] font-bold text-gray-400 uppercase tracking-wider mb-2">
+                              <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-2">
                                 Photo de la variante
                               </p>
                               <input
@@ -889,7 +889,7 @@ export default function VariantMatrixEditor({
                                       className={`aspect-square rounded-lg overflow-hidden border-2 transition-all ${
                                         variant.image === img
                                           ? 'border-brand shadow-md'
-                                          : 'border-transparent hover:border-orange-200'
+                                          : 'border-transparent hover:border-[#e5e5e5]'
                                       }`}
                                     >
                                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -903,13 +903,13 @@ export default function VariantMatrixEditor({
                                       setImageUrlDraft('');
                                       setImagePickerFor(null);
                                     }}
-                                    className="aspect-square rounded-lg bg-gray-50 border-2 border-dashed border-gray-200 text-[9px] font-bold text-gray-400 hover:text-rose-500 hover:border-rose-200 transition-colors flex items-center justify-center"
+                                    className="aspect-square rounded-lg bg-gray-50 border-2 border-dashed border-gray-200 text-[10px] font-semibold text-gray-400 hover:text-rose-500 hover:border-rose-200 transition-colors flex items-center justify-center"
                                   >
                                     <X size={12} />
                                   </button>
                                 </div>
                               ) : (
-                                <p className="text-[9px] font-semibold text-gray-400">
+                                <p className="text-[10px] font-semibold text-gray-400">
                                   Astuce : ajoutez aussi la photo à la galerie du produit pour qu&apos;elle apparaisse sur la fiche.
                                 </p>
                               )}
