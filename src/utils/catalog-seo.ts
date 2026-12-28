@@ -159,6 +159,7 @@ async function getStoreSeoUncached(slugOrId: string) {
                 address: stores.address,
                 description: stores.description,
                 settings: stores.settings,
+                appearance: stores.appearance,
                 hasLogo: sql<boolean>`TRIM(COALESCE(${stores.settings}->>'logo','')) <> ''`,
                 subTier: profiles.subscriptionTier,
                 subStatus: profiles.subscriptionStatus,
@@ -220,6 +221,7 @@ async function getStoreSeoUncached(slugOrId: string) {
                     ((settingsObj.description as string) || ""),
                 logo: settingsObj.logo as string | undefined,
             },
+            appearance: row.appearance,
             products: prodRows.map((p) => ({
                 id: p.id,
                 name: p.name,

@@ -176,6 +176,7 @@ export async function getAllStores() {
         appearance: stores.appearance,
         appearanceDraft: stores.appearanceDraft,
         appearanceUpdatedAt: stores.appearanceUpdatedAt,
+        appearancePublishAt: stores.appearancePublishAt,
         createdAt: stores.createdAt,
         storefrontEnabledAt: stores.storefrontEnabledAt,
       })

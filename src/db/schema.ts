@@ -76,6 +76,8 @@ export const stores = pgTable('stores', {
   appearanceDraft: jsonb('appearance_draft'),
   /** Sert de signature au cache client : un thème publié s'affiche aussitôt. */
   appearanceUpdatedAt: timestamp('appearance_updated_at', { withTimezone: true }),
+  /** Publication programmée : le brouillon devient public à cette heure-là. */
+  appearancePublishAt: timestamp('appearance_publish_at', { withTimezone: true }),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 }, (t) => [
   { userIdIdx: { columns: [t.userId], name: 'stores_user_id_idx' } as const },
@@ -632,6 +634,21 @@ export const adminUsers = pgTable('admin_users', {
   lastLoginAt: timestamp('last_login_at'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
+
+/**
+ * Historique des apparences publiées (10 dernières conservées par boutique).
+ * Le document principal reste léger : une version est une copie du jsonb.
+ */
+export const storeAppearanceVersions = pgTable('store_appearance_versions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  storeId: uuid('store_id').references(() => stores.id, { onDelete: 'cascade' }).notNull(),
+  appearance: jsonb('appearance').notNull(),
+  label: text('label'),
+  createdBy: uuid('created_by'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  { storeIdx: { columns: [t.storeId, t.createdAt], name: 'store_appearance_versions_store_idx' } as const },
+]);
 
 export const storeStaff = pgTable('store_staff', {
   id: uuid('id').primaryKey().defaultRandom(),

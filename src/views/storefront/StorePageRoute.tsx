@@ -8,6 +8,7 @@ import {
   notifyPostCheckoutAction,
 } from '@/app/actions/marketplace';
 import { getStoreSeo, absoluteImage } from '@/utils/catalog-seo';
+import { normalizeAppearance } from '@/lib/storeAppearance';
 import { getHomepageLayout } from '@/lib/homepage-layout';
 import { storeUrl } from '@/lib/store-url';
 
@@ -36,19 +37,33 @@ export async function buildStoreMetadata(slug: string): Promise<Metadata> {
     return { robots: { index: false, follow: true } };
   }
   const name = store.settings?.name || 'Boutique';
+  // Le vendeur peut fixer son titre et sa description de partage ; à défaut on
+  // garde les valeurs calculées (jamais de balise vide pour les moteurs).
+  const appearance = normalizeAppearance((store as { appearance?: unknown }).appearance);
   const desc =
+    appearance.seo.description ||
     store.settings?.description?.slice(0, 155) ||
     `Découvrez la boutique ${name} sur PosMarket. Livraison rapide et sécurisée.`;
-  const img = absoluteImage(store.settings?.logo);
+  // Aperçu de lien : image générée depuis l'apparence (nom, accroche, accent).
+  // Le logo seul est carré et illisible dans une carte 1200×630.
+  const img = absoluteImage(
+    `/api/og?store=${encodeURIComponent(store.slug || store.id)}`,
+  );
   return {
-    title: `${name} — Boutique officielle`,
+    title: appearance.seo.title ? `${appearance.seo.title} — ${name}` : `${name} — Boutique officielle`,
     description: desc,
     alternates: { canonical: storeUrl(store.slug || store.id) },
     openGraph: {
       type: 'website',
-      title: name,
+      title: appearance.seo.title || name,
       description: desc,
-      images: img ? [{ url: img }] : undefined,
+      images: img ? [{ url: img, width: 1200, height: 630, alt: name }] : undefined,
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: appearance.seo.title || name,
+      description: desc,
+      images: img ? [img] : undefined,
     },
   };
 }

@@ -51,6 +51,23 @@ export function ProductTile({
   const aspectClassName = appearance ? cardAspectClass(appearance) : undefined;
   const actionVisibility = appearance?.card.cta ?? 'always';
 
+  /*
+   * Pastille de stock : calculée ici, pas dans la carte produit, pour que la
+   * carte de la place de marché (hors boutique) garde son rendu d'origine.
+   */
+  const stockValue = typeof product.stock === 'number' ? product.stock : null;
+  const stockMode = appearance?.card.stockBadge ?? 'none';
+  let stockLabel: string | null = null;
+  if (stockMode !== 'none' && stockValue !== null) {
+    if (stockValue <= 0 && stockMode === 'all') stockLabel = 'Épuisé';
+    else if (stockValue > 0 && stockValue <= 5) stockLabel = `Plus que ${stockValue}`;
+  }
+  const stockBadge = stockLabel ? (
+    <span className="pointer-events-none absolute left-1.5 top-1.5 z-10 rounded-full bg-white/95 px-1.5 py-0.5 text-[10px] leading-none text-[#111111] shadow-sm">
+      {stockLabel}
+    </span>
+  ) : null;
+
   return (
     <article
       data-store-card={appearance ? '' : undefined}
@@ -74,6 +91,7 @@ export function ProductTile({
         actionVisibility={actionVisibility}
         showStrikePrice={appearance ? appearance.card.strikePrice : true}
         showMeta={appearance ? appearance.card.meta : true}
+        {...(stockBadge ? { mediaOverlay: stockBadge } : {})}
         imageSizes={imageSizes ?? PRODUCT_TILE_SIZES}
         className="h-full"
       />

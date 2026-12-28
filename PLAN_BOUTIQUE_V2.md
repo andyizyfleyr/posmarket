@@ -1,7 +1,9 @@
 # Personnalisation de la boutique — version 2
 
-> **Statut : plan à valider.** Aucun code n'est modifié tant que ce document
-> n'est pas approuvé. La v1 est en production depuis le commit `2f3983c`.
+> **Statut : implémenté (lots L0 → L9).** La v1 reste lisible : tout document
+> enregistré avant la v2 est traduit à la lecture (`normalizeAppearance`), sans
+> migration de données. L'état livré et les règles de maintenance sont décrits
+> dans `docs/APPARENCE.md`.
 >
 > Document de décision, pas une liste de fonctionnalités : chaque option est
 > accompagnée de son coût, de son garde-fou et de ce qu'elle remplace.

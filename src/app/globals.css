@@ -68,12 +68,42 @@
   --store-gap: 16px;
   --store-heading-weight: 600;
   --store-heading-tracking: -0.01em;
+  --store-base-size: 16px;
+  --store-duration: 160ms;
   background-color: var(--store-surface, #ffffff);
+  font-family: var(--store-font, inherit);
+  font-size: var(--store-base-size);
 }
 
 .store-theme[data-radius='sharp'] { --store-radius: 8px; }
 .store-theme[data-radius='square'] { --store-radius: 0px; }
 .store-theme[data-density='compact'] { --store-gap: 10px; }
+.store-theme[data-density='airy'] { --store-gap: 22px; }
+
+/* Animations : aucune quand le vendeur l'a demandé, et jamais au détriment
+   des personnes qui ont désactivé les mouvements dans leur système. */
+.store-theme[data-motion='off'] * {
+  transition-duration: 0ms !important;
+  animation-duration: 0ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .store-theme * {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+}
+
+/* Bandeau d'annonce : une ligne, lisible en un coup d'œil. */
+.store-announcement {
+  background: var(--color-brand);
+  color: var(--store-on-accent, #ffffff);
+}
+
+/* Liste : une colonne, cartes pleine largeur. */
+.store-theme[data-catalogue='list'] [data-store-grid] {
+  grid-template-columns: minmax(0, 1fr);
+}
 
 /* Surfaces arrondies selon le preset (en-tête, cartes, encarts). */
 .store-theme .store-surface { border-radius: var(--store-radius); }
@@ -99,6 +129,17 @@
   .store-theme[data-columns='3'] [data-store-grid] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .store-theme[data-columns='4'] [data-store-grid] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .store-theme[data-columns='5'] [data-store-grid] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .store-theme[data-columns='6'] [data-store-grid] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+
+/* Une sélection de produits choisit son propre nombre de colonnes. */
+.store-sections [data-section-columns='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.store-sections [data-section-columns='3'] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.store-sections [data-section-columns='4'] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 767px) {
+  .store-sections [data-section-columns='3'],
+  .store-sections [data-section-columns='4'],
+  .store-sections [data-section-columns='6'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* Geometry shared by informational badges; colors and corner shapes remain local. */

@@ -1,75 +1,103 @@
-# Apparence de boutique
+# Apparence de boutique (v2)
 
-Chaque vendeur peut maintenant régler l'aspect de sa vitrine depuis
-**Réglages → Apparence** (`/settings?tab=appearance`), sans toucher au code ni
-au CSS. Ce document décrit ce qui est réglable, ce qui ne l'est pas, et où
-chaque décision est appliquée.
+Une boutique n'est plus un gabarit à paramétrer : c'est une **page composable**.
+Le vendeur choisit son identité, sa mise en page, ses sections, ses cartes, sa
+fiche produit et son référencement, puis publie. Tout se règle dans
+**Réglages → Apparence** (`/settings?tab=appearance`).
 
-## 1. Ce que le vendeur peut régler
+Le plan de référence est `PLAN_BOUTIQUE_V2.md` ; ce document décrit l'état
+livré et les règles à respecter pour y toucher.
 
-| Bloc | Options | Effet |
+## 1. Ce que le vendeur règle
+
+| Zone | Options | Appliqué par |
 | --- | --- | --- |
-| **Recettes** | 5 combinaisons prêtes | Applique couleur + fond + typo + angles + cartes d'un coup, sans écraser textes ni blocs |
-| **Identité** | 8 accents (Encre, Ardoise, Forêt, Bordeaux, Marine, Prune, Terracotta, Sable), 3 fonds (blanc, papier, brume), 2 typographies (claire 600 / douce 500), 3 jeux d'angles (16/8/0 px), 2 densités | Redéfinit `--color-brand*` localement : boutons, pastilles, onglets et étoiles de la boutique suivent |
-| **En-tête** | 4 gabarits (`profil`, `bannière`, `éditorial`, `minimal`), hauteur de couverture (basse/moyenne/haute), accroche 60 car., 3 badges de réassurance, affichage bio / compteurs / réseaux | `StoreProfileHeader.tsx` |
-| **Grille** | 1 ou 2 colonnes sur téléphone, 3 à 5 sur ordinateur | `[data-store-grid]` + variables de colonnes |
-| **Cartes** | ratio (carré, 4/5, 4/3), bouton d'ajout (toujours / au survol / jamais), prix barré, note et ventes | `ProductCard` via `ProductTile` |
-| **Confiance** | WhatsApp, zone de livraison, délai, politique de retour | Lien `wa.me` + ligne de réassurance dans l'en-tête |
-| **Blocs** | texte, image, galerie, bandeau — 6 maximum | `StoreBlocks.tsx`, rendus **au-dessus** du catalogue |
+| **Recettes** | 6 combinaisons prêtes (Ink, Éditorial, Marché, Minimal, Nuit douce, Sable) | `applyRecipe` : forme seulement, contenus conservés |
+| **Identité** | 16 accents + accent libre (assombri jusqu'à 4,5:1), 4 fonds, 3 échelles typographiques, 3 piles de polices système, 4 rayons, 3 densités, 3 intensités de mouvement | `appearanceStyle` → variables CSS |
+| **En-tête** | 6 gabarits (`profil`, `bannière`, `éditorial`, `minimal`, `vitrine`, `compact`), 4 hauteurs de couverture, accroche, 3 badges, bio, compteurs, réseaux, horaires (`ouvert`/`fermé` calculé côté client), menu 5 liens | `StoreProfileHeader.tsx` |
+| **Sections** | 12 types : hero, sélection, catégories, texte, image, galerie, promo/countdown, avis, FAQ, paiements, horaires + carte, CTA WhatsApp — **ordonnables**, zone haut ou bas | `StoreSections.tsx` |
+| **Catalogue** | 1-2 colonnes sur téléphone, 3-6 sur ordinateur, grille ou liste, filtres catégories, tri, panier collant, produit(s) épinglé(s) | `StorefrontView.tsx` + `[data-store-grid]` |
+| **Cartes** | ratio (carré, 4/5, 4/3, 3/4), bouton d'ajout (toujours / survol / jamais), prix barré, note et ventes, pastille de stock (`none` / `low` / `all`) | `ProductTile` → `ProductCard` |
+| **Fiche produit** | galerie (grille/vignettes), onglets ou description dépliée, produits liés, CTA collant, réassurance | `ProductDetailsView.tsx` |
+| **Confiance** | WhatsApp, livraison, délai, retours | en-tête + fiche produit |
+| **SEO** | titre de partage, description, image Open Graph générée | `buildStoreMetadata` + `opengraph-image.tsx` |
 
 ## 2. Ce qui n'est pas réglable (et pourquoi)
 
-- **CSS libre / HTML libre** : une boutique est un document public ; accepter du
-  CSS arbitraire ouvrirait le vol de session d'un acheteur (exfiltration par
-  `url()`), et du HTML ouvrirait le XSS stocké. Les blocs n'acceptent que du
-  texte, et les images que des URL `http(s)` ou des chemins internes.
-- **Polices au choix** : une police téléchargée par le vendeur coûte 50 à 300 ko
-  par boutique ; on reste sur deux graisses de la police de l'application.
-- **Thème sombre de boutique** : il faudrait doubler chaque couleur de l'interface
-  (contraste, images, états) ; le coût de maintenance dépasse le bénéfice.
-- **Suppression du panier, positionnement libre, domaine personnalisé** : hors
-  périmètre de la vitrine, et le domaine personnalisé suppose un certificat par
-  boutique.
+- **CSS / HTML libres** : une vitrine est un document public ; du CSS arbitraire
+  ouvre l'exfiltration de session par `url()`, du HTML ouvre le XSS stocké. Les
+  sections n'acceptent que du texte, une FAQ, des URL `http(s)` ou internes.
+- **Polices téléchargées** : 50 à 300 ko par boutique pour un gain incertain ; on
+  reste sur trois piles système (héritée, Georgia, Helvetica).
+- **Thème sombre de boutique** : double chaque couleur de l'interface (états,
+  images, contrastes) ; coût de maintenance supérieur au bénéfice.
+- **Placement libre, panier supprimé, domaine personnalisé** : hors périmètre —
+  le domaine personnalisé suppose un certificat par boutique.
 
 ## 3. Le moteur
 
-`src/lib/storeAppearance.ts` est la **source unique** :
+`src/lib/storeAppearance.ts` est la **source unique** (`APPEARANCE_VERSION = 2`) :
 
-- `normalizeAppearance(raw)` ne jette jamais : toute valeur inconnue ou d'une
-  ancienne version retombe sur le défaut. Une option ajoutée demain ne casse
-  donc aucune boutique existante.
+- `normalizeAppearance(raw)` ne jette jamais : valeur inconnue → défaut,
+  `v1` → `v2` (`blocks` → `sections`, `light` → `regular`, `subtle` → `compact`),
+  plafonds appliqués (12 sections, 6 images, 5 slides, 5 items FAQ, 5 liens de
+  menu, 12 produits/sélection, 3 avis). Aucune boutique existante ne casse.
 - `appearanceStyle(appearance)` traduit les presets en variables CSS
-  (`--color-brand`, `--store-surface`, `--store-radius`, `--store-gap`,
-  `--store-heading-weight`…). Aucune feuille de style n'est générée par
-  boutique : le coût d'exécution est nul.
-- `appearanceIsReadable(appearance)` calcule le contraste WCAG AA accent/fond
-  (seuil 4,5:1) et l'éditeur prévient avant publication.
-- `applyRecipe(current, recipe)` conserve les contenus (accroche, blocs,
-  WhatsApp, bio) : une recette ne touche qu'à la forme.
+  (`--store-accent*`, `--store-on-accent`, `--store-surface`, `--store-radius`,
+  `--store-gap`, `--store-heading-weight`, `--store-font`…). Aucune feuille de
+  style n'est générée par boutique : coût d'exécution nul.
+- `accentOf` / `ensureReadableAccent` garantissent 4,5:1 accent/fond ; l'accent
+  libre est assombri par pas de 12 %, repli `#111111`.
+- `appearanceIsReadable` alimente l'avertissement de l'éditeur avant publication.
+- `applyRecipe` et `normalizeSection` : une recette ne touche qu'à la forme, une
+  section garde une **forme unique** (`{id, type, zone, visible, …}`) pour les
+  douze types — ajouter un type ne demande aucune migration.
 
 ## 4. Publication et cache
 
-`stores.appearance` est **l'objet publié**, `stores.appearance_draft` le
-brouillon (visible du seul vendeur), `stores.appearance_updated_at` la signature
-de publication.
+`stores.appearance` = **objet publié** ; `stores.appearance_draft` = brouillon
+(vendeur seul) ; `stores.appearance_updated_at` = signature de publication ;
+`stores.appearance_publish_at` = publication programmée.
 
-Publier appelle `publishStoreAppearanceAction`, qui :
+`publishStoreAppearanceAction(storeId, appearance?, { publishAt, label })` :
 
-1. revalide `/{slug}` et `/` (`revalidatePath`),
-2. invalide le tag `marketplace` (lecture serveur),
-3. change `appearance_updated_at`, ce qui périme le cache local de 12 h côté
-   client (`MARKETPLACE_CACHE_VERSION`, passé à 3).
+1. archive la version courante (`store_appearance_versions`, 10 conservées),
+2. normalise et écrit `appearance` (ou programme si `publishAt > +60 s`),
+3. revalide `/{slug}` et `/`, invalide `marketplace` et `store:{id}`,
+4. change `appearance_updated_at` (périme le cache client,
+   `MARKETPLACE_CACHE_VERSION`).
 
-Sans les trois, un vendeur publierait un thème et ne le verrait pas — le défaut
-le plus fréquent de ce genre de fonctionnalité.
+Une publication programmée est promue au rendu ISR par
+`promoteScheduledAppearances()` (`src/lib/appearance-schedule.ts`, appelé dans
+`src/app/[[...slug]]/page.tsx`). Sans ces quatre étapes, le vendeur publierait
+un thème sans le voir — le défaut le plus fréquent de ce type de fonctionnalité.
 
-## 5. Règles d'écriture
+## 5. Garde-fous
 
-- Toute lecture client passe par `StoreAppearanceProvider` (contexte) ; hors
-  boutique, `useStoreAppearance()` renvoie `null` et les composants gardent leur
-  rendu d'origine. Aucune duplication de logique.
-- Le serveur revalide toujours avant écriture (`normalizeAppearance`), jamais
-  confiance au client.
-- Ajouter une option = ajouter un preset dans `storeAppearance.ts`, un champ
-  dans `normalizeAppearance`, un contrôle dans `StoreAppearanceEditor`, et
-  l'usage dans la vue. Quatre endroits, pas plus.
+- **Compatibilité** : une apparence `v1` reste lisible ; jamais de rejet d'écriture
+  pour cause de version.
+- **Perf** : +15 ko de JS maximum, CLS < 0,1 (couverture et visuels ont des
+  ratios fixes), `motion: off` et `prefers-reduced-motion` coupent transitions.
+- **Accessibilité** : contraste vérifié, cibles tactiles ≥ 44 px, sections
+  décoratives `aria-hidden`, menu fermable au clavier.
+- **Contenu vide** : une section sans produit, sans avis ou sans question
+  n'affiche rien au lieu d'un cadre vide ; les ids inconnus sont filtrés côté
+  serveur (`fetchAppearanceProductsAction`, `fetchAppearanceReviewsAction`).
+- **Sécurité** : images limitées à `/api/image/…` et `http(s)`, texte brut
+  échappé par React, aucune injection de balise.
+- **Accès** : `canManageAppearance(tier, status)` — brouillon pour Pro+,
+  publication réservée aux formules actives.
+
+## 6. Règles d'écriture
+
+- Toute lecture client passe par `StoreAppearanceProvider` et
+  `useStoreAppearance()` ; hors boutique la valeur est `null` et les composants
+  gardent leur rendu d'origine.
+- Le serveur normalise toujours avant écriture ; le client n'est jamais cru.
+- L'éditeur ne normalise pas à la frappe (`commit` fusionne brut) : la
+  validation est serveur, sinon une saisie intermédiaire serait perdue.
+- Ajouter une option = un preset dans `storeAppearance.ts`, un champ dans
+  `normalizeAppearance`, un contrôle dans `StoreAppearanceEditor`, un usage dans
+  la vue. Quatre endroits, jamais plus.
+- Migrations à la main (`drizzle/0065_store_appearance_v2.sql`, appliquée par
+  `scripts/apply-pending-migrations.mjs`), jamais `npm run db:migrate`.

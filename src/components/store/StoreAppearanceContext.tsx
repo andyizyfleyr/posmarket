@@ -29,13 +29,11 @@ export function useStoreAppearance(): StoreAppearance | null {
 export function StoreAppearanceProvider({
   value,
   className,
-  as: Tag = 'div',
   children,
   ...rest
 }: {
   value: unknown;
   className?: string;
-  as?: 'div' | 'section';
   children: ReactNode;
   [key: string]: unknown;
 }) {
@@ -44,20 +42,23 @@ export function StoreAppearanceProvider({
 
   return (
     <StoreAppearanceContext.Provider value={appearance}>
-      <Tag
+      <div
         {...rest}
         className={`store-theme ${className ?? ''}`}
         data-surface={appearance.surface}
         data-radius={appearance.radius}
         data-density={appearance.density}
         data-type={appearance.type}
+        data-font={appearance.font}
+        data-motion={appearance.motion}
         data-template={appearance.header.template}
+        data-catalogue={appearance.layout.catalogue}
         data-columns={appearance.layout.desktopColumns}
         data-columns-mobile={appearance.layout.mobileColumns}
         style={style}
       >
         {children}
-      </Tag>
+      </div>
     </StoreAppearanceContext.Provider>
   );
 }

@@ -7,6 +7,7 @@ import { ProductRail } from "@/components/storefront/ProductRail";
 import { formatCurrency, formatNumber, formatPriceLabel, isDigitalProduct, maskName } from "@/utils";
 import { getNormalizedWholesaleTiers } from "@/utils/wholesale";
 import { ProductDescription } from "@/components/storefront/ProductDescription";
+import { useStoreAppearance } from "@/components/store/StoreAppearanceContext";
 import { generateProductSlug } from "@/utils/slug";
 import { needsNoOptimization } from "@/lib/imageOptimizer";
 import { storeUrl } from "@/lib/store-url";
@@ -616,6 +617,95 @@ export function ProductDetailsView(props: ProductDetailsProps) {
   return <ProductDetailsContent {...props} selectedProductDetails={product} />;
 }
 
+/**
+ * Description et livraison en onglets (`productPage.descriptionPosition`).
+ *
+ * Sur une fiche courte, deux blocs empilés repoussent les avis hors de l'écran.
+ * Les onglets gardent la même information dans la hauteur d'un seul bloc ; le
+ * contenu est rendu côté client sans requête supplémentaire.
+ */
+function ProductPageTabs({
+  descriptionText,
+  productName,
+  images,
+  isFood,
+  product,
+  trust,
+}: {
+  descriptionText: string;
+  productName: string;
+  images: string[];
+  isFood: boolean;
+  product: StorefrontProduct;
+  trust: { whatsapp: string; delivery: string; delay: string; returns: string };
+}) {
+  const [tab, setTab] = React.useState<"description" | "delivery">("description");
+  const rows = [
+    product.deliveryTime ? { label: "Délai", value: product.deliveryTime } : null,
+    trust.delivery ? { label: "Livraison", value: trust.delivery } : null,
+    trust.delay ? { label: "Expédition", value: trust.delay } : null,
+    trust.returns ? { label: "Retours", value: trust.returns } : null,
+  ].filter(Boolean) as { label: string; value: string }[];
+
+  return (
+    <div className="bg-white border-y lg:border border-gray-100 lg:rounded-2xl overflow-hidden lg:shadow-[0_4px_16px_rgba(0,0,0,0.02)]">
+      <div role="tablist" aria-label="Détails du produit" className="flex gap-1 px-3 pt-3 lg:px-6 lg:pt-5 border-b border-gray-100">
+        {([
+          { key: "description" as const, label: "Description" },
+          { key: "delivery" as const, label: "Livraison" },
+        ]).map((entry) => (
+          <button
+            key={entry.key}
+            type="button"
+            role="tab"
+            aria-selected={tab === entry.key}
+            onClick={() => setTab(entry.key)}
+            className={`relative px-3 pb-2.5 text-[11px] lg:text-sm font-medium transition-colors ${
+              tab === entry.key ? "text-gray-900" : "text-gray-400 hover:text-gray-700"
+            }`}
+          >
+            {entry.label}
+            {tab === entry.key && (
+              <span className="absolute left-2 right-2 -bottom-px h-0.5 rounded-full bg-brand" />
+            )}
+          </button>
+        ))}
+      </div>
+
+      <div className="px-4 py-5 lg:px-8 lg:py-7">
+        {tab === "description" ? (
+          <ProductDescription text={descriptionText} productName={productName} images={images} isFood={isFood} />
+        ) : (
+          <div className="space-y-3">
+            {rows.length > 0 ? (
+              <dl className="divide-y divide-gray-100">
+                {rows.map((row) => (
+                  <div key={row.label} className="flex items-start justify-between gap-6 py-2.5 first:pt-0 last:pb-0">
+                    <dt className="text-[11px] uppercase tracking-wider text-gray-400">{row.label}</dt>
+                    <dd className="text-sm text-gray-700 text-right">{row.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <p className="text-sm text-gray-500">Le vendeur n&apos;a pas précisé de conditions de livraison.</p>
+            )}
+            {trust.whatsapp && (
+              <a
+                href={`https://wa.me/${trust.whatsapp.replace(/\D/g, "")}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-[13px] font-medium text-emerald-700"
+              >
+                <MessageCircle size={14} /> Poser une question au vendeur
+              </a>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** Corps de la fiche produit : le produit est garanti non nul ici. */
 function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDetails: StorefrontProduct }) {
   const {
@@ -647,6 +737,16 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
   isVariantInCart,
 } = props;
   const product = selectedProductDetails;
+  // Options de fiche produit (v2). Hors boutique, aucun fournisseur : on
+  // retombe sur le comportement d'origine, à l'identique.
+  const storeAppearance = useStoreAppearance();
+  const pageOptions = storeAppearance?.productPage ?? {
+    gallery: "stacked" as const,
+    stickyCta: true,
+    trustBlock: true,
+    related: "store" as const,
+    descriptionPosition: "stacked" as const,
+  };
   const safeAllProducts = Array.isArray(allProducts) ? allProducts : [];
     // Similaires = STRICTEMENT les autres produits de la même boutique :
     // jamais de produit d'une autre boutique en bas de page. À l'intérieur de
@@ -665,6 +765,17 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
       // 20 fiches au maximum : la rangée du téléphone se parcourt au doigt,
       // la grille d'ordinateur n'en garde que six (cf. `limitFromSm`).
       .slice(0, 20);
+    // `related: category` ne garde que la même catégorie ; s'il n'y en a pas,
+    // la boutique reste la meilleure suggestion plutôt qu'une section vide.
+    const sameCategory = relatedProducts.filter(
+      (p: StorefrontProduct) => p.category === product.category,
+    );
+    const shownRelated =
+      pageOptions.related === "none"
+        ? []
+        : pageOptions.related === "category" && sameCategory.length > 0
+          ? sameCategory
+          : relatedProducts;
 
     const mainCat = product.mainCategory || product.category || "Boutique";
     const isFood =
@@ -1076,7 +1187,11 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
     // « Ajouter au panier ». On réserve la hauteur de la barre plus 16 px de
     // respiration.
     return (
-      <div className="max-w-6xl mx-auto px-0 lg:px-6 pb-[calc(84px+env(safe-area-inset-bottom,0px))] lg:pb-16 bg-[#f8f9fc] lg:bg-transparent">
+      <div
+        className={`max-w-6xl mx-auto px-0 lg:px-6 lg:pb-16 bg-[#f8f9fc] lg:bg-transparent ${
+          pageOptions.stickyCta ? "pb-[calc(84px+env(safe-area-inset-bottom,0px))]" : "pb-6"
+        }`}
+      >
         {/* Breadcrumb (desktop only) */}
         <nav
           aria-label="Fil d'Ariane"
@@ -1323,7 +1438,13 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                 </div>
 
                 {galleryImages.length > 1 && (
-                  <div className="grid grid-cols-6 gap-2">
+                  <div
+                    className={
+                      pageOptions.gallery === "carousel"
+                        ? "flex gap-2 overflow-x-auto no-scrollbar snap-x snap-mandatory pb-0.5"
+                        : "grid grid-cols-6 gap-2"
+                    }
+                  >
                     {galleryImages.slice(0, 6).map((img, idx) => {
                       const isActive =
                         currentImage === img ||
@@ -1338,7 +1459,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                             setSelectedDetailImage(img);
                           }}
                           aria-label={`Voir l'image ${idx + 1}`}
-                          className={`aspect-square rounded-xl overflow-hidden border bg-white transition-all duration-200 cursor-pointer ${
+                          className={`${pageOptions.gallery === "carousel" ? "w-14 shrink-0 snap-start" : ""} aspect-square rounded-xl overflow-hidden border bg-white transition-all duration-200 cursor-pointer ${
                             isActive
                               ? "border-brand ring-2 ring-black/10 shadow-xs scale-[1.02]"
                               : "border-gray-200/70 opacity-60 hover:opacity-100 hover:border-gray-300"
@@ -1619,6 +1740,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                 {/* Reassurance: réassurance pure, la livraison vit dans ProductStockRow.
                     Deux éléments en ligne calme — une grille à 2 cases laissait un
                     vide asymétrique sous les CTA. */}
+                {pageOptions.trustBlock && (
                 <div className="flex items-center justify-center gap-x-3.5 gap-y-1 flex-wrap text-[10px] text-gray-400">
                   {isFood ? (
                     <>
@@ -1658,6 +1780,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                     </>
                   )}
                 </div>
+                )}
               </div>
 
               {/* MOBILE CARD */}
@@ -1842,16 +1965,46 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
               </div>
 
               {/* Même présentation éditoriale sur mobile et ordinateur. */}
-              <section className="lg:hidden bg-white border-y border-gray-100 px-4 py-6">
-                <ProductDescription text={descriptionText} productName={product.name} images={galleryImages} isFood={isFood} />
+              <section
+                className={
+                  pageOptions.descriptionPosition === "tabs"
+                    ? "lg:hidden px-3 py-4"
+                    : "lg:hidden bg-white border-y border-gray-100 px-4 py-6"
+                }
+              >
+                {pageOptions.descriptionPosition === "tabs" && storeAppearance ? (
+                  <ProductPageTabs
+                    descriptionText={descriptionText}
+                    productName={product.name}
+                    images={galleryImages}
+                    isFood={isFood}
+                    product={product}
+                    trust={storeAppearance.trust}
+                  />
+                ) : (
+                  <ProductDescription text={descriptionText} productName={product.name} images={galleryImages} isFood={isFood} />
+                )}
               </section>
             </div>
           </div>
         </div>
 
-        <section className="hidden lg:block mt-10 rounded-2xl border border-gray-100 bg-white p-10 shadow-[0_4px_16px_rgba(0,0,0,0.02)]">
-          <ProductDescription text={descriptionText} productName={product.name} images={galleryImages} isFood={isFood} />
-        </section>
+        {pageOptions.descriptionPosition === "tabs" && storeAppearance ? (
+          <section className="hidden lg:block mt-10">
+            <ProductPageTabs
+              descriptionText={descriptionText}
+              productName={product.name}
+              images={galleryImages}
+              isFood={isFood}
+              product={product}
+              trust={storeAppearance.trust}
+            />
+          </section>
+        ) : (
+          <section className="hidden lg:block mt-10 rounded-2xl border border-gray-100 bg-white p-10 shadow-[0_4px_16px_rgba(0,0,0,0.02)]">
+            <ProductDescription text={descriptionText} productName={product.name} images={galleryImages} isFood={isFood} />
+          </section>
+        )}
         {/* ================= AVIS (CARD-BASED) ================= */}
         <section
           id="pd-avis"
@@ -2016,16 +2169,16 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
         )}
 
         {/* ================= SIMILAIRES ================= */}
-        {relatedProducts.length > 0 && (
+        {shownRelated.length > 0 && (
           <section id="pd-similaires" className="mt-3.5 lg:mt-14 px-4 lg:px-0 scroll-mt-14">
             <div className="flex items-center gap-2.5 mb-4 lg:mb-6 px-1">
               <div className="hidden md:block w-1 h-5 bg-brand rounded-full" />
               <h3 className="text-[10px] md:text-sm font-semibold text-gray-900 uppercase tracking-[0.12em]">
-                Dans la même boutique
+                {pageOptions.related === "category" ? "Dans la même catégorie" : "Dans la même boutique"}
               </h3>
             </div>
             <ProductRail
-              items={relatedProducts}
+              items={shownRelated}
               ariaLabel="Dans la même boutique"
               desktopColumns={6}
               keyOf={(relProduct) => `${relProduct.storeId}-${relProduct.id}`}
@@ -2062,7 +2215,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
             boutons paraissent alors « penchés »). Le retour d'appui se fait par
             la couleur et non par un `scale` : une mise à l'échelle de 5 % sur
             une pilule de 56 px se lit comme un décentrement. */}
-        {(
+        {pageOptions.stickyCta && (
           <div
             className="lg:hidden fixed left-0 right-0 bottom-0 z-[998] bg-white border-t border-gray-100 shadow-[0_-4px_16px_rgba(0,0,0,0.07)] px-3 pt-2.5"
             style={{

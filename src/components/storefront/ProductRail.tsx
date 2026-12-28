@@ -124,6 +124,7 @@ export function ProductRail<T>({
         className={`flex snap-x snap-mandatory scroll-pl-4 gap-2 overflow-x-auto pb-1 no-scrollbar sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-3 sm:scroll-pl-0 sm:overflow-visible sm:px-0 sm:pb-0 ${
           bleed ? '-mx-4 px-4' : ''
         } ${DESKTOP_GRID[desktopColumns]}`}
+        data-store-grid=""
       >
         {items.map((item, index) => {
           // Au-delà de `limitFromSm`, la carte n'existe que pour le carrousel

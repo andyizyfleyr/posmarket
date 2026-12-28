@@ -64,7 +64,7 @@ import { ProductTile } from "@/components/storefront/ProductTile";
 import { ProductRail } from "@/components/storefront/ProductRail";
 import { trackOnceForSession, VIEWED_PRODUCTS_KEY, VIEWED_STORES_KEY } from "@/lib/view-tracking";
 import StoreProfileHeader from "@/components/store/StoreProfileHeader";
-import StoreBlocks from "@/components/store/StoreBlocks";
+import { StoreSections } from "@/components/store/StoreSections";
 import { StoreAppearanceProvider } from "@/components/store/StoreAppearanceContext";
 import { normalizeAppearance } from "@/lib/storeAppearance";
 import Toast from "../components/Toast";
@@ -589,6 +589,16 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     () => normalizeAppearance(selectedStore?.appearance),
     [selectedStore?.appearance],
   );
+
+  /**
+   * Barre de panier collante de la vitrine (téléphone).
+   *
+   * Le panier est mono-boutique : la barre n'apparaît que s'il contient des
+   * articles et si le vendeur l'a laissée activée. Sur ordinateur, l'accès au
+   * panier est déjà dans l'en-tête.
+   */
+  const storeStickyCart = storeAppearance.layout.stickyCartBar;
+
 
   /**
    * Le serveur a résolu la boutique (`initialStoreId`) mais la liste reçue ne
@@ -2038,6 +2048,26 @@ const WHOLESALE_FILTER = "wholesale";
     );
     return ["all", ...(hasWholesale ? [WHOLESALE_FILTER] : []), ...tabs];
   }, [allProducts]);
+
+  /**
+   * Produits de la boutique courante : sert aux sections « sélection » et aux
+   * pastilles de filtre. Même source que le catalogue, donc jamais désynchronisé.
+   */
+  const storeCatalogue = useMemo(() => {
+    if (!selectedStore?.id) return [] as StorefrontProduct[];
+    return allProducts.filter(
+      (product) => product.storeId === selectedStore.id && product.isOnline !== false,
+    );
+  }, [allProducts, selectedStore?.id]);
+
+  const storeCatalogueCategories = useMemo(() => {
+    const set = new Set<string>();
+    for (const product of storeCatalogue) {
+      const name = product.mainCategory || product.category;
+      if (name) set.add(name);
+    }
+    return [...set].slice(0, 12);
+  }, [storeCatalogue]);
 
   const filteredProducts = useMemo(() => {
     const normalized = searchTerm.trim().replace(/\s+/g, ' ');
@@ -4704,13 +4734,38 @@ const WHOLESALE_FILTER = "wholesale";
             element={
               <StoreAppearanceProvider
                 value={selectedStore?.appearance}
-                className="min-h-full"
+                className={
+                  storeStickyCart && cartItemsCount > 0
+                    ? "min-h-full pb-24 lg:pb-0"
+                    : "min-h-full"
+                }
               >
               <>
                 {renderStoreProfile()}
-                {storeAppearance.blocks.length > 0 && (
+                {(storeAppearance.sections.length > 0 || storeAppearance.trust.payments.length > 0) && (
                   <div className="mb-4 md:mb-5">
-                    <StoreBlocks blocks={storeAppearance.blocks} />
+                    <StoreSections
+                      sections={storeAppearance.sections}
+                      zone="top"
+                      appearance={storeAppearance}
+                      slug={selectedStore?.slug ?? ""}
+                      products={storeCatalogue as unknown as Product[]}
+                      reviews={storeReviews}
+                      categories={storeCatalogueCategories}
+                      onAddToCart={(product) =>
+                        handleCardAddToCart(product as unknown as StorefrontProduct)
+                      }
+                      onBuyNow={(product) =>
+                        handleCardBuyNow(product as unknown as StorefrontProduct)
+                      }
+                      onOpenProduct={(product) =>
+                        safeNavigate(`/product/${generateProductSlug(product as unknown as StorefrontProduct)}`)
+                      }
+                      onSelectCategory={(category) => {
+                        setSelectedCategory(category);
+                        window.scrollTo({ top: 0 });
+                      }}
+                    />
                   </div>
                 )}
 
@@ -4816,6 +4871,33 @@ const WHOLESALE_FILTER = "wholesale";
                         <span className="text-[11px] font-semibold text-gray-400 flex-shrink-0">
                           {filteredProducts.length} produits
                         </span>
+                      </div>
+                    )}
+
+                    {storeAppearance.layout.filters && storeCatalogueCategories.length > 1 && (
+                      <div className="-mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-0.5">
+                        {["all", ...storeCatalogueCategories].map((category) => {
+                          const active = selectedCategory === category;
+                          return (
+                            <button
+                              key={category}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => {
+                                setSelectedCategory(category);
+                                window.scrollTo({ top: 0 });
+                              }}
+                              className={`shrink-0 rounded-full border px-3 py-1.5 text-[12px] transition-colors ${
+                                active
+                                  ? "border-[#111111] bg-[#111111] text-white"
+                                  : "border-[#e6e6e6] bg-white text-[#333333]"
+                              }`}
+                              style={active ? { backgroundColor: "var(--store-accent)", borderColor: "var(--store-accent)" } : undefined}
+                            >
+                              {category === "all" ? "Tout" : category}
+                            </button>
+                          );
+                        })}
                       </div>
                     )}
 
@@ -5012,6 +5094,19 @@ const WHOLESALE_FILTER = "wholesale";
                         </div>
                       )}
                     </div>
+                    <StoreSections
+                      sections={storeAppearance.sections}
+                      zone="bottom"
+                      appearance={storeAppearance}
+                      slug={selectedStore?.slug ?? ""}
+                      products={storeCatalogue as unknown as Product[]}
+                      reviews={storeReviews}
+                      categories={storeCatalogueCategories}
+                      onSelectCategory={(category) => {
+                        setSelectedCategory(category);
+                        window.scrollTo({ top: 0 });
+                      }}
+                    />
                   </>
                 ) : (
                   <div className="   duration-500">
@@ -5219,6 +5314,26 @@ const WHOLESALE_FILTER = "wholesale";
                   </div>
                 )}
               </>
+                {storeStickyCart && cartItemsCount > 0 && (
+                  <div
+                    className="lg:hidden fixed inset-x-0 bottom-0 z-[70] border-t border-gray-100 bg-white px-3 pt-2.5"
+                    style={{ paddingBottom: "calc(10px + env(safe-area-inset-bottom, 0px))" }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => safeNavigate("/cart")}
+                      className="flex h-12 w-full items-center justify-between rounded-full bg-brand px-4 text-white active:brightness-95 transition-[filter]"
+                    >
+                      <span className="flex items-center gap-2 text-[13px] font-medium">
+                        <ShoppingCart size={15} strokeWidth={2.5} />
+                        {cartItemsCount > 99 ? "99+" : cartItemsCount} article{cartItemsCount > 1 ? "s" : ""}
+                      </span>
+                      <span className="text-[13px] font-semibold tabular-nums">
+                        {formatCurrency(Math.max(0, baseCartTotal - discountAmount))}
+                      </span>
+                    </button>
+                  </div>
+                )}
               </StoreAppearanceProvider>
             }
           />
@@ -5249,7 +5364,19 @@ const WHOLESALE_FILTER = "wholesale";
               />
             }
           />
-          <Route path="product/:productId" element={renderProductDetailsView(selectedProductDetails)} />
+          <Route
+            path="product/:productId"
+            element={
+              <StoreAppearanceProvider
+                value={
+                  activeStores.find((entry) => entry.id === selectedProductDetails?.storeId)?.appearance
+                }
+                className="min-h-full"
+              >
+                {renderProductDetailsView(selectedProductDetails)}
+              </StoreAppearanceProvider>
+            }
+          />
           <Route path="cart" element={renderCart()} />
         </Routes>
       </main>

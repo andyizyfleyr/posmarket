@@ -75,6 +75,15 @@ if (!url) {
  */
 const MIGRATIONS = [
   {
+    file: '0065_store_appearance_v2.sql',
+    describe: 'historique des apparences et publication programmée',
+    probe: `SELECT 1 WHERE to_regclass('store_appearance_versions') IS NOT NULL
+              AND EXISTS (
+                SELECT 1 FROM information_schema.columns
+                 WHERE table_name = 'stores' AND column_name = 'appearance_publish_at'
+              )`,
+  },
+  {
     file: '0064_store_appearance.sql',
     describe: 'apparence de boutique personnalisable (couleurs, en-tête, blocs)',
     probe: `SELECT 1 FROM information_schema.columns

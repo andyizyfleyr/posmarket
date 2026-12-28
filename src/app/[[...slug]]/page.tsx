@@ -13,6 +13,7 @@ import {
   StorePageRoute,
 } from '@/views/storefront/StorePageRoute';
 import { storeSlugFromSegments } from '@/lib/store-url';
+import { promoteScheduledAppearances } from '@/lib/appearance-schedule';
 
 // Next.js ISR: Cache the page on Vercel CDN for 60 seconds to eliminate Server TTFB delay.
 export const revalidate = 3600;
@@ -53,6 +54,9 @@ export default async function MarketplacePage({ params }: Props) {
     // Pas de `.catch(() => null)` : une panne de base ne doit pas se
     // transformer en boutique inexistante (l'erreur remonte à `error.tsx`,
     // qui propose Réessayer).
+    // Une apparence programmée devient publique à la première visite qui suit
+    // l'heure dite (voir `appearance-schedule.ts`).
+    await promoteScheduledAppearances();
     const store = await getStoreSeo(storeSlug);
     if (store) {
       return <StorePageRoute slug={store.slug || storeSlug} />;

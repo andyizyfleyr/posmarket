@@ -2,28 +2,42 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
-import { CalendarDays, Check, Clock, MapPin, MessageCircle, ShieldCheck, Store, Truck } from 'lucide-react';
+import {
+  CalendarDays,
+  Check,
+  Clock,
+  MapPin,
+  MessageCircle,
+  Package,
+  ShieldCheck,
+  ShoppingBag,
+  Store,
+  Truck,
+} from 'lucide-react';
 import { needsNoOptimization } from '@/lib/imageOptimizer';
 import { SocialIcon } from './SocialIcon';
 import type { SocialNetwork } from '@/lib/social-links';
 import {
   DEFAULT_APPEARANCE,
+  isOpenAt,
   normalizeAppearance,
+  STORE_LOGO_SHAPES,
   type StoreAppearance,
   type StoreBadgeKey,
   type StoreCoverHeight,
 } from '@/lib/storeAppearance';
 
 /**
- * En-tête de boutique public.
+ * En-tête de boutique public — six gabarits.
  *
- * Quatre gabarits, choisis par le vendeur depuis Réglages → Apparence :
- *  - `profile`   : couverture + logo rond à cheval, le gabarit historique ;
- *  - `banner`    : grande bannière, nom et logo posés dessus ;
+ *  - `profile`   : couverture + logo à cheval, le gabarit historique ;
+ *  - `banner`    : grande image, nom et logo posés dessous ;
  *  - `editorial` : pas de photo, nom en grand, ton magazine ;
- *  - `minimal`   : une bande compacte, logo + nom, tout au catalogue.
+ *  - `minimal`   : une bande compacte, logo + nom, tout au catalogue ;
+ *  - `split`     : logo à gauche, accroche à droite, sans photo ;
+ *  - `showcase`  : visuel plein cadre, texte surimpressionné.
  *
- * Le poids typographique vient de l'apparence (`light` = 600, `subtle` = 500) :
+ * Le poids typographique vient de l'apparence (`--store-heading-weight`) :
  * aucun titre n'est en graisse 700 ici.
  */
 export type StoreProfileStat = {
@@ -59,6 +73,7 @@ const COVER_HEIGHT: Record<StoreCoverHeight, string> = {
   low: 'h-16 sm:h-20 md:h-24',
   medium: 'h-20 sm:h-24 md:h-32',
   high: 'h-28 sm:h-36 md:h-48',
+  xl: 'h-36 sm:h-48 md:h-64',
 };
 
 const BADGE_ICON: Record<StoreBadgeKey, typeof Truck | null> = {
@@ -67,6 +82,9 @@ const BADGE_ICON: Record<StoreBadgeKey, typeof Truck | null> = {
   returns: Clock,
   whatsapp: null,
   verified: Check,
+  secure: ShieldCheck,
+  pickup: ShoppingBag,
+  preorder: Package,
 };
 
 const BADGE_LABEL: Record<StoreBadgeKey, string> = {
@@ -75,14 +93,24 @@ const BADGE_LABEL: Record<StoreBadgeKey, string> = {
   returns: 'Retour 7 jours',
   whatsapp: 'Contact WhatsApp',
   verified: 'Boutique vérifiée',
+  secure: 'Paiement sécurisé',
+  pickup: 'Retrait en boutique',
+  preorder: 'Sur commande',
 };
 
-function Badges({ badges, light = false }: { badges: StoreBadgeKey[]; light?: boolean }) {
+const OVERLAY: Record<string, string> = {
+  none: '',
+  light: 'bg-gradient-to-t from-black/45 via-black/10 to-transparent',
+  dense: 'bg-gradient-to-t from-black/70 via-black/35 to-black/10',
+};
+
+function Badges({ badges, light = false }: { badges: string[]; light?: boolean }) {
   if (!badges.length) return null;
   return (
     <ul className="mt-2 flex flex-wrap items-center gap-1.5">
       {badges.map((badge) => {
-        const Icon = BADGE_ICON[badge];
+        const icon = BADGE_ICON[badge as StoreBadgeKey];
+        const Icon = icon ?? null;
         return (
           <li
             key={badge}
@@ -93,7 +121,7 @@ function Badges({ badges, light = false }: { badges: StoreBadgeKey[]; light?: bo
             }`}
           >
             {Icon ? <Icon size={11} strokeWidth={2} aria-hidden="true" className="shrink-0" /> : null}
-            {BADGE_LABEL[badge]}
+            {BADGE_LABEL[badge as StoreBadgeKey] ?? badge}
           </li>
         );
       })}
@@ -133,10 +161,13 @@ export default function StoreProfileHeader({
   appearance?: StoreAppearance | null;
 }) {
   const appearance = appearanceProp ? normalizeAppearance(appearanceProp) : DEFAULT_APPEARANCE;
-  const { template, coverHeight, tagline, badges } = appearance.header;
+  const { template, coverHeight, coverOverlay, logoShape, tagline, badges, customBadges, menu, announcement } =
+    appearance.header;
+
   const joinedLabel = formatJoined(joinedAt);
   const [expanded, setExpanded] = useState(false);
   const [clipped, setClipped] = useState(false);
+  const [now, setNow] = useState<Date | null>(null);
   const descriptionRef = useRef<HTMLParagraphElement | null>(null);
 
   // « Voir plus » n'apparaît que si la bio dépasse réellement deux lignes.
@@ -146,15 +177,35 @@ export default function StoreProfileHeader({
     setClipped(element.scrollHeight - element.clientHeight > 1);
   }, [description, expanded]);
 
+  /*
+   * « Ouvert maintenant » dépend de l'heure du visiteur : calculé dans un effet
+   * pour ne jamais produire de divergence d'hydratation.
+   */
+  useEffect(() => {
+    // Mise à jour dans un rappel (jamais pendant le rendu, jamais
+    // synchronement dans l'effet : cela provoquerait un rendu en cascade).
+    const tick = () => setNow(new Date());
+    const initial = window.setTimeout(tick, 0);
+    const timer = window.setInterval(tick, 60_000);
+    return () => {
+      window.clearTimeout(initial);
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  const hasHours = appearance.trust.hours.some((entry) => !entry.closed);
+  const openNow = now && hasHours ? isOpenAt(appearance.trust.hours, now) : null;
+
   const showAbout = appearance.layout.showAbout;
   const showStats = appearance.layout.showStats && stats.length > 0;
   const showSocials = appearance.layout.showSocials && socials.length > 0;
-  const allBadges: StoreBadgeKey[] =
+  const logoShapeClass = STORE_LOGO_SHAPES.find((entry) => entry.key === logoShape)?.className ?? 'rounded-full';
+  const badgeList: string[] =
     verified && !badges.includes('verified') && template !== 'minimal'
-      ? [...badges, 'verified']
-      : badges;
+      ? [...badges, 'verified', ...customBadges]
+      : [...badges, ...customBadges];
 
-  const coverBlock = (coverClass: string) => (
+  const coverBlock = (coverClass: string, children?: React.ReactNode) => (
     <div className={`relative w-full overflow-hidden bg-[#e9e9e9] ${coverClass}`}>
       {cover ? (
         <Image
@@ -170,19 +221,49 @@ export default function StoreProfileHeader({
       ) : (
         <div className="h-full w-full bg-gradient-to-br from-[#e9e9e9] via-[#f4f4f4] to-[#eeeeee]" />
       )}
+      {coverOverlay !== 'none' && <div className={`absolute inset-0 ${OVERLAY[coverOverlay]}`} aria-hidden="true" />}
+      {children}
     </div>
   );
 
-  const nameNode = (
-    <h1 className="flex min-w-0 items-center gap-1.5 text-[17px] leading-[1.25] tracking-[-0.01em] text-[#111111] md:text-[19px]">
+  const logoNode = (size: string) => (
+    <div
+      className={`relative shrink-0 overflow-hidden ${logoShapeClass} bg-[#f2f2f2] ${size}`}
+      style={{ borderRadius: logoShape === 'circle' ? '9999px' : undefined }}
+    >
+      {logo ? (
+        <Image
+          src={logo}
+          alt={`Logo de ${name}`}
+          fill
+          sizes="96px"
+          className="object-cover"
+          unoptimized={needsNoOptimization(logo)}
+        />
+      ) : (
+        <span className="flex h-full w-full items-center justify-center text-[#666666]">
+          <Store size={20} strokeWidth={1.5} aria-hidden="true" />
+        </span>
+      )}
+    </div>
+  );
+
+  const nameNode = (light = false, large = false) => (
+    <h1
+      className={`flex min-w-0 items-center gap-1.5 leading-[1.25] tracking-[-0.01em] ${
+        light ? 'text-white' : 'text-[#111111]'
+      } ${large ? 'text-[24px] md:text-[30px]' : 'text-[17px] md:text-[19px]'}`}
+    >
       <span className="min-w-0 break-words">{name}</span>
       {verified && (
         <span
           role="img"
           aria-label="Boutique vérifiée"
-          className="inline-flex h-[15px] w-[15px] shrink-0 items-center justify-center rounded-full bg-[#111111] md:h-[17px] md:w-[17px]"
+          className={`inline-flex h-[15px] w-[15px] shrink-0 items-center justify-center rounded-full ${
+            light ? 'bg-white' : 'bg-[#111111]'
+          }`}
         >
-          <Check size={9} strokeWidth={4} className="text-white" aria-hidden="true" />
+          <Check size={9} strokeWidth={4} className={light ? 'text-[#111111]' : 'text-white'} aria-hidden="true" />
         </span>
       )}
     </h1>
@@ -237,6 +318,20 @@ export default function StoreProfileHeader({
     </div>
   );
 
+  const openBadge = openNow !== null && (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+        openNow ? 'bg-emerald-50 text-emerald-700' : 'bg-[#f4f4f4] text-[#666666]'
+      }`}
+    >
+      <span
+        className={`h-1.5 w-1.5 rounded-full ${openNow ? 'bg-emerald-500' : 'bg-[#a3a3a3]'}`}
+        aria-hidden="true"
+      />
+      {openNow ? 'Ouvert' : 'Fermé'}
+    </span>
+  );
+
   const descriptionNode = showAbout && description && (
     <div className="mt-1.5">
       <p
@@ -259,15 +354,8 @@ export default function StoreProfileHeader({
     </div>
   );
 
-  const taglineNode = tagline && (
-    <p className="mt-0.5 text-[12.5px] leading-[18px] text-[#666666]">{tagline}</p>
-  );
+  const taglineNode = tagline && <p className="mt-0.5 text-[12.5px] leading-[18px] text-[#666666]">{tagline}</p>;
 
-  /*
-   * WhatsApp : le canal de vente réel de la plupart des boutiques béninoises.
-   * On n'affiche que des chiffres — jamais un texte libre — pour construire un
-   * lien `wa.me` sûr.
-   */
   const whatsappDigits = appearance.trust.whatsapp.replace(/[^\d]/g, '');
   const whatsappNode = whatsappDigits.length >= 8 && (
     <a
@@ -285,53 +373,139 @@ export default function StoreProfileHeader({
   const trustNode =
     appearance.trust.delivery || appearance.trust.delay || appearance.trust.returns ? (
       <div className="mt-1.5 space-y-0.5 text-[12px] leading-[17px] text-[#666666]">
-        {(appearance.trust.delivery || appearance.trust.delay) && (
+        {(appearance.trust.delivery || appearance.trust.delay || openBadge) && (
           <p className="flex flex-wrap items-center gap-x-3">
             {appearance.trust.delivery && <span>{appearance.trust.delivery}</span>}
             {appearance.trust.delay && <span>Délai : {appearance.trust.delay}</span>}
+            {openBadge}
           </p>
         )}
         {appearance.trust.returns && <p className="break-words">{appearance.trust.returns}</p>}
       </div>
+    ) : hasHours ? (
+      <div className="mt-1.5">{openBadge}</div>
     ) : null;
+
+  const menuNode = menu.length > 0 && (
+    <nav aria-label={`Navigation de ${name}`} className="mt-2 flex flex-wrap items-center gap-1.5">
+      {menu.map((item) => (
+        <a
+          key={item.id}
+          href={item.href}
+          {...(/^https?:/i.test(item.href) ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+          className="inline-flex min-h-8 items-center rounded-full border border-[#e6e6e6] px-3 text-[12px] text-[#333333] transition-colors hover:border-[#111111] hover:text-[#111111]"
+        >
+          {item.label}
+        </a>
+      ))}
+    </nav>
+  );
+
+  const announcementNode = announcement && (
+    <div className="store-announcement flex min-h-8 items-center justify-center px-3 py-1.5 text-center text-[12px] leading-4">
+      {announcement}
+    </div>
+  );
+
+  /* ---------------------------- Gabarit vitrine --------------------------- */
+  if (template === 'showcase') {
+    return (
+      <section aria-label={`Profil de ${name}`} className={`overflow-hidden ${className}`}>
+        {announcementNode}
+        {coverBlock(`${COVER_HEIGHT[coverHeight]} sm:h-56 md:h-72`, (
+          <div className="absolute inset-x-0 bottom-0 flex items-end gap-3 p-3 md:p-5">
+            {logoNode('h-12 w-12 md:h-16 md:w-16')}
+            <div className="min-w-0 flex-1 pb-0.5">
+              {tagline && <p className="text-[11px] uppercase tracking-[0.14em] text-white/80">{tagline}</p>}
+              {nameNode(true, true)}
+              <div className="flex flex-wrap items-center gap-2 text-[12px] text-white/85">
+                {handle && <span>@{handle}</span>}
+                {location && (
+                  <span className="flex items-center gap-1">
+                    <MapPin size={12} aria-hidden="true" />
+                    {location}
+                  </span>
+                )}
+                {openBadge}
+              </div>
+            </div>
+          </div>
+        ))}
+        <div className="store-surface bg-white px-3 pb-3 md:px-5 md:pb-4">
+          <Badges badges={badgeList} />
+          {descriptionNode}
+          {trustNode}
+          {whatsappNode}
+          {socialsNode}
+          {statsNode}
+          {menuNode}
+        </div>
+      </section>
+    );
+  }
+
+  /* ---------------------------- Deux colonnes ----------------------------- */
+  if (template === 'split') {
+    return (
+      <section
+        aria-label={`Profil de ${name}`}
+        className={`store-surface overflow-hidden bg-white ${className}`}
+      >
+        {announcementNode}
+        <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center md:px-6">
+          {logoNode('h-14 w-14 md:h-20 md:w-20')}
+          <div className="min-w-0 flex-1">
+            {tagline && <p className="text-[11px] uppercase tracking-[0.14em] text-[#8a8a8a]">{tagline}</p>}
+            {nameNode(false, true)}
+            {handle && <p className="mt-0.5 truncate text-[12.5px] text-[#666666]">@{handle}</p>}
+            <Badges badges={badgeList} />
+          </div>
+          {whatsappDigits.length >= 8 && (
+            <a
+              href={`https://wa.me/${whatsappDigits}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-full bg-[#111111] px-4 text-[13px] text-white"
+              style={{ backgroundColor: 'var(--store-accent)' }}
+            >
+              <MessageCircle size={14} aria-hidden="true" />
+              Discuter
+            </a>
+          )}
+        </div>
+        <div className="px-4 pb-3 md:px-6">
+          {descriptionNode}
+          {trustNode}
+          {metaNode}
+          {socialsNode}
+          {statsNode}
+          {menuNode}
+        </div>
+      </section>
+    );
+  }
 
   /* ---------------------------- Gabarit bannière --------------------------- */
   if (template === 'banner') {
     return (
-      <section
-        aria-label={`Profil de ${name}`}
-        className={`store-surface relative overflow-hidden bg-white ${className}`}
-      >
+      <section aria-label={`Profil de ${name}`} className={`store-surface overflow-hidden bg-white ${className}`}>
+        {announcementNode}
         {coverBlock(`${COVER_HEIGHT[coverHeight]} sm:h-40 md:h-56`)}
         <div className="relative px-3 pb-3 md:px-5 md:pb-4">
           <div className="-mt-7 flex items-end gap-3 md:-mt-9">
-            <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full bg-[#f2f2f2] ring-[3px] ring-white md:h-20 md:w-20 md:ring-4">
-              {logo ? (
-                <Image
-                  src={logo}
-                  alt={`Logo de ${name}`}
-                  fill
-                  sizes="(min-width: 768px) 80px, 56px"
-                  className="object-cover"
-                  unoptimized={needsNoOptimization(logo)}
-                />
-              ) : (
-                <span className="flex h-full w-full items-center justify-center text-[#666666]">
-                  <Store size={22} strokeWidth={1.5} aria-hidden="true" />
-                </span>
-              )}
-            </div>
-            <div className="min-w-0 flex-1 pb-1">{nameNode}</div>
+            {logoNode('h-14 w-14 md:h-20 md:w-20 ring-[3px] ring-white md:ring-4')}
+            <div className="min-w-0 flex-1 pb-1">{nameNode()}</div>
           </div>
           {handle && <p className="mt-1 truncate text-[12.5px] leading-[17px] text-[#666666]">@{handle}</p>}
           {taglineNode}
-          {allBadges.length > 0 && <Badges badges={allBadges} />}
+          <Badges badges={badgeList} />
           {descriptionNode}
           {metaNode}
           {trustNode}
           {whatsappNode}
           {socialsNode}
           {statsNode}
+          {menuNode}
         </div>
       </section>
     );
@@ -342,45 +516,25 @@ export default function StoreProfileHeader({
     return (
       <section
         aria-label={`Profil de ${name}`}
-        className={`store-surface relative overflow-hidden bg-white px-4 py-5 md:px-6 md:py-7 ${className}`}
+        className={`store-surface overflow-hidden bg-white px-4 py-5 md:px-6 md:py-7 ${className}`}
       >
+        {announcementNode}
         <div className="flex items-start gap-3">
-          {logo && (
-            <span className="relative mt-1 h-10 w-10 shrink-0 overflow-hidden rounded-full bg-[#f2f2f2] md:h-12 md:w-12">
-              <Image
-                src={logo}
-                alt={`Logo de ${name}`}
-                fill
-                sizes="48px"
-                className="object-cover"
-                unoptimized={needsNoOptimization(logo)}
-              />
-            </span>
-          )}
+          {logo && logoNode('h-10 w-10 md:h-12 md:w-12 mt-1')}
           <div className="min-w-0">
-            {taglineNode}
-            <h1 className="mt-0.5 flex min-w-0 flex-wrap items-center gap-2 text-[24px] leading-[1.15] tracking-[-0.02em] text-[#111111] md:text-[30px]">
-              <span className="min-w-0 break-words">{name}</span>
-              {verified && (
-                <span
-                  role="img"
-                  aria-label="Boutique vérifiée"
-                  className="inline-flex h-[15px] w-[15px] shrink-0 items-center justify-center rounded-full bg-[#111111]"
-                >
-                  <Check size={9} strokeWidth={4} className="text-white" aria-hidden="true" />
-                </span>
-              )}
-            </h1>
+            {tagline && <p className="text-[11px] uppercase tracking-[0.14em] text-[#8a8a8a]">{tagline}</p>}
+            {nameNode(false, true)}
             {handle && <p className="mt-1 truncate text-[12.5px] text-[#666666]">@{handle}</p>}
           </div>
         </div>
-        {allBadges.length > 0 && <Badges badges={allBadges} />}
+        <Badges badges={badgeList} />
         {descriptionNode}
         {metaNode}
         {trustNode}
         {whatsappNode}
         {socialsNode}
         {statsNode}
+        {menuNode}
       </section>
     );
   }
@@ -390,76 +544,48 @@ export default function StoreProfileHeader({
     return (
       <section
         aria-label={`Profil de ${name}`}
-        className={`store-surface relative flex items-center gap-3 overflow-hidden bg-white px-3 py-3 md:px-4 ${className}`}
+        className={`store-surface overflow-hidden bg-white ${className}`}
       >
-        <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full bg-[#f2f2f2]">
-          {logo ? (
-            <Image
-              src={logo}
-              alt={`Logo de ${name}`}
-              fill
-              sizes="40px"
-              className="object-cover"
-              unoptimized={needsNoOptimization(logo)}
-            />
-          ) : (
-            <span className="flex h-full w-full items-center justify-center text-[#666666]">
-              <Store size={18} strokeWidth={1.5} aria-hidden="true" />
-            </span>
-          )}
+        {announcementNode}
+        <div className="flex items-center gap-3 px-3 py-3 md:px-4">
+          {logoNode('h-10 w-10')}
+          <div className="min-w-0 flex-1">
+            {nameNode()}
+            {tagline ? (
+              <p className="truncate text-[12px] leading-[16px] text-[#666666]">{tagline}</p>
+            ) : (
+              handle && <p className="truncate text-[12px] leading-[16px] text-[#666666]">@{handle}</p>
+            )}
+          </div>
+          {openBadge}
         </div>
-        <div className="min-w-0 flex-1">
-          {nameNode}
-          {tagline ? (
-            <p className="truncate text-[12px] leading-[16px] text-[#666666]">{tagline}</p>
-          ) : (
-            handle && <p className="truncate text-[12px] leading-[16px] text-[#666666]">@{handle}</p>
-          )}
-        </div>
+        {menu.length > 0 && <div className="px-3 pb-2 md:px-4">{menuNode}</div>}
       </section>
     );
   }
 
   /* ----------------------------- Gabarit profil ---------------------------- */
   return (
-    <section
-      aria-label={`Profil de ${name}`}
-      className={`store-surface relative overflow-hidden bg-white ${className}`}
-    >
-      {/* Photo de couverture plein cadre. */}
+    <section aria-label={`Profil de ${name}`} className={`store-surface overflow-hidden bg-white ${className}`}>
+      {announcementNode}
       {coverBlock(COVER_HEIGHT[coverHeight])}
 
       <div className="px-3 pb-3 md:px-5">
-        {/* Avatar à cheval sur la couverture. */}
         <div className="-mt-6 md:-mt-8">
-          <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full bg-[#f2f2f2] ring-[3px] ring-white md:h-16 md:w-16 md:ring-4">
-            {logo ? (
-              <Image
-                src={logo}
-                alt={`Logo de ${name}`}
-                fill
-                sizes="(min-width: 768px) 64px, 48px"
-                className="object-cover"
-                unoptimized={needsNoOptimization(logo)}
-              />
-            ) : (
-              <span className="flex h-full w-full items-center justify-center text-[#666666]">
-                <Store size={20} strokeWidth={1.5} aria-hidden="true" />
-              </span>
-            )}
-          </div>
+          {logoNode('h-12 w-12 md:h-16 md:w-16 ring-[3px] ring-white md:ring-4')}
         </div>
 
-        <div className="mt-1.5">{nameNode}</div>
+        <div className="mt-1.5">{nameNode()}</div>
         {handle && <p className="mt-0.5 truncate text-[12.5px] leading-[17px] text-[#666666]">@{handle}</p>}
         {taglineNode}
-        {allBadges.length > 0 && <Badges badges={allBadges} />}
+        <Badges badges={badgeList} />
         {descriptionNode}
         {metaNode}
         {trustNode}
         {whatsappNode}
         {socialsNode}
         {statsNode}
+        {menuNode}
       </div>
     </section>
   );
