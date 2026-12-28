@@ -68,6 +68,7 @@ import { ProductTile } from "@/components/storefront/ProductTile";
 import { ProductRail } from "@/components/storefront/ProductRail";
 import { trackOnceForSession, VIEWED_PRODUCTS_KEY, VIEWED_STORES_KEY } from "@/lib/view-tracking";
 import StoreProfileHeader from "@/components/store/StoreProfileHeader";
+import StorePromoStrip from "@/components/storefront/StorePromoStrip";
 import { StoreAppearanceProvider } from "@/components/store/StoreAppearanceContext";
 import { normalizeAppearance } from "@/lib/storeAppearance";
 import Toast from "../components/Toast";
@@ -3827,6 +3828,7 @@ const WHOLESALE_FILTER = "wholesale";
     const locationValue = countryValue || selectedStore.address || '';
 
     return (
+      <>
       <StoreProfileHeader
         className="-mx-4 mb-5 md:mx-0 md:mb-6"
         name={storeName}
@@ -3848,6 +3850,19 @@ const WHOLESALE_FILTER = "wholesale";
           { label: 'Avis', value: reviewCountTotal },
         ]}
       />
+      {/*
+        Bandeau d'offres et partage : c'est ici que l'acheteur comprend, en deux
+        secondes, qu'il y a une vente flash en cours et que la boutique se
+        partage. Muet si le vendeur n'a rien activé.
+      */}
+      {selectedStore.id ? (
+        <StorePromoStrip
+          storeId={selectedStore.id}
+          slug={selectedStore.slug || ''}
+          storeName={storeName}
+        />
+      ) : null}
+      </>
     );
   };
 

@@ -588,6 +588,20 @@ export const coupons = pgTable('coupons', {
   discountAmount: bigint('discount_amount', { mode: 'number' }).default(0).notNull(),
   active: boolean('active').default(true).notNull(),
   expiresAt: timestamp('expires_at'),
+  /*
+   * Coupon nominatif : lié à un client, éventuellement à usage unique.
+   * `ownerPhone` vide = coupon public créé par le vendeur (comportement
+   * historique inchangé).
+   */
+  ownerPhone: text('owner_phone'),
+  ownerUserId: uuid('owner_user_id'),
+  singleUse: boolean('single_use').default(false).notNull(),
+  usedCount: integer('used_count').default(0).notNull(),
+  maxUses: integer('max_uses').default(0).notNull(),
+  minOrder: bigint('min_order', { mode: 'number' }).default(0).notNull(),
+  /** Système émetteur (referral | reviews | vip | reactivation). */
+  system: text('system'),
+  label: text('label'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 

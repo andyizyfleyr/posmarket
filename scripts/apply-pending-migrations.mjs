@@ -86,6 +86,18 @@ const MIGRATIONS = [
   },
   {
     /*
+     * Coupons nominatifs : liés à un client, à usage unique, panier minimum.
+     * Correctif de sécurité du marketing (un code de parrainage ne doit pas
+     * servir à dix personnes). Toutes les colonnes sont ajoutées en
+     * `IF NOT EXISTS`, et les coupons existants restent publics.
+     */
+    file: '0072_coupons_nominatifs.sql',
+    describe: 'marketing : coupons nominatifs, usage unique, panier minimum',
+    probe: `SELECT 1 FROM information_schema.columns
+             WHERE table_name = 'coupons' AND column_name = 'owner_phone'`,
+  },
+  {
+    /*
      * Marketing vendeur : tables des dix systèmes + colonnes de coupon.
      * Tout est idempotent (`IF NOT EXISTS`) : rejouer la migration ne casse
      * rien, y compris si la colonne `discount_amount` existe déjà.

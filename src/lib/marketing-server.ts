@@ -409,9 +409,15 @@ async function issuePersonalCoupon(input: {
   amount: number
   label: string
   expiresInDays: number
+  /** Téléphone du client : sans lui, le coupon n'est utilisable par personne. */
+  ownerPhone?: string | null
+  ownerUserId?: string | null
+  system?: MarketingSystem
+  minOrder?: number
 }): Promise<string | null> {
   if (input.amount <= 0) return null
   const code = `PM${shortCode(6)}`
+  const ownerPhone = digits(input.ownerPhone)
   try {
     await db.insert(coupons).values({
       storeId: input.storeId,
@@ -420,12 +426,38 @@ async function issuePersonalCoupon(input: {
       discountAmount: Math.round(input.amount),
       active: true,
       expiresAt: addDays(new Date(), input.expiresInDays),
+      // Nominatif et à usage unique : c'est tout l'intérêt d'une récompense.
+      ownerPhone: ownerPhone || null,
+      ownerUserId: input.ownerUserId || null,
+      singleUse: true,
+      maxUses: 1,
+      minOrder: Math.max(0, Math.round(Number(input.minOrder) || 0)),
+      system: input.system || null,
+      label: input.label.slice(0, 80),
     })
     return code
   } catch (error) {
     console.error('[marketing] coupon non créé', error)
     return null
   }
+}
+
+/**
+ * Consomme le coupon d'une commande payée : un coupon nominatif ne sert qu'une
+ * fois. Appelé après encaissement, jamais avant — sinon un paiement échoué
+ * brûlerait la récompense du client.
+ */
+export async function consumeCouponForOrder(input: {
+  storeId: string
+  code?: string | null
+}): Promise<void> {
+  const code = String(input.code || '').trim()
+  if (!code) return
+  await db
+    .update(coupons)
+    .set({ usedCount: sql`${coupons.usedCount} + 1` })
+    .where(and(eq(coupons.storeId, input.storeId), eq(coupons.code, code)))
+    .catch(() => undefined)
 }
 
 /**
@@ -470,12 +502,16 @@ export async function qualifyReferralAfterPayment(input: {
     amount: Number(config.rewardReferrer) || 0,
     label: 'Parrainage',
     expiresInDays: 60,
+    ownerPhone: pending.referrerPhone,
+    system: 'referral',
   })
   const refereeCoupon = await issuePersonalCoupon({
     storeId: input.storeId,
     amount: Number(config.rewardReferee) || 0,
     label: 'Bienvenue',
     expiresInDays: 60,
+    ownerPhone: phone,
+    system: 'referral',
   })
 
   await db
@@ -620,6 +656,34 @@ export async function setFlashSaleStatus(
     .update(flashSales)
     .set({ status })
     .where(and(eq(flashSales.storeId, storeId), eq(flashSales.id, flashId)))
+}
+
+/**
+ * Vente flash ouverte en ce moment sur la boutique (toutes catégories),
+ * pour le bandeau d'accueil. Renvoie la plus forte remise en cours.
+ */
+export async function loadActiveStoreFlash(storeId: string) {
+  const now = new Date()
+  const [row] = await db
+    .select({
+      id: flashSales.id,
+      title: flashSales.title,
+      discountPct: flashSales.discountPct,
+      endsAt: flashSales.endsAt,
+      maxItems: flashSales.maxItems,
+    })
+    .from(flashSales)
+    .where(
+      and(
+        eq(flashSales.storeId, storeId),
+        eq(flashSales.status, 'RUNNING'),
+        lte(flashSales.startsAt, now),
+        gte(flashSales.endsAt, now),
+      ),
+    )
+    .orderBy(desc(flashSales.discountPct))
+    .limit(1)
+  return row || null
 }
 
 /** Prix flash en cours, par produit. Ne renvoie que ce qui est **ouvert maintenant**. */
@@ -1236,6 +1300,7 @@ export async function afterOrderPaid(input: {
   userId?: string | null
   total: number
   linkCode?: string | null
+  promoCode?: string | null
   items?: Array<{ productId: string; quantity: number }>
 }): Promise<void> {
   try {
@@ -1260,6 +1325,7 @@ export async function afterOrderPaid(input: {
         total: input.total,
         items: input.items || [],
       }),
+      consumeCouponForOrder({ storeId: input.storeId, code: input.promoCode }),
     ])
   } catch (error) {
     console.error('[marketing] conséquences de commande', error)
@@ -1353,6 +1419,7 @@ export async function afterOrderPaidByOrderId(
       buyerPhone: orders.buyerPhone,
       buyerUserId: orders.buyerUserId,
       total: orders.total,
+      promoCode: orders.promoCode,
     })
     .from(orders)
     .where(eq(orders.id, clean))
@@ -1372,6 +1439,7 @@ export async function afterOrderPaidByOrderId(
     userId: order.buyerUserId,
     total: Number(order.total) || 0,
     linkCode: extras?.linkCode || null,
+    promoCode: order.promoCode,
     items: items.flatMap((item) =>
       item.productId ? [{ productId: item.productId, quantity: item.quantity }] : [],
     ),
@@ -1486,6 +1554,8 @@ export async function runMarketingJobs(): Promise<MarketingJobResult> {
                 amount: config.rewardAmount,
                 label: 'Remerciement avis',
                 expiresInDays: config.rewardExpiresDays,
+                ownerPhone: row.phone,
+                system: 'reviews',
               })
             : null
 

@@ -39,6 +39,7 @@ import {
   setFlashSaleStatus,
   setSubscriptionStatus,
   loadActiveFlashForProduct,
+  loadActiveStoreFlash,
   loadBundleSuggestions,
 } from '@/lib/marketing-server'
 import {
@@ -438,6 +439,91 @@ export async function subscribeToProductAction(input: {
   })
   if (!result.ok) return { success: false as const, error: result.error }
   return { success: true as const }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Acheteur : bandeau de la boutique                                          */
+/* -------------------------------------------------------------------------- */
+
+export type StoreMarketingBanner = {
+  flash: { title: string; discountPct: number; endsAt: string } | null
+  tiers: Array<{ min: number; pct: number }>
+  freeDeliveryFrom: number
+  referralEnabled: boolean
+}
+
+/**
+ * Ce qui doit être **visible en haut de la boutique** : vente flash en cours,
+ * paliers, livraison offerte. Lisible sans compte, limité en débit, et
+ * strictement muet si le vendeur n'a rien activé.
+ */
+export async function getStoreMarketingBannerAction(
+  storeId: string,
+): Promise<{ success: true; banner: StoreMarketingBanner | null }> {
+  const ip = await getClientIp()
+  const limit = rateLimit(`store-banner:${ip}`, 120, 60_000)
+  if (!limit.ok) return { success: true, banner: null }
+
+  try {
+    const settings = await loadMarketingSettings(storeId)
+    const flash = settings.flash.enabled ? await loadActiveStoreFlash(storeId) : null
+    const tierConfig = settings.tiers.config as MarketingConfig['tiers']
+    const tiers = settings.tiers.enabled ? tierConfig.tiers : []
+    const freeDeliveryFrom = settings.tiers.enabled ? Number(tierConfig.freeDeliveryFrom) || 0 : 0
+    const referralEnabled = settings.referral.enabled
+
+    if (!flash && tiers.length === 0 && freeDeliveryFrom <= 0 && !referralEnabled) {
+      return { success: true, banner: null }
+    }
+
+    return {
+      success: true,
+      banner: {
+        flash: flash
+          ? {
+              title: flash.title,
+              discountPct: Number(flash.discountPct),
+              endsAt: flash.endsAt.toISOString(),
+            }
+          : null,
+        tiers,
+        freeDeliveryFrom,
+        referralEnabled,
+      },
+    }
+  } catch (error) {
+    console.error('[marketing] bandeau boutique', error)
+    return { success: true, banner: null }
+  }
+}
+
+/** QR de la boutique, pour l'acheteur qui veut la partager (aucune saisie libre). */
+export async function getStoreQrAction(slug: string) {
+  const cleanSlug = String(slug || '').trim().slice(0, 120)
+  if (!cleanSlug) return { success: false as const }
+  const ip = await getClientIp()
+  const limit = rateLimit(`store-qr:${ip}`, 20, 60_000)
+  if (!limit.ok) return { success: false as const }
+
+  const [store] = await db
+    .select({ slug: stores.slug })
+    .from(stores)
+    .where(eq(stores.slug, cleanSlug))
+    .limit(1)
+  if (!store?.slug) return { success: false as const }
+
+  const site = process.env.NEXT_PUBLIC_SITE_URL || 'https://posmarket-eight.vercel.app'
+  try {
+    const QRCode = (await import('qrcode')).default
+    const dataUrl = await QRCode.toDataURL(`${site}/store/${store.slug}`, {
+      margin: 1,
+      width: 512,
+      color: { dark: '#1c1917', light: '#ffffff' },
+    })
+    return { success: true as const, dataUrl }
+  } catch {
+    return { success: false as const }
+  }
 }
 
 /* -------------------------------------------------------------------------- */

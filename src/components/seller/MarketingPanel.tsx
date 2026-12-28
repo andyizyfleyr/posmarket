@@ -836,10 +836,19 @@ function ShareBlock({
         <div className="mt-2 flex items-start gap-2">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={qr} alt="QR code de la vitrine" className="h-28 w-28 rounded-lg border border-stone-200" />
-          <p className="text-[11px] leading-relaxed text-stone-500">
-            Imprimez-le sur un flyer, collez-le sur le comptoir ou le camion. Chaque visite
-            arrive avec son code, donc vous savez ce qui a marché.
-          </p>
+          <div className="min-w-0 text-[11px] leading-relaxed text-stone-500">
+            <p>
+              Imprimez-le sur un flyer, collez-le sur le comptoir ou le camion. Chaque visite
+              arrive avec son code, donc vous savez ce qui a marché.
+            </p>
+            <a
+              href={qr}
+              download={`qr-${storeSlug || 'boutique'}.png`}
+              className="mt-1 inline-flex items-center gap-1 font-semibold text-emerald-700 hover:underline"
+            >
+              Télécharger le QR (PNG)
+            </a>
+          </div>
         </div>
       ) : null}
 
@@ -847,18 +856,34 @@ function ShareBlock({
         {links.map((link) => {
           const url = `${origin}/store/${storeSlug}?s=${link.code}`
           return (
-            <div key={link.id} className="flex items-center justify-between gap-2 text-[11px]">
-              <span className="truncate text-stone-600">
-                <span className="font-semibold text-stone-800">{link.label}</span> · {link.visits} visite
-                {link.visits > 1 ? 's' : ''} · {link.orders} commande{link.orders > 1 ? 's' : ''}
-              </span>
-              <button
-                type="button"
-                onClick={() => void copy(url)}
-                className="inline-flex shrink-0 items-center gap-1 rounded border border-stone-200 px-1.5 py-0.5 font-medium text-stone-600 hover:bg-stone-50"
-              >
-                {copied === url ? <Check size={11} /> : <Copy size={11} />} {copied === url ? 'Copié' : 'Copier'}
-              </button>
+            <div key={link.id} className="rounded-lg border border-stone-100 px-2 py-1.5">
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="truncate font-semibold text-stone-800">{link.label}</span>
+                <span className="shrink-0 text-stone-500">
+                  {link.visits} visite{link.visits > 1 ? 's' : ''} · {link.orders} commande
+                  {link.orders > 1 ? 's' : ''}
+                </span>
+              </div>
+              {/* L'adresse est affichée en clair : un lien qu'on ne voit pas
+                  n'est jamais partagé. */}
+              <p className="mt-0.5 select-all break-all font-mono text-[10px] text-stone-500">{url}</p>
+              <div className="mt-1 flex flex-wrap gap-1">
+                <button
+                  type="button"
+                  onClick={() => void copy(url)}
+                  className="inline-flex items-center gap-1 rounded border border-stone-200 px-1.5 py-0.5 text-[11px] font-medium text-stone-600 hover:bg-stone-50"
+                >
+                  {copied === url ? <Check size={11} /> : <Copy size={11} />} {copied === url ? 'Copié' : 'Copier'}
+                </button>
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(`${link.label} : ${url}`)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100"
+                >
+                  <Share2 size={11} /> WhatsApp
+                </a>
+              </div>
             </div>
           )
         })}

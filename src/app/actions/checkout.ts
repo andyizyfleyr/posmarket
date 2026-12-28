@@ -746,13 +746,48 @@ for (const [storeId, storeOrder] of storeEntries) {
         discountAmount: coupons.discountAmount,
         active: coupons.active,
         expiresAt: coupons.expiresAt,
+        ownerPhone: coupons.ownerPhone,
+        singleUse: coupons.singleUse,
+        usedCount: coupons.usedCount,
+        maxUses: coupons.maxUses,
+        minOrder: coupons.minOrder,
       })
       .from(coupons)
       .where(and(eq(coupons.storeId, storeId), eq(coupons.code, requestedPromoCode)))
       .limit(1)
+    /*
+     * Un coupon nominatif (parrainage, avis, VIP) n'est valable que pour le
+     * client qui l'a reçu, une seule fois, au-dessus du panier minimum. Un code
+     * recopié depuis le téléphone d'un ami ne passe pas.
+     */
+    const couponOwner = String(coupon?.ownerPhone || '').replace(/\D/g, '')
+    const couponMaxUses =
+      coupon?.singleUse || Number(coupon?.maxUses) === 1
+        ? 1
+        : Math.max(0, Number(coupon?.maxUses) || 0)
+    const couponExhausted =
+      Boolean(couponMaxUses > 0) && Number(coupon?.usedCount || 0) >= couponMaxUses
+    if (coupon && couponOwner && couponOwner !== buyerPhone) {
+      reject(
+        'Ce code est personnel : il est réservé au numéro qui l’a reçu. Retirez-le pour continuer.',
+      )
+    }
+    if (coupon && couponExhausted) {
+      reject('Ce code a déjà été utilisé. Retirez-le pour continuer.')
+    }
+    const couponMinOrder = Math.max(0, Number(coupon?.minOrder) || 0)
+    if (coupon && couponMinOrder > 0 && subtotal < couponMinOrder) {
+      reject(
+        `Ce code s’applique à partir de ${new Intl.NumberFormat('fr-FR').format(
+          couponMinOrder,
+        )} FCFA d’achat. Ajoutez des articles ou retirez le code.`,
+      )
+    }
+
     const usable =
       coupon &&
       coupon.active &&
+      !couponExhausted &&
       (!coupon.expiresAt || new Date(coupon.expiresAt).getTime() > Date.now())
     if (usable && coupon) {
       const pct = Math.max(0, Math.min(Number(coupon.discountPct) || 0, 100))
@@ -1665,6 +1700,7 @@ export async function submitCheckoutAction(
         userId: user?.id || null,
         total: sc.total,
         linkCode: sc.shareCode,
+        promoCode: sc.promoCode,
         items: sc.items.map((line) => ({ productId: line.productId, quantity: line.quantity })),
       })
       for (const [system, amount] of Object.entries(sc.marketingBreakdown)) {
