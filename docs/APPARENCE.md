@@ -15,6 +15,13 @@ livré et les règles à respecter pour y toucher.
 | **Recettes** | 6 combinaisons prêtes (Ink, Éditorial, Marché, Minimal, Nuit douce, Sable) | `applyRecipe` : forme seulement, contenus conservés |
 | **Identité** | 16 accents + accent libre (assombri jusqu'à 4,5:1), 4 fonds, 3 échelles typographiques, 3 piles de polices système, 4 rayons, 3 densités, 3 intensités de mouvement | `appearanceStyle` → variables CSS |
 | **En-tête** | 6 gabarits (`profil`, `bannière`, `éditorial`, `minimal`, `vitrine`, `compact`), 4 hauteurs de couverture, accroche, 3 badges, bio, compteurs, réseaux, horaires (`ouvert`/`fermé` calculé côté client), menu 5 liens | `StoreProfileHeader.tsx` |
+| **Couverture** | photo dédiée, téléversée sur R2 en 2 400 px (Réglages → Infos boutique) | bande de l'en-tête |
+
+La couverture n'est **jamais** empruntée à une photo de fiche ou au logo : une
+image carrée de 500 px étirée sur 1 152 px de large donnait une bannière floue.
+Sans photo de couverture, l'en-tête garde son dégradé neutre. La bande est
+rendue par un `<img>` simple (le loader du site ne redimensionne rien : un
+`srcSet` n'ajouterait que des copies de la même URL au HTML).
 | **Sections** | 12 types : hero, sélection, catégories, texte, image, galerie, promo/countdown, avis, FAQ, paiements, horaires + carte, CTA WhatsApp — **ordonnables**, zone haut ou bas | `StoreSections.tsx` |
 | **Catalogue** | 1-2 colonnes sur téléphone, 3-6 sur ordinateur, grille ou liste, filtres catégories, tri, panier collant, produit(s) épinglé(s) | `StorefrontView.tsx` + `[data-store-grid]` |
 | **Cartes** | ratio (carré, 4/5, 4/3, 3/4), bouton d'ajout (toujours / survol / jamais), prix barré, note et ventes, pastille de stock (`none` / `low` / `all`) | `ProductTile` → `ProductCard` |

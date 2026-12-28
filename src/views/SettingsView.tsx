@@ -310,14 +310,40 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 
     const handleCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
-        if (file) {
-            try {
-                const optimizedFile = await optimizeImage(file);
-                const base64 = await fileToBase64(optimizedFile);
-                setLocalSettings(prev => ({ ...prev, coverImage: base64 }));
-            } catch {
-                if (notify) notify("Erreur lors de l'optimisation de l'image", "error");
+        if (!file) return;
+        try {
+            /*
+             * Une couverture occupe toute la largeur de la vitrine : 2 400 px de
+             * côté maximum et une qualité élevée. Le plafond précédent (1 600 px,
+             * qualité 0,92) donnait une image molle sur ordinateur.
+             *
+             * Le fichier part sur R2 (`/api/seller/image`) : la couverture est
+             * alors une URL, mise en cache par le CDN, au lieu de plusieurs
+             * mégaoctets de base64 dans les réglages de la boutique — base64 qui
+             * allongeait le HTML de la vitrine et retardait l'affichage.
+             */
+            const optimizedFile = await optimizeImage(file, {
+                maxWidthOrHeight: 2400,
+                initialQuality: 0.95,
+                maxSizeMB: 2,
+            });
+            const form = new FormData();
+            form.append('file', optimizedFile);
+            const response = await fetch('/api/seller/image', { method: 'POST', body: form });
+            const payload = (await response.json().catch(() => null)) as
+                | { success?: boolean; url?: string; error?: string }
+                | null;
+            if (payload?.success && payload.url) {
+                setLocalSettings(prev => ({ ...prev, coverImage: payload.url }));
+                return;
             }
+            // Repli : stockage dans les réglages, pour ne jamais bloquer le
+            // vendeur si le dépôt est indisponible.
+            const base64 = await fileToBase64(optimizedFile);
+            setLocalSettings(prev => ({ ...prev, coverImage: base64 }));
+            if (notify && payload?.error) notify(payload.error, "error");
+        } catch {
+            if (notify) notify("Erreur lors de l'optimisation de l'image", "error");
         }
     };
 

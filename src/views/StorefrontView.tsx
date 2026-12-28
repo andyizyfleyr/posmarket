@@ -3585,37 +3585,20 @@ const WHOLESALE_FILTER = "wholesale";
       (selectedStore.products?.filter((p) => p.isOnline !== false).reduce((sum, p) => sum + (p.views || 0), 0) || 0);
     const storeName = selectedStore.settings.name || selectedStore.name || "Boutique";
     const logo = selectedStore.settings?.logo ?? null;
-    // Photo de couverture : réglage dédié, sinon la photo de la boutique (sa
-    // première fiche en ligne), sinon le logo — jamais une image inventée.
+    // Photo de couverture : réglage dédié, jamais une image détournée.
     const settingsCover = typeof selectedStore.settings?.coverImage === 'string'
       ? selectedStore.settings.coverImage.trim()
       : '';
-    const onlineProducts = (selectedStore.products ?? []).filter(
-      (product) => product.isOnline !== false,
-    );
-    // Une photo de fiche historique peut être servie par la route interne
-    // `/api/products/{id}/image` : on préfère une URL publique (R2) pour la
-    // couverture, qui est une grande image — la route applicative n'est
-    // qu'un dernier recours.
-    const isPublicPhoto = (value?: string | null) =>
-      typeof value === 'string' && /^https?:\/\//i.test(value.trim());
-    const productWithPublicPhoto = onlineProducts.find(
-      (product) => isPublicPhoto(product.image) || isPublicPhoto(product.images?.[0]),
-    );
-    const productWithPhoto =
-      productWithPublicPhoto ??
-      onlineProducts.find(
-        (product) => product.isOnline !== false && Boolean(product.image || product.images?.[0]),
-      );
-    const coverImage =
-      settingsCover ||
-      (productWithPublicPhoto && isPublicPhoto(productWithPublicPhoto.image)
-        ? productWithPublicPhoto.image
-        : productWithPublicPhoto?.images?.[0]) ||
-      productWithPhoto?.image ||
-      productWithPhoto?.images?.[0] ||
-      logo ||
-      null;
+    /*
+     * Couverture : **uniquement** la photo de couverture réglée par le vendeur.
+     *
+     * Le repli précédent (première photo de fiche, puis logo) étirait une image
+     * carrée de 500 à 1 600 px sur une bande de 1 152 px de large : c'est la
+     * source exacte du flou signalé sur les vitrines. Une photo de produit n'a
+     * ni le cadrage ni la définition d'une bannière ; sans couverture, le
+     * dégradé neutre de l'en-tête est plus propre qu'une image brouillée.
+     */
+    const coverImage = settingsCover || null;
     const locationValue = countryValue || selectedStore.address || '';
 
     return (

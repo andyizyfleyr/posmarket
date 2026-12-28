@@ -285,10 +285,10 @@ export default function StoreAppearanceEditor({
   const seq = useRef(0);
 
   const storeName = store.settings?.name || store.name || 'Votre boutique';
+  // Même règle que la vitrine publique : jamais le logo en couverture (étiré,
+  // il devient flou). Sans photo, l'aperçu montre le dégradé neutre.
   const coverImage =
-    (typeof store.settings?.coverImage === 'string' && store.settings.coverImage.trim()) ||
-    (typeof store.settings?.logo === 'string' && store.settings.logo.trim()) ||
-    null;
+    (typeof store.settings?.coverImage === 'string' && store.settings.coverImage.trim()) || null;
 
   /* ------------------------------- Mutations ------------------------------ */
 

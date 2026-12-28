@@ -8,7 +8,7 @@ import imageCompression from 'browser-image-compression';
  */
 export async function optimizeImage(
   file: File,
-  overrides?: { maxSizeMB?: number; maxWidthOrHeight?: number },
+  overrides?: { maxSizeMB?: number; maxWidthOrHeight?: number; initialQuality?: number },
 ): Promise<File> {
   // Options de compression
   const options = {

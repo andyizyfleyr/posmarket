@@ -205,18 +205,29 @@ export default function StoreProfileHeader({
       ? [...badges, 'verified', ...customBadges]
       : [...badges, ...customBadges];
 
+  /*
+   * Couverture : un `<img>` simple, volontairement.
+   *
+   * Le loader du site ne redimensionne rien (les visuels sortent de R2 déjà
+   * compressés). Passer par `next/image` avec `fill` et `sizes="100vw"` faisait
+   * donc générer un `srcSet` de huit entrées pointant toutes vers la **même**
+   * URL — et jusqu'à huit copies d'une couverture encodée en base64 dans le
+   * HTML. Le navigateur ne gagnait aucune variante et la page devenait lourde :
+   * sur téléphone, l'image s'affichait après un long décodage, molle et
+   * retardée. Un seul `src` rend la même image, nette, tout de suite.
+   */
   const coverBlock = (coverClass: string, children?: React.ReactNode) => (
     <div className={`relative w-full overflow-hidden bg-[#e9e9e9] ${coverClass}`}>
       {cover ? (
-        <Image
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
           src={cover}
           alt=""
           aria-hidden="true"
-          fill
-          priority
-          sizes="100vw"
-          className="object-cover object-center"
-          unoptimized={needsNoOptimization(cover)}
+          fetchPriority="high"
+          decoding="async"
+          draggable={false}
+          className="absolute inset-0 h-full w-full object-cover object-center"
         />
       ) : (
         <div className="h-full w-full bg-gradient-to-br from-[#e9e9e9] via-[#f4f4f4] to-[#eeeeee]" />
