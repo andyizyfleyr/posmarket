@@ -40,8 +40,26 @@ qu'un appel direct d'action ne puisse pas contourner la règle.
 | **Catalogue** | 1-2 colonnes sur téléphone, 3-6 sur ordinateur, grille ou liste, filtres catégories, tri, panier collant, produit(s) épinglé(s) | `StorefrontView.tsx` + `[data-store-grid]` |
 | **Cartes** | ratio (carré, 4/5, 4/3, 3/4), bouton d'ajout (toujours / survol / jamais), prix barré, note et ventes, pastille de stock (`none` / `low` / `all`) | `ProductTile` → `ProductCard` |
 | **Fiche produit** | galerie (grille/vignettes), onglets ou description dépliée, produits liés, CTA collant, réassurance | `ProductDetailsView.tsx` |
-| **Confiance** | WhatsApp, livraison, délai, retours | en-tête + fiche produit |
+| ~~**Confiance**~~ | panneau retiré de l’éditeur (tâche 73) ; les valeurs déjà enregistrées restent affichées dans l’en-tête et la fiche produit | en-tête + fiche produit |
 | **SEO** | titre de partage, description, image Open Graph générée | `buildStoreMetadata` + `opengraph-image.tsx` |
+
+## 1 bis. Ce que l'éditeur ne propose plus (tâche 73)
+
+Panneaux et contrôles retirés de **Réglages → Apparence**, à la demande du
+vendeur :
+
+- champs **Accroche**, **Bandeau d'annonce** et **Badges de réassurance** (onglet
+  *En-tête*) ;
+- bouton **Ajouter une section** — les sections existantes restent listées,
+  réordonnables, masquables et modifiables ;
+- panneaux **Confiance** (WhatsApp, livraison, délai, retours, paiements,
+  horaires, carte) et **Historique** (publication programmée, versions) ;
+- bloc **Partir d'une base** (recettes).
+
+Les valeurs déjà enregistrées ne sont pas effacées : elles continuent d'être
+affichées là où elles étaient (accroche dans l'en-tête, réassurance sous le prix,
+etc.). `applyRecipe`, `STORE_RECIPES` et les actions de version restent exposés
+côté moteur, simplement plus branchés à l'interface.
 
 ## 2. Ce qui n'est pas réglable (et pourquoi)
 
@@ -71,8 +89,10 @@ qu'un appel direct d'action ne puisse pas contourner la règle.
   (`--store-accent*`, `--store-on-accent`, `--store-surface`, `--store-radius`,
   `--store-gap`, `--store-heading-weight`, `--store-font`…). Aucune feuille de
   style n'est générée par boutique : coût d'exécution nul.
-- `accentOf` / `ensureReadableAccent` garantissent 4,5:1 accent/fond ; l'accent
-  libre est assombri par pas de 12 %, repli `#111111`.
+- `accentOf` garde la **teinte exacte** choisie (aucun assombrissement de
+  l'aplat) et choisit l'encre d'aplat la plus contrastée ; `accentTextOf` /
+  `ensureReadableAccent` fournissent la déclinaison lisible pour le **texte**
+  (`--store-accent-text`), repli `#2e3236`.
 - `appearanceIsReadable` alimente l'avertissement de l'éditeur avant publication.
 - `applyRecipe` et `normalizeSection` : une recette ne touche qu'à la forme, une
   section garde une **forme unique** (`{id, type, zone, visible, …}`) pour les

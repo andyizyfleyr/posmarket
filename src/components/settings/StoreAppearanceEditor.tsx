@@ -12,7 +12,6 @@ import {
   Eye,
   EyeOff,
   Globe,
-  History,
   ImagePlus,
   Info,
   LayoutGrid,
@@ -25,7 +24,6 @@ import {
   Search,
   Settings2,
   ShoppingBag,
-  Sparkles,
   Store,
   Trash2,
   Undo2,
@@ -34,7 +32,6 @@ import type { Product, StoreData } from '@/types';
 import {
   DEFAULT_APPEARANCE,
   STORE_ACCENTS,
-  STORE_BADGES,
   STORE_CARD_CTAS,
   STORE_CARD_RATIOS,
   STORE_COVER_HEIGHTS,
@@ -48,7 +45,6 @@ import {
   STORE_MOTIONS,
   STORE_PAYMENT_METHODS,
   STORE_RADII,
-  STORE_RECIPES,
   STORE_SECTION_MAX,
   STORE_SECTION_TYPES,
   STORE_STOCK_BADGES,
@@ -57,12 +53,8 @@ import {
   accentOf,
   appearanceChanges,
   appearanceIsReadable,
-  applyRecipe,
-  dayLabel,
   normalizeAppearance,
-  STORE_HOURS_DEFAULT,
   type StoreAppearance,
-  type StoreHour,
   type StoreSection,
   type StoreSectionType,
 } from '@/lib/storeAppearance';
@@ -77,10 +69,8 @@ import type { StoreSettings } from '@/types';
 import {
   fetchAppearanceProductsAction,
   fetchAppearanceReviewsAction,
-  listStoreAppearanceVersionsAction,
   publishStoreAppearanceAction,
   resetStoreAppearanceAction,
-  restoreStoreAppearanceVersionAction,
   saveStoreAppearanceDraftAction,
 } from '@/app/actions/store';
 
@@ -220,7 +210,7 @@ function Toggle({
 /* Éditeur                                                            */
 /* ------------------------------------------------------------------ */
 
-type NodeKey = 'identity' | 'header' | 'sections' | 'catalogue' | 'product' | 'trust' | 'seo' | 'history';
+type NodeKey = 'identity' | 'header' | 'sections' | 'catalogue' | 'product' | 'seo';
 
 const NODES: { key: NodeKey; label: string; icon: React.ReactNode }[] = [
   { key: 'identity', label: 'Identité', icon: <Palette size={15} /> },
@@ -228,9 +218,7 @@ const NODES: { key: NodeKey; label: string; icon: React.ReactNode }[] = [
   { key: 'sections', label: 'Sections', icon: <Blocks size={15} /> },
   { key: 'catalogue', label: 'Catalogue', icon: <LayoutGrid size={15} /> },
   { key: 'product', label: 'Fiche produit', icon: <ShoppingBag size={15} /> },
-  { key: 'trust', label: 'Confiance', icon: <Check size={15} /> },
   { key: 'seo', label: 'Partage', icon: <Globe size={15} /> },
-  { key: 'history', label: 'Historique', icon: <History size={15} /> },
 ];
 
 interface ProductOption {
@@ -279,9 +267,6 @@ export default function StoreAppearanceEditor({
   const [past, setPast] = useState<StoreAppearance[]>([]);
   const [future, setFuture] = useState<StoreAppearance[]>([]);
   const [uploading, setUploading] = useState(false);
-  const [publishAt, setPublishAt] = useState('');
-  const [versions, setVersions] = useState<{ id: string; label: string; createdAt: string }[]>([]);
-  const [loadingVersions, setLoadingVersions] = useState(false);
   const [productOptions, setProductOptions] = useState<ProductOption[] | null>(null);
   const [reviewOptions, setReviewOptions] = useState<ReviewOption[] | null>(null);
   const [productQuery, setProductQuery] = useState('');
@@ -341,12 +326,6 @@ export default function StoreAppearanceEditor({
   const patchProductPage = useCallback(
     (partial: Partial<StoreAppearance['productPage']>) =>
       commit({ ...appearance, productPage: { ...appearance.productPage, ...partial } }),
-    [appearance, commit],
-  );
-
-  const patchTrust = useCallback(
-    (partial: Partial<StoreAppearance['trust']>) =>
-      commit({ ...appearance, trust: { ...appearance.trust, ...partial } }),
     [appearance, commit],
   );
 
@@ -532,19 +511,6 @@ export default function StoreAppearanceEditor({
     }
   }, [selectedSectionId, appearance.sections, productOptions, reviewOptions, store.id]);
 
-  const loadVersions = useCallback(() => {
-    setLoadingVersions(true);
-    listStoreAppearanceVersionsAction(store.id)
-      .then((result) => {
-        if (result.success) setVersions(result.versions);
-      })
-      .finally(() => setLoadingVersions(false));
-  }, [store.id]);
-
-  useEffect(() => {
-    if (node === 'history') loadVersions();
-  }, [node, loadVersions]);
-
   /* ------------------------- Enregistrement auto -------------------------- */
 
   useEffect(() => {
@@ -571,28 +537,18 @@ export default function StoreAppearanceEditor({
       return;
     }
     setPublishing(true);
-    const result = await publishStoreAppearanceAction(store.id, appearance, {
-      publishAt: publishAt ? new Date(publishAt).toISOString() : null,
-    });
+    const result = await publishStoreAppearanceAction(store.id, appearance);
     setPublishing(false);
     if (!result.success) {
       notify?.(result.error || 'Publication impossible', 'error');
       return;
     }
-    if ('scheduledFor' in result && result.scheduledFor) {
-      notify?.(
-        `Publication programmée le ${new Date(result.scheduledFor).toLocaleString('fr-FR')}`,
-        'success',
-      );
-    } else {
-      if (result.appearance) setAppearance(result.appearance);
-      setDirty(false);
-      setPast([]);
-      setFuture([]);
-      notify?.('Votre boutique est à jour', 'success');
-      onPublished?.();
-    }
-    loadVersions();
+    if (result.appearance) setAppearance(result.appearance);
+    setDirty(false);
+    setPast([]);
+    setFuture([]);
+    notify?.('Votre boutique est à jour', 'success');
+    onPublished?.();
   };
 
   const reset = async () => {
@@ -607,22 +563,6 @@ export default function StoreAppearanceEditor({
     setDirty(false);
     notify?.('Apparence d\u2019origine restaurée', 'info');
     onPublished?.();
-    loadVersions();
-  };
-
-  const restore = async (versionId: string) => {
-    setPublishing(true);
-    const result = await restoreStoreAppearanceVersionAction(store.id, versionId);
-    setPublishing(false);
-    if (!result.success) {
-      notify?.(result.error || 'Restauration impossible', 'error');
-      return;
-    }
-    if (result.appearance) setAppearance(result.appearance);
-    setDirty(false);
-    notify?.('Version restaurée', 'success');
-    onPublished?.();
-    loadVersions();
   };
 
   const undo = () => {
@@ -1064,65 +1004,6 @@ export default function StoreAppearanceEditor({
                 options={STORE_LOGO_SHAPES.map((entry) => ({ key: entry.key, label: entry.label }))}
                 onChange={(logoShape) => patchHeader({ logoShape })}
               />
-              <Field label="Accroche" hint="Une ligne, 60 caractères.">
-                <TextInput
-                  value={appearance.header.tagline}
-                  onChange={(tagline) => patchHeader({ tagline })}
-                  placeholder="Cosmétiques naturels, faits à Cotonou"
-                  maxLength={60}
-                />
-              </Field>
-              <Field label="Bandeau d’annonce" hint="Facultatif, une ligne, 80 caractères.">
-                <TextInput
-                  value={appearance.header.announcement}
-                  onChange={(announcement) => patchHeader({ announcement })}
-                  placeholder="Livraison gratuite dès 15 000 FCFA"
-                  maxLength={80}
-                />
-              </Field>
-
-              <Field label="Badges de réassurance" hint="Trois au maximum, plus deux libres.">
-                <div className="flex flex-wrap gap-1.5">
-                  {STORE_BADGES.map((badge) => {
-                    const active = appearance.header.badges.includes(badge.key);
-                    return (
-                      <button
-                        key={badge.key}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => {
-                          const next = active
-                            ? appearance.header.badges.filter((key) => key !== badge.key)
-                            : [...appearance.header.badges, badge.key];
-                          patchHeader({ badges: next.slice(0, 3) });
-                        }}
-                        className={`inline-flex min-h-8 items-center gap-1 rounded-lg border px-2 text-[11.5px] ${
-                          active ? 'border-[#2e3236] bg-[#2e3236] text-white' : 'border-[#e6e6e6] text-[#333333]'
-                        }`}
-                      >
-                        {active && <Check size={10} strokeWidth={3} aria-hidden="true" />}
-                        {badge.label}
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="mt-1.5 grid grid-cols-2 gap-1.5">
-                  {[0, 1].map((index) => (
-                    <TextInput
-                      key={index}
-                      value={appearance.header.customBadges[index] ?? ''}
-                      onChange={(value) => {
-                        const next = [...appearance.header.customBadges];
-                        next[index] = value;
-                        patchHeader({ customBadges: next.filter(Boolean).slice(0, 2) });
-                      }}
-                      placeholder={index === 0 ? 'Fabriqué au Bénin' : 'Sur commande'}
-                      maxLength={16}
-                    />
-                  ))}
-                </div>
-              </Field>
-
               <Field label="Menu de la boutique" hint={`${STORE_MENU_MAX} entrées : #catalogue, #sections ou une URL.`}>
                 <div className="space-y-1.5">
                   {appearance.header.menu.map((item, index) => (
@@ -1254,21 +1135,6 @@ export default function StoreAppearanceEditor({
                       </div>
                     ))}
                   </div>
-                  <Field label="Ajouter une section">
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {STORE_SECTION_TYPES.map((entry) => (
-                        <button
-                          key={entry.key}
-                          type="button"
-                          title={entry.hint}
-                          onClick={() => addSection(entry.key)}
-                          className="rounded-lg border border-dashed border-[#c9c9c9] px-2 py-1.5 text-left text-[11.5px] text-[#333333] transition-colors hover:border-[#2e3236]"
-                        >
-                          {entry.label}
-                        </button>
-                      ))}
-                    </div>
-                  </Field>
                 </>
               )}
 
@@ -1416,121 +1282,6 @@ export default function StoreAppearanceEditor({
             </div>
           )}
 
-          {/* Confiance */}
-          {node === 'trust' && (
-            <div className="space-y-3">
-              <Field label="WhatsApp" hint="Un lien wa.me est créé si le numéro a 8 chiffres ou plus.">
-                <TextInput
-                  value={appearance.trust.whatsapp}
-                  onChange={(whatsapp) => patchTrust({ whatsapp })}
-                  placeholder="+229 01 23 45 67 89"
-                  type="tel"
-                  maxLength={24}
-                />
-              </Field>
-              <Field label="Livraison">
-                <TextInput
-                  value={appearance.trust.delivery}
-                  onChange={(delivery) => patchTrust({ delivery })}
-                  placeholder="Cotonou et environs"
-                />
-              </Field>
-              <Field label="Délai">
-                <TextInput
-                  value={appearance.trust.delay}
-                  onChange={(delay) => patchTrust({ delay })}
-                  placeholder="24 à 48 h"
-                  maxLength={40}
-                />
-              </Field>
-              <Field label="Politique de retour">
-                <TextArea
-                  value={appearance.trust.returns}
-                  onChange={(returns) => patchTrust({ returns })}
-                  rows={2}
-                  maxLength={300}
-                />
-              </Field>
-              <Field label="Moyens de paiement">
-                <div className="flex flex-wrap gap-1.5">
-                  {STORE_PAYMENT_METHODS.map((method) => {
-                    const active = appearance.trust.payments.includes(method);
-                    return (
-                      <button
-                        key={method}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() =>
-                          patchTrust({
-                            payments: active
-                              ? appearance.trust.payments.filter((entry) => entry !== method)
-                              : [...appearance.trust.payments, method],
-                          })
-                        }
-                        className={`inline-flex min-h-8 items-center rounded-lg border px-2 text-[11.5px] ${
-                          active ? 'border-[#2e3236] bg-[#2e3236] text-white' : 'border-[#e6e6e6] text-[#333333]'
-                        }`}
-                      >
-                        {method}
-                      </button>
-                    );
-                  })}
-                </div>
-              </Field>
-              <Field label="Horaires" hint="Un jour fermé n’affiche pas d’heure.">
-                <div className="space-y-1">
-                  {STORE_HOURS_DEFAULT.map((fallback) => {
-                    const hour =
-                      appearance.trust.hours.find((entry) => entry.day === fallback.day) ?? { ...fallback };
-                    const update = (partial: Partial<StoreHour>) =>
-                      patchTrust({
-                        hours: appearance.trust.hours.map((entry) =>
-                          entry.day === hour.day ? { ...entry, ...partial } : entry,
-                        ),
-                      });
-                    return (
-                      <div key={hour.day} className="flex items-center gap-1.5 text-[11.5px]">
-                        <span className="w-9 shrink-0 text-[#666666]">{dayLabel(hour.day, true)}</span>
-                        <label className="flex items-center gap-1 text-[10.5px] text-[#8a8a8a]">
-                          <input
-                            type="checkbox"
-                            checked={hour.closed}
-                            onChange={(event) => update({ closed: event.target.checked })}
-                            className="h-3.5 w-3.5 accent-[#2e3236]"
-                          />
-                          fermé
-                        </label>
-                        <input
-                          type="time"
-                          value={hour.open}
-                          disabled={hour.closed}
-                          onChange={(event) => update({ open: event.target.value })}
-                          className="min-h-7 flex-1 rounded-md border border-[#e6e6e6] px-1 text-[11.5px] disabled:opacity-40"
-                        />
-                        <input
-                          type="time"
-                          value={hour.close}
-                          disabled={hour.closed}
-                          onChange={(event) => update({ close: event.target.value })}
-                          className="min-h-7 flex-1 rounded-md border border-[#e6e6e6] px-1 text-[11.5px] disabled:opacity-40"
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-              </Field>
-              <Field label="Lien vers la carte" hint="Google Maps, OpenStreetMap… (https).">
-                <TextInput
-                  value={appearance.trust.mapUrl}
-                  onChange={(mapUrl) => patchTrust({ mapUrl })}
-                  placeholder="https://maps.google.com/…"
-                  type="url"
-                  maxLength={300}
-                />
-              </Field>
-            </div>
-          )}
-
           {/* Partage */}
           {node === 'seo' && (
             <div className="space-y-3">
@@ -1572,70 +1323,6 @@ export default function StoreAppearanceEditor({
               </div>
             </div>
           )}
-
-          {/* Historique */}
-          {node === 'history' && (
-            <div className="space-y-3">
-              <Field label="Publication programmée" hint="Le brouillon actuel deviendra public à cette heure.">
-                <TextInput type="datetime-local" value={publishAt} onChange={setPublishAt} />
-              </Field>
-              <div>
-                <p className="text-[12.5px] font-medium text-[#2e3236]">Dernières publications</p>
-                {loadingVersions ? (
-                  <p className="mt-2 flex items-center gap-2 text-[11.5px] text-[#8a8a8a]">
-                    <Loader2 size={12} className="animate-spin" /> Chargement…
-                  </p>
-                ) : versions.length === 0 ? (
-                  <p className="mt-1 text-[11.5px] text-[#8a8a8a]">Aucune publication enregistrée.</p>
-                ) : (
-                  <ul className="mt-1.5 space-y-1.5">
-                    {versions.map((version) => (
-                      <li
-                        key={version.id}
-                        className="flex items-center justify-between gap-2 rounded-lg border border-[#ececec] px-2 py-1.5"
-                      >
-                        <span className="min-w-0">
-                          <span className="block truncate text-[12px] text-[#2e3236]">{version.label}</span>
-                          <span className="block text-[10.5px] text-[#8a8a8a]">
-                            {new Date(version.createdAt).toLocaleString('fr-FR')}
-                          </span>
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => restore(version.id)}
-                          disabled={publishing}
-                          className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded-md border border-[#e6e6e6] px-2 text-[11px] text-[#333333] disabled:opacity-50"
-                        >
-                          <RotateCcw size={11} /> Restaurer
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* Recettes + actions */}
-        <section className="rounded-xl border border-[#ececec] bg-white p-3">
-          <p className="flex items-center gap-1.5 text-[12px] font-medium text-[#2e3236]">
-            <Sparkles size={13} aria-hidden="true" /> Partir d’une base
-          </p>
-          <p className="mt-0.5 text-[11px] text-[#8a8a8a]">Vos sections, textes et avis sont conservés.</p>
-          <div className="mt-2 grid grid-cols-2 gap-1.5">
-            {STORE_RECIPES.map((recipe) => (
-              <button
-                key={recipe.key}
-                type="button"
-                onClick={() => commit(applyRecipe(appearance, recipe))}
-                className="rounded-lg border border-[#e6e6e6] p-2 text-left transition-colors hover:border-[#c9c9c9]"
-              >
-                <span className="block text-[11.5px] font-medium text-[#2e3236]">{recipe.label}</span>
-                <span className="mt-0.5 block text-[10.5px] leading-4 text-[#8a8a8a]">{recipe.hint}</span>
-              </button>
-            ))}
-          </div>
         </section>
 
         <div className="sticky bottom-0 z-10 space-y-2 rounded-xl border border-[#ececec] bg-white/95 p-2.5 backdrop-blur">
@@ -1669,8 +1356,8 @@ export default function StoreAppearanceEditor({
             className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#2e3236] px-3 text-[13px] font-medium text-white transition-colors hover:bg-[#454b52] disabled:opacity-60"
           >
             {publishing ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
-            {publishAt ? 'Programmer la publication' : 'Publier'}
-            {changes.length > 0 && !publishAt && (
+            Publier
+            {changes.length > 0 && (
               <span className="rounded-full bg-white/15 px-1.5 text-[10.5px]">{changes.length}</span>
             )}
           </button>
