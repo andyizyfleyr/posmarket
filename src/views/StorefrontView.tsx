@@ -64,7 +64,6 @@ import { ProductTile } from "@/components/storefront/ProductTile";
 import { ProductRail } from "@/components/storefront/ProductRail";
 import { trackOnceForSession, VIEWED_PRODUCTS_KEY, VIEWED_STORES_KEY } from "@/lib/view-tracking";
 import StoreProfileHeader from "@/components/store/StoreProfileHeader";
-import { StoreSections } from "@/components/store/StoreSections";
 import { StoreAppearanceProvider } from "@/components/store/StoreAppearanceContext";
 import { normalizeAppearance } from "@/lib/storeAppearance";
 import Toast from "../components/Toast";
@@ -4757,32 +4756,13 @@ const WHOLESALE_FILTER = "wholesale";
               >
               <>
                 {renderStoreProfile()}
-                {(storeAppearance.sections.length > 0 || storeAppearance.trust.payments.length > 0) && (
-                  <div className="mb-4 md:mb-5">
-                    <StoreSections
-                      sections={storeAppearance.sections}
-                      zone="top"
-                      appearance={storeAppearance}
-                      slug={selectedStore?.slug ?? ""}
-                      products={storeCatalogue as unknown as Product[]}
-                      reviews={storeReviews}
-                      categories={storeCatalogueCategories}
-                      onAddToCart={(product) =>
-                        handleCardAddToCart(product as unknown as StorefrontProduct)
-                      }
-                      onBuyNow={(product) =>
-                        handleCardBuyNow(product as unknown as StorefrontProduct)
-                      }
-                      onOpenProduct={(product) =>
-                        safeNavigate(`/product/${generateProductSlug(product as unknown as StorefrontProduct)}`)
-                      }
-                      onSelectCategory={(category) => {
-                        setSelectedCategory(category);
-                        window.scrollTo({ top: 0 });
-                      }}
-                    />
-                  </div>
-                )}
+                {/*
+                 * Les sections de vitrine (hero, sélection, texte, FAQ,
+                 * horaires, paiements…) ne sont plus rendues : la fonction a
+                 * été retirée de l'éditeur d'apparence (tâche 74) et le
+                 * catalogue enchaîne directement sur les onglets. Les données
+                 * restent en base, simplement plus affichées.
+                 */}
 
                 {/* Navigation de la boutique : onglets sobres comme un profil. */}
                 <div className={`sticky top-0 z-30 -mx-4 mb-5 grid grid-cols-2 border-b border-gray-200 bg-white md:static md:mx-0 ${tabsHidden ? "-translate-y-full opacity-0 pointer-events-none" : "translate-y-0 opacity-100"} transition-all duration-300`}>
@@ -5111,19 +5091,6 @@ const WHOLESALE_FILTER = "wholesale";
                         </div>
                       )}
                     </div>
-                    <StoreSections
-                      sections={storeAppearance.sections}
-                      zone="bottom"
-                      appearance={storeAppearance}
-                      slug={selectedStore?.slug ?? ""}
-                      products={storeCatalogue as unknown as Product[]}
-                      reviews={storeReviews}
-                      categories={storeCatalogueCategories}
-                      onSelectCategory={(category) => {
-                        setSelectedCategory(category);
-                        window.scrollTo({ top: 0 });
-                      }}
-                    />
                   </>
                 ) : (
                   <div className="   duration-500">

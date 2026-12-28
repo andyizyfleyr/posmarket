@@ -23,6 +23,14 @@ import { ProductTile } from '@/components/storefront/ProductTile';
 import type { Product, Review } from '@/types';
 
 /**
+ * Sections de boutique — **composant en sommeil**.
+ *
+ * Depuis la tâche 75, la vitrine publique ne rend plus de sections : le
+ * vendeur ne peut plus les créer ni les régler (panneau retiré de l'éditeur),
+ * et `StorefrontView` enchaîne directement le catalogue sous l'en-tête. Le
+ * fichier est conservé intact — les données `appearance.sections` restent en
+ * base — pour pouvoir réactiver le rendu d'un simple import.
+ *
  * Sections de boutique.
  *
  * Douze types, un seul rendu : chaque section est un document validé côté

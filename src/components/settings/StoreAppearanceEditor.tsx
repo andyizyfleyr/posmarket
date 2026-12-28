@@ -52,7 +52,6 @@ import {
 } from '@/lib/storeAppearance';
 import { StoreAppearanceProvider } from '@/components/store/StoreAppearanceContext';
 import StoreProfileHeader from '@/components/store/StoreProfileHeader';
-import { StoreSections } from '@/components/store/StoreSections';
 import { ProductTile } from '@/components/storefront/ProductTile';
 import { optimizeImage } from '@/utils/image-optimization';
 import { updateStoreSettingsAction } from '@/app/actions/settings';
@@ -557,15 +556,6 @@ export default function StoreAppearanceEditor({
                     stats={[{ label: 'Produits', value: previewProducts.length || 0 }]}
                   />
                   <div className="space-y-2.5 p-2">
-                    <StoreSections
-                      sections={appearance.sections}
-                      zone="top"
-                      appearance={appearance}
-                      slug={store.slug ?? ''}
-                      products={previewProducts.slice(0, 12)}
-                      reviews={[]}
-                      categories={[]}
-                    />
                     {previewProducts.length > 0 && (
                       <div
                         data-store-grid=""
@@ -580,15 +570,6 @@ export default function StoreAppearanceEditor({
                         ))}
                       </div>
                     )}
-                    <StoreSections
-                      sections={appearance.sections}
-                      zone="bottom"
-                      appearance={appearance}
-                      slug={store.slug ?? ''}
-                      products={previewProducts.slice(0, 12)}
-                      reviews={[]}
-                      categories={[]}
-                    />
                   </div>
                 </>
             </StoreAppearanceProvider>

@@ -60,10 +60,19 @@ vendeur :
   l'identité (accent, fond, typographie, angles, densité), l'en-tête, le
   catalogue et le partage.
 
-Les valeurs déjà enregistrées — sections comprises — ne sont pas effacées :
-elles continuent d'être affichées sur la vitrine (accroche dans l'en-tête,
-réassurance sous le prix, sections au-dessus et au-dessous du catalogue). `applyRecipe`, `STORE_RECIPES` et les actions de version restent exposés
+Les valeurs déjà enregistrées ne sont pas effacées. L'accroche reste affichée
+dans l'en-tête et la réassurance sous le prix de la fiche produit ; en revanche
+les **sections ne sont plus rendues sur la vitrine** (tâche 75) — voir
+« Sections en sommeil » plus bas. `applyRecipe`, `STORE_RECIPES` et les actions de version restent exposés
 côté moteur, simplement plus branchés à l'interface.
+
+### Sections en sommeil (tâche 75)
+
+`StorefrontView` n'appelle plus `StoreSections` : ni au-dessus, ni au-dessous du
+catalogue, et l'aperçu de l'éditeur suit la même règle. Le composant et les
+données (`appearance.sections`, douze types, zones `top`/`bottom`) restent
+intacts : réactiver l'affichage revient à réintroduire l'import et les deux
+appels (et, si besoin, le panneau d'édition). Aucune migration n'est nécessaire.
 
 ## 2. Ce qui n'est pas réglable (et pourquoi)
 
