@@ -644,14 +644,34 @@ export default function StoreAppearanceEditor({
                   className="mt-1.5 w-full resize-none rounded-md border border-[#e6e6e6] bg-white px-2 py-1.5 text-[12.5px] outline-none focus:border-[#111111]"
                 />
               )}
-              {(block.type === 'image' || block.type === 'gallery' || block.type === 'promo') && (
+              {block.type === 'gallery' ? (
+                <>
+                  <textarea
+                    rows={3}
+                    value={(block.images ?? []).join('\n')}
+                    onChange={(event) =>
+                      updateBlock(block.id, {
+                        images: event.target.value
+                          .split('\n')
+                          .map((line) => line.trim())
+                          .filter(Boolean)
+                          .slice(0, 6),
+                      })
+                    }
+                    placeholder="Une adresse d’image par ligne (6 maximum)"
+                    className="mt-1.5 w-full resize-none rounded-md border border-[#e6e6e6] bg-white px-2 py-1.5 text-[12.5px] outline-none focus:border-[#111111]"
+                  />
+                  <p className="mt-1 text-[11px] text-[#8a8a8a]">
+                    {(block.images ?? []).length}/6 image{(block.images ?? []).length > 1 ? 's' : ''}
+                  </p>
+                </>
+              ) : (block.type === 'image' || block.type === 'promo') ? (
                 <input
                   type="url"
-                  value={block.type === 'gallery' ? (block.images?.[0] ?? '') : block.type === 'image' ? (block.src ?? '') : (block.href ?? '')}
+                  value={block.type === 'image' ? (block.src ?? '') : (block.href ?? '')}
                   onChange={(event) => {
                     const value = event.target.value;
-                    if (block.type === 'gallery') updateBlock(block.id, { images: value ? [value] : [] });
-                    else if (block.type === 'image') updateBlock(block.id, { src: value });
+                    if (block.type === 'image') updateBlock(block.id, { src: value });
                     else updateBlock(block.id, { href: value });
                   }}
                   placeholder={
@@ -659,7 +679,7 @@ export default function StoreAppearanceEditor({
                   }
                   className="mt-1.5 min-h-8 w-full rounded-md border border-[#e6e6e6] bg-white px-2 text-[12.5px] outline-none focus:border-[#111111]"
                 />
-              )}
+              ) : null}
             </div>
           ))}
         </Section>

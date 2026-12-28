@@ -1,4 +1,10 @@
 # Personnalisation de la boutique — plan avant exécution
+> **Statut : implémenté** (commit `2f3983c`, 28/12/2026). Toutes les options
+> décrites ci-dessous sont en production. Référence d'implémentation :
+> `src/lib/storeAppearance.ts` (moteur), `src/components/store/StoreProfileHeader.tsx`
+> (4 gabarits), `src/components/settings/StoreAppearanceEditor.tsx` (éditeur),
+> `docs/APPARENCE.md` (guide).
+
 
 Document de décision. **Rien dans l'application n'est modifié** tant que ce plan
 n'est pas validé.

@@ -283,11 +283,16 @@ export default function StoreProfileHeader({
   );
 
   const trustNode =
-    appearance.trust.delivery || appearance.trust.delay ? (
-      <p className="mt-1.5 flex flex-wrap items-center gap-x-3 text-[12px] leading-[17px] text-[#666666]">
-        {appearance.trust.delivery && <span>{appearance.trust.delivery}</span>}
-        {appearance.trust.delay && <span>Délai : {appearance.trust.delay}</span>}
-      </p>
+    appearance.trust.delivery || appearance.trust.delay || appearance.trust.returns ? (
+      <div className="mt-1.5 space-y-0.5 text-[12px] leading-[17px] text-[#666666]">
+        {(appearance.trust.delivery || appearance.trust.delay) && (
+          <p className="flex flex-wrap items-center gap-x-3">
+            {appearance.trust.delivery && <span>{appearance.trust.delivery}</span>}
+            {appearance.trust.delay && <span>Délai : {appearance.trust.delay}</span>}
+          </p>
+        )}
+        {appearance.trust.returns && <p className="break-words">{appearance.trust.returns}</p>}
+      </div>
     ) : null;
 
   /* ---------------------------- Gabarit bannière --------------------------- */
