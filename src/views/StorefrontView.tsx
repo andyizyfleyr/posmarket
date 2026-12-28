@@ -3537,6 +3537,41 @@ const WHOLESALE_FILTER = "wholesale";
         setCheckoutStage("blocked");
         return;
       }
+      /*
+       * Plafond du paiement à la livraison : vérifié ici, boutique par
+       * boutique, avant l'envoi. Le serveur applique la même règle ; ce
+       * contrôle évite juste au client d'attendre pour un refus prévisible.
+       */
+      for (const storeId of cartStoreIds) {
+        const provider = storePaymentSelections[storeId] || "cod";
+        if (provider !== "cod") continue;
+        const cap = Number(
+          (storeDeliveryOptions[storeId] as { codMax?: number | null } | undefined)
+            ?.codMax || 0,
+        );
+        if (cap <= 0) continue;
+        const goods = checkoutCart
+          .filter((line) => line.product?.storeId === storeId)
+          .reduce(
+            (sum, line) =>
+              sum + Number(line.product?.price || 0) * (line.quantity || 1),
+            0,
+          );
+        const goodsAfterPromo =
+          promoApplied?.store_id === storeId
+            ? goods * (1 - (promoApplied?.discount_pct || 0) / 100)
+            : goods;
+        if (goodsAfterPromo + (deliveryFees[storeId] || 0) > cap) {
+          const name =
+            cart.find((line) => line.product?.storeId === storeId)?.product
+              ?.storeName || "Cette boutique";
+          localNotify(
+            `Au-delà de ${Math.round(cap).toLocaleString("fr-FR")} F, ${name} demande un paiement en ligne. Choisissez mobile money ou carte.`,
+            "error",
+          );
+          return;
+        }
+      }
       // Inutile de construire puis d'envoyer la commande hors connexion :
       // l'échec serait générique et le client ne saurait pas quoi faire.
       if (!isOnline) {

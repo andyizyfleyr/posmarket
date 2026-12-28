@@ -64,6 +64,9 @@ export const NOTIFICATION_EVENTS: Record<NotificationEvent, EventDefinition> = {
   PAIEMENT_INCIDENT: { label: 'Paiement en erreur', templateName: null, lang: 'fr', optIn: false },
   PAIEMENT_ECHOUE: { label: 'Paiement non abouti', templateName: null, lang: 'fr', optIn: false },
   ACCES_FICHIER: { label: 'Fichiers prêts à télécharger', templateName: null, lang: 'fr', optIn: false },
+  // Pas de gabarit Meta : c'est un message utile, pas un message marketing, et
+  // il part par e-mail et notification push (canaux sans validation préalable).
+  LIVRAISON_ECHEC: { label: 'Livraison non aboutie', templateName: null, lang: 'fr', optIn: false },
 };
 
 // ---------------------------------------------------------------------------

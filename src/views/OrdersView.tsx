@@ -4,7 +4,7 @@ import { ShoppingBag, Search, ChevronRight, Clock, CheckCircle2, CreditCard, Arr
 import { Order, CartItem, StaffPermissions, StaffRole } from '@/types';
 import { formatCurrency, formatPaymentMethod } from '@/utils';
 import { getEffectiveWholesaleUnitPrice } from '@/utils/wholesale';
-import { updateOrderStatusAction, deleteOrderAction, bulkUpdateOrderStatusAction, bulkDeleteOrdersAction, getOrdersAction, setOrderDeliveryStatusAction } from '@/app/actions/orders';
+import { updateOrderStatusAction, deleteOrderAction, bulkUpdateOrderStatusAction, bulkDeleteOrdersAction, getOrdersAction, setOrderDeliveryStatusAction, assignOrderCourierAction } from '@/app/actions/orders';
 import { DELIVERY_STATUS_LABELS, formatEtaRange, type DeliveryStatus } from '@/constants/delivery';
 import { exportOrdersCsvAction, exportDigitalAccessCsvAction } from '@/app/actions/export';
 import { resendDigitalAccessAction, setDigitalAccessRevokedAction, rotateDigitalTokenAction, extendDigitalAccessAction } from '@/app/actions/digital';
@@ -113,6 +113,12 @@ const OrdersView: React.FC<OrdersViewProps> = ({
     const [loadingOrderItems, setLoadingOrderItems] = useState(false);
     const [filterStatus, setFilterStatus] = useState<'ALL' | 'COMPLETED' | 'PENDING' | 'READY'>('ALL');
     const [updatingDeliveryId, setUpdatingDeliveryId] = useState<string | null>(null);
+    /*
+     * Brouillon du livreur pour la commande ouverte. Il est réalimenté quand on
+     * change de commande (ou après enregistrement), jamais à chaque frappe :
+     * sinon le curseur sauterait en plein milieu du nom.
+     */
+    const [courierDraft, setCourierDraft] = useState({ name: '', phone: '' });
     const [selectedOrderIds, setSelectedOrderIds] = useState<string[]>([]);
     const [isExportingCsv, setIsExportingCsv] = useState(false);
     const [isExportingAccess, setIsExportingAccess] = useState(false);
@@ -246,6 +252,11 @@ const OrdersView: React.FC<OrdersViewProps> = ({
         // plus de requête Supabase (polyfill) à chaque ouverture du détail.
         setSelectedOrderItems((selectedOrder.items || []) as unknown as CartItem[]);
         setLoadingOrderItems(false);
+        // Le livreur enregistré sur cette commande pré-remplit le formulaire.
+        setCourierDraft({
+            name: selectedOrder.deliveryCourierName || '',
+            phone: selectedOrder.deliveryCourierPhone || '',
+        });
     }, [selectedOrder]);
 
     /** Export CSV des 500 dernières ventes (côté serveur). */
@@ -456,6 +467,40 @@ const OrdersView: React.FC<OrdersViewProps> = ({
             }
         } catch {
             showToast('Mise à jour impossible', 'error');
+        } finally {
+            setUpdatingDeliveryId(null);
+        }
+    };
+
+    const handleAssignCourier = async (orderId: string) => {
+        if (updatingDeliveryId) return;
+        setUpdatingDeliveryId(orderId);
+        try {
+            const result = await assignOrderCourierAction(
+                orderId,
+                courierDraft.name,
+                courierDraft.phone,
+            );
+            if (result.success) {
+                router.refresh();
+                showToast(
+                    courierDraft.name.trim() ? 'Livreur enregistré' : 'Livreur retiré',
+                    'success',
+                );
+                setSelectedOrder(prev =>
+                    prev && prev.id === orderId
+                        ? {
+                            ...prev,
+                            deliveryCourierName: courierDraft.name.trim() || null,
+                            deliveryCourierPhone: courierDraft.phone.trim() || null,
+                        }
+                        : prev,
+                );
+            } else {
+                showToast(result.error || 'Enregistrement impossible', 'error');
+            }
+        } catch {
+            showToast('Enregistrement impossible', 'error');
         } finally {
             setUpdatingDeliveryId(null);
         }
@@ -777,6 +822,35 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                                                 {address.instructions && (
                                                     <p className="text-[11px] leading-snug text-gray-500">Consigne : {address.instructions}</p>
                                                 )}
+                                                {/*
+                                                 * « Qui part avec le colis ? » Le vendeur livre
+                                                 * lui-même ou confie le colis à un coursier : le
+                                                 * nom et le numéro s'affichent sur la page de
+                                                 * suivi de l'acheteur. Vide = on retire.
+                                                 */}
+                                                <div className="flex flex-wrap items-center gap-2 border-t border-gray-200/70 pt-2">
+                                                    <input
+                                                        value={courierDraft.name}
+                                                        onChange={event => setCourierDraft(draft => ({ ...draft, name: event.target.value }))}
+                                                        placeholder="Nom du livreur (ex. Koffi)"
+                                                        maxLength={80}
+                                                        className="min-w-0 flex-1 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-gray-800 outline-none focus:border-gray-400"
+                                                    />
+                                                    <input
+                                                        value={courierDraft.phone}
+                                                        onChange={event => setCourierDraft(draft => ({ ...draft, phone: event.target.value }))}
+                                                        placeholder="Téléphone"
+                                                        inputMode="tel"
+                                                        className="w-32 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-[11px] font-medium tabular-nums text-gray-800 outline-none focus:border-gray-400"
+                                                    />
+                                                    <button
+                                                        onClick={() => handleAssignCourier(selectedOrder.id)}
+                                                        disabled={updatingDeliveryId === selectedOrder.id}
+                                                        className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-gray-200 bg-white px-2.5 text-[11px] font-semibold text-gray-700 transition hover:bg-gray-100 disabled:opacity-50"
+                                                    >
+                                                        Enregistrer
+                                                    </button>
+                                                </div>
                                                 {(next || canReportFailure) && (
                                                     <div className="flex flex-wrap gap-2 pt-1">
                                                         {next && (
@@ -800,6 +874,35 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                                                                 className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-red-100 bg-white px-3 text-xs font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50"
                                                             >
                                                                 <AlertCircle size={13} /> Client absent / échec
+                                                            </button>
+                                                        )}
+                                                        {/*
+                                                         * Le livreur part avec un papier : le bon A5 se
+                                                         * règle sur une imprimante thermique, et le lien
+                                                         * de suivi se colle dans WhatsApp pour le client.
+                                                         */}
+                                                        <a
+                                                            href={`/bon-livraison/${selectedOrder.id}`}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-700 transition hover:bg-stone-50"
+                                                        >
+                                                            <FileText size={13} /> Bon de livraison
+                                                        </a>
+                                                        {selectedOrder.trackingToken && (
+                                                            <button
+                                                                onClick={async () => {
+                                                                    const url = `${window.location.origin}/suivi/${selectedOrder.trackingToken}`;
+                                                                    try {
+                                                                        await navigator.clipboard.writeText(url);
+                                                                        showToast('Lien de suivi copié', 'success');
+                                                                    } catch {
+                                                                        showToast(url, 'info');
+                                                                    }
+                                                                }}
+                                                                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-700 transition hover:bg-stone-50"
+                                                            >
+                                                                <Link2 size={13} /> Copier le suivi
                                                             </button>
                                                         )}
                                                     </div>

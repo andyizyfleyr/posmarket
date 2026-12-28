@@ -177,8 +177,21 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
     const matches = (order: Order) => selectedVertical === 'all' || (order.items || []).some(item => productVertical(item.product) === selectedVertical);
     const current = orders.filter(order => { const date = new Date(order.date); return date >= start && date < endExclusive && matches(order); });
     const previous = orders.filter(order => { const date = new Date(order.date); return date >= prevStart && date < start && matches(order); });
-    const sum = (list: Order[]) => list.reduce((total, order) => total + (Number(order.total) || 0), 0);
+    /*
+     * Chiffre d'affaires = marchandise. Les frais de livraison sont encaissés
+     * par le vendeur mais ce ne sont pas des ventes : les compter gonflerait le
+     * CA, le panier moyen et la courbe, et fausserait la comparaison avec les
+     * périodes où la livraison n'existait pas.
+     */
+    const net = (order: Order) =>
+      Math.max(0, (Number(order.total) || 0) - (Number(order.deliveryFee) || 0));
+    const sum = (list: Order[]) => list.reduce((total, order) => total + net(order), 0);
     const revenue = sum(current), prevRevenue = sum(previous);
+    /** Frais de livraison encaissés sur la période (affichés à part). */
+    const deliveryCollected = current.reduce(
+      (total, order) => total + (Number(order.deliveryFee) || 0),
+      0,
+    );
     const basket = current.length ? revenue / current.length : 0;
     const prevBasket = previous.length ? prevRevenue / previous.length : 0;
     const trend = (value: number, before: number) => before ? Math.round((value - before) / before * 100) : null;
@@ -186,7 +199,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
     const chart = Array.from({ length: buckets }, (_, index) => {
       const from = start.getTime() + length * index / buckets;
       const to = start.getTime() + length * (index + 1) / buckets;
-      return { label: new Date(from).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }), range: `${new Date(from).toLocaleDateString('fr-FR')} – ${new Date(to - 1).toLocaleDateString('fr-FR')}`, value: current.reduce((total, order) => { const date = new Date(order.date).getTime(); return date >= from && date < to ? total + (Number(order.total) || 0) : total; }, 0) };
+      return { label: new Date(from).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }), range: `${new Date(from).toLocaleDateString('fr-FR')} – ${new Date(to - 1).toLocaleDateString('fr-FR')}`, value: current.reduce((total, order) => { const date = new Date(order.date).getTime(); return date >= from && date < to ? total + net(order) : total; }, 0) };
     });
     const sales: Record<string, number> = {};
     current.forEach(order => (order.items || []).forEach(item => { if (item.product?.id && (selectedVertical === 'all' || productVertical(item.product) === selectedVertical)) sales[item.product.id] = (sales[item.product.id] || 0) + (item.quantity || 0); }));
@@ -304,6 +317,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
 
     return {
       revenue,
+      deliveryCollected,
       count: current.length,
       basket,
       revenueTrend: trend(revenue, prevRevenue),
@@ -408,6 +422,15 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
         { title: 'Vues globales', value: formatNumber(data.traffic), icon: Eye, trend: null },
       ];
 
+  /*
+   * Les frais de livraison sont de l'argent réellement encaissé par le vendeur,
+   * mais hors chiffre d'affaires. Une ligne suffit : le vendeur les retrouve
+   * sans que le CA soit gonflé.
+   */
+  const deliveryNote = !isDigitalStore && data.deliveryCollected > 0
+    ? `Dont ${formatCurrency(data.deliveryCollected)} de frais de livraison encaissés (hors ventes)`
+    : null;
+
   const alerts = digitalAlerts || null;
   const attentionCount = isDigitalStore ? alerts?.total || 0 : 0;
   const relance = alerts?.relance || [];
@@ -428,6 +451,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
               </div>
             </details></div>
           <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{cards.map(card => <article key={card.title} className="min-w-0 rounded-xl border border-[#e4e6eb] bg-white p-3 shadow-sm sm:p-5"><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-[#65676b] sm:text-sm">{card.title}</span><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200/90 bg-gradient-to-b from-slate-50 via-zinc-100 to-slate-100 text-slate-800"><card.icon size={14} /></span></div><p className="mt-2 break-words text-base sm:mt-4 sm:text-xl font-semibold tracking-tight text-[#2b2f33] sm:text-2xl">{card.value}</p>{card.trend !== null && <div className="mt-1 flex items-center text-xs text-[#65676b]"><span title="Comparaison avec la période précédente" className={`inline-flex items-center font-semibold ${card.trend >= 0 ? 'text-[#24823b]' : 'text-[#c83c3c]'}`}>{card.trend >= 0 ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}{Math.abs(card.trend)}%</span></div>}</article>)}</div>
+          {deliveryNote && <p className="mt-2 px-1 text-[11px] text-[#65676b] sm:text-xs">{deliveryNote}</p>}
         </section>
         {/*
           La carte n'apparaît que s'il reste un blocage : elle sert à voir ce qui

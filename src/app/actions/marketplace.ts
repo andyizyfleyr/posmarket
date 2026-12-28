@@ -986,6 +986,7 @@ export async function fetchBuyerOrdersAction(page: number = 1, pageSize: number 
         deliveryFee: orders.deliveryFee,
         deliveryEtaMin: orders.deliveryEtaMin,
         deliveryEtaMax: orders.deliveryEtaMax,
+        trackingToken: orders.trackingToken,
       })
       .from(orders)
       .innerJoin(stores, eq(orders.storeId, stores.id))
@@ -1040,6 +1041,7 @@ export async function fetchBuyerOrdersAction(page: number = 1, pageSize: number 
         deliveryFee: Number(o.deliveryFee) || 0,
         deliveryEtaMin: o.deliveryEtaMin ?? null,
         deliveryEtaMax: o.deliveryEtaMax ?? null,
+        trackingToken: o.trackingToken ?? null,
         stores: [{ name: o.storeName, business_type: o.storeBusinessType }],
         order_items: (itemsByOrder[o.id] || []).map((i) => ({
           id: i.id,

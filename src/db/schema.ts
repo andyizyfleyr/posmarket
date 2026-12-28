@@ -356,6 +356,19 @@ export const orders = pgTable('orders', {
   deliveredAt: timestamp('delivered_at', { withTimezone: true }),
   /** Preuve de remise : code vérifié, réceptionnaire, photo éventuelle. */
   deliveryProof: jsonb('delivery_proof'),
+  /**
+   * Jeton du lien de suivi public `/suivi/<jeton>`. Opaque, non devinable, et
+   * volontairement sans lien avec l'identifiant de commande : posséder l'URL
+   * ne doit pas permettre de retrouver les autres commandes.
+   */
+  trackingToken: text('tracking_token'),
+  /**
+   * Livreur qui part avec le colis, saisi par le vendeur. Texte libre en V1
+   * (le vendeur peut confier le colis à n'importe qui) : c'est ce que
+   * l'acheteur voit sur sa page de suivi et ce qui reste en cas de litige.
+   */
+  deliveryCourierName: text('delivery_courier_name'),
+  deliveryCourierPhone: text('delivery_courier_phone'),
 }, (t) => [
   { storeDateIdx: { columns: [t.storeId, t.date], name: 'orders_store_date_idx' } as const },
   {

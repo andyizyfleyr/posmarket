@@ -458,6 +458,8 @@ export const deliverySettingsInputSchema = z.object({
   etaMax: z.coerce.number().int().min(0).max(2880).nullish(),
   freeAbove: moneySchema.nullish(),
   instructions: z.string().trim().max(300).nullish(),
+  /** Plafond du paiement à la livraison ; absent = inchangé. */
+  codMax: moneySchema.nullish(),
 });
 
 /** Zone de livraison : une ville et son tarif. */

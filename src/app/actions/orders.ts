@@ -12,6 +12,7 @@ import { buildPushContent } from '@/lib/push-templates'
 import { orderEmailProducts } from '@/lib/email'
 import { requireStoreAccess } from '@/lib/authorization'
 import { markOfflineStorePaymentCollected } from '@/lib/store-payments'
+import { createTrackingToken } from '@/lib/delivery-tracking'
 import {
     DELIVERY_NEXT_STATUSES,
     DELIVERY_STATUS_LABELS,
@@ -78,28 +79,45 @@ async function sendStatusNotifications(orderId: string, status: string) {
         }
         if (!buyerPhone && !buyerEmail && !order.buyerUserId) return;
 
+        /*
+         * Un même point d'entrée sert aux deux axes : le statut commercial
+         * (prête / livrée / annulée) et l'avancement logistique (en route /
+         * échec). L'acheteur, lui, ne voit qu'une seule histoire.
+         */
+        const normalized = String(status || '').toUpperCase();
         const eventName =
-            status === 'COMPLETED'
+            normalized === 'COMPLETED' || normalized === 'DELIVERED'
                 ? 'COMMANDE_LIVREE'
-                : status === 'CANCELLED' || status === 'ANNULEE'
+                : normalized === 'CANCELLED' || normalized === 'ANNULEE'
                     ? 'COMMANDE_ANNULEE'
-                    : status === 'READY'
+                    : normalized === 'READY'
                         ? 'COMMANDE_PRET'
-                        : null;
+                        : normalized === 'ASSIGNED' || normalized === 'PICKED_UP' || normalized === 'IN_TRANSIT'
+                            ? 'COMMANDE_EXPEDIEE'
+                            : normalized === 'FAILED'
+                                ? 'LIVRAISON_ECHEC'
+                                : null;
         if (!eventName) return;
 
         const products = await orderEmailProducts(orderId);
         const labels = {
             COMMANDE_PRET: 'Commande prête',
+            COMMANDE_EXPEDIEE: 'Commande en route',
             COMMANDE_LIVREE: 'Commande livrée',
             COMMANDE_ANNULEE: 'Commande annulée',
+            LIVRAISON_ECHEC: 'Livraison non aboutie',
         };
         const storeLabel = storeInfo?.name || 'boutique';
         const totalStr = new Intl.NumberFormat('fr-FR').format(Number(order.total) || 0);
+        const trackingUrl = order.trackingToken
+            ? `${process.env.NEXT_PUBLIC_SITE_URL || 'https://posmarket-eight.vercel.app'}/suivi/${order.trackingToken}`
+            : '';
         const bodies = {
             COMMANDE_PRET: `Votre commande ${shortId} (${storeLabel}) est prête. Présentez votre référence lors du retrait.`,
+            COMMANDE_EXPEDIEE: `Votre commande ${shortId} (${storeLabel}) est en route.${trackingUrl ? ` Suivez-la ici : ${trackingUrl}` : ''}`,
             COMMANDE_LIVREE: `Votre commande ${shortId} (${storeLabel}) a bien été livrée. Merci pour votre achat.`,
             COMMANDE_ANNULEE: `Votre commande ${shortId} (${storeLabel}) a été annulée. Contactez la boutique pour plus d'informations.`,
+            LIVRAISON_ECHEC: `La livraison de votre commande ${shortId} (${storeLabel}) n'a pas pu être remise. La boutique vous recontacte pour un nouveau passage.`,
         };
 
         await notify({
@@ -110,7 +128,15 @@ async function sendStatusNotifications(orderId: string, status: string) {
             title: labels[eventName as keyof typeof labels],
             body: bodies[eventName as keyof typeof bodies],
             templateParams: [shortId, storeInfo?.name || 'boutique'],
-            emailData: { order: shortId, orderId: order.id, store: storeLabel, storeSlug: storeInfo?.slug || '', total: totalStr, products },
+            emailData: {
+                order: shortId,
+                orderId: order.id,
+                store: storeLabel,
+                storeSlug: storeInfo?.slug || '',
+                total: totalStr,
+                trackingToken: order.trackingToken || '',
+                products,
+            },
         });
 
         // Invité sans compte : envoyer le push directement aux appareils liés à cette commande
@@ -124,7 +150,9 @@ async function sendStatusNotifications(orderId: string, status: string) {
                 await sendPushToGuest(order.id, {
                     title: pushContent.title,
                     body: pushContent.body,
-                    url: `/account?tab=orders&order=${order.id}`,
+                    url: order.trackingToken
+                        ? `/suivi/${order.trackingToken}`
+                        : `/mon-compte/commandes?order=${order.id}`,
                     channelId: pushContent.channelId,
                 });
             } catch {}
@@ -219,6 +247,8 @@ export async function createOrderAction(order: OrderInput, storeId: string) {
             subtotal: order.subtotal?.toString() || '0',
             total: order.total?.toString() || '0',
             discountAmount: (order.discountAmount || 0).toString(),
+            // Lien de suivi dès la création : le vendeur peut l'envoyer tout de suite.
+            trackingToken: createTrackingToken(),
         };
         
         const [orderData] = await db.insert(orders).values(dbOrder).returning();
@@ -354,6 +384,54 @@ export async function updateOrderStatusAction(orderId: string, status: string) {
  * cela il devrait cocher deux boutons pour une seule réalité, et la moitié des
  * commandes resterait « en cours » à vie.
  */
+/**
+ * Inscrit le livreur qui part avec le colis.
+ *
+ * En V1 le vendeur livre lui-même ou confie le colis à quelqu'un de son choix :
+ * un nom et un numéro suffisent. L'information apparaît sur la page de suivi de
+ * l'acheteur et sur le bon de livraison ; elle est donc nettoyée (longueur,
+ * chiffres du téléphone) avant d'être enregistrée.
+ *
+ * Un champ vide efface l'affectation : « finalement je livre moi-même » doit
+ * rester possible sans passer par une autre commande.
+ */
+export async function assignOrderCourierAction(
+    orderId: string,
+    name: string,
+    phone: string,
+) {
+    try {
+        const access = await requireOrderAccess(orderId)
+        if (!access.ok) return { success: false, error: access.error }
+
+        const cleanName = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 80)
+        const digits = String(phone || '').replace(/\D/g, '')
+        if (!cleanName && digits) {
+            return { success: false, error: 'Indiquez le nom du livreur.' }
+        }
+        if (digits && digits.length < 8) {
+            return { success: false, error: 'Numéro du livreur incomplet.' }
+        }
+        const cleanPhone = digits ? digits.slice(-15) : ''
+
+        await db
+            .update(orders)
+            .set({
+                deliveryCourierName: cleanName || null,
+                deliveryCourierPhone: cleanPhone || null,
+            })
+            .where(eq(orders.id, orderId))
+
+        if (access.storeId) invalidateOrdersCache(access.storeId)
+        revalidatePath('/orders')
+        revalidatePath('/mon-compte')
+        return { success: true }
+    } catch (error) {
+        console.error('[orders] affectation livreur:', error)
+        return { success: false, error: "Impossible d'enregistrer le livreur." }
+    }
+}
+
 export async function setOrderDeliveryStatusAction(
     orderId: string,
     status: string,
@@ -416,6 +494,13 @@ export async function setOrderDeliveryStatusAction(
             if (String(existing.status || '').toUpperCase() !== 'COMPLETED') {
                 sendStatusNotifications(orderId, 'COMPLETED').catch(() => {})
             }
+        } else {
+            /*
+             * « En route » et « échec » préviennent l'acheteur tout de suite.
+             * Best-effort : une notification qui échoue ne doit jamais annuler
+             * un changement de statut déjà enregistré.
+             */
+            sendStatusNotifications(orderId, target).catch(() => {})
         }
 
         if (access.storeId) {

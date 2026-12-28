@@ -238,6 +238,16 @@ const path = (p: string): string => `${siteUrl()}${p}`;
 
 const account = (): string => path('/mon-compte');
 
+/**
+ * Lien de suivi public d'une commande, quand le jeton est connu.
+ * Les e-mails « en route » pointent dessus : l'acheteur n'a pas besoin de se
+ * connecter pour savoir où en est sa commande.
+ */
+const trackingLink = (d: EmailData): string => {
+  const token = String(d.trackingToken || '').trim();
+  return token ? path(`/suivi/${token}`) : '';
+};
+
 const storePage = (d: EmailData): string => {
   const slug = String(d.storeSlug || '').trim();
   return slug ? path(storeUrl(slug)) : '';
@@ -899,7 +909,7 @@ const renderers: Record<string, EmailRenderer> = {
       preheader: 'Votre colis est en route. Vous serez prévenu à la livraison.',
       products: d.products,
       total: { label: 'Total', value: money(d.total) },
-      cta: { href: account(), label: 'Suivre ma commande' },
+      cta: { href: trackingLink(d) || account(), label: 'Suivre ma commande' },
       note: 'Vous recevrez un e-mail le jour de la livraison.',
     }),
   },

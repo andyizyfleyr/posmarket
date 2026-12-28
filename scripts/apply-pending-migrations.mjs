@@ -75,6 +75,18 @@ if (!url) {
  */
 const MIGRATIONS = [
   {
+    file: '0068_order_courier.sql',
+    describe: 'livraison : livreur affecté à une commande',
+    probe: `SELECT 1 FROM information_schema.columns
+             WHERE table_name = 'orders' AND column_name = 'delivery_courier_name'`,
+  },
+  {
+    file: '0067_delivery_tracking.sql',
+    describe: 'livraison : jeton de suivi public par commande',
+    probe: `SELECT 1 FROM information_schema.columns
+             WHERE table_name = 'orders' AND column_name = 'tracking_token'`,
+  },
+  {
     file: '0066_delivery.sql',
     describe: 'livraison : réglages, zones, adresse et suivi de commande',
     probe: `SELECT 1 WHERE to_regclass('delivery_zones') IS NOT NULL

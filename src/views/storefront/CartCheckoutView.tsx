@@ -1025,6 +1025,30 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                           [{ provider: "cod", label: "Paiement à la livraison", isOnline: false, config: {} }]
                         ).filter((method) => !(storeIsDigital && method.provider === "cod"));
                     const selected = storePaymentSelections[storeId] || methods[0]?.provider || "cod";
+                    /*
+                     * Plafond du paiement à la livraison : on l'annonce au lieu
+                     * de laisser le serveur refuser la commande à la fin. Le
+                     * montant comparé est celui que le livreur encaisse
+                     * (articles remisés + frais de livraison).
+                     */
+                    const codCap = Number(
+                      (storeDeliveryOptions[storeId] as { codMax?: number | null } | undefined)
+                        ?.codMax || 0,
+                    );
+                    const storeGoods = cart
+                      .filter((i) => i.product?.storeId === storeId)
+                      .reduce(
+                        (sum, item) =>
+                          sum + getEffectiveItemPrice(item) * (item.quantity || 1),
+                        0,
+                      );
+                    const storeGoodsAfterPromo =
+                      promoApplied?.store_id === storeId
+                        ? storeGoods * (1 - (promoApplied?.discount_pct || 0) / 100)
+                        : storeGoods;
+                    const storeCashTotal =
+                      storeGoodsAfterPromo + (deliveryFees[storeId] || 0);
+                    const isOverCodCap = codCap > 0 && storeCashTotal > codCap;
                     return (
                       <div key={storeId} className="bg-white rounded-2xl p-3.5 md:p-4 shadow-sm border border-gray-100">
                         <div className="flex items-center gap-2 mb-3">
@@ -1085,6 +1109,12 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                                     {method.isOnline && (
                                       <div className="text-[10px] font-semibold leading-snug text-gray-500">
                                         Paiement depuis votre mobile money ou votre carte de crédit.
+                                      </div>
+                                    )}
+                                    {method.provider === "cod" && isOverCodCap && (
+                                      <div className="mt-0.5 text-[10px] font-semibold leading-snug text-amber-700">
+                                        Au-delà de {formatCurrency(codCap)}, cette boutique
+                                        demande un paiement en ligne.
                                       </div>
                                     )}
                                   </div>

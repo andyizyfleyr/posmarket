@@ -119,6 +119,7 @@ export function StoreDeliverySettings({ storeId, notify }: Props) {
         etaMax: settings.etaMax,
         freeAbove: settings.freeAbove,
         instructions: settings.instructions,
+        codMax: settings.codMax,
       });
       if (!result.success) {
         notify?.(result.error || 'Enregistrement impossible', 'error');
@@ -294,7 +295,7 @@ export function StoreDeliverySettings({ storeId, notify }: Props) {
             allowEmpty
           />
         </div>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <div className="mt-3 grid gap-3 sm:grid-cols-3">
           <label className="block">
             <span className="mb-1 block text-xs font-semibold text-stone-600">
               Livraison offerte à partir de (FCFA)
@@ -314,6 +315,25 @@ export function StoreDeliverySettings({ storeId, notify }: Props) {
             />
             <span className="mt-1 block text-[11px] text-stone-400">
               Calculé sur le panier après remise, sans les frais de livraison.
+            </span>
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-semibold text-stone-600">
+              Plafond du paiement à la livraison (FCFA)
+            </span>
+            <input
+              type="number"
+              min={0}
+              inputMode="numeric"
+              value={settings.codMax || ''}
+              onChange={(event) =>
+                patch({ codMax: Number(event.target.value) || 0 })
+              }
+              placeholder="Ex. 100 000 — 0 = pas de plafond"
+              className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm outline-none focus:border-stone-400"
+            />
+            <span className="mt-1 block text-[11px] text-stone-400">
+              Au-delà de ce montant, le client doit payer en ligne. 0 = aucune limite.
             </span>
           </label>
           <label className="block">

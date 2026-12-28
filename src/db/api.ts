@@ -38,6 +38,7 @@ type OrderRes = {
   deliveryAddress: unknown;
   deliveryEtaMin: number | null;
   deliveryEtaMax: number | null;
+  trackingToken: string | null;
   /**
    * Toujours défini : un achat de fichier n'a ni téléphone ni fiche client, et
    * l'e-mail saisi par l'acheteur (`orders.buyer_email`) est alors la seule
@@ -431,6 +432,9 @@ async function getOrdersForStore(storeId: string, limit: number | null = 100) {
       deliveryAddress: orders.deliveryAddress,
       deliveryEtaMin: orders.deliveryEtaMin,
       deliveryEtaMax: orders.deliveryEtaMax,
+      trackingToken: orders.trackingToken,
+      deliveryCourierName: orders.deliveryCourierName,
+      deliveryCourierPhone: orders.deliveryCourierPhone,
       customerName: customers.name,
       customerEmail: customers.email,
       customerPhone: customers.phone,
@@ -467,6 +471,9 @@ async function getOrdersForStore(storeId: string, limit: number | null = 100) {
     deliveryAddress: o.deliveryAddress,
     deliveryEtaMin: o.deliveryEtaMin,
     deliveryEtaMax: o.deliveryEtaMax,
+    trackingToken: o.trackingToken,
+    deliveryCourierName: o.deliveryCourierName,
+    deliveryCourierPhone: o.deliveryCourierPhone,
     // Repli sur les coordonnées portées par la commande elle-même : c'est le
     // seul cas d'un achat de fichier (pas de téléphone → pas de fiche client).
     customer: o.customerId
@@ -640,6 +647,7 @@ function formatOrder(
     } | null,
     deliveryEtaMin: o.deliveryEtaMin,
     deliveryEtaMax: o.deliveryEtaMax,
+    trackingToken: o.trackingToken ?? null,
     digitalAccess: accessByOrder[o.id] || [],
     items: itemsByOrder[o.id] || [],
         // Ajoute les informations de variante (label, sku) afin que l'UI puisse les afficher

@@ -24,6 +24,13 @@ export const DEFAULT_DELIVERY_RULES: DeliveryStoreRule = {
 export type StoreDeliveryConfig = {
   rules: DeliveryStoreRule;
   zones: DeliveryZoneRule[];
+  /**
+   * Plafond du paiement à la livraison, `null` quand la boutique n'a jamais
+   * ouvert ses réglages de livraison. Dans ce cas on **n'applique aucun
+   * plafond** : une boutique qui n'a rien demandé ne doit pas voir ses ventes
+   * en espèces refusées du jour au lendemain.
+   */
+  cod: { enabled: boolean; max: number } | null;
 };
 
 function toRule(row: typeof storeDeliverySettings.$inferSelect): DeliveryStoreRule {
@@ -63,7 +70,7 @@ export async function loadDeliveryConfigs(
   const ids = Array.from(new Set(storeIds.filter(Boolean)));
   const result = new Map<string, StoreDeliveryConfig>();
   for (const id of ids) {
-    result.set(id, { rules: DEFAULT_DELIVERY_RULES, zones: [] });
+    result.set(id, { rules: DEFAULT_DELIVERY_RULES, zones: [], cod: null });
   }
   if (ids.length === 0) return result;
 
@@ -78,7 +85,13 @@ export async function loadDeliveryConfigs(
 
     for (const row of settingsRows) {
       const current = result.get(row.storeId);
-      if (current) current.rules = toRule(row);
+      if (current) {
+        current.rules = toRule(row);
+        current.cod = {
+          enabled: Boolean(row.codEnabled),
+          max: Number(row.codMax) || 0,
+        };
+      }
     }
     for (const row of zoneRows) {
       const current = result.get(row.storeId);
@@ -94,5 +107,5 @@ export async function loadDeliveryConfigs(
 /** Variante pour une seule boutique. */
 export async function loadDeliveryConfig(storeId: string): Promise<StoreDeliveryConfig> {
   const map = await loadDeliveryConfigs([storeId]);
-  return map.get(storeId) ?? { rules: DEFAULT_DELIVERY_RULES, zones: [] };
+  return map.get(storeId) ?? { rules: DEFAULT_DELIVERY_RULES, zones: [], cod: null };
 }

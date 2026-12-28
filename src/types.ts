@@ -169,6 +169,11 @@ export interface Order {
   } | null;
   deliveryEtaMin?: number | null;
   deliveryEtaMax?: number | null;
+  /** Jeton du lien de suivi public, à transmettre à l'acheteur. */
+  trackingToken?: string | null;
+  /** Livreur qui part avec le colis (texte libre saisi par le vendeur). */
+  deliveryCourierName?: string | null;
+  deliveryCourierPhone?: string | null;
 }
 
 /**
@@ -383,7 +388,8 @@ export type NotificationEvent =
   | 'ALERTE_TECHNIQUE'
   | 'PAIEMENT_INCIDENT'
   | 'PAIEMENT_ECHOUE'
-  | 'ACCES_FICHIER';
+  | 'ACCES_FICHIER'
+  | 'LIVRAISON_ECHEC';
 
 export interface NotificationPreference {
   id: string;

@@ -29,6 +29,7 @@ import { ensureVisitorId, hashIpAddress, ipRecognitionEnabled } from '@/lib/visi
 import { checkoutActionSchema } from '@/lib/schemas'
 import { quoteDelivery } from '@/lib/delivery'
 import { DEFAULT_DELIVERY_RULES, loadDeliveryConfigs } from '@/lib/delivery-server'
+import { createTrackingToken } from '@/lib/delivery-tracking'
 import type { FulfillmentMode } from '@/constants/delivery'
 import {
   createOrderPaymentToken,
@@ -736,7 +737,7 @@ for (const [storeId, storeOrder] of storeEntries) {
   const subtotalAfterDiscount = roundMoney(Math.max(0, subtotal - discount))
   const onlyDigital = pricedItems.every((line) => line.businessType === 'digital')
   const deliveryConfig =
-    deliveryConfigs.get(storeId) ?? { rules: DEFAULT_DELIVERY_RULES, zones: [] }
+    deliveryConfigs.get(storeId) ?? { rules: DEFAULT_DELIVERY_RULES, zones: [], cod: null }
   const wantsDelivery =
     !onlyDigital && fulfillmentByStore.get(storeId) === 'DELIVERY'
   const quote = quoteDelivery({
@@ -826,6 +827,28 @@ for (const [storeId, storeOrder] of storeEntries) {
     // Commande offerte : aucun encaissement, on garde simplement un libellé
     // neutre si le moyen choisi n'existe pas dans cette boutique.
     paymentProvider = availableMethods[0]?.provider || 'cod'
+  }
+
+  /*
+   * Plafond du paiement à la livraison.
+   *
+   * Il n'est appliqué que si le vendeur a ouvert ses réglages de livraison
+   * (`cod` non nul) : impossible de refuser une vente en espèces à une boutique
+   * qui n'a jamais demandé ce réglage. Le message dit quoi faire, pas seulement
+   * « refusé ».
+   */
+  if (total > 0 && paymentProvider === 'cod' && deliveryConfig.cod) {
+    const { enabled, max } = deliveryConfig.cod;
+    if (!enabled) {
+      reject(
+        `« ${store.name} » n’accepte pas le paiement à la livraison. Choisissez un paiement en ligne.`,
+      )
+    }
+    if (max > 0 && total > max) {
+      reject(
+        `Au-delà de ${new Intl.NumberFormat('fr-FR').format(max)} F, « ${store.name} » demande un paiement en ligne. Choisissez mobile money ou carte, ou retirez la commande en boutique.`,
+      )
+    }
   }
 
   storeCheckouts.push({
@@ -1307,7 +1330,7 @@ export async function submitCheckoutAction(
                 payment_status, payment_provider,
                 status, type, date, buyer_ip_hash,
                 fulfillment, delivery_zone_id, delivery_fee, delivery_address,
-                delivery_eta_min, delivery_eta_max, delivery_status
+                delivery_eta_min, delivery_eta_max, delivery_status, tracking_token
               ) VALUES (
                 ${sc.orderId}::uuid, ${sc.storeId}::uuid, ${customerIdSql}, ${user?.id || null}::uuid, ${buyerEmail}, ${buyerPhone},
                 ${sc.total}, ${sc.subtotal}, ${sc.discount}, ${sc.promoCode}, ${orderPaymentMethodLabel(sc.paymentProvider)},
@@ -1316,7 +1339,8 @@ export async function submitCheckoutAction(
                 ${sc.fulfillment}, ${sc.deliveryZoneId}::uuid,
                 ${roundMoney(sc.shipping)},
                 ${sc.fulfillment === 'SELLER_DELIVERY' ? JSON.stringify(deliveryAddressPayload) : null}::jsonb,
-                ${sc.deliveryEtaMin}, ${sc.deliveryEtaMax}, 'PENDING'
+                ${sc.deliveryEtaMin}, ${sc.deliveryEtaMax}, 'PENDING',
+                ${createTrackingToken()}
               )`,
         ),
       )

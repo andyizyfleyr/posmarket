@@ -78,14 +78,25 @@ le retrait en boutique. »
 
 ## 5. Ce qui reste à faire (dans l'ordre)
 
-| # | Chantier | Pourquoi |
+Les six chantiers de cette liste sont **faits** (vague 2). Ce qui reste
+vraiment ouvert est en fin de tableau.
+
+| # | Chantier | État |
 |---|---|---|
-| 1 | **Prévenir le client** (notification + e-mail) à chaque étape de la livraison | aujourd'hui il doit revenir dans son compte pour voir l'avancement |
-| 2 | **Page de suivi publique** `/suivi/<code>` | suivre sans compte, utile pour un lien envoyé par WhatsApp |
-| 3 | **Bon de livraison imprimable** (A5) | le livreur part avec un papier, pas un téléphone |
-| 4 | **Programme de fidélité et indicateurs** : chiffre d'affaires hors frais de course | éviter de gonfler le CA affiché avec de l'argent qui n'est pas du commerce |
-| 5 | **Flotte PosMarket** (coursiers, ramassage groupé) | c'est la V2 : le schéma est déjà prêt |
-| 6 | **Paiement à la livraison plafonné** | au-delà d'un montant, exiger un paiement en ligne |
+| 1 | **Prévenir le client** à chaque étape (notification + e-mail) | ✅ « en route » et « livraison non aboutie » partent d'eux-mêmes, avec le lien de suivi |
+| 2 | **Page de suivi publique** `/suivi/<code>` | ✅ sans compte, protégée par un code opaque, aucune donnée d'une autre commande |
+| 3 | **Bon de livraison imprimable** (A5) | ✅ bouton « Bon de livraison » sur la commande + bouton Imprimer |
+| 4 | **Chiffre d'affaires hors frais de course** | ✅ ventes, panier moyen et courbe calculés sur la marchandise ; les frais apparaissent sur une ligne à part |
+| 5 | **Livreur affecté** (flotte, étape 1) | ✅ nom + numéro du livreur sur la commande, visibles par le client ; comptes coursiers et ramassage groupé = V2 |
+| 6 | **Paiement à la livraison plafonné** | ✅ réglable par le vendeur ; au-delà du plafond le client paie en ligne (contrôlé aussi côté serveur) |
+
+Reste ouvert, hors de cette vague :
+
+- **Comptes coursiers et ramassage groupé** (la flotte PosMarket elle-même :
+  un coursier qui prend plusieurs colis d'un même quartier). Le champ livreur
+  actuel est un texte libre, prêt à devenir un lien vers un compte.
+- **Preuve de remise** : photo ou code à quatre chiffres signé par le client
+  (la colonne `delivery_proof` existe, rien ne l'alimente encore).
 
 ---
 
@@ -102,6 +113,13 @@ le retrait en boutique. »
   enregistrée ne peuvent pas diverger.
 - Actions serveur : `src/app/actions/delivery.ts` (réglages vendeur + options
   publiques du panier) et `src/app/actions/orders.ts`
-  (`setOrderDeliveryStatusAction`).
+  (`setOrderDeliveryStatusAction`, `assignOrderCourierAction`).
+- Migrations 0067 (`orders.tracking_token`) et 0068
+  (`orders.delivery_courier_name`, `delivery_courier_phone`), jouées au
+  déploiement par `scripts/apply-pending-migrations.mjs`.
+- Notifications de livraison : `sendStatusNotifications` dans
+  `src/app/actions/orders.ts` traduit un statut logistique en événement
+  (`COMMANDE_EXPEDIEE`, `LIVRAISON_ECHEC`…) ; l'e-mail « en route » pointe sur
+  la page de suivi, la notification push aussi.
 - Contrainte : une commande de deux boutiques peut payer **deux livraisons** —
   c'est voulu, chaque boutique a sa ville et son tarif.

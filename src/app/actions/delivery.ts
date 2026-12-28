@@ -152,12 +152,24 @@ export async function saveStoreDeliverySettingsAction(
       updatedAt: new Date(),
     };
 
+    /*
+     * Plafond du paiement à la livraison : `0` ou vide = pas de plafond. On
+     * n'écrit la colonne que si une valeur est fournie, pour ne pas écraser
+     * silencieusement un réglage existant lors d'un enregistrement partiel.
+     */
+    const codMaxInput = (input as { codMax?: unknown } | null)?.codMax;
+    const codMax =
+      codMaxInput === undefined || codMaxInput === null || codMaxInput === ''
+        ? undefined
+        : Math.max(0, Math.round(Number(codMaxInput) || 0));
+
     await db
       .insert(storeDeliverySettings)
       .values(values)
       .onConflictDoUpdate({
         target: storeDeliverySettings.storeId,
         set: {
+          ...(codMax === undefined ? {} : { codMax: String(codMax) }),
           pickupEnabled: values.pickupEnabled,
           deliveryEnabled: values.deliveryEnabled,
           prepTimeMin: values.prepTimeMin,
@@ -298,6 +310,11 @@ export type PublicStoreDeliveryOption = {
   prepTimeMin: number;
   etaMin: number | null;
   etaMax: number | null;
+  /**
+   * Plafond du paiement à la livraison annoncé à l'acheteur (`null` = pas de
+   * plafond appliqué). C'est une règle commerciale, pas un secret.
+   */
+  codMax: number | null;
 };
 
 /**
@@ -346,6 +363,7 @@ export async function fetchCartDeliveryOptionsAction(
         prepTimeMin: config.rules.prepTimeMin,
         etaMin: config.rules.etaMin,
         etaMax: config.rules.etaMax,
+        codMax: config.cod?.max && config.cod.max > 0 ? config.cod.max : null,
       };
     }
     return { success: true, options };

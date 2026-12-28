@@ -36,6 +36,8 @@ export type BuyerOrder = {
   deliveryFee?: number;
   deliveryEtaMin?: number | null;
   deliveryEtaMax?: number | null;
+  /** Jeton du lien de suivi public (`/suivi/<jeton>`). */
+  trackingToken?: string | null;
   stores: Array<{ name?: string; business_type?: string }>;
   order_items: BuyerOrderItem[];
 };

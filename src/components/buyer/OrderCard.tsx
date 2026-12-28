@@ -187,17 +187,29 @@ export const OrderCard: React.FC<OrderCardProps> = ({
             {formatCurrency(order.total)}
           </p>
         </div>
-        {onReorder ? (
-          <button
-            type="button"
-            onClick={onReorder}
-            disabled={reorderDisabled}
-            className="shrink-0 rounded-full border border-brand px-2.5 py-1 text-[10px] font-semibold tracking-[-0.1px] text-brand transition-colors hover:bg-brand hover:text-white active:scale-95 disabled:opacity-60"
-            aria-label="Remettre cette commande au panier"
-          >
-            {reorderDisabled ? 'Ajout…' : reorderLabel}
-          </button>
-        ) : null}
+        <div className="flex shrink-0 items-center gap-2">
+          {/* Le lien de suivi public s'ouvre sans compte : utile hors de l'app. */}
+          {order.trackingToken &&
+            (order.fulfillment === 'SELLER_DELIVERY' || order.fulfillment === 'COURIER') && (
+              <a
+                href={`/suivi/${order.trackingToken}`}
+                className="rounded-full bg-white px-2.5 py-1 text-[10px] font-semibold tracking-[-0.1px] text-gray-600 ring-1 ring-gray-200 transition-colors hover:text-ink"
+              >
+                Suivre
+              </a>
+            )}
+          {onReorder ? (
+            <button
+              type="button"
+              onClick={onReorder}
+              disabled={reorderDisabled}
+              className="shrink-0 rounded-full border border-brand px-2.5 py-1 text-[10px] font-semibold tracking-[-0.1px] text-brand transition-colors hover:bg-brand hover:text-white active:scale-95 disabled:opacity-60"
+              aria-label="Remettre cette commande au panier"
+            >
+              {reorderDisabled ? 'Ajout…' : reorderLabel}
+            </button>
+          ) : null}
+        </div>
       </div>
     </div>
   );
