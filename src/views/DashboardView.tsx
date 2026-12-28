@@ -1,6 +1,5 @@
 'use client';
 
-import MarketingSpotlight from '@/components/seller/MarketingSpotlight';
 import React, { useMemo, useState } from 'react';
 import { useRouter } from '@/components/RouterPolyfill';
 import { ArrowDownRight, ArrowUpRight, CalendarDays, ChevronRight, Clock, CreditCard, Download, Eye, FileText, Flame, Loader2, Mail, Package, Percent, ShieldAlert, ShoppingBag, TriangleAlert, Wallet, Zap } from 'lucide-react';
@@ -454,9 +453,6 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
           <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{cards.map(card => <article key={card.title} className="min-w-0 rounded-xl border border-[#e4e6eb] bg-white p-3 shadow-sm sm:p-5"><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-[#65676b] sm:text-sm">{card.title}</span><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200/90 bg-gradient-to-b from-slate-50 via-zinc-100 to-slate-100 text-slate-800"><card.icon size={14} /></span></div><p className="mt-2 break-words text-base sm:mt-4 sm:text-xl font-semibold tracking-tight text-[#2b2f33] sm:text-2xl">{card.value}</p>{card.trend !== null && <div className="mt-1 flex items-center text-xs text-[#65676b]"><span title="Comparaison avec la période précédente" className={`inline-flex items-center font-semibold ${card.trend >= 0 ? 'text-[#24823b]' : 'text-[#c83c3c]'}`}>{card.trend >= 0 ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}{Math.abs(card.trend)}%</span></div>}</article>)}</div>
           {deliveryNote && <p className="mt-2 px-1 text-[11px] text-[#65676b] sm:text-xs">{deliveryNote}</p>}
         </section>
-        {/* Marketing : visible là où le vendeur passe tous les jours, pas caché
-            au fond d'un onglet qu'il ne soupçonne pas. */}
-        {store?.id ? <MarketingSpotlight storeId={store.id} /> : null}
         {/*
           La carte n'apparaît que s'il reste un blocage : elle sert à voir ce qui
           empêche un acheteur de recevoir son fichier, pas à féliciter. Une fois
