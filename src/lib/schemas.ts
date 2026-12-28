@@ -114,6 +114,19 @@ const checkoutItemSchema = z.object({
   variantLabel: z.string().trim().max(160).nullish(),
   variantSku: z.string().trim().max(64).nullish(),
   selectedOptions: z.record(z.string(), z.string()).nullish(),
+  /*
+   * Offre numérique choisie : durée, créneau, montant libre. Simple **déclaration
+   * d'intention** — le serveur revérifie le prix, la place et le montant avant
+   * d'écrire quoi que ce soit.
+   */
+  digital: z
+    .object({
+      planId: z.string().trim().max(64).nullish(),
+      slotAt: z.string().trim().max(40).nullish(),
+      amount: moneySchema.optional(),
+      durationDays: z.coerce.number().int().min(0).max(3650).optional(),
+    })
+    .nullish(),
 });
 
 const checkoutStoreOrderSchema = z.object({

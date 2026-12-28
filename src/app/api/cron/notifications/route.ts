@@ -6,6 +6,7 @@ import {
 } from '@/lib/notifications';
 import { isAuthorizedCronRequest } from '@/lib/cron-auth';
 import { runMarketingJobs } from '@/lib/marketing-server';
+import { runDigitalMaintenance } from '@/lib/digital-fulfilment';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
@@ -31,6 +32,12 @@ async function handleCron(request: NextRequest) {
      * arrêter les envois, sans redéploiement.
      */
     const marketing = await runMarketingJobs();
+    /*
+     * Offres numériques : ouverture des précommandes arrivées à leur date de
+     * sortie, fermeture des accès et locations échus. Aucun nouveau cron —
+     * c'est le même passage de 8 h qui s'en charge.
+     */
+    const digital = await runDigitalMaintenance();
     // Chaque job est imbriqué sous son propre nom : un simple spread écrasait
     // les compteurs `sent` les uns par les autres (seul le dernier était lu).
     return NextResponse.json({
@@ -39,6 +46,7 @@ async function handleCron(request: NextRequest) {
       subscriptions: expirations,
       reviewRequests,
       marketing,
+      digital,
     });
   } catch (e) {
     return NextResponse.json(

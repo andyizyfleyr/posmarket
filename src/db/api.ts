@@ -71,6 +71,12 @@ type DigitalAccessRes = {
   revokedAt: Date | null;
   accessEmailSentAt: Date | null;
   maxDownloads: number | null;
+  /* V2 : le droit n'est pas toujours un fichier. */
+  kind: string | null;
+  status: string | null;
+  accessUntil: Date | null;
+  licenseKey: string | null;
+  seats: number | null;
 };
 
 type OrderItemBundle = {
@@ -576,6 +582,11 @@ async function getOrdersForStore(storeId: string, limit: number | null = 100) {
           fileName: products.digitalFileName,
           fileSize: products.digitalFileSize,
           maxDownloads: products.digitalMaxDownloads,
+          kind: digitalEntitlements.kind,
+          status: digitalEntitlements.status,
+          accessUntil: digitalEntitlements.accessUntil,
+          licenseKey: digitalEntitlements.licenseKey,
+          seats: digitalEntitlements.seats,
         })
         .from(digitalEntitlements)
         .leftJoin(products, eq(products.id, digitalEntitlements.productId))
@@ -597,6 +608,11 @@ async function getOrdersForStore(storeId: string, limit: number | null = 100) {
           revokedAt: row.revokedAt,
           accessEmailSentAt: row.accessEmailSentAt,
           maxDownloads: row.maxDownloads,
+          kind: row.kind,
+          status: row.status,
+          accessUntil: row.accessUntil,
+          licenseKey: row.licenseKey,
+          seats: row.seats == null ? null : Number(row.seats),
         });
         return acc;
       }, {});

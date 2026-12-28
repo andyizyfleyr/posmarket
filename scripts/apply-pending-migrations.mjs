@@ -76,6 +76,19 @@ if (!url) {
 const MIGRATIONS = [
   {
     /*
+     * Produits numériques V2 : type d'offre, verbe affiché (CTA), fichiers
+     * multiples, formules de durée, disponibilités, rendez-vous, clés de
+     * licence et invitations communauté.
+     *
+     * Sonde : la colonne `digital_kind` existe → la migration est passée.
+     */
+    file: '0075_digital_offers.sql',
+    describe: 'produits numériques : types d’offre, CTA, accès, créneaux, licences',
+    probe: `SELECT 1 FROM information_schema.columns
+            WHERE table_name = 'products' AND column_name = 'digital_kind'`,
+  },
+  {
+    /*
      * Clé d'idempotence des envois (`notification_outbox.dedupe_key`).
      * Sans elle, les rappels d'abonnement partaient chaque jour et les
      * relances marketing pouvaient se cumuler sans plafond.

@@ -71,6 +71,20 @@ export interface Product {
   digitalVersion?: string | null;
   /** Téléchargements autorisés par achat (null / 0 = illimité). */
   digitalMaxDownloads?: number | null;
+  /** Nature de l'offre numérique : file | access | booking | event | preorder | rental | license | community. */
+  digitalKind?: string | null;
+  /** Verbe affiché sur la boutique (buy, subscribe, book, rent, activate, join…). */
+  digitalCta?: string | null;
+  /** Prix plancher du « payer ce que je veux ». */
+  digitalMinPrice?: number | null;
+  /** Sortie d'une précommande / date d'une session (ISO). */
+  digitalReleaseAt?: string | null;
+  /** Acompte exigé à la précommande, en pourcentage. */
+  digitalDepositPct?: number | null;
+  /** Places disponibles (session, communauté). */
+  digitalCapacity?: number | null;
+  /** Lien de session ou d'invitation. */
+  digitalJoinUrl?: string | null;
   preparationTime?: string;
   /** Date de publication ISO — sert au classement « Nouveautés ». */
   createdAt?: string;
@@ -104,6 +118,16 @@ export interface CartItem {
   variantLabel?: string | null;
   variantSku?: string | null;
   variantOptionValues?: Record<string, string> | null;
+  /**
+   * Offre numérique choisie : durée, créneau, montant libre. Une intention
+   * d'acheteur, revérifiée et facturée par le serveur.
+   */
+  digital?: {
+    planId?: string | null;
+    slotAt?: string | null;
+    amount?: number;
+    durationDays?: number;
+  } | null;
 }
 
 export interface Customer {
@@ -196,6 +220,13 @@ export interface DigitalAccess {
   revokedAt?: string | null;
   accessEmailSentAt?: string | null;
   maxDownloads?: number | null;
+  /** Nature du droit : fichier, accès, rendez-vous, licence, communauté… */
+  kind?: string | null;
+  status?: string | null;
+  /** Fin de l'accès acheté (abonnement, location). */
+  accessUntil?: string | null;
+  licenseKey?: string | null;
+  seats?: number | null;
 }
 
 export interface InvoiceItem {

@@ -44,6 +44,24 @@ import ProductImage, { IMAGE_SIZES } from '@/components/ProductImage';
 import Button from '../components/Button';
 import { deleteProductAction, bulkDeleteProductsAction, getProductsAction, duplicateProductAction } from '@/app/actions/inventory';
 import { saveProductRequest } from '@/lib/inventory-save';
+import {
+  DigitalOfferEditor,
+  type DigitalAvailabilityDraft,
+  type DigitalOfferValue,
+  type DigitalPlanDraft,
+} from '@/components/inventory/DigitalOfferEditor';
+import {
+  generateLicenseKeysAction,
+  loadDigitalOfferOptionsAction,
+  saveDigitalOfferConfigAction,
+} from '@/app/actions/digital';
+import { DIGITAL_KINDS, normalizeDigitalKind } from '@/lib/digital-cta';
+
+/** Seules ces natures livrent un fichier : elles seules exigent un dépôt. */
+function digitalKindDeliversFile(kind: unknown): boolean {
+  const value = normalizeDigitalKind(kind);
+  return value === 'file' || value === 'access' || value === 'rental' || value === 'preorder';
+}
 import { DescriptionBlocksEditor } from '@/components/storefront/DescriptionBlocksEditor';
 import { ProductDescription } from '@/components/storefront/ProductDescription';
 import { decodeDescription, encodeDescription, validateDescriptionBlocks, type ProductDescriptionBlock } from '@/lib/product-description-blocks';
@@ -217,6 +235,22 @@ const InventoryView: React.FC<InventoryViewProps> = ({
       : null,
   );
   const [showDescriptionPreview, setShowDescriptionPreview] = useState(false);
+  /*
+   * Brouillon de l'offre numérique : formules de durée, horaires de rendez-vous
+   * et stock de clés. Enregistré par une action distincte, juste après le
+   * produit — une offre se configure une fois que l'identifiant existe.
+   */
+  const [digitalPlansDraft, setDigitalPlansDraft] = useState<DigitalPlanDraft[]>([]);
+  const [digitalAvailabilityDraft, setDigitalAvailabilityDraft] =
+    useState<DigitalAvailabilityDraft>({
+      weekdays: [1, 2, 3, 4, 5],
+      startTime: '09:00',
+      endTime: '17:00',
+      slotMinutes: 30,
+      capacity: 1,
+    });
+  const [licenseStock, setLicenseStock] = useState<number | null>(null);
+  const [licenseBusy, setLicenseBusy] = useState(false);
   const [formData, setFormData] = useState<Partial<Product> & { isOnline: boolean, images: string[] }>(() => {
     const product = formPage?.product;
     if (product) {
@@ -233,6 +267,13 @@ const InventoryView: React.FC<InventoryViewProps> = ({
         options, variants: normalizeVariants(product.variants, options),
         digitalLicense: product.digitalLicense || '', digitalVersion: product.digitalVersion || '',
         digitalMaxDownloads: product.digitalMaxDownloads ?? undefined,
+        digitalKind: product.digitalKind || 'file',
+        digitalCta: product.digitalCta || undefined,
+        digitalMinPrice: product.digitalMinPrice ?? undefined,
+        digitalReleaseAt: product.digitalReleaseAt || undefined,
+        digitalDepositPct: product.digitalDepositPct ?? undefined,
+        digitalCapacity: product.digitalCapacity ?? undefined,
+        digitalJoinUrl: product.digitalJoinUrl || '',
       };
     }
     return {
@@ -244,8 +285,35 @@ const InventoryView: React.FC<InventoryViewProps> = ({
       businessType, options: [], variants: [],
       digitalLicense: digitalDefaults?.license || '', digitalVersion: '',
       digitalMaxDownloads: digitalDefaults?.maxDownloads,
+      digitalKind: 'file', digitalCta: 'buy',
     };
   });
+
+  /* Fiche numérique existante : on relit formules, horaires et stock de clés. */
+  const digitalProductId = formPage?.product?.id;
+  useEffect(() => {
+    if (!digitalProductId || businessType !== 'digital') return;
+    let cancelled = false;
+    loadDigitalOfferOptionsAction(digitalProductId)
+      .then((res) => {
+        if (cancelled || !res?.success || !res.options) return;
+        setLicenseStock(res.options.licenseStock);
+        if (res.options.plans.length > 0) {
+          setDigitalPlansDraft(
+            res.options.plans.map((plan) => ({
+              label: plan.label,
+              durationDays: plan.durationDays,
+              price: plan.override != null ? String(plan.override) : '',
+            })),
+          );
+        }
+        if (res.options.availability) setDigitalAvailabilityDraft(res.options.availability);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [digitalProductId, businessType]);
 
   const filteredMainCategories = useMemo(() => {
     // Les catégories des trois verticales ne se mélangent jamais : un fichier
@@ -578,14 +646,59 @@ const InventoryView: React.FC<InventoryViewProps> = ({
       const payload = editingProduct ? { ...editingProduct, ...formData, description } : { ...formData, description };
 
       if (digitalForm) {
-        // Toujours publié (un fichier se vend en ligne, pas en caisse), et
-        // livraison immédiate : ni délai, ni préparation. Aucune déclinaison :
-        // un fichier n'a pas de couleur ni de taille.
+        // Toujours publié (une offre numérique se vend en ligne, pas en
+        // caisse), et livraison immédiate : ni délai, ni préparation. Aucune
+        // déclinaison : un accès n'a pas de couleur ni de taille.
         payload.isOnline = true;
         payload.deliveryTime = '';
         payload.preparationTime = '';
         payload.options = [];
         payload.variants = [];
+
+        /*
+         * Ce que le type choisi exige pour être vendable. Bloquer ici évite au
+         * vendeur de publier une offre que le tunnel refusera de toute façon
+         * (une réservation sans créneau, une licence sans clé, un prix libre
+         * sans minimum).
+         */
+        const kind = normalizeDigitalKind(formData.digitalKind);
+        if ((kind === 'access' || kind === 'rental') && digitalPlansDraft.length === 0) {
+          setSubmitError('Ajoutez au moins une formule de durée pour cette offre.');
+          setIsSubmitting(false);
+          return;
+        }
+        if (
+          kind === 'access' ||
+          kind === 'rental'
+        ) {
+          const invalid = digitalPlansDraft.some(
+            (plan) => !Number.isFinite(plan.durationDays) || plan.durationDays < 1,
+          );
+          if (invalid) {
+            setSubmitError('Chaque formule doit avoir une durée en jours (1 minimum).');
+            setIsSubmitting(false);
+            return;
+          }
+        }
+        if (kind === 'booking' && digitalAvailabilityDraft.weekdays.length === 0) {
+          setSubmitError('Choisissez au moins un jour de disponibilité pour les rendez-vous.');
+          setIsSubmitting(false);
+          return;
+        }
+        if (kind === 'community' && !String(formData.digitalJoinUrl || '').trim()) {
+          setSubmitError('Ajoutez le lien d’invitation de la communauté.');
+          setIsSubmitting(false);
+          return;
+        }
+        if ((kind === 'preorder' || kind === 'event') && !formData.digitalReleaseAt) {
+          setSubmitError(
+            kind === 'preorder'
+              ? 'Indiquez la date de sortie de la précommande.'
+              : 'Indiquez la date et l’heure de la session.',
+          );
+          setIsSubmitting(false);
+          return;
+        }
       }
 
       /**
@@ -636,10 +749,41 @@ const InventoryView: React.FC<InventoryViewProps> = ({
         return true;
       };
 
+      /**
+       * Formules et horaires vivent dans leurs propres tables : l'écriture part
+       * après le produit, avec son identifiant. Un échec est signalé sans
+       * annuler le produit, déjà enregistré.
+       */
+      const flushDigitalOffer = async (productId?: string | null) => {
+        if (!digitalForm || !productId) return true;
+        const kind = normalizeDigitalKind(formData.digitalKind);
+        const result = await saveDigitalOfferConfigAction(productId, {
+          plans:
+            kind === 'access' || kind === 'rental'
+              ? digitalPlansDraft.map((plan) => ({
+                  label: plan.label,
+                  durationDays: plan.durationDays,
+                  price: plan.price === '' ? null : Number(plan.price),
+                }))
+              : [],
+          availability: kind === 'booking' ? digitalAvailabilityDraft : null,
+        }).catch(() => null);
+        if (!result?.success) {
+          setSubmitError(result?.error || 'Les formules n’ont pas pu être enregistrées.');
+          return false;
+        }
+        return true;
+      };
+
       if (result.success && formPage) {
         const saved = result.product as { id?: string } | undefined;
         const ok = await flushDigitalFile(saved?.id || editingProduct?.id);
         if (!ok) {
+          setIsSubmitting(false);
+          return;
+        }
+        const offersOk = await flushDigitalOffer(saved?.id || editingProduct?.id);
+        if (!offersOk) {
           setIsSubmitting(false);
           return;
         }
@@ -648,8 +792,14 @@ const InventoryView: React.FC<InventoryViewProps> = ({
         return;
       }
       if (result.success && result.product) {
-        const ok = await flushDigitalFile((result.product as { id?: string }).id || editingProduct?.id);
+        const savedId = (result.product as { id?: string }).id || editingProduct?.id;
+        const ok = await flushDigitalFile(savedId);
         if (!ok) {
+          setIsSubmitting(false);
+          return;
+        }
+        const offersOk = await flushDigitalOffer(savedId);
+        if (!offersOk) {
           setIsSubmitting(false);
           return;
         }
@@ -900,7 +1050,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                 return <article key={product.id} className={viewType === 'grid' ? `relative flex min-w-0 flex-col rounded-2xl border p-3 transition ${isSelected ? 'border-stone-400 bg-stone-50' : 'border-stone-200 hover:border-stone-300 hover:shadow-sm'}` : `grid grid-cols-[16px_48px_minmax(0,1fr)] items-start gap-x-2 gap-y-2 px-3 py-3 transition sm:flex sm:flex-wrap sm:items-center sm:gap-4 sm:px-6 sm:py-4 ${isSelected ? 'bg-stone-50' : 'hover:bg-stone-50/70'}`}>
                   <label className={viewType === 'grid' ? 'absolute left-4 top-4 z-10 rounded-md bg-white/90 p-1 shadow-sm' : 'shrink-0'}><span className="sr-only">Sélectionner {product.name}</span><input type="checkbox" checked={isSelected} onChange={() => toggleSelect(product.id)} className="h-4 w-4 rounded border-stone-300 accent-[#2e3236]" /></label>
                   <div className={viewType === 'grid' ? 'relative mb-3 aspect-square w-full' : 'relative h-12 w-12 shrink-0 sm:h-20 sm:w-20'}><ProductImage src={product.image} alt={product.name} sizes={IMAGE_SIZES.inventoryGrid} containerClassName="rounded-xl border border-stone-100 bg-stone-50" /></div>
-                  <div className="min-w-0 flex-1"><h3 className="break-words text-xs font-semibold text-stone-900 sm:truncate sm:text-sm" title={product.name}>{product.name}</h3><p className="mt-1 break-words text-xs text-stone-500 sm:truncate">{product.category || 'Sans catégorie'}</p><div className="mt-2 flex flex-wrap items-center gap-2"><span className={`site-badge rounded-md text-[11px] font-semibold ${businessType === 'digital' ? 'bg-[#f5f5f5] text-[#2e3236]' : product.isOnline !== false ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700'}`}>{businessType === 'digital' ? 'Téléchargement' : product.isOnline !== false ? 'En ligne et caisse' : 'Caisse uniquement'}</span>{businessType === 'digital' && !product.digitalFileName && <span className="site-badge rounded-md bg-rose-50 text-[11px] font-semibold text-rose-700">Fichier manquant</span>}{!!product.rating && <span className="inline-flex items-center gap-1 text-xs text-stone-500"><Star size={12} className="fill-amber-400 text-amber-400" /> {product.rating.toFixed(1)} ({formatNumber(product.reviewCount || 0)})</span>}</div></div>
+                  <div className="min-w-0 flex-1"><h3 className="break-words text-xs font-semibold text-stone-900 sm:truncate sm:text-sm" title={product.name}>{product.name}</h3><p className="mt-1 break-words text-xs text-stone-500 sm:truncate">{product.category || 'Sans catégorie'}</p><div className="mt-2 flex flex-wrap items-center gap-2"><span className={`site-badge rounded-md text-[11px] font-semibold ${businessType === 'digital' ? 'bg-[#f5f5f5] text-[#2e3236]' : product.isOnline !== false ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700'}`}>{businessType === 'digital' ? DIGITAL_KINDS[normalizeDigitalKind(product.digitalKind)].label : product.isOnline !== false ? 'En ligne et caisse' : 'Caisse uniquement'}</span>{businessType === 'digital' && digitalKindDeliversFile(product.digitalKind) && !product.digitalFileName && <span className="site-badge rounded-md bg-rose-50 text-[11px] font-semibold text-rose-700">Fichier manquant</span>}{!!product.rating && <span className="inline-flex items-center gap-1 text-xs text-stone-500"><Star size={12} className="fill-amber-400 text-amber-400" /> {product.rating.toFixed(1)} ({formatNumber(product.reviewCount || 0)})</span>}</div></div>
                   <div className={viewType === 'grid' ? 'mt-3 flex flex-wrap items-end justify-between gap-2 sm:mt-4 sm:flex-nowrap' : 'col-start-3 flex w-full min-w-0 items-center justify-between gap-2 sm:ml-0 sm:w-auto sm:flex-none sm:justify-end sm:gap-4'}><div className="sm:min-w-28"><p className="text-sm font-semibold text-stone-900">{formatCurrency(product.price)}{product.unit && product.unit !== 'pièce' && <span className="text-xs font-normal text-stone-500"> / {product.unit}</span>}</p>{!!product.wholesalePrice && <p className="mt-1 text-[11px] text-stone-500">Gros : {formatCurrency(product.wholesalePrice)}</p>}<p className={`mt-1 flex flex-wrap items-center gap-x-2 text-xs font-semibold ${lowStock ? 'text-red-600' : 'text-stone-500'}`}>{businessType === 'digital' ? (
                           <>
                             <span className="inline-flex items-center gap-1"><Download size={12} />{formatNumber(digitalStats?.[product.id]?.downloads || 0)} téléchargement{(digitalStats?.[product.id]?.downloads || 0) > 1 ? 's' : ''}</span>
@@ -1427,6 +1577,56 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                         )}
                       </div>
                     </div>
+                  )}
+
+                  {/* Nature de l'offre numérique : fichier, accès, rendez-vous,
+                      session, précommande, location, licence, communauté. */}
+                  {businessType === 'digital' && (
+                    <DigitalOfferEditor
+                      value={{
+                        kind: normalizeDigitalKind(formData.digitalKind),
+                        cta: (formData.digitalCta || 'buy') as DigitalOfferValue['cta'],
+                        minPrice: formData.digitalMinPrice ?? undefined,
+                        releaseAt: formData.digitalReleaseAt || undefined,
+                        depositPct: formData.digitalDepositPct ?? undefined,
+                        capacity: formData.digitalCapacity ?? undefined,
+                        joinUrl: formData.digitalJoinUrl || '',
+                      }}
+                      price={formData.price ?? undefined}
+                      plans={digitalPlansDraft}
+                      availability={digitalAvailabilityDraft}
+                      licenseStock={licenseStock}
+                      productId={formPage?.product?.id}
+                      keysBusy={licenseBusy}
+                      onChange={(patch) =>
+                        setFormData((previous) => ({
+                          ...previous,
+                          ...(patch.kind !== undefined ? { digitalKind: patch.kind } : {}),
+                          ...(patch.cta !== undefined ? { digitalCta: patch.cta } : {}),
+                          ...('minPrice' in patch ? { digitalMinPrice: patch.minPrice } : {}),
+                          ...('releaseAt' in patch ? { digitalReleaseAt: patch.releaseAt } : {}),
+                          ...('depositPct' in patch ? { digitalDepositPct: patch.depositPct } : {}),
+                          ...('capacity' in patch ? { digitalCapacity: patch.capacity } : {}),
+                          ...('joinUrl' in patch ? { digitalJoinUrl: patch.joinUrl } : {}),
+                        }))
+                      }
+                      onPlansChange={setDigitalPlansDraft}
+                      onAvailabilityChange={setDigitalAvailabilityDraft}
+                      onGenerateKeys={async () => {
+                        const id = formPage?.product?.id || editingProduct?.id;
+                        if (!id) return;
+                        setLicenseBusy(true);
+                        const generated = await generateLicenseKeysAction(id, 10).catch(() => null);
+                        setLicenseBusy(false);
+                        if (generated?.success) {
+                          setLicenseStock(generated.available ?? null);
+                          setShowSuccessToast(`${generated.created ?? 0} clés ajoutées au stock.`);
+                          setTimeout(() => setShowSuccessToast(null), 3000);
+                        } else if (generated?.error) {
+                          setSubmitError(generated.error);
+                        }
+                      }}
+                    />
                   )}
 
                   {/* Conditions vendues avec le fichier : licence, version, quota */}

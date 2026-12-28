@@ -138,6 +138,13 @@ async function fetchMarketplaceDataUncached(): Promise<StoreData[]> {
           digitalLicense: products.digitalLicense,
           digitalVersion: products.digitalVersion,
           digitalMaxDownloads: products.digitalMaxDownloads,
+          digitalKind: products.digitalKind,
+          digitalCta: products.digitalCta,
+          digitalMinPrice: products.digitalMinPrice,
+          digitalReleaseAt: products.digitalReleaseAt,
+          digitalDepositPct: products.digitalDepositPct,
+          digitalCapacity: products.digitalCapacity,
+          digitalJoinUrl: products.digitalJoinUrl,
           options: products.options,
           variants: products.variants,
           createdAt: products.createdAt,
@@ -309,6 +316,19 @@ async function fetchMarketplaceDataUncached(): Promise<StoreData[]> {
               digitalLicense: p.digitalLicense || undefined,
               digitalVersion: p.digitalVersion || undefined,
               digitalMaxDownloads: p.digitalMaxDownloads ?? undefined,
+              digitalKind: p.digitalKind || undefined,
+              digitalCta: p.digitalCta || undefined,
+              digitalMinPrice:
+                p.digitalMinPrice != null ? parseFloat(String(p.digitalMinPrice)) : undefined,
+              digitalReleaseAt:
+                p.digitalReleaseAt instanceof Date
+                  ? p.digitalReleaseAt.toISOString()
+                  : p.digitalReleaseAt
+                    ? String(p.digitalReleaseAt)
+                    : undefined,
+              digitalDepositPct: p.digitalDepositPct ?? undefined,
+              digitalCapacity: p.digitalCapacity ?? undefined,
+              digitalJoinUrl: p.digitalJoinUrl || undefined,
               createdAt:
                 p.createdAt instanceof Date
                   ? p.createdAt.toISOString()
@@ -384,6 +404,13 @@ async function fetchHomeMarketplaceDataUncached(): Promise<StoreData[]> {
           digitalLicense: products.digitalLicense,
           digitalVersion: products.digitalVersion,
           digitalMaxDownloads: products.digitalMaxDownloads,
+          digitalKind: products.digitalKind,
+          digitalCta: products.digitalCta,
+          digitalMinPrice: products.digitalMinPrice,
+          digitalReleaseAt: products.digitalReleaseAt,
+          digitalDepositPct: products.digitalDepositPct,
+          digitalCapacity: products.digitalCapacity,
+          digitalJoinUrl: products.digitalJoinUrl,
           wholesalePrice: products.wholesalePrice,
           wholesaleMinQty: products.wholesaleMinQty,
           wholesaleTiers: products.wholesaleTiers,
@@ -534,6 +561,19 @@ async function fetchHomeMarketplaceDataUncached(): Promise<StoreData[]> {
               digitalLicense: p.digitalLicense || undefined,
               digitalVersion: p.digitalVersion || undefined,
               digitalMaxDownloads: p.digitalMaxDownloads ?? undefined,
+              digitalKind: p.digitalKind || undefined,
+              digitalCta: p.digitalCta || undefined,
+              digitalMinPrice:
+                p.digitalMinPrice != null ? parseFloat(String(p.digitalMinPrice)) : undefined,
+              digitalReleaseAt:
+                p.digitalReleaseAt instanceof Date
+                  ? p.digitalReleaseAt.toISOString()
+                  : p.digitalReleaseAt
+                    ? String(p.digitalReleaseAt)
+                    : undefined,
+              digitalDepositPct: p.digitalDepositPct ?? undefined,
+              digitalCapacity: p.digitalCapacity ?? undefined,
+              digitalJoinUrl: p.digitalJoinUrl || undefined,
               createdAt:
                 p.createdAt instanceof Date
                   ? p.createdAt.toISOString()

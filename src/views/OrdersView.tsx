@@ -149,7 +149,19 @@ const OrdersView: React.FC<OrdersViewProps> = ({
      */
     const [accessPatches, setAccessPatches] = useState<Record<string, { revokedAt?: string | null; expiresAt?: string | null; token?: string; downloadCount?: number }>>({});
     const [busyAccessId, setBusyAccessId] = useState<string | null>(null);
-    const accessOf = (order: Order) => (order.digitalAccess || []).map(entry => ({
+    /** Nom lisible d'un droit numérique, pour le tiroir de commande. */
+const DIGITAL_ACCESS_KIND_LABEL: Record<string, string> = {
+    file: 'Fichier',
+    access: 'Accès à durée',
+    booking: 'Rendez-vous',
+    event: 'Session',
+    preorder: 'Précommande',
+    rental: 'Location',
+    license: 'Licence',
+    community: 'Communauté',
+};
+
+const accessOf = (order: Order) => (order.digitalAccess || []).map(entry => ({
         ...entry,
         ...(accessPatches[entry.id] || {}),
     }));
@@ -936,7 +948,7 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                                     <div className="space-y-3 md:space-y-4">
                                         <div className="flex items-center justify-between gap-2">
                                             <h3 className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest">Accès numérique</h3>
-                                            <span className="text-[10px] font-semibold text-stone-500">{accessOf(selectedOrder).length} fichier{accessOf(selectedOrder).length > 1 ? 's' : ''}</span>
+                                            <span className="text-[10px] font-semibold text-stone-500">{accessOf(selectedOrder).length} droit{accessOf(selectedOrder).length > 1 ? 's' : ''} numérique{accessOf(selectedOrder).length > 1 ? 's' : ''}</span>
                                         </div>
                                         <div className="space-y-2">
                                             {accessOf(selectedOrder).map(entry => {
@@ -948,7 +960,9 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                                                             <div className="min-w-0">
                                                                 <p className="break-words text-xs font-semibold text-stone-900 md:text-sm">{entry.productName}</p>
                                                                 <p className="break-all text-[10px] text-stone-500 md:text-xs">
-                                                                    {entry.fileName || 'Fichier retiré du produit'}
+                                                                    {entry.kind && entry.kind !== 'file'
+                                                                        ? DIGITAL_ACCESS_KIND_LABEL[entry.kind] || 'Offre numérique'
+                                                                        : entry.fileName || 'Fichier retiré du produit'}
                                                                     {entry.fileSize ? ` · ${(Number(entry.fileSize) / 1048576).toFixed(1)} Mo` : ''}
                                                                 </p>
                                                             </div>
@@ -958,6 +972,17 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                                                             <p>Téléchargements : <span className="font-semibold text-stone-900">{entry.downloadCount}{entry.maxDownloads ? ` / ${entry.maxDownloads}` : ''}</span></p>
                                                             <p>Dernier accès : <span className="font-semibold text-stone-900">{entry.lastDownloadAt ? new Date(entry.lastDownloadAt).toLocaleDateString('fr-FR') : 'jamais'}</span></p>
                                                             <p className="col-span-2">Expiration : <span className="font-semibold text-stone-900">{entry.expiresAt ? new Date(entry.expiresAt).toLocaleDateString('fr-FR') : 'sans'}</span></p>
+                                                            {/* Accès à durée : la date de fin est la vraie échéance
+                                                                (le lien, lui, peut rester valable plus longtemps). */}
+                                                            {entry.accessUntil ? (
+                                                                <p className="col-span-2">Accès jusqu’au : <span className="font-semibold text-stone-900">{new Date(entry.accessUntil).toLocaleDateString('fr-FR')}</span></p>
+                                                            ) : null}
+                                                            {entry.licenseKey ? (
+                                                                <p className="col-span-2">Clé : <span className="select-all break-all font-mono font-semibold text-stone-900">{entry.licenseKey}</span></p>
+                                                            ) : null}
+                                                            {entry.kind === 'license' && !entry.licenseKey ? (
+                                                                <p className="col-span-2 font-semibold text-amber-700">Aucune clé en stock — le client a payé sans recevoir sa clé.</p>
+                                                            ) : null}
                                                         </div>
                                                         <div className="flex flex-wrap gap-1.5">
                                                             <button type="button" onClick={() => handleCopyLink(entry.token)} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 text-[11px] font-semibold text-stone-700 hover:border-[#d4d4d4] hover:text-[#2e3236]">

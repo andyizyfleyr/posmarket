@@ -65,6 +65,9 @@ export async function sendDigitalAccessEmail(
       id: digitalEntitlements.id,
       productId: digitalEntitlements.productId,
       sentAt: digitalEntitlements.accessEmailSentAt,
+      kind: digitalEntitlements.kind,
+      licenseKey: digitalEntitlements.licenseKey,
+      accessUntil: digitalEntitlements.accessUntil,
     })
     .from(digitalEntitlements)
     .where(and(eq(digitalEntitlements.orderId, orderId), isNull(digitalEntitlements.revokedAt)))
@@ -93,12 +96,70 @@ export async function sendDigitalAccessEmail(
 
   const productName = downloads.length === 1 ? downloads[0].name : `${downloads.length} fichiers`
 
+  /*
+   * Le même envoi sert les huit natures d'offre : seul le vocabulaire change.
+   * Annoncer « vos fichiers sont prêts » à un acheteur de rendez-vous ou de
+   * licence était faux, et l'incitait à chercher un fichier inexistant.
+   */
+  const kinds = new Set(
+    granted.map((row) => String(row.kind || 'file').toLowerCase()),
+  )
+  const soleKind = kinds.size === 1 ? [...kinds][0] : null
+  const t = {
+    file: {
+      title: 'Vos fichiers sont prêts',
+      body: `Votre achat${order.storeName ? ` chez ${order.storeName}` : ''} est disponible : ${productName}.`,
+    },
+    access: {
+      title: 'Votre accès est ouvert',
+      body: `Votre accès${order.storeName ? ` chez ${order.storeName}` : ''} est actif : ${productName}.`,
+    },
+    rental: {
+      title: 'Votre location commence',
+      body: `Votre location${order.storeName ? ` chez ${order.storeName}` : ''} est ouverte : ${productName}.`,
+    },
+    booking: {
+      title: 'Votre rendez-vous est confirmé',
+      body: `Votre rendez-vous${order.storeName ? ` chez ${order.storeName}` : ''} est enregistré : ${productName}.`,
+    },
+    event: {
+      title: 'Votre place est confirmée',
+      body: `Votre inscription${order.storeName ? ` chez ${order.storeName}` : ''} est confirmée : ${productName}.`,
+    },
+    preorder: {
+      title: 'Votre précommande est enregistrée',
+      body: `Votre précommande${order.storeName ? ` chez ${order.storeName}` : ''} est enregistrée : ${productName}. L’accès s’ouvrira à la sortie.`,
+    },
+    license: {
+      title: 'Votre clé de licence est prête',
+      body: `Votre licence${order.storeName ? ` chez ${order.storeName}` : ''} est disponible : ${productName}.`,
+    },
+    community: {
+      title: 'Votre invitation est prête',
+      body: `Votre invitation${order.storeName ? ` chez ${order.storeName}` : ''} vous attend : ${productName}.`,
+    },
+  } as const
+  const wording = soleKind && soleKind in t ? t[soleKind as keyof typeof t] : t.file
+
+  /* La clé et la date de fin sont dans le corps : l'acheteur n'a pas besoin
+     d'ouvrir un lien pour savoir ce qu'il a acheté. */
+  const key = granted.find((row) => !!row.licenseKey)?.licenseKey
+  const until = granted.find((row) => !!row.accessUntil)?.accessUntil
+  const extraBits: string[] = []
+  if (key) extraBits.push(`Clé : ${key}`)
+  if (until) {
+    extraBits.push(
+      `Accès jusqu’au ${new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'Africa/Porto-Novo' }).format(new Date(until))}`,
+    )
+  }
+  const body = extraBits.length > 0 ? `${wording.body} ${extraBits.join(' · ')}.` : wording.body
+
   await notify({
     userId: order.buyerUserId || null,
     email,
     eventType: 'ACCES_FICHIER',
-    title: 'Vos fichiers sont prêts',
-    body: `Votre achat${order.storeName ? ` chez ${order.storeName}` : ''} est disponible : ${productName}.`,
+    title: wording.title,
+    body,
     emailData: {
       order: shortId(orderId),
       orderId,

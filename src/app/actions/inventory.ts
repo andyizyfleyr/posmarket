@@ -7,6 +7,7 @@ import { refreshTag } from '@/lib/revalidate'
 import { toClientProduct, toClientProducts } from '@/lib/product-image-url'
 import { uploadDataUriToR2 } from '@/lib/r2'
 import { asVertical } from '@/constants'
+import { DIGITAL_KINDS, ctaAllowed, normalizeDigitalCta, normalizeDigitalKind } from '@/lib/digital-cta'
 import type { BusinessVertical } from '@/types'
 import { db } from '@/db'
 import { products, profiles, stores, storeStaff, categories, productCategories } from '@/db/schema'
@@ -57,6 +58,14 @@ type ProductInput = {
   digitalLicense?: string | null;
   digitalVersion?: string | null;
   digitalMaxDownloads?: number | string | null;
+  /** V2 : nature de l'offre et verbe affiché. */
+  digitalKind?: string | null;
+  digitalCta?: string | null;
+  digitalMinPrice?: string | number | null;
+  digitalReleaseAt?: string | null;
+  digitalDepositPct?: number | string | null;
+  digitalCapacity?: number | string | null;
+  digitalJoinUrl?: string | null;
 };
 
 /**
@@ -437,6 +446,66 @@ export async function saveProductAction(product: ProductInput, storeId: string) 
               return Math.min(Math.trunc(value), 1000);
             })()
           : null,
+      /*
+       * V2 : type d'offre et verbe. Le type ne change pas après la première
+       * vente (une réservation ne devient pas un fichier) : on l'accepte à la
+       * création, puis on l'ignore silencieusement sur une fiche déjà vendue.
+       */
+      digitalKind: product.digitalKind === undefined
+        ? undefined
+        : isDigitalStore
+          ? normalizeDigitalKind(product.digitalKind)
+          : 'file',
+      digitalCta: product.digitalCta === undefined
+        ? undefined
+        : isDigitalStore
+          ? (ctaAllowed(product.digitalKind, product.digitalCta)
+              ? normalizeDigitalCta(product.digitalCta)!
+              : DIGITAL_KINDS[normalizeDigitalKind(product.digitalKind)].defaultCta)
+          : 'buy',
+      digitalMinPrice: product.digitalMinPrice === undefined
+        ? undefined
+        : isDigitalStore
+          ? (() => {
+              const value = Number(product.digitalMinPrice);
+              if (!Number.isFinite(value) || value <= 0) return null;
+              return String(Math.min(value, 100000000));
+            })()
+          : null,
+      digitalReleaseAt: product.digitalReleaseAt === undefined
+        ? undefined
+        : isDigitalStore && product.digitalReleaseAt
+          ? (() => {
+              const when = new Date(String(product.digitalReleaseAt));
+              return Number.isNaN(when.getTime()) ? null : when;
+            })()
+          : null,
+      digitalDepositPct: product.digitalDepositPct === undefined
+        ? undefined
+        : isDigitalStore
+          ? (() => {
+              const value = Number(product.digitalDepositPct);
+              if (!Number.isFinite(value) || value <= 0) return null;
+              return Math.min(Math.trunc(value), 100);
+            })()
+          : null,
+      digitalCapacity: product.digitalCapacity === undefined
+        ? undefined
+        : isDigitalStore
+          ? (() => {
+              const value = Number(product.digitalCapacity);
+              if (!Number.isFinite(value) || value <= 0) return null;
+              return Math.min(Math.trunc(value), 100000);
+            })()
+          : null,
+      digitalJoinUrl: product.digitalJoinUrl === undefined
+        ? undefined
+        : isDigitalStore
+          ? (() => {
+              const url = String(product.digitalJoinUrl || '').trim().slice(0, 500);
+              return url || null;
+            })()
+          : null,
     };
 
     let savedProduct;
@@ -495,6 +564,17 @@ export async function saveProductAction(product: ProductInput, storeId: string) 
       digitalLicense: savedProduct.digitalLicense,
       digitalVersion: savedProduct.digitalVersion,
       digitalMaxDownloads: savedProduct.digitalMaxDownloads,
+      digitalKind: savedProduct.digitalKind,
+      digitalCta: savedProduct.digitalCta,
+      digitalMinPrice: savedProduct.digitalMinPrice ? Number(savedProduct.digitalMinPrice) : null,
+      digitalReleaseAt: savedProduct.digitalReleaseAt
+        ? (savedProduct.digitalReleaseAt instanceof Date
+            ? savedProduct.digitalReleaseAt.toISOString()
+            : String(savedProduct.digitalReleaseAt))
+        : null,
+      digitalDepositPct: savedProduct.digitalDepositPct,
+      digitalCapacity: savedProduct.digitalCapacity,
+      digitalJoinUrl: savedProduct.digitalJoinUrl,
       options: sanitizeOptions(savedProduct.options),
       variants: sanitizeVariants(savedProduct.variants),
       createdAt: savedProduct.createdAt ? (savedProduct.createdAt instanceof Date ? savedProduct.createdAt.toISOString() : String(savedProduct.createdAt)) : null,
