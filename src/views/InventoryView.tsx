@@ -437,21 +437,11 @@ const InventoryView: React.FC<InventoryViewProps> = ({
     fileSize: variant?.fileSize ?? null,
   }));
 
-  /* Envoi d'un fichier de version : la clé revient du serveur, jamais du client. */
-  const uploadVariantFile = async (variantId: string, file: File) => {
-    const productId = editingProduct?.id;
-    if (!productId) {
-      setSubmitError('Enregistrez le produit avant de déposer les fichiers des versions.');
-      return;
-    }
-    setVariantUploadingId(variantId);
-    const uploaded = await uploadDigitalFile(productId, file, undefined, variantId);
-    setVariantUploadingId(null);
-    if (!uploaded.success) {
-      setSubmitError(uploaded.error);
-      return;
-    }
-    const saved = uploaded.file;
+  /* Fichiers de version choisis avant l'enregistrement du produit : ils
+     partiront juste après la création, sans obliger à rouvrir la fiche. */
+  const pendingVariantFiles = useRef<Record<string, File>>({});
+
+  const applyVariantFile = (variantId: string, file: File, saved?: { fileKey?: string | null; fileName?: string | null; fileSize?: number | null }) => {
     setFormData((previous) => ({
       ...previous,
       digitalVariants: (previous.digitalVariants ?? []).map((variant) =>
@@ -465,6 +455,45 @@ const InventoryView: React.FC<InventoryViewProps> = ({
           : variant,
       ),
     }));
+  };
+
+  /* Envoi d'un fichier de version : la clé revient du serveur, jamais du client. */
+  const uploadVariantFile = async (variantId: string, file: File) => {
+    const productId = editingProduct?.id;
+    if (!productId) {
+      /* Pas encore de produit : on garde le fichier en mémoire, il partira
+         après l'enregistrement (même promesse que le fichier principal). */
+      pendingVariantFiles.current[variantId] = file;
+      applyVariantFile(variantId, file);
+      return;
+    }
+    setVariantUploadingId(variantId);
+    const uploaded = await uploadDigitalFile(productId, file, undefined, variantId);
+    setVariantUploadingId(null);
+    if (!uploaded.success) {
+      setSubmitError(uploaded.error);
+      return;
+    }
+    applyVariantFile(variantId, file, uploaded.file);
+  };
+
+  /* Après création du produit : les fichiers de version en attente partent. */
+  const flushVariantFiles = async (productId?: string | null) => {
+    if (!productId) return true;
+    const queued = Object.entries(pendingVariantFiles.current);
+    if (queued.length === 0) return true;
+    for (const [variantId, file] of queued) {
+      setVariantUploadingId(variantId);
+      const uploaded = await uploadDigitalFile(productId, file, undefined, variantId);
+      setVariantUploadingId(null);
+      if (!uploaded.success) {
+        setSubmitError(uploaded.error);
+        return false;
+      }
+      applyVariantFile(variantId, file, uploaded.file);
+      delete pendingVariantFiles.current[variantId];
+    }
+    return true;
   };
 
   /* Les liens tels qu'ils sont saisis (URL non encore validée comprise). */
@@ -1052,6 +1081,11 @@ const InventoryView: React.FC<InventoryViewProps> = ({
         const saved = result.product as { id?: string } | undefined;
         const ok = await flushDigitalFile(saved?.id || editingProduct?.id);
         if (!ok) {
+          setIsSubmitting(false);
+          return;
+        }
+        const variantsOk = await flushVariantFiles(saved?.id || editingProduct?.id);
+        if (!variantsOk) {
           setIsSubmitting(false);
           return;
         }
@@ -1875,7 +1909,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                     <DigitalVariantsEditor
                       variants={digitalVariantsDraft}
                       price={formData.price}
-                      canUpload={!!editingProduct?.id}
+                      canUpload
                       uploadingId={variantUploadingId}
                       onChange={(next) =>
                         setFormData((previous) => ({

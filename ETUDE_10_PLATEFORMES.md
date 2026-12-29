@@ -1,4 +1,4 @@
-# État de l'art : 10 plateformes, 8 natures d'offre
+# État de l'art : 10 plateformes, 6 natures d'offre
 
 Recherche faite pour ne rien inventer. Chaque ligne s'appuie sur la
 documentation publique de la plateforme. Ensuite : ce que nous en gardons, et
@@ -100,19 +100,35 @@ pourcentage encaissé maintenant**.
 
 ---
 
-## 3. Ce qui reste différent — et pourquoi
+## 3. Ce qui a été comblé (et comment)
 
-| Sujet | Marché | Nous | Raison |
-|---|---|---|---|
-| Variantes de fichier (PDF / PDF+vidéo) | Lemon Squeezy, Gumroad | une offre = un fichier + jusqu'à 5 liens | Périmètre : pas de variantes numériques pour l'instant |
-| Limite d'activations d'une clé | Lemon Squeezy | clé unique, 1 activation implicite | Colonne `max_activations` existe en base, aucun champ vendeur |
-| Choix des dates de location | Shopify + apps | durées fixes 24/48/72 h | Plus simple sur mobile ; le calendrier libre est un chantier |
-| Abonnement récurrent | Patreon, Podia | période payée d'avance, sans débit auto | Aucun mandat de prélèvement Mobile Money |
-| E-mail J-7 avant fin d'accès | Podia | non | Nécessite un cron de relance ; à cadrer |
-| Questions à l'acheteur | Calendly, Gumroad | non | À cadrer (champs personnalisés) |
-| Brouillon / publié | Lemon Squeezy, Teachable | pas d'état de brouillon | Le produit est publié à l'enregistrement |
+Les sept écarts de la première version de cette étude sont fermés. Ce tableau
+remplace l'ancien « ce qui reste différent » : il dit où vit chaque règle.
 
-Ces écarts sont assumés, pas oubliés : chacun demande une décision produit.
+| Sujet | Décision | Où |
+|---|---|---|
+| Variantes de contenu (PDF / PDF + vidéo) | chaque version a son libellé, son prix et son fichier | `products.digital_variants`, `DigitalVariantsEditor` |
+| Limite d'activations d'une clé | champ « Appareils par clé », consommation réelle par empreinte machine | `POST /api/digital/activate`, `digital_activations` |
+| Dates de location libres | l'acheteur choisit le début, la durée vient de la formule, chevauchement refusé | `checkout.ts`, contexte du droit |
+| Abonnement récurrent | période payée d'avance, rachat qui prolonge, aucun prélèvement automatique | `digital_plans.recurring` |
+| E-mail J-7 avant fin d'accès | envoi unique via `renewal_reminded_at` | `runDigitalMaintenance` |
+| Questions à l'acheteur | 0 à 3, seulement quand il y a quelque chose à préparer | `digital-questions.ts`, `DIGITAL_FIELDS` |
+| Brouillon / publié | bascule vendeur dans la dernière étape | `InventoryView` |
+
+## 4. Ce que la refonte a changé dans le modèle lui-même
+
+Accès, Communauté et Session étaient **trois tuiles pour un seul geste** : un
+lien révélé après paiement. Elles sont fusionnées dans **Accès**, qui garde
+leurs options — date de session, places, durée d'accès.
+
+Il reste donc six natures : fichier, accès, rendez-vous, précommande, location,
+licence. Et une seule table (`DIGITAL_FIELDS`) décide de leurs champs, côté
+écran comme côté serveur : un champ qui n'appartient pas à la nature est vidé à
+l'enregistrement, pas seulement caché.
+
+Corollaire : le verbe « possédé » suit la nature. « Télécharger » n'apparaît
+plus sur un accès, une session ou une clé — la fiche, la page de livraison et
+les e-mails lisent la même table (`DIGITAL_KINDS`).
 
 ---
 
