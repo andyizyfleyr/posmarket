@@ -640,6 +640,27 @@ export function DigitalKindDetails({
         </div>
       )}
 
+      {/* Rendez-vous : le lieu de la séance (Calendly, « location »).
+          Facultatif — beaucoup de vendeurs appellent le client. */}
+      {kind === 'booking' && (
+        <div>
+          <label htmlFor="digital-join" className={labelClass}>
+            Lien de la réunion (facultatif)
+          </label>
+          <input
+            id="digital-join"
+            type="url"
+            value={value.joinUrl}
+            onChange={(event) => onChange({ joinUrl: event.target.value })}
+            placeholder="https://meet.google.com/…"
+            className={inputClass}
+          />
+          <p className="mt-1 text-[11px] font-medium text-stone-500">
+            Envoyé avec le rendez-vous confirmé. Laissez vide si vous appelez l’acheteur.
+          </p>
+        </div>
+      )}
+
       {/* Communauté : invitation + places. */}
       {(kind === 'community' || kind === 'event') && (
         <div className="grid gap-3 sm:grid-cols-2">

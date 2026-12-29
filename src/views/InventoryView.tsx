@@ -45,7 +45,6 @@ import Button from '../components/Button';
 import { deleteProductAction, bulkDeleteProductsAction, getProductsAction, duplicateProductAction } from '@/app/actions/inventory';
 import { saveProductRequest } from '@/lib/inventory-save';
 import {
-  DigitalCtaPicker,
   DigitalKindDetails,
   DigitalKindPicker,
   DigitalLinksEditor,
@@ -1593,16 +1592,37 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                         <div className="mt-1 flex items-center justify-between gap-2">
                           <p className="text-[10px] font-medium text-gray-400">
                             {Number(formData.price) === 0
-                              ? 'Produit offert : l’acheteur obtient le fichier sans rien payer.'
-                              : 'Mettez 0 pour offrir ce fichier gratuitement.'}
+                              ? 'Offert : l’acheteur obtient le contenu sans rien payer.'
+                              : 'Mettez 0 pour offrir ce contenu gratuitement.'}
                           </p>
-                          <button
-                            type="button"
-                            onClick={() => setFormData({ ...formData, price: Number(formData.price) === 0 ? undefined : 0 })}
-                            className={`shrink-0 rounded-lg border px-2 py-1 text-[10px] font-semibold transition ${Number(formData.price) === 0 ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-stone-200 bg-white text-stone-600 hover:border-brand hover:text-brand'}`}
-                          >
-                            {Number(formData.price) === 0 ? 'Gratuit ✓' : 'Rendre gratuit'}
-                          </button>
+                          <div className="flex shrink-0 items-center gap-1">
+                            {/*
+                              Prix libre : l'acheteur propose, au-dessus d'un
+                              minimum (Gumroad, Lemon Squeezy). C'est un mode de
+                              prix, pas un second bouton sur la boutique.
+                            */}
+                            {normalizeDigitalKind(formData.digitalKind) === 'file' && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setFormData({
+                                    ...formData,
+                                    digitalCta: formData.digitalCta === 'pay_want' ? 'buy' : 'pay_want',
+                                  })
+                                }
+                                className={`rounded-lg border px-2 py-1 text-[10px] font-semibold transition ${formData.digitalCta === 'pay_want' ? 'border-brand bg-[#f5f5f5] text-brand' : 'border-stone-200 bg-white text-stone-600 hover:border-brand hover:text-brand'}`}
+                              >
+                                {formData.digitalCta === 'pay_want' ? 'Prix libre ✓' : 'Prix libre'}
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setFormData({ ...formData, price: Number(formData.price) === 0 ? undefined : 0 })}
+                              className={`rounded-lg border px-2 py-1 text-[10px] font-semibold transition ${Number(formData.price) === 0 ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-stone-200 bg-white text-stone-600 hover:border-brand hover:text-brand'}`}
+                            >
+                              {Number(formData.price) === 0 ? 'Gratuit ✓' : 'Rendre gratuit'}
+                            </button>
+                          </div>
                         </div>
                       ) : (
                         <p className="text-[10px] text-gray-400 mt-1 font-medium">Prix de base unitaire standard</p>
@@ -1725,13 +1745,6 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                         )}
                       </div>
                     </div>
-                  )}
-
-                  {digitalForm && (
-                    <DigitalCtaPicker
-                      value={digitalOfferValue}
-                      onChange={handleDigitalOfferChange}
-                    />
                   )}
 
                   {/* Liens livrés : le contenu d'un accès, d'une location ou

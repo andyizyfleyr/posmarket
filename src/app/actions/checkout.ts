@@ -162,6 +162,8 @@ type PricedLine = {
     durationDays?: number
     slotAt?: string
     slotEnd?: string
+    /** Lien de visio d'un rendez-vous, recopié sur la réservation. */
+    joinUrl?: string
     amount?: number
     depositPct?: number
   }
@@ -833,6 +835,7 @@ for (const [storeId, storeOrder] of storeEntries) {
         if (!check.ok) reject(`${check.error} (« ${row.name} »)`)
         digitalContext.slotAt = check.startsAt.toISOString()
         digitalContext.slotEnd = check.endsAt.toISOString()
+        digitalContext.joinUrl = row.digitalJoinUrl || ''
       }
 
       /*
@@ -1919,6 +1922,9 @@ export async function submitCheckoutAction(
               buyerName: customerName,
               buyerPhone: buyerPhone,
               buyerEmail: buyerEmail,
+              /* Le lien de visio est recopié sur la réservation : un
+                 rendez-vous payé se rejoint même si le produit change. */
+              joinUrl: String(line.digitalContext.joinUrl || '') || null,
               /* « held » : la place est bloquée, pas encore confirmée. */
               status: 'held',
             }
