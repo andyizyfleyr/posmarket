@@ -1,9 +1,10 @@
 'use client';
 
-import { CalendarDays, KeyRound, Link2, MessageCircle, Plus, Trash2 } from 'lucide-react';
+import { CalendarDays, FileUp, KeyRound, Link2, MessageCircle, Plus, Trash2 } from 'lucide-react';
 
 import { DIGITAL_LINKS_MAX, normalizeDigitalLinkUrl, type DigitalLink } from '@/lib/digital-links';
 import { DIGITAL_QUESTIONS_MAX, type DigitalQuestion } from '@/lib/digital-questions';
+import { DIGITAL_VARIANTS_MAX } from '@/lib/digital-variants';
 import {
   DIGITAL_CTAS,
   DIGITAL_KINDS,
@@ -847,6 +848,167 @@ export function DigitalKindDetails({
           </p>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Variantes de contenu : chaque version a son libellé, son prix et — si elle
+ * en a un — son propre fichier. Une variante sans fichier livre le fichier
+ * principal : c'est ce qui évite de redéposer deux fois le même PDF.
+ */
+export type DigitalVariantDraft = {
+  id: string;
+  label: string;
+  /** Vide = prix du produit. */
+  price: string;
+  fileKey: string | null;
+  fileName: string | null;
+  fileSize: number | null;
+};
+
+export function DigitalVariantsEditor({
+  variants,
+  price,
+  canUpload,
+  uploadingId,
+  onChange,
+  onUpload,
+}: {
+  variants: DigitalVariantDraft[];
+  price?: number;
+  canUpload: boolean;
+  uploadingId: string | null;
+  onChange: (variants: DigitalVariantDraft[]) => void;
+  onUpload: (variantId: string, file: File) => void;
+}) {
+  const rows = variants ?? [];
+
+  const patch = (index: number, next: Partial<DigitalVariantDraft>) => {
+    const copy = [...rows];
+    copy[index] = { ...copy[index], ...next };
+    onChange(copy);
+  };
+
+  return (
+    <div className="space-y-3 rounded-2xl border border-stone-200 bg-white p-4">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 items-start gap-2">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#f5f5f5] text-brand">
+            <FileUp size={16} />
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-gray-800">Versions du contenu</p>
+            <p className="text-[11px] font-medium leading-relaxed text-stone-500">
+              Facultatif, {DIGITAL_VARIANTS_MAX} au maximum. Chaque version peut avoir son prix
+              et son fichier ; sans fichier, elle livre le fichier principal.
+            </p>
+          </div>
+        </div>
+        {rows.length < DIGITAL_VARIANTS_MAX && (
+          <button
+            type="button"
+            onClick={() =>
+              onChange([
+                ...rows,
+                {
+                  id: `v-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+                  label: '',
+                  price: '',
+                  fileKey: null,
+                  fileName: null,
+                  fileSize: null,
+                },
+              ])
+            }
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-stone-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-700"
+          >
+            <Plus size={12} /> Ajouter
+          </button>
+        )}
+      </div>
+
+      {rows.map((variant, index) => (
+        <div key={variant.id} className="space-y-2 rounded-xl bg-[#fafafa] p-2.5">
+          <div className="grid grid-cols-[1fr_auto] items-start gap-2">
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="sr-only" htmlFor={`variant-label-${variant.id}`}>
+                  Nom de la version
+                </label>
+                <input
+                  id={`variant-label-${variant.id}`}
+                  type="text"
+                  maxLength={40}
+                  value={variant.label}
+                  onChange={(event) => patch(index, { label: event.target.value })}
+                  placeholder="PDF seul"
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className="sr-only" htmlFor={`variant-price-${variant.id}`}>
+                  Prix de la version
+                </label>
+                <input
+                  id={`variant-price-${variant.id}`}
+                  type="number"
+                  min={0}
+                  step={100}
+                  inputMode="numeric"
+                  value={variant.price}
+                  onChange={(event) => patch(index, { price: event.target.value })}
+                  placeholder={price ? String(price) : 'Prix'}
+                  className={inputClass}
+                />
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onChange(rows.filter((_, i) => i !== index))}
+              aria-label="Retirer cette version"
+              className="rounded-lg border border-stone-200 bg-white p-2 text-stone-500 hover:text-rose-600"
+            >
+              <Trash2 size={14} />
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <p className="min-w-0 truncate text-[11px] font-semibold text-stone-600">
+              {variant.fileName || (variant.fileKey ? 'Fichier déposé' : 'Fichier principal du produit')}
+            </p>
+            <label
+              className={`inline-flex shrink-0 items-center gap-1 rounded-lg border border-stone-200 bg-white px-2 py-1 text-[11px] font-semibold ${
+                canUpload && uploadingId !== variant.id
+                  ? 'cursor-pointer text-gray-700'
+                  : 'cursor-not-allowed text-stone-400'
+              }`}
+            >
+              <FileUp size={12} />
+              {uploadingId === variant.id
+                ? 'Envoi…'
+                : variant.fileKey
+                  ? 'Remplacer'
+                  : 'Déposer'}
+              <input
+                type="file"
+                className="sr-only"
+                disabled={!canUpload || uploadingId === variant.id}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = '';
+                  if (file) onUpload(variant.id, file);
+                }}
+              />
+            </label>
+          </div>
+          {!canUpload && (
+            <p className="text-[10px] font-medium text-stone-500">
+              Enregistrez le produit une première fois pour déposer les fichiers des versions.
+            </p>
+          )}
+        </div>
+      ))}
     </div>
   );
 }

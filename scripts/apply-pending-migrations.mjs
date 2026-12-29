@@ -109,6 +109,17 @@ const MIGRATIONS = [
   },
   {
     /*
+     * Variantes de contenu : libellé, prix et fichier propres.
+     *
+     * Sonde : la colonne `digital_variants` existe sur `products`.
+     */
+    file: '0080_digital_variants.sql',
+    describe: 'produits numériques : variantes de contenu',
+    probe: `SELECT 1 FROM information_schema.columns
+            WHERE table_name = 'products' AND column_name = 'digital_variants'`,
+  },
+  {
+    /*
      * Livraison par liens : un accès ou une location se remettent souvent par
      * une URL (espace membre, vidéo privée), pas par un fichier déposé.
      *

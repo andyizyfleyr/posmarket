@@ -18,7 +18,11 @@
  */
 
 export type DigitalUploadResult =
-  | { success: true }
+  | {
+      success: true
+      /** Renseigné pour un fichier de variante : la fiche met à jour sa ligne. */
+      file?: { variantId: string; fileKey: string | null; fileName: string | null; fileSize: number | null }
+    }
   | { success: false; error: string }
 
 /** Marge sous la limite de corps d'une fonction serverless (~4,5 Mo). */
@@ -35,6 +39,7 @@ type TicketResponse = {
   error?: string
   uploadUrl?: string
   key?: string
+  file?: { variantId: string; fileKey: string | null; fileName: string | null; fileSize: number | null }
 }
 
 async function postJson<T>(url: string, body: unknown): Promise<T | null> {
@@ -84,10 +89,12 @@ function relayWithProgress(
   productId: string,
   file: File,
   onProgress?: (percent: number) => void,
+  variantId?: string,
 ): Promise<DigitalUploadResult> {
   return new Promise<DigitalUploadResult>((resolve) => {
     const form = new FormData()
     form.append('productId', productId)
+    if (variantId) form.append('variantId', variantId)
     form.append('file', file, file.name || 'fichier')
 
     const xhr = new XMLHttpRequest()
@@ -106,7 +113,7 @@ function relayWithProgress(
         }
       })()
       if (xhr.status >= 200 && xhr.status < 300 && parsed?.success) {
-        resolve({ success: true })
+        resolve({ success: true, file: parsed?.file })
         return
       }
       resolve({
@@ -156,6 +163,7 @@ async function chunkedUpload(
   productId: string,
   file: File,
   onProgress?: (percent: number) => void,
+  variantId?: string,
 ): Promise<DigitalUploadResult> {
   let start: (TicketResponse & { prefix?: string }) | null = null
   try {
@@ -163,6 +171,7 @@ async function chunkedUpload(
       '/api/seller/digital/chunks/start',
       {
         productId,
+        variantId,
         fileName: file.name,
         contentType: file.type || 'application/octet-stream',
         size: file.size,
@@ -212,6 +221,7 @@ async function chunkedUpload(
   try {
     finished = await postJson<TicketResponse>('/api/seller/digital/chunks/finish', {
       productId,
+      variantId,
       key: start.key,
       fileName: file.name,
       size: file.size,
@@ -228,13 +238,15 @@ async function chunkedUpload(
     }
   }
   if (onProgress) onProgress(100)
-  return { success: true }
+  return { success: true, file: finished.file }
 }
 
 export async function uploadDigitalFile(
   productId: string,
   file: File,
   onProgress?: (percent: number) => void,
+  /** Fichier d'une variante : la clé s'accroche à cette variante. */
+  variantId?: string,
 ): Promise<DigitalUploadResult> {
   if (!productId) {
     return { success: false, error: 'Enregistrez le produit avant de déposer le fichier.' }
@@ -248,6 +260,7 @@ export async function uploadDigitalFile(
   try {
     ticket = await postJson<TicketResponse>('/api/seller/digital/upload-ticket', {
       productId,
+      variantId,
       fileName: file.name,
       contentType,
       size: file.size,
@@ -282,14 +295,14 @@ export async function uploadDigitalFile(
   // 3. Repli serveur pour les fichiers légers.
   if (!directUploaded) {
     if (file.size <= RELAY_MAX_BYTES) {
-      return relayWithProgress(productId, file, onProgress)
+      return relayWithProgress(productId, file, onProgress, variantId)
     }
     /*
      * Fichier trop lourd pour un envoi en une requête : il est découpé et
      * traverse le serveur morceau par morceau. Plus lent qu'un dépôt direct,
      * mais il aboutit sans toucher à la configuration du bucket.
      */
-    return chunkedUpload(productId, file, onProgress)
+    return chunkedUpload(productId, file, onProgress, variantId)
   }
 
   // 4. Confirmation : le serveur vérifie l'objet puis enregistre la clé.
@@ -297,6 +310,7 @@ export async function uploadDigitalFile(
   try {
     confirmed = await postJson<TicketResponse>('/api/seller/digital/confirm', {
       productId,
+      variantId,
       key: ticket.key,
       fileName: file.name,
       size: file.size,
@@ -312,7 +326,7 @@ export async function uploadDigitalFile(
       error: confirmed?.error || "Le fichier n'a pas pu être enregistré. Réessayez.",
     }
   }
-  return { success: true }
+  return { success: true, file: confirmed.file }
 }
 
 export { formatFileSize } from '@/utils/file-size'

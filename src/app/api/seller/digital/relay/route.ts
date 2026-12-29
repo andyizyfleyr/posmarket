@@ -52,6 +52,7 @@ export async function POST(request: Request) {
     }
 
     const contentType = file.type || 'application/octet-stream';
+    const variantId = String(form.get('variantId') || '').trim() || undefined;
 
     // Premier passage : valide l'accès au produit et fabrique la clé (préfixe
     // boutique + produit, nom nettoyé, identifiant aléatoire).
@@ -78,6 +79,7 @@ export async function POST(request: Request) {
 
     const confirmed = await confirmDigitalFileAction(productId, {
       key: ticket.key,
+      variantId,
       fileName: file.name,
       size: file.size,
       contentType,

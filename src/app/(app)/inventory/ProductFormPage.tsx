@@ -31,6 +31,7 @@ export default async function ProductFormPage({ id, type }: { id?: string; type?
         digitalLinks: products.digitalLinks,
         digitalQuestions: products.digitalQuestions,
         digitalMaxActivations: products.digitalMaxActivations,
+        digitalVariants: products.digitalVariants,
       })
       .from(products).where(and(eq(products.id, id), eq(products.storeId, storeId))).limit(1);
     if (!p) notFound();
