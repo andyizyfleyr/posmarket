@@ -67,6 +67,7 @@ import {
   digitalDeliveryTakesFile,
   digitalDeliveryTakesLink,
   digitalQuestionsAllowed,
+  digitalUsageLabel,
   normalizeDigitalKind,
   resolveDigitalCta,
   type DigitalCta,
@@ -1404,7 +1405,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                   <div className="min-w-0 flex-1"><h3 className="break-words text-xs font-semibold text-stone-900 sm:truncate sm:text-sm" title={product.name}>{product.name}</h3><p className="mt-1 break-words text-xs text-stone-500 sm:truncate">{product.category || 'Sans catégorie'}</p><div className="mt-2 flex flex-wrap items-center gap-2"><span className={`site-badge rounded-md text-[11px] font-semibold ${businessType === 'digital' ? 'bg-[#f5f5f5] text-[#2e3236]' : product.isOnline !== false ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700'}`}>{businessType === 'digital' ? DIGITAL_KINDS[normalizeDigitalKind(product.digitalKind)].label : product.isOnline !== false ? 'En ligne et caisse' : 'Caisse uniquement'}</span>{businessType === 'digital' && normalizeDigitalKind(product.digitalKind) === 'file' && !product.digitalFileName && <span className="site-badge rounded-md bg-rose-50 text-[11px] font-semibold text-rose-700">Fichier manquant</span>}{!!product.rating && <span className="inline-flex items-center gap-1 text-xs text-stone-500"><Star size={12} className="fill-amber-400 text-amber-400" /> {product.rating.toFixed(1)} ({formatNumber(product.reviewCount || 0)})</span>}</div></div>
                   <div className={viewType === 'grid' ? 'mt-3 flex flex-wrap items-end justify-between gap-2 sm:mt-4 sm:flex-nowrap' : 'col-start-3 flex w-full min-w-0 items-center justify-between gap-2 sm:ml-0 sm:w-auto sm:flex-none sm:justify-end sm:gap-4'}><div className="sm:min-w-28"><p className="text-sm font-semibold text-stone-900">{formatCurrency(product.price)}{product.unit && product.unit !== 'pièce' && <span className="text-xs font-normal text-stone-500"> / {product.unit}</span>}</p>{!!product.wholesalePrice && <p className="mt-1 text-[11px] text-stone-500">Gros : {formatCurrency(product.wholesalePrice)}</p>}<p className={`mt-1 flex flex-wrap items-center gap-x-2 text-xs font-semibold ${lowStock ? 'text-red-600' : 'text-stone-500'}`}>{businessType === 'digital' ? (
                           <>
-                            <span className="inline-flex items-center gap-1"><Download size={12} />{formatNumber(digitalStats?.[product.id]?.downloads || 0)} téléchargement{(digitalStats?.[product.id]?.downloads || 0) > 1 ? 's' : ''}</span>
+                            <span className="inline-flex items-center gap-1"><Download size={12} />{digitalUsageLabel(product.digitalKind, digitalStats?.[product.id]?.downloads || 0)}</span>
                             <span className="text-stone-400">·</span>
                             <span className="max-w-[160px] truncate text-stone-500" title={product.digitalFileName || (digitalKindDeliversFile(product.digitalKind) ? 'Aucun fichier' : 'Liens livrés après paiement')}>{product.digitalFileName ? `${product.digitalFileName}${product.digitalFileSize ? ` · ${formatFileSize(product.digitalFileSize)}` : ''}` : digitalKindDeliversFile(product.digitalKind) ? 'Aucun fichier' : 'Contenu livré après paiement'}</span>
                           </>

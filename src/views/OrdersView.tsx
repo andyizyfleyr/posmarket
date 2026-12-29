@@ -14,6 +14,7 @@ import { useRouter } from '@/components/RouterPolyfill';
 import { Plus } from 'lucide-react';
 import ConfirmationModal from '@/components/ConfirmationModal';
 import { digitalDownloadPath } from '@/lib/digital-link';
+import { DIGITAL_KINDS, type DigitalKind } from '@/lib/digital-cta';
 
 interface OrdersViewProps {
     orders: Order[];
@@ -68,6 +69,36 @@ const PaymentStatusBadge: React.FC<{ status?: string | null; provider?: string |
 };
 
 /**
+ * Les libellés de nature viennent de `DIGITAL_KINDS` : une table locale
+ * finissait par diverger (elle gardait « Session » et « Communauté », deux
+ * natures fusionnées dans « Accès »).
+ */
+const normalizeKind = (kind?: string | null): DigitalKind => {
+const value = String(kind || 'file');
+if (value === 'community' || value === 'event' || value === 'session') return 'access';
+return (value in DIGITAL_KINDS ? value : 'file') as DigitalKind;
+};
+
+const digitalKindLabel = (kind?: string | null) => DIGITAL_KINDS[normalizeKind(kind)].label;
+
+/** Une nature de fichier : ce qui se télécharge réellement. */
+const isFileKind = (kind: DigitalKind) => kind === 'file' || kind === 'preorder';
+
+/** Une nature à durée d'accès (le jeton s'ouvre, la date de fin compte). */
+const isTimedKind = (kind: DigitalKind) => kind === 'access' || kind === 'rental';
+
+/** Date lisible d'une échéance, d'un créneau ou d'un dernier accès. */
+const formatDigitalMoment = (value?: string | Date | null, withTime = false): string | null => {
+    if (!value) return null;
+    const date = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(date.getTime())) return null;
+    const options: Intl.DateTimeFormatOptions = withTime
+        ? { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }
+        : { day: '2-digit', month: 'short', year: 'numeric' };
+    return date.toLocaleString('fr-FR', options);
+};
+
+/**
  * État de livraison d'un fichier, du point de vue du vendeur.
  *
  * « Jamais téléchargé » est le seul état qui demande une action : l'acheteur a
@@ -77,29 +108,69 @@ const PaymentStatusBadge: React.FC<{ status?: string | null; provider?: string |
 type DigitalAccessState = 'paid' | 'pending' | 'revoked' | 'expired' | 'downloaded' | 'not-downloaded'
 
 const digitalState = (
-    access: { downloadCount?: number; revokedAt?: string | null; expiresAt?: string | null },
+    access: {
+        kind?: string | null;
+        downloadCount?: number;
+        revokedAt?: string | null;
+        expiresAt?: string | null;
+        accessUntil?: string | null;
+        bookingStartsAt?: string | null;
+    },
     paymentStatus?: string | null,
 ): DigitalAccessState => {
     if (access.revokedAt) return 'revoked';
     if (String(paymentStatus || '').toUpperCase() !== 'PAID') return 'pending';
-    if (access.expiresAt && new Date(access.expiresAt).getTime() < Date.now()) return 'expired';
+    const now = Date.now();
+    const kind = normalizeKind(access.kind);
+    // Le créneau d'un rendez-vous est sa vraie échéance : passé, il n'y a plus
+    // rien à ouvrir même si le jeton reste valable.
+    if (kind === 'booking' && access.bookingStartsAt && new Date(access.bookingStartsAt).getTime() < now) return 'expired';
+    if (isTimedKind(kind)) {
+        if (access.accessUntil && new Date(access.accessUntil).getTime() < now) return 'expired';
+    } else if (access.expiresAt && new Date(access.expiresAt).getTime() < now) {
+        return 'expired';
+    }
     return Number(access.downloadCount) > 0 ? 'downloaded' : 'not-downloaded';
 };
 
-const DIGITAL_STATE_STYLE: Record<DigitalAccessState, { label: string; cls: string }> = {
-    paid: { label: 'Payé', cls: 'bg-green-50 text-green-700 border-green-200' },
-    pending: { label: 'En attente', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
-    revoked: { label: 'Révoqué', cls: 'bg-red-50 text-red-600 border-red-200' },
-    expired: { label: 'Lien expiré', cls: 'bg-stone-100 text-stone-600 border-stone-200' },
-    downloaded: { label: 'Téléchargé', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-    'not-downloaded': { label: 'Jamais ouvert', cls: 'bg-[#f5f5f5] text-[#2e3236] border-[#e5e5e5]' },
+const DIGITAL_STATE_STYLE: Record<DigitalAccessState, { cls: string }> = {
+    paid: { cls: 'bg-green-50 text-green-700 border-green-200' },
+    pending: { cls: 'bg-amber-50 text-amber-700 border-amber-200' },
+    revoked: { cls: 'bg-red-50 text-red-600 border-red-200' },
+    expired: { cls: 'bg-stone-100 text-stone-600 border-stone-200' },
+    downloaded: { cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+    'not-downloaded': { cls: 'bg-[#f5f5f5] text-[#2e3236] border-[#e5e5e5]' },
 };
 
-const DigitalStateBadge: React.FC<{ state: DigitalAccessState }> = ({ state }) => {
+/**
+ * Même état, mot différent selon la nature : on ne « télécharge » pas un
+ * rendez-vous, et une clé de licence se « consulte ».
+ */
+const digitalStateLabel = (state: DigitalAccessState, kind: DigitalKind): string => {
+    switch (state) {
+        case 'paid':
+            return 'Payé';
+        case 'pending':
+            return 'En attente';
+        case 'revoked':
+            return 'Révoqué';
+        case 'expired':
+            if (kind === 'booking') return 'Créneau passé';
+            return isFileKind(kind) ? 'Lien expiré' : 'Échéance dépassée';
+        case 'downloaded':
+            if (isFileKind(kind)) return 'Téléchargé';
+            return kind === 'license' ? 'Clé consultée' : 'Ouvert';
+        default:
+            if (isFileKind(kind)) return 'Jamais ouvert';
+            return kind === 'booking' ? 'Pas encore venu' : 'Pas encore ouvert';
+    }
+};
+
+const DigitalStateBadge: React.FC<{ state: DigitalAccessState; kind?: string | null }> = ({ state, kind }) => {
     const style = DIGITAL_STATE_STYLE[state];
     return (
         <span className={`inline-flex min-h-6 w-fit max-w-full items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold leading-tight ${style.cls}`}>
-            {style.label}
+            {digitalStateLabel(state, normalizeKind(kind))}
         </span>
     );
 };
@@ -147,19 +218,8 @@ const OrdersView: React.FC<OrdersViewProps> = ({
      * la liste vient du serveur, on n'attend pas un `router.refresh()` pour
      * voir l'effet du bouton qu'on vient de cliquer.
      */
-    const [accessPatches, setAccessPatches] = useState<Record<string, { revokedAt?: string | null; expiresAt?: string | null; token?: string; downloadCount?: number }>>({});
+    const [accessPatches, setAccessPatches] = useState<Record<string, { revokedAt?: string | null; expiresAt?: string | null; accessUntil?: string | null; token?: string; downloadCount?: number }>>({});
     const [busyAccessId, setBusyAccessId] = useState<string | null>(null);
-    /** Nom lisible d'un droit numérique, pour le tiroir de commande. */
-const DIGITAL_ACCESS_KIND_LABEL: Record<string, string> = {
-    file: 'Fichier',
-    access: 'Accès à durée',
-    booking: 'Rendez-vous',
-    event: 'Session',
-    preorder: 'Précommande',
-    rental: 'Location',
-    license: 'Licence',
-    community: 'Communauté',
-};
 
 const accessOf = (order: Order) => (order.digitalAccess || []).map(entry => ({
         ...entry,
@@ -338,7 +398,7 @@ const accessOf = (order: Order) => (order.digitalAccess || []).map(entry => ({
         }
     };
 
-    const patchAccess = (id: string, patch: { revokedAt?: string | null; expiresAt?: string | null; token?: string; downloadCount?: number }) =>
+    const patchAccess = (id: string, patch: { revokedAt?: string | null; expiresAt?: string | null; accessUntil?: string | null; token?: string; downloadCount?: number }) =>
         setAccessPatches(prev => ({ ...prev, [id]: { ...(prev[id] || {}), ...patch } }));
 
     /** Renvoie l'e-mail « vos fichiers sont prêts » à l'acheteur. */
@@ -391,18 +451,28 @@ const accessOf = (order: Order) => (order.digitalAccess || []).map(entry => ({
         }
     };
 
-    /** Repousse l'expiration (0 = sans expiration). */
-    const handleExtendAccess = async (accessId: string, days: number) => {
+    /**
+     * Repousse l'échéance utile du droit (0 = sans échéance).
+     *
+     * `target` suit la nature : la durée d'accès d'une offre « Accès » ou d'une
+     * location, la fenêtre de retrait d'un fichier ou d'une précommande. On
+     * reprend la date renvoyée par le serveur plutôt que de la recalculer ici.
+     */
+    const handleExtendAccess = async (accessId: string, days: number, target: 'access' | 'file') => {
         if (busyAccessId) return;
         setBusyAccessId(accessId);
         try {
-            const result = await extendDigitalAccessAction(accessId, days);
+            const result = await extendDigitalAccessAction(accessId, days, target);
             if (!result.success) {
                 showToast(result.error, 'error');
                 return;
             }
-            patchAccess(accessId, { expiresAt: days > 0 ? new Date(Date.now() + days * 86400000).toISOString() : null });
-            showToast(result.message || 'Accès mis à jour.', 'success');
+            if (target === 'access') {
+                patchAccess(accessId, { accessUntil: result.accessUntil ?? null });
+            } else {
+                patchAccess(accessId, { expiresAt: result.expiresAt ?? null });
+            }
+            showToast(result.message || 'Échéance mise à jour.', 'success');
         } finally {
             setBusyAccessId(null);
         }
@@ -551,10 +621,14 @@ const accessOf = (order: Order) => (order.digitalAccess || []).map(entry => ({
             const worst = digital.some(entry => digitalState(entry, order.paymentStatus) === 'not-downloaded')
                 ? 'not-downloaded'
                 : digitalState(digital[0], order.paymentStatus);
+            const kinds = Array.from(new Set(digital.map(entry => normalizeKind(entry.kind))));
             return (
                 <div className="ml-auto grid w-[264px] max-w-full grid-cols-[minmax(0,64fr)_minmax(0,82fr)_minmax(0,106fr)] items-center gap-1.5 text-left">
-                    <span className="inline-flex min-h-6 w-fit max-w-full items-center gap-1 rounded-md bg-[#f5f5f5] px-2 py-0.5 text-[11px] font-semibold leading-tight text-[#2e3236]"><FileText size={11} />{digital.length > 1 ? `${digital.length} fichiers` : 'Fichier'}</span>
-                    <DigitalStateBadge state={worst} />
+                    <span className="inline-flex min-h-6 w-fit max-w-full items-center gap-1 truncate rounded-md bg-[#f5f5f5] px-2 py-0.5 text-[11px] font-semibold leading-tight text-[#2e3236]">
+                        <FileText size={11} className="shrink-0" />
+                        <span className="truncate">{kinds.map(kind => digitalKindLabel(kind)).join(' · ')}</span>
+                    </span>
+                    <DigitalStateBadge state={worst} kind={digital[0].kind} />
                     <div className="min-w-0"><PaymentStatusBadge status={order.paymentStatus} provider={order.paymentProvider} /></div>
                 </div>
             );
@@ -579,9 +653,10 @@ const accessOf = (order: Order) => (order.digitalAccess || []).map(entry => ({
                 ? 'not-downloaded'
                 : digitalState(digital[0], order.paymentStatus);
             const style = DIGITAL_STATE_STYLE[worst];
+            const kinds = Array.from(new Set(digital.map(entry => normalizeKind(entry.kind))));
             return <div className="grid w-full max-w-[300px] grid-cols-[minmax(0,64fr)_minmax(0,94fr)_minmax(0,130fr)] items-start gap-1 text-[11px] leading-4">
-                <span className="text-[#2e3236]">{digital.length > 1 ? `${digital.length} fichiers` : 'Fichier'}</span>
-                <span className={`font-semibold ${style.cls.split(' ').filter(c => c.startsWith('text-')).join(' ')}`}>{style.label}</span>
+                <span className="truncate text-[#2e3236]">{kinds.map(kind => digitalKindLabel(kind)).join(' · ')}</span>
+                <span className={`font-semibold ${style.cls.split(' ').filter(c => c.startsWith('text-')).join(' ')}`}>{digitalStateLabel(worst, normalizeKind(digital[0].kind))}</span>
                 <span className={String(order.paymentStatus || '').toUpperCase() === 'PAID' ? 'text-green-700' : 'text-amber-700'}>{String(order.paymentStatus || '').toUpperCase() === 'PAID' ? 'Payée' : 'En attente'}</span>
             </div>;
         }
@@ -692,7 +767,7 @@ const accessOf = (order: Order) => (order.digitalAccess || []).map(entry => ({
                 <header className="hidden sm:flex sm:flex-wrap sm:items-end sm:justify-between sm:gap-4">
                     <div><p className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#2e3236]"><span className="h-px w-5 bg-[#444444]" /> Gestion des ventes</p><h1 className="text-xl font-semibold tracking-tight text-stone-900 sm:text-3xl">Commandes</h1><p className="mt-1.5 text-sm text-stone-500">Suivez vos ventes et leur progression au même endroit.</p></div>
                     <div className="flex flex-wrap gap-2">
-                        <button onClick={handleExportAccessCsv} disabled={isExportingAccess} title="Liste des fichiers vendus, avec les téléchargements et les liens" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-200 bg-white px-4 text-sm font-semibold text-stone-700 shadow-sm transition hover:border-[#e5e5e5] hover:text-[#2e3236] disabled:opacity-50">{isExportingAccess ? <Loader2 size={16} className="animate-spin spinner-always" /> : <FileDown size={16} />} Accès numériques</button>
+                        <button onClick={handleExportAccessCsv} disabled={isExportingAccess} title="Liste des ventes numériques : nature, échéance et lien" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-200 bg-white px-4 text-sm font-semibold text-stone-700 shadow-sm transition hover:border-[#e5e5e5] hover:text-[#2e3236] disabled:opacity-50">{isExportingAccess ? <Loader2 size={16} className="animate-spin spinner-always" /> : <FileDown size={16} />} Accès numériques</button>
                         <button onClick={handleExportOrdersCsv} disabled={isExportingCsv} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-200 bg-white px-4 text-sm font-semibold text-stone-700 shadow-sm transition hover:border-[#e5e5e5] hover:text-[#2e3236] disabled:opacity-50">{isExportingCsv ? <Loader2 size={16} className="animate-spin spinner-always" /> : <Download size={16} />} Exporter en CSV</button>
                     </div>
                 </header>
@@ -705,7 +780,7 @@ const accessOf = (order: Order) => (order.digitalAccess || []).map(entry => ({
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
                             <button type="button" aria-pressed={onlyDigital} onClick={() => setOnlyDigital(value => !value)} className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold transition sm:min-h-10 sm:rounded-xl sm:text-xs ${onlyDigital ? 'bg-[#2e3236] text-white' : 'bg-white text-stone-600 ring-1 ring-stone-200 hover:text-stone-800 sm:bg-stone-50'}`}>
-                                <FileText size={13} /> Fichiers
+                                <FileText size={13} /> Numérique
                             </button>
                         </div>
                         <div className="grid grid-cols-4 gap-1 rounded-full bg-white p-1 sm:flex sm:gap-2 sm:overflow-x-auto sm:rounded-none sm:bg-transparent sm:p-0 sm:pb-1" aria-label="Filtrer par statut">{([{ id: 'ALL', label: 'Toutes' }, { id: 'PENDING', label: 'Commandées' }, { id: 'READY', label: 'En cours' }, { id: 'COMPLETED', label: 'Livrées' }] as const).map(filter => <button key={filter.id} type="button" aria-pressed={filterStatus === filter.id} onClick={() => setFilterStatus(filter.id)} className={`min-h-9 min-w-0 rounded-full px-1 text-[11px] font-semibold leading-tight transition sm:min-h-10 sm:whitespace-nowrap sm:rounded-xl sm:px-4 sm:text-xs ${filterStatus === filter.id ? 'bg-[#2e3236] text-white sm:bg-stone-900' : 'text-stone-600 hover:text-stone-800 sm:bg-stone-50 sm:hover:bg-stone-100'}`}>{filter.label}</button>)}</div>
@@ -952,37 +1027,76 @@ const accessOf = (order: Order) => (order.digitalAccess || []).map(entry => ({
                                         </div>
                                         <div className="space-y-2">
                                             {accessOf(selectedOrder).map(entry => {
+                                                const kind = normalizeKind(entry.kind);
                                                 const state = digitalState(entry, selectedOrder.paymentStatus);
                                                 const busy = busyAccessId === entry.id;
+                                                const fileKind = isFileKind(kind);
+                                                const timed = isTimedKind(kind);
+                                                const slot = formatDigitalMoment(entry.bookingStartsAt, true);
+                                                const untilMoment = formatDigitalMoment(entry.accessUntil, true);
+                                                const expiryMoment = formatDigitalMoment(entry.expiresAt, true);
+                                                const lastSeen = formatDigitalMoment(entry.lastDownloadAt, true);
+                                                const detail = fileKind
+                                                    ? (entry.fileName || 'Fichier retiré du produit')
+                                                    : kind === 'booking' && slot
+                                                        ? slot
+                                                        : '';
                                                 return (
                                                     <div key={entry.id} className="space-y-2.5 rounded-2xl border border-stone-200 bg-stone-50/70 p-3 md:p-4">
                                                         <div className="flex items-start justify-between gap-2">
                                                             <div className="min-w-0">
                                                                 <p className="break-words text-xs font-semibold text-stone-900 md:text-sm">{entry.productName}</p>
                                                                 <p className="break-all text-[10px] text-stone-500 md:text-xs">
-                                                                    {entry.kind && entry.kind !== 'file'
-                                                                        ? DIGITAL_ACCESS_KIND_LABEL[entry.kind] || 'Offre numérique'
-                                                                        : entry.fileName || 'Fichier retiré du produit'}
-                                                                    {entry.fileSize ? ` · ${(Number(entry.fileSize) / 1048576).toFixed(1)} Mo` : ''}
+                                                                    {digitalKindLabel(kind)}
+                                                                    {detail ? ` · ${detail}` : ''}
+                                                                    {fileKind && entry.fileSize ? ` · ${(Number(entry.fileSize) / 1048576).toFixed(1)} Mo` : ''}
                                                                 </p>
                                                             </div>
-                                                            <DigitalStateBadge state={state} />
+                                                            <DigitalStateBadge state={state} kind={kind} />
                                                         </div>
                                                         <div className="grid grid-cols-2 gap-1.5 text-[10px] text-stone-600 md:text-xs">
-                                                            <p>Téléchargements : <span className="font-semibold text-stone-900">{entry.downloadCount}{entry.maxDownloads ? ` / ${entry.maxDownloads}` : ''}</span></p>
-                                                            <p>Dernier accès : <span className="font-semibold text-stone-900">{entry.lastDownloadAt ? new Date(entry.lastDownloadAt).toLocaleDateString('fr-FR') : 'jamais'}</span></p>
-                                                            <p className="col-span-2">Expiration : <span className="font-semibold text-stone-900">{entry.expiresAt ? new Date(entry.expiresAt).toLocaleDateString('fr-FR') : 'sans'}</span></p>
-                                                            {/* Accès à durée : la date de fin est la vraie échéance
-                                                                (le lien, lui, peut rester valable plus longtemps). */}
-                                                            {entry.accessUntil ? (
-                                                                <p className="col-span-2">Accès jusqu’au : <span className="font-semibold text-stone-900">{new Date(entry.accessUntil).toLocaleDateString('fr-FR')}</span></p>
-                                                            ) : null}
-                                                            {entry.licenseKey ? (
-                                                                <p className="col-span-2">Clé : <span className="select-all break-all font-mono font-semibold text-stone-900">{entry.licenseKey}</span></p>
-                                                            ) : null}
-                                                            {entry.kind === 'license' && !entry.licenseKey ? (
-                                                                <p className="col-span-2 font-semibold text-amber-700">Aucune clé en stock — le client a payé sans recevoir sa clé.</p>
-                                                            ) : null}
+                                                            {/* Fichier et précommande : ce qui compte est le retrait du fichier. */}
+                                                            {fileKind && (
+                                                                <>
+                                                                    <p>Retraits : <span className="font-semibold text-stone-900">{entry.downloadCount}{entry.maxDownloads ? ` / ${entry.maxDownloads}` : ''}</span></p>
+                                                                    <p>Dernier retrait : <span className="font-semibold text-stone-900">{lastSeen || 'jamais'}</span></p>
+                                                                    <p className="col-span-2">Retrait jusqu’au : <span className="font-semibold text-stone-900">{expiryMoment || 'sans limite'}</span></p>
+                                                                </>
+                                                            )}
+                                                            {/* Accès et location : la durée vendue, pas un quota. */}
+                                                            {timed && (
+                                                                <>
+                                                                    <p>Ouvertures : <span className="font-semibold text-stone-900">{entry.downloadCount}</span></p>
+                                                                    <p>Dernier accès : <span className="font-semibold text-stone-900">{lastSeen || 'jamais'}</span></p>
+                                                                    <p className="col-span-2">Accès jusqu’au : <span className="font-semibold text-stone-900">{untilMoment || 'sans échéance'}</span></p>
+                                                                </>
+                                                            )}
+                                                            {/* Rendez-vous : le créneau est l’information utile. */}
+                                                            {kind === 'booking' && (
+                                                                <>
+                                                                    <p className="col-span-2">Créneau : <span className="font-semibold text-stone-900">{slot || 'à convenir avec le client'}</span></p>
+                                                                    <p className="col-span-2">Réservation : <span className="font-semibold text-stone-900">
+                                                                        {entry.bookingStatus === 'cancelled'
+                                                                            ? 'annulée'
+                                                                            : entry.bookingStatus === 'confirmed' || entry.bookingStatus === 'booked'
+                                                                                ? 'confirmée'
+                                                                                : entry.bookingStatus || 'en attente'}
+                                                                    </span></p>
+                                                                </>
+                                                            )}
+                                                            {/* Licence : la clé et le nombre de postes. */}
+                                                            {kind === 'license' && (
+                                                                <>
+                                                                    <p className="col-span-2">Clé : <span className="select-all break-all font-mono font-semibold text-stone-900">{entry.licenseKey || 'aucune'}</span></p>
+                                                                    {entry.seats ? <p className="col-span-2">Postes : <span className="font-semibold text-stone-900">{entry.seats}</span></p> : null}
+                                                                    {!entry.licenseKey && (
+                                                                        <p className="col-span-2 font-semibold text-amber-700">Aucune clé en stock — le client a payé sans recevoir sa clé.</p>
+                                                                    )}
+                                                                </>
+                                                            )}
+                                                            {entry.revokedAt && (
+                                                                <p className="col-span-2">Accès fermé le <span className="font-semibold text-stone-900">{formatDigitalMoment(entry.revokedAt)}</span></p>
+                                                            )}
                                                         </div>
                                                         <div className="flex flex-wrap gap-1.5">
                                                             <button type="button" onClick={() => handleCopyLink(entry.token)} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 text-[11px] font-semibold text-stone-700 hover:border-[#d4d4d4] hover:text-[#2e3236]">
@@ -994,9 +1108,26 @@ const accessOf = (order: Order) => (order.digitalAccess || []).map(entry => ({
                                                             <button type="button" onClick={() => handleRotateToken(entry.id)} disabled={busy} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 text-[11px] font-semibold text-stone-700 hover:border-stone-300 disabled:opacity-50">
                                                                 <RefreshCw size={13} /> Nouveau lien
                                                             </button>
-                                                            <button type="button" onClick={() => handleExtendAccess(entry.id, entry.expiresAt ? 0 : 90)} disabled={busy} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 text-[11px] font-semibold text-stone-700 hover:border-stone-300 disabled:opacity-50">
-                                                                <Clock size={13} /> {entry.expiresAt ? 'Sans expiration' : 'Prolonger 90 j'}
-                                                            </button>
+                                                            {/*
+                                                             * « Prolonger » agit sur la date qui compte vraiment :
+                                                             * la durée d’accès d’une offre Accès ou d’une location,
+                                                             * la fenêtre de retrait d’un fichier.
+                                                             */}
+                                                            {timed && (
+                                                                <button type="button" onClick={() => handleExtendAccess(entry.id, 90, 'access')} disabled={busy} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 text-[11px] font-semibold text-stone-700 hover:border-stone-300 disabled:opacity-50">
+                                                                    <Clock size={13} /> Prolonger 90 j
+                                                                </button>
+                                                            )}
+                                                            {timed && entry.accessUntil && (
+                                                                <button type="button" onClick={() => handleExtendAccess(entry.id, 0, 'access')} disabled={busy} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 text-[11px] font-semibold text-stone-700 hover:border-stone-300 disabled:opacity-50">
+                                                                    <Clock size={13} /> Sans échéance
+                                                                </button>
+                                                            )}
+                                                            {fileKind && (
+                                                                <button type="button" onClick={() => handleExtendAccess(entry.id, entry.expiresAt ? 0 : 90, 'file')} disabled={busy} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 text-[11px] font-semibold text-stone-700 hover:border-stone-300 disabled:opacity-50">
+                                                                    <Clock size={13} /> {entry.expiresAt ? 'Retrait sans limite' : 'Retrait + 90 j'}
+                                                                </button>
+                                                            )}
                                                             <button type="button" onClick={() => handleToggleRevoked(entry.id, !entry.revokedAt)} disabled={busy} className={`inline-flex min-h-9 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-semibold disabled:opacity-50 ${entry.revokedAt ? 'border-stone-200 bg-white text-stone-700 hover:border-stone-300' : 'border-red-100 bg-red-50 text-red-600 hover:bg-red-100'}`}>
                                                                 {entry.revokedAt ? <RotateCcw size={13} /> : <Ban size={13} />} {entry.revokedAt ? 'Rétablir' : 'Révoquer'}
                                                             </button>
@@ -1005,7 +1136,7 @@ const accessOf = (order: Order) => (order.digitalAccess || []).map(entry => ({
                                                 );
                                             })}
                                         </div>
-                                        <p className="text-[10px] leading-relaxed text-stone-400">Le lien est personnel. « Nouveau lien » invalide immédiatement l’ancien ; « Révoquer » ferme le téléchargement sans annuler la vente.</p>
+                                        <p className="text-[10px] leading-relaxed text-stone-400">Le lien est personnel. « Nouveau lien » invalide immédiatement l’ancien ; « Révoquer » ferme l’accès du client sans annuler la vente.</p>
                                     </div>
                                 )}
 

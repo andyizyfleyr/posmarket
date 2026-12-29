@@ -6,13 +6,15 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  KeyRound,
+  Link2,
   MapPin,
   PackageCheck,
   Phone,
   Truck,
 } from 'lucide-react';
 import { db } from '@/db';
-import { deliveryEvents, orderItems, orders, stores } from '@/db/schema';
+import { deliveryEvents, digitalEntitlements, orderItems, orders, stores } from '@/db/schema';
 import {
   DELIVERY_BUYER_LABELS,
   formatEtaRange,
@@ -20,6 +22,7 @@ import {
   type DeliveryStatus,
 } from '@/constants/delivery';
 import { storeUrl } from '@/lib/store-url';
+import { DIGITAL_KINDS, digitalTrackingCopy, normalizeDigitalKind, type DigitalKind } from '@/lib/digital-cta';
 
 /**
  * Page publique de suivi : `/suivi/<jeton>`.
@@ -105,6 +108,8 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
         storePhone: string | null;
         items: Array<{ id: string; name: string | null; quantity: number; total: string | null }>;
         events: Array<{ id: string; status: string; createdAt: Date }>;
+        /** Natures vendues : elles décident du vocabulaire affiché. */
+        kinds: Array<{ kind: string | null }>;
       }
     | null = null;
 
@@ -122,7 +127,7 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
       .limit(1);
 
     if (order) {
-      const [items, events] = await Promise.all([
+      const [items, events, kinds] = await Promise.all([
         db
           .select({
             id: orderItems.id,
@@ -140,8 +145,12 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
           })
           .from(deliveryEvents)
           .where(eq(deliveryEvents.orderId, order.order.id)),
+        db
+          .select({ kind: digitalEntitlements.kind })
+          .from(digitalEntitlements)
+          .where(eq(digitalEntitlements.orderId, order.order.id)),
       ]);
-      row = { ...order, items, events };
+      row = { ...order, items, events, kinds };
     }
   } catch (error) {
     console.error('[suivi] lecture impossible:', error);
@@ -177,6 +186,16 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
    */
   const isDigital = order.fulfillment === 'DIGITAL';
   const isPickup = order.fulfillment === 'PICKUP';
+  /*
+   * La nature vendue décide du vocabulaire : « Fichiers disponibles » n'a
+   * aucun sens pour un rendez-vous ou une clé de licence.
+   */
+  const digitalKinds = Array.from(new Set((row.kinds || []).map(k => normalizeDigitalKind(k.kind)))) as DigitalKind[];
+  const primaryKind: DigitalKind = digitalKinds[0] ?? 'file';
+  const digitalCopy = digitalTrackingCopy(primaryKind);
+  const digitalLabel = digitalKinds.length > 1
+    ? 'Achats numériques'
+    : DIGITAL_KINDS[primaryKind].label;
   const activeIndex = progressIndex(status);
   const failed = status === 'FAILED' || status === 'RETURNED' || status === 'CANCELLED';
   const address = (order.deliveryAddress || {}) as {
@@ -197,10 +216,10 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-market-muted-soft">
-            {isDigital ? 'Téléchargement' : isPickup ? 'Retrait en boutique' : 'Livraison'}
+            {isDigital ? digitalLabel : isPickup ? 'Retrait en boutique' : 'Livraison'}
           </p>
           <h1 className="mt-1 break-words text-[21px] font-semibold leading-[1.25] tracking-[-0.02em] text-ink">
-            {isDigital ? (unpaid ? 'Paiement en attente' : 'Fichiers disponibles') : DELIVERY_BUYER_LABELS[status]}
+            {isDigital ? (unpaid ? digitalCopy.waiting : digitalCopy.ready) : DELIVERY_BUYER_LABELS[status]}
           </h1>
           <p className="mt-1 text-[12px] leading-4 text-market-muted">
             <Link href={storeUrl(row.storeSlug)} className="hover:text-ink hover:underline">
@@ -221,7 +240,13 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
                 : 'bg-[#f5f5f5] text-ink'
           }`}
         >
-          {status === 'DELIVERED' ? <Check size={18} strokeWidth={3} /> : <Truck size={18} />}
+          {isDigital ? (
+            primaryKind === 'license' ? <KeyRound size={18} /> : primaryKind === 'booking' ? <Clock size={18} /> : <Link2 size={18} />
+          ) : status === 'DELIVERED' ? (
+            <Check size={18} strokeWidth={3} />
+          ) : (
+            <Truck size={18} />
+          )}
         </span>
       </div>
 
@@ -341,7 +366,7 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
         {unpaid && (
           <p className="mt-1.5 text-[11px] leading-4 text-market-muted">
             {isDigital
-              ? 'Le téléchargement s’ouvre dès que le paiement est confirmé : aucun envoi à attendre.'
+              ? digitalCopy.note
               : 'Le paiement se fait en espèces ou par mobile money, directement au vendeur.'}
           </p>
         )}

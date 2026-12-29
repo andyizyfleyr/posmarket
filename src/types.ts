@@ -253,6 +253,9 @@ export interface DigitalAccess {
   accessUntil?: string | null;
   licenseKey?: string | null;
   seats?: number | null;
+  /** Créneau réservé (rendez-vous, session datée). */
+  bookingStartsAt?: string | null;
+  bookingStatus?: string | null;
 }
 
 export interface InvoiceItem {

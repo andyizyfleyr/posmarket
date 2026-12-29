@@ -415,7 +415,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                             { id: 'marketing', label: 'Marketing', detail: '10 leviers activables', icon: <Megaphone size={18} /> },
                             { id: 'payments', label: 'Paiements', detail: 'Moyens de paiement', icon: <CreditCard size={18} /> },
                             { id: 'delivery', label: 'Livraison', detail: 'Villes, tarifs, délais', icon: <Truck size={18} /> },
-                            { id: 'digital', label: 'Fichiers', detail: 'Livraison numérique', icon: <FileText size={18} />, hidden: currentStoreData?.business_type !== 'digital' },
+                            { id: 'digital', label: 'Contenus', detail: 'Fichiers, accès, rendez-vous', icon: <FileText size={18} />, hidden: currentStoreData?.business_type !== 'digital' },
                         ].filter(tab => !tab.hidden).map(tab => <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} aria-current={activeTab === tab.id ? 'page' : undefined} className={`flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-left sm:min-h-11 sm:gap-3 sm:rounded-xl sm:px-3 sm:py-2.5 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2e3236] lg:w-full ${activeTab === tab.id ? 'bg-stone-100 text-stone-900' : 'text-stone-500 hover:bg-stone-50 hover:text-stone-900'}`}><span className="shrink-0">{tab.icon}</span><span><span className="block whitespace-nowrap text-xs font-semibold sm:text-sm">{tab.label}</span><span className="mt-0.5 hidden text-[11px] font-medium text-stone-400 lg:block">{tab.detail}</span></span></button>)}
                     </nav>
                     <main className="min-w-0 rounded-xl border border-stone-200/80 bg-white p-2 shadow-[0_8px_28px_rgba(41,37,36,0.04)] sm:rounded-3xl sm:p-6 lg:p-8">
@@ -881,10 +881,10 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                     {activeTab === 'digital' && (
                         <div className="space-y-4 sm:space-y-8">
                             <section>
-                                <SectionHeader title="Livraison des fichiers" icon={<FileText />} />
+                                <SectionHeader title="Remise des contenus" icon={<FileText />} />
                                 <div className="space-y-4 rounded-2xl border border-stone-100 bg-stone-50/70 p-4 sm:p-6">
                                     <div>
-                                        <label htmlFor="digital-expiry" className="mb-1.5 block text-[10px] font-semibold uppercase tracking-widest text-gray-500">Validité d’un lien de téléchargement</label>
+                                        <label htmlFor="digital-expiry" className="mb-1.5 block text-[10px] font-semibold uppercase tracking-widest text-gray-500">Validité d’un lien de retrait</label>
                                         <select
                                             id="digital-expiry"
                                             value={String(localSettings.digitalLinkExpiryDays ?? 0)}
@@ -951,7 +951,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                             <div className="flex gap-3 rounded-2xl border border-stone-200 bg-white p-4">
                                 <Info size={18} className="mt-0.5 shrink-0 text-brand" />
                                 <p className="text-xs leading-relaxed text-stone-600">
-                                    Les fichiers sont stockés en privé. Un acheteur ne peut télécharger qu’après le paiement de sa commande, et vous pouvez à tout moment renvoyer, prolonger ou révoquer un accès depuis la page <strong>Commandes</strong>.
+                                    Les contenus sont stockés en privé. Un acheteur n’y accède qu’après le paiement de sa commande, et vous pouvez à tout moment renvoyer, prolonger ou fermer un accès depuis la page <strong>Commandes</strong>. Seuls les fichiers ont un quota de retraits : un accès, un rendez-vous ou une licence suivent leur propre échéance.
                                 </p>
                             </div>
                         </div>

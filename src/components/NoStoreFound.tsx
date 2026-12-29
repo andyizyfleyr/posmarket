@@ -55,14 +55,14 @@ const TEMPLATES: Template[] = [
   {
     /*
      * Troisième verticale : mêmes écrans, mêmes composants, mais un produit
-     * sans stock ni livraison — un fichier que l'acheteur télécharge.
+     * sans stock ni livraison — un contenu qui s'ouvre après paiement.
      */
     id: 'digital',
-    label: 'Fichiers',
+    label: 'Numérique',
     icon: Download,
-    promise: 'Fichiers vendus sans stock.',
+    promise: 'Contenus vendus sans stock.',
     placeholder: 'Ex : Studio Kréa',
-    keywords: ['Fichiers jusqu’à 200 Mo', 'Liens de téléchargement'],
+    keywords: ['Fichiers, accès, rendez-vous', 'Livraison automatique après paiement'],
   },
 ];
 
