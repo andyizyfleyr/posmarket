@@ -26,6 +26,7 @@
     "db:check:sql": "node scripts/check-migrations-sql.mjs",
     "db:apply": "node scripts/apply-pending-migrations.mjs",
     "db:apply:dry": "node scripts/apply-pending-migrations.mjs --dry-run",
+ "db:audit:digital": "tsx scripts/audit-digital-rights.mts",
     "sync:status": "node scripts/sync-status.mjs",
     "sync:check": "node scripts/sync-status.mjs --files",
     "images:replace": "node scripts/replace-product-images.mjs",

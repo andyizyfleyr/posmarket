@@ -2013,11 +2013,15 @@ export async function submitCheckoutAction(
               : null,
           kind: line.digitalKind,
           /*
-           * Une précommande reste « pending » jusqu'à la sortie : le droit
-           * existe, mais la page d'accès annonce la date au lieu d'ouvrir un
-           * contenu qui n'existe pas encore.
+           * Deux natures naissent « pending », et pour deux raisons distinctes :
+           * une précommande jusqu'à sa sortie, une licence jusqu'à ce qu'une
+           * clé lui soit attribuée. Annoncer « actif » un droit sans clé
+           * ferait lire « votre licence » à un acheteur qui n'en a pas encore.
            */
-          status: line.digitalKind === 'preorder' ? 'pending' : 'active',
+          status:
+            line.digitalKind === 'preorder' || line.digitalKind === 'license'
+              ? 'pending'
+              : 'active',
           context: line.digitalContext as Record<string, unknown>,
         }))
 
