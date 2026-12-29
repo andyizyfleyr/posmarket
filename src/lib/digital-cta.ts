@@ -22,11 +22,25 @@ export type DigitalKind =
   | 'file'
   | 'access'
   | 'booking'
-  | 'event'
   | 'preorder'
   | 'rental'
-  | 'license'
-  | 'community';
+  | 'license';
+
+/**
+ * Anciennes natures, fusionnées dans « Accès ».
+ *
+ * `community` (invitation) et `event` (session datée) livrent exactement la
+ * même chose qu'un accès : un lien révélé après paiement. Les garder comme
+ * tuiles séparées obligeait le vendeur à choisir entre deux formulaires
+ * identiques, et l'acheteur à lire deux vocabulaires pour un seul geste.
+ * Elles restent reconnues en lecture : les fiches déjà enregistrées ne sont
+ * pas perdues.
+ */
+export const DIGITAL_KIND_ALIASES: Record<string, DigitalKind> = {
+  community: 'access',
+  event: 'access',
+  session: 'access',
+};
 
 export type DigitalCta =
   | 'buy'
@@ -59,28 +73,54 @@ export interface KindMeta {
   allowed: DigitalCta[];
   /** Configuration sans laquelle la publication est bloquée. */
   requires: string;
+  /* ── Vocabulaire : une seule source pour toute la boutique ───────────── */
+  /** Bouton quand l'acheteur possède déjà l'offre. */
+  ownedVerb: string;
+  /** Ce que l'acheteur achète, en un mot (« fichier », « accès »…). */
+  unit: string;
+  /** Titre de la page de livraison. */
+  headline: string;
+  /** Onglet de la fiche produit qui décrit la livraison. */
+  tabLabel: string;
+  /** Phrase « ce que je reçois », affichée dans la feuille d'achat. */
+  receive: string;
 }
 
 export const DIGITAL_KINDS: Record<DigitalKind, KindMeta> = {
   file: {
     label: 'Fichier',
-    summary: 'Un ou plusieurs fichiers téléchargeables après paiement.',
+    summary: 'Un contenu à télécharger après paiement.',
     icon: 'file',
     defaultCta: 'buy',
     /* Un verbe. « Gratuit » et « prix libre » sont des modes de prix, pas des
        boutons : ils changent le libellé, jamais l'action. */
     allowed: ['buy', 'pay_want'],
     requires: 'file',
+    ownedVerb: 'Télécharger',
+    unit: 'fichier',
+    headline: 'Vos fichiers',
+    tabLabel: 'Téléchargement',
+    receive: 'Vos fichiers se téléchargent dès le paiement.',
   },
   access: {
+    /*
+     * Accès réunit ce qui était « Accès », « Communauté » et « Session » : un
+     * lien qui ouvre la porte (groupe, espace, visio). La durée, la date et
+     * les places sont des options du même objet, pas des natures distinctes.
+     */
     label: 'Accès',
-    summary: 'Un accès à durée : 30 jours, 3 mois, 1 an.',
+    summary: 'Un lien qui ouvre votre groupe, votre espace ou votre session.',
     icon: 'access',
     defaultCta: 'join',
     /* Podia, Patreon, Whop : on rejoint un accès, on ne « s'abonne » pas à un
        paiement unique. Aucun prélèvement récurrent n'existe ici. */
     allowed: ['join'],
-    requires: 'plan',
+    requires: 'link',
+    ownedVerb: 'Ouvrir mon accès',
+    unit: 'accès',
+    headline: 'Votre accès',
+    tabLabel: 'Accès',
+    receive: 'Le lien s’affiche dès le paiement.',
   },
   booking: {
     label: 'Rendez-vous',
@@ -89,14 +129,11 @@ export const DIGITAL_KINDS: Record<DigitalKind, KindMeta> = {
     defaultCta: 'book',
     allowed: ['book'],
     requires: 'availability',
-  },
-  event: {
-    label: 'Session',
-    summary: 'Une session datée : atelier, webinaire, cours en direct.',
-    icon: 'event',
-    defaultCta: 'register',
-    allowed: ['register'],
-    requires: 'release',
+    ownedVerb: 'Voir mon rendez-vous',
+    unit: 'rendez-vous',
+    headline: 'Votre rendez-vous',
+    tabLabel: 'Créneau',
+    receive: 'Vous choisissez un créneau, puis vous recevez le lien de la rencontre.',
   },
   preorder: {
     label: 'Précommande',
@@ -105,6 +142,11 @@ export const DIGITAL_KINDS: Record<DigitalKind, KindMeta> = {
     defaultCta: 'preorder',
     allowed: ['preorder'],
     requires: 'release',
+    ownedVerb: 'Télécharger',
+    unit: 'contenu',
+    headline: 'Votre précommande',
+    tabLabel: 'Sortie',
+    receive: 'Le contenu s’ouvre à la date de sortie.',
   },
   rental: {
     label: 'Location',
@@ -113,6 +155,11 @@ export const DIGITAL_KINDS: Record<DigitalKind, KindMeta> = {
     defaultCta: 'rent',
     allowed: ['rent'],
     requires: 'plan',
+    ownedVerb: 'Ouvrir ma location',
+    unit: 'location',
+    headline: 'Votre location',
+    tabLabel: 'Location',
+    receive: 'Le contenu s’ouvre à la date choisie, pour la durée louée.',
   },
   license: {
     label: 'Licence',
@@ -121,14 +168,11 @@ export const DIGITAL_KINDS: Record<DigitalKind, KindMeta> = {
     defaultCta: 'activate',
     allowed: ['activate'],
     requires: 'keys',
-  },
-  community: {
-    label: 'Communauté',
-    summary: 'Une invitation dans un espace privé, avec un nombre de places.',
-    icon: 'users',
-    defaultCta: 'join',
-    allowed: ['join'],
-    requires: 'join',
+    ownedVerb: 'Voir ma clé',
+    unit: 'clé',
+    headline: 'Votre clé de licence',
+    tabLabel: 'Clé',
+    receive: 'Votre clé s’affiche dès le paiement.',
   },
 };
 
@@ -149,13 +193,13 @@ export type DigitalDelivery = 'file' | 'link';
 
 export const DIGITAL_DELIVERY: Record<DigitalKind, DigitalDelivery[]> = {
   file: ['file'],
-  access: ['file', 'link'],
+  /* Un accès ne dépose rien : il ouvre un lien. C'était l'erreur — on
+     demandait un fichier à une offre qui n'en livre jamais. */
+  access: ['link'],
   rental: ['file', 'link'],
   preorder: ['file', 'link'],
   booking: [],
-  event: ['link'],
   license: [],
-  community: ['link'],
 };
 
 /** Ce qu'il faut déposer pour que l'offre soit vendable. */
@@ -203,17 +247,17 @@ export const DIGITAL_KIND_ORDER: DigitalKind[] = [
   'file',
   'access',
   'booking',
-  'event',
   'preorder',
   'rental',
   'license',
-  'community',
 ];
 
 /** Normalise ce qui vient de la base (colonne texte, minuscules, valeurs inconnues). */
 export function normalizeDigitalKind(value: unknown): DigitalKind {
   const v = String(value ?? '').trim().toLowerCase();
-  return v in DIGITAL_KINDS ? (v as DigitalKind) : 'file';
+  if (v in DIGITAL_KINDS) return v as DigitalKind;
+  if (v in DIGITAL_KIND_ALIASES) return DIGITAL_KIND_ALIASES[v];
+  return 'file';
 }
 
 export function normalizeDigitalCta(value: unknown): DigitalCta | null {
@@ -252,11 +296,14 @@ export function ctaAllowed(kind: unknown, cta: unknown): boolean {
  */
 export function ctaLabel(input: {
   cta: DigitalCta;
+  kind?: unknown;
   price?: number | null;
   owned?: boolean;
   unavailable?: string | null;
 }): string {
-  if (input.owned) return 'Télécharger';
+  /* Possédé : le verbe dépend de ce que l'acheteur possède. « Télécharger »
+     sur un rendez-vous était faux. */
+  if (input.owned) return DIGITAL_KINDS[normalizeDigitalKind(input.kind)].ownedVerb;
   if (input.unavailable) return input.unavailable;
   const price = Number(input.price ?? 0);
   const free = Number.isFinite(price) ? price <= 0 : true;
@@ -309,24 +356,7 @@ export function secondaryCtaLabel(cta: DigitalCta): string {
 
 /** Titre de la page d'accès, par type. */
 export function accessHeadline(kind: unknown): string {
-  switch (normalizeDigitalKind(kind)) {
-    case 'access':
-      return 'Votre accès';
-    case 'booking':
-      return 'Votre rendez-vous';
-    case 'event':
-      return 'Votre session';
-    case 'preorder':
-      return 'Votre précommande';
-    case 'rental':
-      return 'Votre location';
-    case 'license':
-      return 'Votre clé de licence';
-    case 'community':
-      return 'Votre invitation';
-    default:
-      return 'Vos fichiers';
-  }
+  return DIGITAL_KINDS[normalizeDigitalKind(kind)].headline;
 }
 
 /** Durée lisible : 30 → « 30 jours », 365 → « 1 an ». */
@@ -352,11 +382,64 @@ export const DEFAULT_RENTAL_DAYS = [1, 2, 3];
  * refuser une commande qui prétendrait acheter une réservation sur un fichier.
  */
 export function kindNeedsSchedule(kind: unknown): boolean {
-  const k = normalizeDigitalKind(kind);
-  return k === 'booking' || k === 'event';
+  return normalizeDigitalKind(kind) === 'booking';
 }
 
 export function kindNeedsPlan(kind: unknown): boolean {
   const k = normalizeDigitalKind(kind);
   return k === 'access' || k === 'rental';
+}
+
+/**
+ * Champs réellement utiles, par nature.
+ *
+ * Une seule liste, lue par le formulaire vendeur, par la validation serveur et
+ * par la boutique. Un champ absent de la liste n'est pas seulement caché : il
+ * est ignoré et vidé à l'enregistrement, donc il ne peut pas revenir par une
+ * requête fabriquée à la main.
+ */
+export type DigitalField =
+  | 'file'
+  | 'variants'
+  | 'fileConditions'
+  | 'links'
+  | 'plans'
+  | 'release'
+  | 'deposit'
+  | 'schedule'
+  | 'joinUrl'
+  | 'capacity'
+  | 'keys'
+  | 'activations'
+  | 'questions';
+
+export const DIGITAL_FIELDS: Record<DigitalKind, DigitalField[]> = {
+  /* Fichier : dépôt, versions, conditions d'usage. Rien d'autre. */
+  file: ['file', 'variants', 'fileConditions'],
+  /* Accès : le lien d'abord, puis — facultatif — une date (session), des
+     places, une durée (abonnement) et les questions posées aux participants. */
+  access: ['links', 'release', 'capacity', 'plans', 'questions'],
+  booking: ['schedule', 'joinUrl', 'capacity', 'questions'],
+  preorder: ['file', 'release', 'deposit', 'questions'],
+  rental: ['links', 'file', 'plans'],
+  license: ['keys', 'activations', 'questions'],
+};
+
+export function digitalFields(kind: unknown): DigitalField[] {
+  return DIGITAL_FIELDS[normalizeDigitalKind(kind)];
+}
+
+export function digitalHasField(kind: unknown, field: DigitalField): boolean {
+  return digitalFields(kind).includes(field);
+}
+
+/**
+ * Questions à l'acheteur : seulement quand il y a quelque chose à préparer.
+ * Un fichier n'a rien à demander ; un accès daté, si (liste des participants).
+ */
+export function digitalQuestionsAllowed(kind: unknown, dated = false): boolean {
+  const k = normalizeDigitalKind(kind);
+  if (!digitalHasField(k, 'questions')) return false;
+  if (k === 'access') return dated;
+  return true;
 }

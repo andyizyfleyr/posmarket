@@ -91,7 +91,7 @@ const ALL_TABS: TabDef[] = [
     label: 'Fichiers',
     desc: 'Vos téléchargements, même sans l’e-mail',
     icon: FileText,
-    tileLabel: 'Mes fichiers',
+    tileLabel: 'Mes achats',
   },
   {
     id: 'addresses',

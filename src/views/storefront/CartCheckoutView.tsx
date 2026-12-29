@@ -1241,7 +1241,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                           )}
                         </span>
                         <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-brand">
-                          Télécharger
+                          Ouvrir
                         </span>
                       </a>
                     ))}

@@ -52,6 +52,7 @@ import {
   type DigitalOfferOptions,
 } from '@/app/actions/digital';
 import {
+  DIGITAL_KINDS,
   accessHeadline,
   ctaLabel,
   durationLabel,
@@ -2745,7 +2746,7 @@ const WHOLESALE_FILTER = "wholesale";
     const email = digitalBuyEmail.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       setDigitalBuyError(
-        "Saisissez l’adresse e-mail qui recevra le lien de téléchargement.",
+        "Saisissez l’adresse e-mail qui recevra votre accès.",
       );
       return;
     }
@@ -6221,17 +6222,13 @@ const WHOLESALE_FILTER = "wholesale";
               ? digitalOffer && digitalOffer.licenseStock > 0
                 ? "Une clé vous est attribuée dès le paiement."
                 : "Aucune clé disponible pour le moment."
-              : offerKind === "community"
-                ? digitalOffer?.hasJoin
-                  ? "Vous recevez l’invitation dès le paiement."
-                  : "Le vendeur vous enverra l’invitation."
-                : offerKind === "event"
-                  ? releaseLabel
-                    ? `Session le ${releaseLabel}${digitalOffer?.capacity ? ` · ${digitalOffer.capacity} places` : ""}.`
-                    : "Le vendeur confirmera la date de la session."
-                  : offerKind === "booking"
-                    ? "La place est réservée dès le paiement."
-                    : "";
+              : offerKind === "access"
+                ? releaseLabel
+                  ? `Session le ${releaseLabel}${digitalOffer?.capacity ? ` · ${digitalOffer.capacity} places` : ""}. Le lien s’affiche dès le paiement.`
+                  : "Le lien s’affiche dès le paiement."
+                : offerKind === "booking"
+                  ? "La place est réservée dès le paiement."
+                  : "";
         const canPay =
           emailOk &&
           !needsSlot &&
@@ -6269,7 +6266,10 @@ const WHOLESALE_FILTER = "wholesale";
                 <p className="mt-0.5 text-xs font-semibold text-gray-500">
                   {formatPriceLabel(price)}
                   {" · "}
-                  {accessHeadline(offerKind)}
+                  {DIGITAL_KINDS[offerKind].label}
+                </p>
+                <p className="mt-1 text-[11px] font-medium leading-snug text-gray-500">
+                  {DIGITAL_KINDS[offerKind].receive}
                 </p>
               </div>
               <button
@@ -6297,7 +6297,7 @@ const WHOLESALE_FILTER = "wholesale";
                 <p className="mt-1 text-[11px] font-semibold leading-relaxed text-gray-500">
                   {offerKind === "file"
                     ? "Le lien de téléchargement a été envoyé à"
-                    : offerKind === "booking" || offerKind === "event"
+                    : offerKind === "booking"
                       ? "Le rendez-vous et votre lien d’accès ont été envoyés à"
                       : "Votre lien d’accès a été envoyé à"}{" "}
                   <span className="font-semibold text-gray-800">
@@ -6593,7 +6593,7 @@ const WHOLESALE_FILTER = "wholesale";
                   />
                 </div>
                 <p className="mt-1 text-[10px] font-medium leading-relaxed text-gray-400">
-                  Le lien de téléchargement y sera envoyé dès{" "}
+                  Votre lien d’accès y sera envoyé dès{" "}
                   {free ? "la commande validée" : "le paiement confirmé"}.
                 </p>
 

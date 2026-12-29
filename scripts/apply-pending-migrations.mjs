@@ -120,6 +120,21 @@ const MIGRATIONS = [
   },
   {
     /*
+     * Fusion Accès / Communauté / Session : un lien livré après paiement.
+     *
+     * Sonde : plus aucune ligne `community` ou `event` dans `products`.
+     */
+    file: '0081_digital_kinds_merge.sql',
+    describe: 'offres numériques : communauté et session fondues dans l’accès',
+    /* La sonde rend une ligne seulement quand il ne reste AUCUNE nature
+       fusionnée : c'est la définition d'une migration passée. */
+    probe: `SELECT 1 WHERE NOT EXISTS (
+              SELECT 1 FROM products
+               WHERE digital_kind IN ('community', 'event', 'session')
+            ) AND EXISTS (SELECT 1 FROM products)`,
+  },
+  {
+    /*
      * Livraison par liens : un accès ou une location se remettent souvent par
      * une URL (espace membre, vidéo privée), pas par un fichier déposé.
      *
