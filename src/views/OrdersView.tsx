@@ -14,7 +14,7 @@ import { useRouter } from '@/components/RouterPolyfill';
 import { Plus } from 'lucide-react';
 import ConfirmationModal from '@/components/ConfirmationModal';
 import { digitalDownloadPath } from '@/lib/digital-link';
-import { DIGITAL_KINDS, digitalSellerCopy, type DigitalKind } from '@/lib/digital-cta';
+import { DIGITAL_DEADLINE_REACHED, DIGITAL_KINDS, digitalSellerCopy, type DigitalKind } from '@/lib/digital-cta';
 
 interface OrdersViewProps {
     orders: Order[];
@@ -155,8 +155,8 @@ const digitalStateLabel = (state: DigitalAccessState, kind: DigitalKind): string
         case 'revoked':
             return 'Révoqué';
         case 'expired':
-            if (kind === 'booking') return 'Créneau passé';
-            return isFileKind(kind) ? 'Lien expiré' : 'Échéance dépassée';
+            /* Le même mot que dans la bibliothèque de l'acheteur. */
+            return DIGITAL_DEADLINE_REACHED[kind];
         case 'downloaded':
             if (isFileKind(kind)) return 'Téléchargé';
             return kind === 'license' ? 'Clé consultée' : 'Ouvert';

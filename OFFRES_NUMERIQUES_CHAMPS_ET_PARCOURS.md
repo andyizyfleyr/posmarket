@@ -365,3 +365,48 @@ Ce que ça change concrètement :
   téléchargement, et la page d'accès refusait ensuite un contenu qui n'en était
   pas un. Une date de retrait n'est plus posée que sur un fichier ou une
   précommande, et une précommande ou une licence réparée naît `pending`.
+
+## 13. La bibliothèque de l'acheteur
+
+Dernière surface qui parlait fichier à tout le monde : l'onglet « Mes achats »
+du compte (`src/components/buyer/FilesTab.tsx`). Le titre était déjà neutre,
+mais trois choses restaient au vocabulaire du fichier.
+
+| Ce qui s'affichait | Ce qui s'affiche |
+|---|---|
+| « 3 achats · 12 téléchargements » (somme de tout) | Un compteur par famille : « 4 téléchargements · 3 ouvertures · 4 consultations » |
+| « lien valable jusqu'au 12 mars » sur une licence | « licence valable jusqu'au », « retrait possible jusqu'au » pour une précommande |
+| « Lien expiré » sur une location ou une licence | Le mot de ce qui s'est arrêté : « Location terminée », « Licence expirée », « Créneau passé » |
+| « Vos fichiers sont momentanément indisponibles » | « Vos achats sont momentanément indisponibles » |
+
+Les trois tables vivent dans `src/lib/digital-cta.ts`, à côté des autres :
+
+- **`digitalUsageSummary`** — additionne par famille (fichier, accès, licence)
+  et laisse `digitalUsageLabel` décider du mot. Des retraits et des
+  consultations ne s'additionnent pas : un acheteur qui n'a qu'un rendez-vous
+  et une licence ne lit jamais « téléchargements ».
+- **`DIGITAL_DEADLINE_REACHED`** — le mot de l'échéance atteinte, par nature.
+  Le tiroir commandes l'utilise aussi : « Échéance dépassée » a disparu, les
+  deux écrans disent désormais le même mot.
+- **`digitalDeadlineLabel`** — comment annoncer la date qui ferme le droit.
+
+Un créneau passé est maintenant traité comme une échéance dans la
+bibliothèque : le rendez-vous n'affichait plus rien à ouvrir, mais son état
+restait « Créneau confirmé ».
+
+## État de la refonte (P0 → P7)
+
+| Lot | Ce qu'il a réglé |
+|---|---|
+| P0 | Le noyau : six natures, un mot par nature (`digital-cta.ts`) |
+| P1 | Le formulaire vendeur et la feuille d'achat, même source |
+| P2 | Les alertes du vendeur et l'export CSV |
+| P3 | Les écrans vendeur (commandes, suivi, tableau de bord) |
+| P4 | Les messages qui partent après l'achat (reçu, push, rappel J-7) |
+| P5 | La couche qui décide : états du droit, création, clés, diagnostic |
+| P6 | Les actions vendeur : renvoyer, réparer, compter |
+| P7 | La bibliothèque de l'acheteur |
+
+Ce qui n'a **pas** changé et ne doit pas être promis : voir §6. Aucune de ces
+phases n'ajoute de fonctionnalité — elles changent les mots pour qu'ils
+disent la vérité de ce qui est vendu.
