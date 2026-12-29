@@ -11,7 +11,7 @@ import {
   Send,
   ClipboardList
 } from 'lucide-react';
-import { getSystemSettings, updateSystemSettings, getEmailTestEventsAction, sendTestEmailAction, sendAllTestEmailsAction, testSaspayConnectionAction } from '@/app/actions/admin';
+import { getSystemSettings, updateSystemSettings, getEmailTestEventsAction, sendTestEmailAction, sendAllTestEmailsAction, testSaspayConnectionAction, probeSaspayCheckoutAction } from '@/app/actions/admin';
 import Loader from '@/components/Loader';
 
 interface SystemSettings {
@@ -134,6 +134,7 @@ export default function AdminSettingsPage() {
 
   const [saspayTest, setSaspayTest] = useState<{ ok: boolean; message: string } | null>(null);
   const [testingSaspay, setTestingSaspay] = useState(false);
+  const [probingSaspay, setProbingSaspay] = useState(false);
 
   const handleTestSaspay = async () => {
     if (!settings) return;
@@ -148,6 +149,25 @@ export default function AdminSettingsPage() {
       setSaspayTest({ ok: false, message: 'Test impossible : session expirée ou serveur injoignable.' });
     } finally {
       setTestingSaspay(false);
+    }
+  };
+
+  /**
+   * Crée une session de guichet de test (aucun débit) et rapporte ce que
+   * SasPay renvoie vraiment : hôte, format d'identifiant, champs. C'est la
+   * réponse à « la réponse du guichet n'est pas celle attendue ».
+   */
+  const handleProbeSaspay = async () => {
+    if (!settings) return;
+    setProbingSaspay(true);
+    setSaspayTest(null);
+    try {
+      const res = await probeSaspayCheckoutAction(settings.saspay_api_key?.trim() || undefined);
+      setSaspayTest({ ok: res.success, message: res.message });
+    } catch {
+      setSaspayTest({ ok: false, message: 'Sonde impossible : session expirée ou serveur injoignable.' });
+    } finally {
+      setProbingSaspay(false);
     }
   };
 
@@ -551,7 +571,19 @@ export default function AdminSettingsPage() {
                   {testingSaspay ? <RefreshCcw size={14} className="animate-spin" /> : <Shield size={14} />}
                   Tester la connexion
                 </button>
-                <p className="text-[11px] text-gray-500">Appel serveur sur l&apos;environnement de la clé : aucune transaction n&apos;est créée.</p>
+                <button
+                  type="button"
+                  onClick={handleProbeSaspay}
+                  disabled={probingSaspay}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-violet-200 text-violet-700 text-xs font-semibold hover:bg-violet-50 disabled:opacity-60 transition-colors"
+                >
+                  {probingSaspay ? <RefreshCcw size={14} className="animate-spin" /> : <CreditCard size={14} />}
+                  Tester une session de paiement
+                </button>
+                <p className="text-[11px] text-gray-500">
+                  Sonde en lecture seule qui crée une session de test jamais payée : aucun débit.
+                  Elle rapporte l&apos;hôte du guichet et les champs reçus.
+                </p>
               </div>
               {saspayTest && (
                 <div className={`md:col-span-2 rounded-xl p-3 border text-[11px] font-semibold ${saspayTest.ok ? 'bg-emerald-50 border-emerald-100 text-emerald-700' : 'bg-rose-50 border-rose-100 text-rose-700'}`}>

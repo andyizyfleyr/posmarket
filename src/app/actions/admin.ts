@@ -11,7 +11,7 @@ import { invalidateOrdersCache, incrementProductSales } from '@/db/api';
 import { ACCES_REFUSE } from '@/lib/authorization';
 import { rateLimit, rateLimitMessage, getClientIp } from '@/lib/rate-limit';
 import { stripJsonFences } from '@/lib/json-fences';
-import { publicSaspayError, saspayAppOrigin, saspayConfigured, saspayConnectionCheck, saspayErrorDiagnostic } from '@/lib/saspay';
+import { publicSaspayError, saspayAppOrigin, saspayConfigured, saspayConnectionCheck, saspayErrorDiagnostic, saspayCheckoutProbe } from '@/lib/saspay';
 
 /**
  * Garde-fou commun à toutes les actions de ce fichier : elles appartiennent à
@@ -823,6 +823,77 @@ export async function testSaspayConnectionAction(
       success: false,
       diagnostic: saspayErrorDiagnostic(error),
       message: 'Test impossible : le serveur n’a pas pu joindre SasPay.',
+    };
+  }
+}
+
+/**
+ * Sonde de session de paiement : crée une session SasPay de test (jamais
+ * payée, aucun débit) et rapporte ce que l'API renvoie réellement — hôte du
+ * guichet, format d'identifiant, champs présents. C'est la seule façon de
+ * savoir pourquoi « la réponse du guichet n'est pas celle attendue » sans
+ * accès aux journaux serveur.
+ */
+export async function probeSaspayCheckoutAction(
+  apiKeyInput?: string,
+): Promise<{
+  success: boolean;
+  /** Détail lisible, à copier dans un rapport de bug. */
+  message: string;
+  host?: string | null;
+  fields?: string[];
+  reason?: string;
+}> {
+  if (!(await requirePamAdmin())) throw new Error(ACCES_REFUSE);
+  try {
+    const typed = String(apiKeyInput || '').trim();
+    let apiKey = typed;
+    if (!apiKey) {
+      const rows = await db.select().from(systemSettings).where(eq(systemSettings.key, 'saspay_api_key'));
+      apiKey = (rows[0]?.value || process.env.SASPAY_API_KEY || '').trim();
+    }
+    if (!apiKey) {
+      return { success: false, message: 'Aucune clé SasPay enregistrée : saisissez-la puis enregistrez.' };
+    }
+    let origin = 'https://posmarket.example';
+    try {
+      origin = saspayAppOrigin();
+    } catch {
+      // La sonde se contente d'une origine de repli : l'URL de retour n'est
+      // pas ce qu'on vérifie ici, et le message d'erreur le dira si besoin.
+    }
+    const result = await saspayCheckoutProbe(apiKey, {
+      amount: 1000,
+      customerEmail: 'test-posmarket@example.com',
+      returnUrl: `${origin}/pam/settings`,
+    });
+    const environment = result.mode === 'sandbox' ? 'test (sandbox-api.saspay.me)' : 'production (api.saspay.me)';
+    if (result.ok) {
+      return {
+        success: true,
+        host: result.host,
+        fields: result.fields,
+        message: `Session de test créée sur ${environment} : guichet ${result.host} (identifiant ${result.sessionIdFormat}). Aucun débit.`,
+      };
+    }
+    const details = [
+      result.host ? `hôte ${result.host}` : null,
+      result.status ? `HTTP ${result.status}` : null,
+      result.code ? `code ${result.code}` : null,
+      result.fields?.length ? `champs : ${result.fields.join(', ')}` : null,
+    ].filter(Boolean).join(' · ');
+    return {
+      success: false,
+      host: result.host ?? null,
+      fields: result.fields,
+      reason: result.reason,
+      message: `${result.message}${details ? ` (${details})` : ''}`,
+    };
+  } catch (error) {
+    console.error('[admin] probeSaspayCheckoutAction:', error);
+    return {
+      success: false,
+      message: `Sonde impossible (${saspayErrorDiagnostic(error)}). Vérifiez APP_URL puis réessayez.`,
     };
   }
 }

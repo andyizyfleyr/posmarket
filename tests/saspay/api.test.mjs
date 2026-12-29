@@ -9,7 +9,9 @@ import {
   publicSaspayError,
   saspayApiBase,
   saspayBusinessMessage,
+  saspayCheckoutHostAllowed,
   saspayErrorDiagnostic,
+  isSaspaySessionId,
   saspayMode,
   saspayPaymentAmounts,
   saspayPaymentMatches,
@@ -79,6 +81,36 @@ test('le retour et le webhook ne suffisent pas à approuver un paiement', () => 
   assert.equal(normalizeSaspayAmount('0012000.0'), '12000.00');
   assert.equal(normalizeSaspayAmount('12000'), '12000.00');
   for (const invalid of [12000, '-1.00', '1.001', '1e3', '', null]) assert.equal(normalizeSaspayAmount(invalid), null);
+});
+
+test('le guichet accepte saspay.me et ses sous-domaines, jamais un domaine déguisé', () => {
+  for (const host of [
+    'saspay.me',
+    'pay.saspay.me',
+    'checkout.saspay.me',
+    'sandbox-checkout.saspay.me',
+    'PAY.SASPAY.ME',
+    'pay.saspay.me.',
+  ]) {
+    assert.equal(saspayCheckoutHostAllowed(host), true, host);
+  }
+  for (const host of [
+    'saspay.me.evil.test',
+    'evil-saspay.me',
+    'saspay.com',
+    'notsaspay.me',
+    'saspay.me@evil.test',
+    '',
+    '   ',
+  ]) {
+    assert.equal(saspayCheckoutHostAllowed(host), false, host);
+  }
+  // UUID documenté ou slug base64 : les deux désignent une vraie session.
+  assert.equal(isSaspaySessionId(SESSION), true);
+  assert.equal(isSaspaySessionId('kZ2v9rT4bQxL8mNpYw=='), true);
+  for (const invalid of ['', 'a', 'id avec espaces', 'a/b', 'x'.repeat(200), 42, null]) {
+    assert.equal(isSaspaySessionId(invalid), false);
+  }
 });
 
 test('l’environnement se déduit de la clé : sk_test_ ne touche jamais l’API de production', () => {
@@ -155,17 +187,49 @@ test('checkout serveur, statuts API enveloppés, URL autorisée et erreurs sans 
     assert.equal(JSON.stringify(result).includes(KEY), false);
   });
 
-  await t.test('accepte le domaine réel checkout.saspay.me', async () => {
-    globalThis.fetch = async () => envelope({ id: SESSION, checkout_url: 'https://checkout.saspay.me/example-session' }, 201);
-    const result = await createSaspayCheckout(KEY, input);
-    assert.deepEqual(result, { id: SESSION, checkoutUrl: 'https://checkout.saspay.me/example-session' });
+  await t.test('accepte le guichet SasPay, quel que soit son sous-domaine', async () => {
+    // La session venait d'être créée mais l'adresse refusée : une liste fermée
+    // de deux hôtes bloquait les nouveaux sous-domaines (bac à sable inclus).
+    for (const [url, id] of [
+      ['https://checkout.saspay.me/example-session', SESSION],
+      ['https://pay.saspay.me/checkout/kZ2v9rT4bQxL8mNpYw==', SESSION],
+      ['https://sandbox-checkout.saspay.me/pay/abc', SESSION],
+      ['https://saspay.me/pay/abc', 'kZ2v9rT4bQxL8mNpYw=='],
+    ]) {
+      globalThis.fetch = async () => envelope({ id, checkout_url: url }, 201);
+      const result = await createSaspayCheckout(KEY, input);
+      assert.deepEqual(result, { id, checkoutUrl: url });
+    }
+  });
+
+  await t.test('accepte les alias documentés du champ d’adresse', async () => {
+    globalThis.fetch = async () => envelope({
+      id: SESSION,
+      payment_link: { url: 'https://pay.saspay.me/checkout/alias' },
+    }, 201);
+    assert.deepEqual(await createSaspayCheckout(KEY, input), {
+      id: SESSION,
+      checkoutUrl: 'https://pay.saspay.me/checkout/alias',
+    });
+    globalThis.fetch = async () => envelope({ id: SESSION, url: 'https://pay.saspay.me/checkout/u' }, 201);
+    assert.deepEqual(await createSaspayCheckout(KEY, input), {
+      id: SESSION,
+      checkoutUrl: 'https://pay.saspay.me/checkout/u',
+    });
+    // Réponse sans aucune adresse mais avec le slug documenté.
+    globalThis.fetch = async () => envelope({ id: SESSION, slug: 'kZ2v9rT4bQxL8mNpYw==' }, 201);
+    assert.deepEqual(await createSaspayCheckout(KEY, input), {
+      id: SESSION,
+      checkoutUrl: 'https://pay.saspay.me/checkout/kZ2v9rT4bQxL8mNpYw%3D%3D',
+    });
   });
 
   await t.test('refuse une URL ou un identifiant de session forgé', async () => {
     for (const url of [
       'https://pay.saspay.me.evil.test/checkout',
       'https://checkout.saspay.me.evil.test/checkout',
-      'https://other.saspay.me/checkout',
+      'https://evil-saspay.me/pay',
+      'https://saspay.me@evil.test/pay',
       'http://checkout.saspay.me/example-session',
       'https://checkout.saspay.me:8443/example-session',
       'https://evil@checkout.saspay.me/example-session',
@@ -178,8 +242,12 @@ test('checkout serveur, statuts API enveloppés, URL autorisée et erreurs sans 
     }
     globalThis.fetch = async () => envelope({ id: SESSION, checkout_url: 'not-a-url' });
     await assert.rejects(createSaspayCheckout(KEY, input), error => error.reason === 'invalid_checkout_url');
-    globalThis.fetch = async () => envelope({ id: 'not-uuid', checkout_url: 'https://pay.saspay.me/checkout/abc' });
-    await assert.rejects(createSaspayCheckout(KEY, input), error => error.reason === 'invalid_checkout_id');
+    globalThis.fetch = async () => envelope({ id: SESSION }, 201);
+    await assert.rejects(createSaspayCheckout(KEY, input), error => error.reason === 'invalid_checkout_url');
+    for (const id of ['', 'a', 'id avec espaces', 'a/b', 'x'.repeat(200), 42, null]) {
+      globalThis.fetch = async () => envelope({ id, checkout_url: 'https://pay.saspay.me/checkout/abc' }, 201);
+      await assert.rejects(createSaspayCheckout(KEY, input), error => error.reason === 'invalid_checkout_id');
+    }
   });
 
   await t.test('la session fournit la transaction puis verify confirme son montant et sa devise', async () => {
