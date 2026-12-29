@@ -26,6 +26,33 @@ Palette : encre `#0d2b2f` (bouton, titres), corps `#3d5054`, discret `#6a7b7f`, 
 accent marque `#d64000` réservé à l'état et aux liens. Le bleu `#1A73E8` a disparu : il faisait
 ressembler les e-mails de la place de marché à des notifications Google.
 
+## Quand un e-mail de commande part (et quand il ne part pas)
+
+Un e-mail est une **affirmation**. « Commande confirmée » envoyé alors que le
+guichet SasPay est encore ouvert affirme une vente qui n'a pas eu lieu : le
+client croit avoir payé, le vendeur prépare un colis pour rien.
+
+La règle vit dans `src/lib/order-notices.ts` (`notifyOrderPlaced`), et nulle
+part ailleurs :
+
+| État de la commande | Annonce vendeur + confirmation acheteur |
+| --- | --- |
+| `PAID` (fournisseur vérifié côté serveur) | envoyées immédiatement |
+| `cod` / `ussd` (à encaisser à la livraison) | envoyées : la commande est réelle, l'argent arrive à la remise |
+| guichet en ligne encore ouvert (`saspay` en `PENDING`) | **aucune** — elles partiront de `markStorePaymentPaid`, au retour du fournisseur |
+| `FAILED` / annulée | aucune |
+
+L'idempotence ne dépend pas du processus : chaque envoi porte le marqueur
+`order:<id>` et `notification_outbox.dedupe_key` est unique. Un webhook rejoué,
+le retour du guichet, la confirmation manuelle et le suivi automatique peuvent
+appeler la fonction en parallèle — un seul e-mail sort.
+
+Corollaire côté chiffres : `src/lib/sale-truth.ts` (`countsAsSale`) décide de ce
+qui est une vente. Le tableau de bord ne compte que les ventes réelles et
+affiche à part les commandes « en attente de paiement » — jamais additionnées au
+chiffre d'affaires. Le même crédit s'applique au client (`total_spent`,
+`orders_count`) : il n'augmente qu'à l'encaissement, pas à la création du panier.
+
 ## Ajouter un événement
 
 1. Ajouter la clé dans `SUBJECTS` et dans `renderers` :

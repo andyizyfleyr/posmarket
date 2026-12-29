@@ -85,6 +85,10 @@ const DRIZZLE_MOCK = `
   exports.eq = (...args) => ({ __op: 'eq', args });
   exports.and = (...args) => ({ __op: 'and', args });
   exports.inArray = (...args) => ({ __op: 'inArray', args });
+  // Ajoutés avec la transition PENDING → PAID : « ne » rend le crédit client
+  // atomique, « sql » agrège le total dépensé.
+  exports.ne = (...args) => ({ __op: 'ne', args });
+  exports.sql = (strings, ...values) => ({ __op: 'sql', strings, values });
 `;
 
 /** Faux schéma : des tables identitaires suffisent aux stubs drizzle-orm. */
@@ -102,6 +106,14 @@ const PAYMENT_CONFIG_MOCK = `
 
 /** Faux revalidate (hors Next.js). */
 const REVALIDATE_MOCK = `exports.refreshTag = () => {};`;
+
+/**
+ * Faux `order-notices` : la confirmation de commande n'a pas à ouvrir la base
+ * ni le transporteur SMTP pour tester la politique de paiement. Son
+ * comportement (silence tant que rien n'est encaissé) est verrouillé par
+ * `tests/security/order-sale-truth.test.mjs`.
+ */
+const ORDER_NOTICES_MOCK = `exports.notifyOrderPlaced = async () => ({ ok: true, sent: false });`;
 
 /** Faux SasPay (chargé dynamiquement, jamais appelé dans ces tests). */
 const SASPAY_MOCK = `
@@ -186,6 +198,7 @@ async function loadWithDb({ rows = [], ordersRows = null, credentialRows = [] } 
     '@/lib/revalidate': REVALIDATE_MOCK,
     '@/lib/saspay': SASPAY_MOCK,
     '@/lib/paymentConfig': PAYMENT_CONFIG_MOCK,
+    '@/lib/order-notices': ORDER_NOTICES_MOCK,
     'drizzle-orm': DRIZZLE_MOCK,
   });
 }

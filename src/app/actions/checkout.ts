@@ -23,9 +23,9 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
 import { cookies } from 'next/headers'
 import { getCurrentSession } from '@/app/actions/session'
-import { notify, getStorePhone, resolveVertical } from '@/lib/notifications'
+import { notify, getStorePhone } from '@/lib/notifications'
+import { notifyOrderPlaced } from '@/lib/order-notices'
 import { normalizeVertical } from '@/lib/vertical-copy'
-import { orderEmailProducts } from '@/lib/email'
 import { digitalExpiryByStore, sendDigitalAccessEmail } from '@/lib/digital-delivery'
 import { fulfilDigitalOrder } from '@/lib/digital-fulfilment'
 import {
@@ -69,7 +69,6 @@ import {
   requiresPrepaidProof,
   orderPaymentMethodLabel,
   verifyPrepaidStorePayment,
-  STORE_PAYMENT_LABELS,
   type StorePaymentClientView,
   type StorePaymentProvider,
 } from '@/lib/store-payments'
@@ -2108,14 +2107,20 @@ export async function submitCheckoutAction(
         }
       }
 
-      if (phone) {
+      /*
+       * Le chiffre d'affaires du client, c'est la marchandise : les frais de
+       * livraison vont au vendeur mais ne sont pas du panier, et gonfler
+       * `total_spent` fausserait les paliers de fidélité.
+       *
+       * Mais un panier abandonné sur le guichet SasPay n'est pas un achat : le
+       * créditer ici faisait grimper le total dépensé et le nombre de commandes
+       * d'un client qui n'avait rien payé. Pour un paiement en ligne, le crédit
+       * a lieu quand le fournisseur confirme (`markStorePaymentPaid`).
+       */
+      const creditNow = isPrepaid || !isOnlineStorePayment(sc.paymentProvider)
+      if (phone && creditNow) {
         batch.push(
           db.execute(
-            /*
-             * Le chiffre d'affaires du client, c'est la marchandise : les
-             * frais de livraison vont au vendeur mais ne sont pas du panier,
-             * et gonfler `total_spent` fausserait les paliers de fidélité.
-             */
             sql`UPDATE customers
                 SET total_spent = COALESCE(total_spent, 0) + ${roundMoney(sc.subtotal - sc.discount)},
                     orders_count = COALESCE(orders_count, 0) + 1
@@ -2235,99 +2240,43 @@ export async function submitCheckoutAction(
     }
 
     // --- Notifications (best-effort, après le commit) ---------------------
+    /*
+     * L'annonce au vendeur et la confirmation à l'acheteur vivent dans
+     * `notifyOrderPlaced`, qui refuse de parler d'une commande encore en attente
+     * de paiement. SasPay crée la commande avant le guichet : envoyer
+     * « Commande confirmée » ici affirmait une vente qui n'avait pas eu lieu.
+     * Les messages d'une commande en ligne partiront au retour du fournisseur
+     * (`markStorePaymentPaid`), par le même module.
+     */
+    for (const sc of storeCheckouts) {
+      try {
+        await notifyOrderPlaced(sc.orderId)
+      } catch (error) {
+        console.error('[checkout] notification de commande impossible', error)
+      }
+    }
+
     for (const sc of storeCheckouts) {
       try {
         const storeInfo = await getStorePhone(sc.storeId)
-        /*
-         * Le type de boutique décide du mail de travail du vendeur : on
-         * prépare un colis (shopping), on lance un plat en cuisine (food), ou
-         * il n'y a rien à préparer du tout (digital, le fichier se débloque au
-         * paiement). Avant, tout le monde recevait « Commande à préparer »…
-         * qui n'était en fait jamais émis, et le vendeur recevait deux mails
-         * pour la même commande.
-         */
-        const vertical = await resolveVertical({ storeSlug: storeInfo?.slug || '' })
-        const sellerEvent = vertical === 'digital' ? 'NOUVELLE_COMMANDE' : 'COMMANDE_A_PREPARER'
-        const shortId = sc.orderId.slice(0, 8).toUpperCase()
-        const totalStr = new Intl.NumberFormat('fr-FR').format(sc.total || 0)
-        const emailProducts = await orderEmailProducts(sc.orderId)
-        // Une commande offerte n'a pas de moyen de paiement à annoncer.
-        const paymentLabel =
-          roundMoney(sc.total) <= 0
-            ? 'Gratuit'
-            : STORE_PAYMENT_LABELS[sc.paymentProvider]
 
-        if (storeInfo) {
+        /* Le client, lui, est bien nouveau dès la commande : ce message ne
+           prétend rien sur le paiement, il annonce une fiche client. */
+        if (sc.customerCreated && storeInfo) {
           await notify({
             userId: storeInfo.ownerId,
             phone: storeInfo.phone,
             email: storeInfo.email || '',
-            eventType: sellerEvent,
-            title: vertical === 'digital' ? 'Nouvelle commande' : 'Commande à préparer',
-            body: `Nouvelle commande ${shortId}\nClient : ${customerName}\nTotal : ${totalStr} FCFA\nPaiement : ${paymentLabel}`,
-            templateParams: [shortId, customerName, totalStr],
+            eventType: 'NOUVEAU_CLIENT',
+            title: 'Nouveau client',
+            body: `Nouveau client enregistré : ${customerName} (${phone})`,
+            templateParams: [customerName, phone],
+            marker: `customer:${sc.orderId}`,
             emailData: {
-              order: shortId,
-              orderId: sc.orderId,
               buyer: customerName,
-              phone: phone || undefined,
-              total: totalStr,
-              payment: orderPaymentMethodLabel(sc.paymentProvider),
-              paymentLabel,
-              items: emailProducts.length || undefined,
+              phone,
               store: storeInfo?.name || '',
               storeSlug: storeInfo?.slug || '',
-              vertical,
-              products: emailProducts,
-            },
-          })
-          if (sc.customerCreated) {
-            await notify({
-              userId: storeInfo.ownerId,
-              phone: storeInfo.phone,
-              email: storeInfo.email || '',
-              eventType: 'NOUVEAU_CLIENT',
-              title: 'Nouveau client',
-              body: `Nouveau client enregistré : ${customerName} (${phone})`,
-              templateParams: [customerName, phone],
-              emailData: {
-                buyer: customerName,
-                phone,
-                store: storeInfo?.name || '',
-                storeSlug: storeInfo?.slug || '',
-              },
-            })
-          }
-        }
-
-        if (phone || buyerEmail || user?.id) {
-          await notify({
-            userId: user?.id || null,
-            phone,
-            email: buyerEmail || '',
-            eventType: 'CONFIRMATION_COMMANDE',
-            title: 'Commande confirmée',
-            body: `Votre commande ${shortId} chez ${sc.storeName} est confirmée. Total : ${totalStr} FCFA.`,
-            templateParams: [shortId, sc.storeName, totalStr],
-            emailData: {
-              order: shortId,
-              orderId: sc.orderId,
-              store: sc.storeName,
-              storeSlug: storeInfo?.slug || '',
-              vertical,
-              total: totalStr,
-              payment: orderPaymentMethodLabel(sc.paymentProvider),
-              paymentLabel,
-              items: emailProducts.length || undefined,
-              products: emailProducts,
-              // Commande de fichiers non réglée : le lien du mail ne s'ouvrira
-              // qu'au paiement, et un second e-mail partira à ce moment-là.
-              accessPending:
-                roundMoney(sc.total) > 0 &&
-                !prepaidAmounts.has(sc.storeId) &&
-                sc.items.some((line) => line.businessType === 'digital' && !!line.productId)
-                  ? '1'
-                  : undefined,
             },
           })
         }

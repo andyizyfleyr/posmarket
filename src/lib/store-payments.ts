@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import {
   orderPayments,
@@ -13,6 +13,7 @@ import { refreshTag } from '@/lib/revalidate'
 import { afterOrderPaidByOrderId } from '@/lib/marketing-server';
 import { sendDigitalAccessEmail } from '@/lib/digital-delivery';
 import { fulfilDigitalOrder } from '@/lib/digital-fulfilment';
+import { notifyOrderPlaced } from '@/lib/order-notices';
 
 /**
  * Moyens de paiement par boutique.
@@ -915,14 +916,48 @@ async function markStorePaymentPaid(row: StorePaymentRow, reference: string): Pr
     })
     .where(and(eq(orderPayments.id, row.id), eq(orderPayments.status, 'PENDING')));
 
-  await db
+  /*
+   * La transition `PENDING → PAID` est la seule qui compte comme une vente.
+   * `ne(paymentStatus, 'PAID')` rend l'opération atomique : si le webhook et le
+   * retour du guichet arrivent en même temps, un seul des deux obtient la ligne,
+   * et le client n'est crédité qu'une fois.
+   *
+   * Ce crédit est le pendant de celui de `submitCheckoutAction` : pour un
+   * paiement en ligne, `total_spent` et `orders_count` n'augmentent qu'ici,
+   * quand l'argent est réellement encaissé — pas à la création du panier.
+   */
+  const [transition] = await db
     .update(orders)
     .set({
       paymentStatus: 'PAID',
       paymentReference: reference.slice(0, 200),
       paymentProvider: row.provider,
     })
-    .where(eq(orders.id, row.orderId));
+    .where(and(eq(orders.id, row.orderId), ne(orders.paymentStatus, 'PAID')))
+    .returning({
+      buyerPhone: orders.buyerPhone,
+      subtotal: orders.subtotal,
+      discountAmount: orders.discountAmount,
+    });
+
+  if (transition?.buyerPhone) {
+    const goods = Math.max(
+      0,
+      Number(transition.subtotal || 0) - Number(transition.discountAmount || 0),
+    );
+    await db
+      .execute(
+        sql`UPDATE customers
+               SET total_spent = COALESCE(total_spent, 0) + ${goods},
+                   orders_count = COALESCE(orders_count, 0) + 1
+             WHERE store_id = ${row.storeId} AND phone = ${transition.buyerPhone}`,
+      )
+      .catch((error) => {
+        console.error('[paiement] cumul client impossible', error);
+      });
+    refreshTag(`customers:${row.storeId}`);
+  }
+
   // Le vendeur doit voir « Payé » sans attendre l'expiration des caches.
   refreshTag(`orders:${row.storeId}`);
 
@@ -943,6 +978,16 @@ async function markStorePaymentPaid(row: StorePaymentRow, reference: string): Pr
   });
   await sendDigitalAccessEmail(row.orderId).catch((error) => {
     console.error('[paiement] envoi des liens de téléchargement impossible', error);
+  });
+
+  /*
+   * L'annonce au vendeur et la confirmation à l'acheteur attendaient ce
+   * moment-là : elles n'ont pas pu partir à la création (la commande n'était
+   * qu'une session de paiement ouverte). Le marqueur `order:<id>` rend l'appel
+   * sans effet si un message est déjà parti pour cette commande.
+   */
+  await notifyOrderPlaced(row.orderId).catch((error) => {
+    console.error('[paiement] confirmation de commande impossible', error);
   });
 
   /*

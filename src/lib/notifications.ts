@@ -889,6 +889,17 @@ export async function sendPendingReviewRequests(): Promise<{ sent: number }> {
   return { sent };
 }
 
+/*
+ * Même règle que `countsAsSale` dans `src/lib/sale-truth.ts`, écrite en SQL pour
+ * les agrégats : une commande encore sur un guichet en ligne n'est pas une
+ * vente. Sans ce filtre, le récap du soir et le rapport hebdomadaire annonçaient
+ * au vendeur un chiffre d'affaires qu'il ne retrouvait pas sur son compte.
+ */
+const saleOnlySql = sql`(
+  UPPER(COALESCE(${orders.paymentStatus}, '')) = 'PAID'
+  OR lower(COALESCE(${orders.paymentProvider}, '')) IN ('', 'cod', 'ussd')
+) AND UPPER(COALESCE(${orders.status}, '')) NOT IN ('CANCELLED', 'ANNULEE', 'ANNULE')`;
+
 /** Récap journalier des ventes par boutique → staff. */
 export async function sendStaffDailyRecap(): Promise<{ sent: number }> {
   if (!(await isEmailConfigured())) return { sent: 0 };
@@ -923,7 +934,7 @@ export async function sendStaffDailyRecap(): Promise<{ sent: number }> {
         total: sql<string>`coalesce(sum(${orders.total})::numeric, 0)::text`,
       })
       .from(orders)
-      .where(and(eq(orders.storeId, store.id), sql`${orders.date} >= ${today}`));
+      .where(and(eq(orders.storeId, store.id), sql`${orders.date} >= ${today}`, saleOnlySql));
     const count = Number(agg?.count || 0);
     const total = Number(agg?.total || 0);
     // Aucune vente : aucun e-mail. Un récap vide n'apprend rien.
@@ -978,7 +989,7 @@ export async function sendWeeklyVendorReports(): Promise<{ sent: number; skipped
         total: sql<string>`coalesce(sum(${orders.total})::numeric, 0)::text`,
       })
       .from(orders)
-      .where(and(eq(orders.storeId, store.id), sql`${orders.date} >= ${since}`));
+      .where(and(eq(orders.storeId, store.id), sql`${orders.date} >= ${since}`, saleOnlySql));
     const count = Number(agg?.count || 0);
     const total = Number(agg?.total || 0);
     if (count === 0) continue;
@@ -1017,11 +1028,11 @@ export async function sendWeeklyAdminReport(): Promise<{ sent: number; skipped?:
     db
       .select({ count: sql<number>`count(${orders.id})::int` })
       .from(orders)
-      .where(sql`${orders.date} >= ${since}`),
+      .where(sql`${orders.date} >= ${since} AND ${saleOnlySql}`),
     db
       .select({ total: sql<string>`coalesce(sum(${orders.total})::numeric, 0)::text` })
       .from(orders)
-      .where(sql`${orders.date} >= ${since}`),
+      .where(sql`${orders.date} >= ${since} AND ${saleOnlySql}`),
   ]);
 
   const count = Number(ordersAgg?.count || 0);

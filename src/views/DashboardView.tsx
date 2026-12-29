@@ -16,6 +16,7 @@ import { DIGITAL_ALERT_ACTION_LABEL } from '@/lib/digital-alert-copy';
 import type { DigitalAlert, DigitalAlertKind, DigitalAlerts } from '@/lib/digital-delivery';
 import type { DigitalAuditReport } from '@/lib/digital-audit';
 import { DIGITAL_KINDS } from '@/lib/digital-cta';
+import { awaitsOnlinePayment, countsAsSale } from '@/lib/sale-truth';
 
 /*
  * Une icône et un libellé par cause : le vendeur doit reconnaître d'un coup
@@ -187,24 +188,40 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
      */
     const net = (order: Order) =>
       Math.max(0, (Number(order.total) || 0) - (Number(order.deliveryFee) || 0));
+    /*
+     * Une commande en attente de guichet (SasPay) n'est pas une vente : la
+     * compter ici gonflait le CA, le panier moyen et la courbe avec des paniers
+     * abandonnés — le vendeur ne retrouvait pas cet argent sur son compte.
+     * `countsAsSale` garde les commandes payées et celles à encaisser à la
+     * livraison (réelles, l'argent arrive à la remise), et écarte les autres.
+     */
+    const sold = current.filter(countsAsSale);
+    const soldPrevious = previous.filter(countsAsSale);
     const sum = (list: Order[]) => list.reduce((total, order) => total + net(order), 0);
-    const revenue = sum(current), prevRevenue = sum(previous);
+    const revenue = sum(sold), prevRevenue = sum(soldPrevious);
     /** Frais de livraison encaissés sur la période (affichés à part). */
-    const deliveryCollected = current.reduce(
+    const deliveryCollected = sold.reduce(
       (total, order) => total + (Number(order.deliveryFee) || 0),
       0,
     );
-    const basket = current.length ? revenue / current.length : 0;
-    const prevBasket = previous.length ? prevRevenue / previous.length : 0;
+    const basket = sold.length ? revenue / sold.length : 0;
+    const prevBasket = soldPrevious.length ? prevRevenue / soldPrevious.length : 0;
+    /*
+     * Ce qui attend encore d'être encaissé : montré au vendeur, jamais additionné
+     * aux ventes. Un paiement abandonné n'est pas une erreur à corriger, c'est
+     * une information — le lien de paiement reste d'ailleurs joignable.
+     */
+    const awaitingPayment = current.filter(awaitsOnlinePayment);
+    const awaitingAmount = awaitingPayment.reduce((total, order) => total + net(order), 0);
     const trend = (value: number, before: number) => before ? Math.round((value - before) / before * 100) : null;
     const buckets = Math.min(10, Math.max(1, Math.ceil(length / 86400000)));
     const chart = Array.from({ length: buckets }, (_, index) => {
       const from = start.getTime() + length * index / buckets;
       const to = start.getTime() + length * (index + 1) / buckets;
-      return { label: new Date(from).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }), range: `${new Date(from).toLocaleDateString('fr-FR')} – ${new Date(to - 1).toLocaleDateString('fr-FR')}`, value: current.reduce((total, order) => { const date = new Date(order.date).getTime(); return date >= from && date < to ? total + net(order) : total; }, 0) };
+      return { label: new Date(from).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }), range: `${new Date(from).toLocaleDateString('fr-FR')} – ${new Date(to - 1).toLocaleDateString('fr-FR')}`, value: sold.reduce((total, order) => { const date = new Date(order.date).getTime(); return date >= from && date < to ? total + net(order) : total; }, 0) };
     });
     const sales: Record<string, number> = {};
-    current.forEach(order => (order.items || []).forEach(item => { if (item.product?.id && (selectedVertical === 'all' || productVertical(item.product) === selectedVertical)) sales[item.product.id] = (sales[item.product.id] || 0) + (item.quantity || 0); }));
+    sold.forEach(order => (order.items || []).forEach(item => { if (item.product?.id && (selectedVertical === 'all' || productVertical(item.product) === selectedVertical)) sales[item.product.id] = (sales[item.product.id] || 0) + (item.quantity || 0); }));
     const matchingProducts = products.filter(product => selectedVertical === 'all' || productVertical(product) === selectedVertical);
     const topSelling = matchingProducts.map(product => ({ ...product, sold: sales[product.id] || 0 })).filter(product => product.sold > 0).sort((a, b) => b.sold - a.sold).slice(0, 5);
     const mostVisited = [...matchingProducts].filter(product => (product.views || 0) > 0).sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 5);
@@ -320,10 +337,11 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
     return {
       revenue,
       deliveryCollected,
-      count: current.length,
+      awaiting: { count: awaitingPayment.length, amount: awaitingAmount },
+      count: sold.length,
       basket,
       revenueTrend: trend(revenue, prevRevenue),
-      countTrend: trend(current.length, previous.length),
+      countTrend: trend(sold.length, soldPrevious.length),
       basketTrend: trend(basket, prevBasket),
       chart,
       topSelling,
@@ -433,6 +451,16 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
     ? `Dont ${formatCurrency(data.deliveryCollected)} de frais de livraison encaissés (hors ventes)`
     : null;
 
+  /*
+   * Un panier qui s'est arrêté sur le guichet n'est pas une vente. On le dit à
+   * voix haute plutôt que de le fondre dans le chiffre d'affaires : le vendeur
+   * comprend l'écart avec son compte Mobile Money, et sait que l'acheteur peut
+   * encore payer (le lien reste valable).
+   */
+  const awaitingNote = data.awaiting.count > 0
+    ? `${formatNumber(data.awaiting.count)} commande${data.awaiting.count > 1 ? 's' : ''} en attente de paiement (${formatCurrency(data.awaiting.amount)}) — non comptée${data.awaiting.count > 1 ? 's' : ''} dans les ventes`
+    : null;
+
   const alerts = digitalAlerts || null;
   const audit = digitalAudit || null;
   const attentionCount = isDigitalStore ? alerts?.total || 0 : 0;
@@ -455,6 +483,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
             </details></div>
           <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{cards.map(card => <article key={card.title} className="min-w-0 rounded-xl border border-[#e4e6eb] bg-white p-3 shadow-sm sm:p-5"><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-[#65676b] sm:text-sm">{card.title}</span><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200/90 bg-gradient-to-b from-slate-50 via-zinc-100 to-slate-100 text-slate-800"><card.icon size={14} /></span></div><p className="mt-2 break-words text-base sm:mt-4 sm:text-xl font-semibold tracking-tight text-[#2b2f33] sm:text-2xl">{card.value}</p>{card.trend !== null && <div className="mt-1 flex items-center text-xs text-[#65676b]"><span title="Comparaison avec la période précédente" className={`inline-flex items-center font-semibold ${card.trend >= 0 ? 'text-[#24823b]' : 'text-[#c83c3c]'}`}>{card.trend >= 0 ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}{Math.abs(card.trend)}%</span></div>}</article>)}</div>
           {deliveryNote && <p className="mt-2 px-1 text-[11px] text-[#65676b] sm:text-xs">{deliveryNote}</p>}
+          {awaitingNote && <p className="mt-1 px-1 text-[11px] text-[#65676b] sm:text-xs">{awaitingNote}</p>}
         </section>
         {/*
           La carte n'apparaît que s'il reste un blocage : elle sert à voir ce qui

@@ -60,6 +60,29 @@ SasPay crée la commande **avant** le paiement. Trois écrans doivent donc dire 
 
 La décision vit dans `src/lib/store-payment-status.ts` (`unsettledStorePayments`, `isPaymentSettled`, `canRevealDigitalDownloads`), testée par `tests/security/digital-paid-gate.test.mjs`. Le retour SasPay redirige vers `/suivi/<jeton>` de la commande concernée.
 
+## Une commande en attente n'est ni une vente, ni un e-mail
+
+SasPay impose l'ordre inverse des autres moyens : la commande existe avant le
+paiement. Cette ligne `PENDING` est indispensable (elle porte la session du
+guichet), mais elle ne doit rien affirmer :
+
+- **aucun e-mail de commande** ne part tant que le fournisseur n'a pas confirmé.
+  L'annonce au vendeur et la confirmation à l'acheteur vivent dans
+  `src/lib/order-notices.ts` (`notifyOrderPlaced`) et partent de
+  `markStorePaymentPaid`, au retour du guichet. Le paiement à la livraison
+  (`cod` / `ussd`) reste annoncé dès la commande : elle est réelle, l'argent
+  arrive à la remise.
+- **le chiffre d'affaires ne la compte pas**. `src/lib/sale-truth.ts`
+  (`countsAsSale`) retient les commandes payées et celles à encaisser à la
+  livraison, et écarte les paniers abandonnés sur un guichet. Le tableau de bord
+  affiche séparément « N commandes en attente de paiement (… FCFA) — non
+  comptées dans les ventes ». Sans cela, un panier abandonné gonflait le CA et le
+  panier moyen avec de l'argent que le vendeur ne retrouvait pas sur son compte.
+- **le total dépensé du client** (`customers.total_spent`, `orders_count`)
+  n'augmente qu'à l'encaissement : à la création pour un panier offert/prépayé ou
+  un paiement à la livraison, à la transition `PENDING → PAID` (atomique, avec
+  `ne(payment_status, 'PAID')`) pour un paiement en ligne.
+
 ## Visibilité côté vendeur et acheteur
 
 - **Vendeur** (`/orders`) : badge d'encaissement par commande en ligne (« À encaisser », « Payée », « Échec paiement ») sur la liste et dans le détail (mode, référence fournisseur, rappel de ne pas livrer avant confirmation).

@@ -2,14 +2,16 @@
  * Livraison numérique : envoi de l'e-mail « vos fichiers sont prêts ».
  *
  * Le lien de téléchargement ne sert à rien tant que la commande n'est pas
- * payée (`/api/digital/<token>` refuse une commande non réglée). Or l'e-mail de
- * confirmation part à la **création** de la commande : avec Mobile Money,
- * l'acheteur reçoit donc un bouton qui répond « pas encore réglé », paie
- * quelques secondes plus tard, et n'est plus jamais relancé.
+ * payée (`/api/digital/<token>` refuse une commande non réglée). Une commande à
+ * encaisser à la livraison peut tout de même contenir un fichier : son e-mail de
+ * confirmation dit alors que le lien s'ouvrira au paiement, et ce bouton mort
+ * n'est plus jamais recliqué une fois l'argent remis.
  *
  * Ce module envoie le bon e-mail **au passage à « payé »**, une seule fois par
  * droit (`access_email_sent_at`), quel que soit le fournisseur de paiement —
- * y compris depuis un webhook rejoué.
+ * y compris depuis un webhook rejoué. Pour un paiement en ligne, la
+ * confirmation de commande elle-même part à ce moment-là (voir
+ * `src/lib/order-notices.ts`) : rien n'annonce une vente avant l'encaissement.
  */
 
 import { db } from '@/db'
