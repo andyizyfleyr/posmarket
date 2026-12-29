@@ -1228,6 +1228,53 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
 
               {/* Achats numériques : le contenu s'ouvre depuis cet écran dès
                   que le paiement est confirmé. */}
+              {/*
+                SasPay est un guichet hébergé : la commande existe, le
+                paiement pas encore. Sans ce bouton, l'acheteur qui ne
+                revient pas sur son suivi n'a aucun chemin vers le paiement.
+              */}
+              {props.storePayments.some(
+                (payment) => payment.status === "PENDING" && payment.checkoutUrl,
+              ) && (
+                <div className="relative mt-4 w-full max-w-sm rounded-2xl border border-amber-200 bg-amber-50/60 p-3 text-left">
+                  <p className="text-[11px] font-semibold uppercase tracking-widest text-amber-800">
+                    Paiement à finaliser
+                  </p>
+                  <div className="mt-2 space-y-1.5">
+                    {props.storePayments
+                      .filter(
+                        (payment) =>
+                          payment.status === "PENDING" && payment.checkoutUrl,
+                      )
+                      .map((payment) => (
+                        <a
+                          key={payment.id}
+                          href={payment.checkoutUrl || "#"}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-white px-2.5 py-2 transition-colors hover:border-amber-400"
+                        >
+                          <span className="min-w-0">
+                            <span className="block truncate text-[12px] font-semibold text-gray-900">
+                              {payment.providerLabel}
+                            </span>
+                            <span className="block text-[10px] font-semibold text-gray-500">
+                              {formatCurrency(payment.amount)}
+                            </span>
+                          </span>
+                          <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-amber-700">
+                            Payer
+                          </span>
+                        </a>
+                      ))}
+                  </div>
+                  <p className="mt-2 text-[10px] font-semibold leading-relaxed text-gray-500">
+                    Le lien reste valable ; la commande se confirme toute seule
+                    dès que le paiement aboutit.
+                  </p>
+                </div>
+              )}
+
               {(props.completedDownloads?.length ?? 0) > 0 && (
                 <div className="relative mt-4 w-full max-w-sm rounded-2xl border border-gray-100 bg-white p-3 text-left shadow-sm">
                   <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-gray-900">

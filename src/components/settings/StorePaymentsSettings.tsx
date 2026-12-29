@@ -43,9 +43,11 @@ type Draft = {
   apiKey: string;
   shopId: string;
   webhookSecret: string;
+  /** SasPay : `platform` = la plateforme encaisse (défaut), `store` = ma clé. */
+  saspayOwner: 'platform' | 'store';
 };
 
-/** Métadonnées d'affichage des moyens proposés (SasPay et USSD retirés). */
+/** Métadonnées d'affichage des moyens proposés (USSD retiré). */
 const PROVIDER_META: Partial<Record<
   StorePaymentProvider,
   {
@@ -81,9 +83,14 @@ const PROVIDER_META: Partial<Record<
       { key: 'apiKey', label: 'Clé API', placeholder: 'fp_…' },
     ],
   },
+  saspay: {
+    icon: <ShieldCheck size={20} />,
+    shortLabel: 'Mobile Money / carte (guichet hébergé)',
+    secretFields: [],
+  },
 };
 
-const PROVIDER_ORDER: StorePaymentProvider[] = ['cod', 'kkiapay', 'fedapay', 'feexpay'];
+const PROVIDER_ORDER: StorePaymentProvider[] = ['cod', 'kkiapay', 'fedapay', 'feexpay', 'saspay'];
 
 function draftFromView(view: StorePaymentMethodView): Draft {
   return {
@@ -96,6 +103,7 @@ function draftFromView(view: StorePaymentMethodView): Draft {
     secretKey: '',
     apiKey: '',
     webhookSecret: '',
+    saspayOwner: view.config.saspayOwner === 'store' ? 'store' : 'platform',
   };
 }
 
@@ -107,6 +115,7 @@ const DEFAULT_LABELS: Partial<Record<StorePaymentProvider, string>> = {
   kkiapay: 'Kkiapay',
   fedapay: 'FedaPay',
   feexpay: 'FeexPay',
+  saspay: 'SasPay',
 };
 
 const emptyView = (provider: StorePaymentProvider): StorePaymentMethodView => ({
@@ -204,6 +213,9 @@ export function StorePaymentsSettings({ storeId, notify }: Props) {
       if (draft.publicKey.trim()) config.publicKey = draft.publicKey.trim();
       if (draft.shopId.trim()) config.shopId = draft.shopId.trim();
       if (draft.instructions.trim()) config.instructions = draft.instructions.trim();
+      // SasPay : le choix du porteur est public (aucun secret) et vaut défaut
+      // « plateforme » ; on l'écrit toujours pour rendre le choix réversible.
+      if (provider === 'saspay') config.saspayOwner = draft.saspayOwner === 'store' ? 'store' : 'platform';
 
       const res = await saveStorePaymentMethodAction(storeId, provider, {
         enabled: draft.enabled,
@@ -245,7 +257,15 @@ export function StorePaymentsSettings({ storeId, notify }: Props) {
   const activeMeta = openProvider ? PROVIDER_META[openProvider] : null;
   const needsPublicKey = openProvider === 'kkiapay' || openProvider === 'fedapay';
   const needsShopId = openProvider === 'feexpay';
-  const isOnline = openProvider === 'kkiapay' || openProvider === 'fedapay' || openProvider === 'feexpay';
+  const isSaspay = openProvider === 'saspay';
+  // SasPay n'a pas de secret à saisir quand la plateforme encaisse.
+  const usesOwnSaspayKey = isSaspay && (activeDraft?.saspayOwner || 'platform') === 'store';
+  const needsVendorSecret = !isSaspay || usesOwnSaspayKey;
+  const isOnline =
+    openProvider === 'kkiapay' ||
+    openProvider === 'fedapay' ||
+    openProvider === 'feexpay' ||
+    isSaspay;
 
   return (
     <div className="space-y-5 md:space-y-6 animate-in fade-in slide-in-from-right-4 duration-300">
@@ -278,7 +298,13 @@ export function StorePaymentsSettings({ storeId, notify }: Props) {
           const meta = PROVIDER_META[method.provider];
           if (!meta) return null;
           const isActive = method.enabled;
-          const online = method.provider === 'kkiapay' || method.provider === 'fedapay' || method.provider === 'feexpay';
+          const online =
+            method.provider === 'kkiapay' ||
+            method.provider === 'fedapay' ||
+            method.provider === 'feexpay' ||
+            method.provider === 'saspay';
+          const platformSaspay =
+            method.provider === 'saspay' && method.config.saspayOwner !== 'store';
           return (
             <button
               key={method.provider}
@@ -319,9 +345,11 @@ export function StorePaymentsSettings({ storeId, notify }: Props) {
                 </div>
                 <p className="text-[10px] md:text-[10px] text-gray-400 md:text-gray-500 font-medium leading-snug mt-1">
                   {meta.shortLabel}
-                  {online && (method.hasSecret
-                    ? <> · <span className="text-green-600">Clés{method.keyHint ? ` ${method.keyHint}` : ''}</span></>
-                    : ' · Aucune clé')}
+                  {platformSaspay
+                    ? <> · <span className="text-gray-600">Compte plateforme</span></>
+                    : online && (method.hasSecret
+                      ? <> · <span className="text-green-600">Clés{method.keyHint ? ` ${method.keyHint}` : ''}</span></>
+                      : ' · Aucune clé')}
                 </p>
               </div>
               <span className="flex items-center gap-1 text-[10px] md:text-[10px] font-semibold text-gray-400 group-hover:text-brand uppercase tracking-wider shrink-0">
@@ -420,6 +448,43 @@ export function StorePaymentsSettings({ storeId, notify }: Props) {
                         : 'Encaissements réels. Clés live requises ; clés de test refusées.'}
                     </p>
                   </div>
+                  {isSaspay && (
+                    <div>
+                      <label className="block text-[10px] md:text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-1 md:mb-1.5">
+                        Qui encaisse ?
+                      </label>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 p-1 rounded-2xl bg-gray-100 border border-gray-100">
+                        {([
+                          { key: 'platform' as const, label: 'Compte PosMarket', hint: 'Rien à saisir' },
+                          { key: 'store' as const, label: 'Mon compte SasPay', hint: 'Ma clé' },
+                        ]).map((choice) => {
+                          const selected = (activeDraft.saspayOwner || 'platform') === choice.key;
+                          return (
+                            <button
+                              key={choice.key}
+                              type="button"
+                              onClick={() => update(openProvider, { saspayOwner: choice.key })}
+                              className={`px-2 py-2 rounded-xl text-[10px] md:text-[11px] font-semibold transition-all active:scale-95 ${
+                                selected
+                                  ? 'bg-white text-gray-900 shadow-sm border border-gray-200'
+                                  : 'text-gray-500 hover:text-gray-700'
+                              }`}
+                            >
+                              {choice.label}
+                              <span className="block text-[9px] font-semibold uppercase tracking-wider text-gray-400">
+                                {choice.hint}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <p className="mt-1 text-[10px] md:text-[10px] font-semibold leading-snug text-gray-400">
+                        {usesOwnSaspayKey
+                          ? 'Les paiements arrivent sur votre compte SasPay. Votre clé est chiffrée et jamais renvoyée au navigateur.'
+                          : 'Les paiements arrivent sur le compte SasPay de PosMarket, qui vous reverse le montant. Aucune clé à saisir.'}
+                      </p>
+                    </div>
+                  )}
                 </div>
               )}
               {activeDraft.enabled && (
@@ -432,6 +497,30 @@ export function StorePaymentsSettings({ storeId, notify }: Props) {
                         value={activeDraft.publicKey}
                         onChange={(e) => update(openProvider, { publicKey: e.target.value })}
                         placeholder={activeDraft.env === 'sandbox' ? 'pk_test_…' : 'pk_live_…'}
+                        autoComplete="off"
+                      />
+                    </div>
+                  )}
+                  {usesOwnSaspayKey && (
+                    <div>
+                      <label className="block text-[10px] md:text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-1 md:mb-1.5">
+                        Clé API SasPay
+                        {activeMethod.hasSecret && (
+                          <span className="normal-case font-semibold text-green-600"> · enregistrée{activeMethod.keyHint ? ` (${activeMethod.keyHint})` : ''}</span>
+                        )}
+                      </label>
+                      <input
+                        type="password"
+                        className={inputCls}
+                        value={activeDraft.apiKey}
+                        onChange={(e) => update(openProvider, { apiKey: e.target.value })}
+                        placeholder={
+                          activeMethod.hasSecret
+                            ? 'Laisser vide pour conserver'
+                            : activeDraft.env === 'sandbox'
+                              ? 'sk_test_…'
+                              : 'sk_live_…'
+                        }
                         autoComplete="off"
                       />
                     </div>
@@ -474,10 +563,13 @@ export function StorePaymentsSettings({ storeId, notify }: Props) {
                       />
                     </div>
                   ))}
-                  {isOnline && (
+                  {needsVendorSecret && isOnline && (
                     <div>
                       <label className="block text-[10px] md:text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-1 md:mb-1.5">
-                        Secret webhook <span className="normal-case font-semibold text-gray-400">(facultatif)</span>
+                        Secret webhook{' '}
+                        <span className="normal-case font-semibold text-gray-400">
+                          {isSaspay ? '(fourni par SasPay à la création du webhook)' : '(facultatif)'}
+                        </span>
                       </label>
                       <input
                         type="password"

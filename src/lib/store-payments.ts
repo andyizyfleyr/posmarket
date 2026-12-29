@@ -60,11 +60,27 @@ export const SUPPORTED_STORE_PROVIDERS: StorePaymentProvider[] = [
   'kkiapay',
   'fedapay',
   'feexpay',
+  'saspay',
 ];
 const SUPPORTED_SET = new Set<string>(SUPPORTED_STORE_PROVIDERS);
 
 export function isSupportedStoreProvider(value: unknown): value is StorePaymentProvider {
   return typeof value === 'string' && SUPPORTED_SET.has(value);
+}
+
+/**
+ * Moyens à **widget navigateur** : ils exigent une preuve de paiement AVANT
+ * la création de la commande ("paiement avant commande").
+ *
+ * SasPay en est absent à dessein : c'est un guichet hébergé, la session naît
+ * après la commande et le client y est redirigé. Exiger une preuve pour lui
+ * bloquerait tout panier contenant une boutique SasPay.
+ */
+export const PREPAID_STORE_PROVIDERS: StorePaymentProvider[] = ['kkiapay', 'fedapay', 'feexpay'];
+const PREPAID_SET = new Set<string>(PREPAID_STORE_PROVIDERS);
+
+export function requiresPrepaidProof(provider: string): boolean {
+  return PREPAID_SET.has(provider);
 }
 
 // Aligné sur src/db/api.ts (isCancelledOrderStatus) — dupliqué ici pour
@@ -84,6 +100,13 @@ export type PublicStorePaymentConfig = {
    * (« live » par défaut, « sandbox » au choix pour les tests).
    */
   env?: 'sandbox' | 'live';
+  /**
+   * SasPay : qui encaisse et, donc, quelle clé est utilisée.
+   * - `platform` (défaut) : la clé de la plateforme, réglée par
+   *   l'administration ; le vendeur n'a aucun secret à saisir.
+   * - `store` : la clé du compte SasPay de la boutique, chiffrée.
+   */
+  saspayOwner?: 'platform' | 'store';
 };
 
 export type StorePaymentSecretPayload = {
@@ -169,7 +192,9 @@ export function normalizeStorePaymentProvider(value: unknown): StorePaymentProvi
   if (raw === 'kkiapay') return 'kkiapay';
   if (raw === 'fedapay') return 'fedapay';
   if (raw === 'feexpay') return 'feexpay';
-  // SasPay / USSD : retirés pour les nouvelles commandes.
+  // SasPay est de nouveau proposé aux boutiques (guichet hébergé).
+  if (raw === 'saspay') return 'saspay';
+  // USSD reste retiré : aucune passerelle ne le confirme en ligne.
   return null;
 }
 
@@ -201,6 +226,9 @@ export function pickPublicConfig(raw: unknown): PublicStorePaymentConfig {
   if (publicKey) config.publicKey = publicKey.slice(0, 200);
   if (shopId) config.shopId = shopId.slice(0, 120);
   config.env = String(value.env || '').trim().toLowerCase() === 'sandbox' ? 'sandbox' : 'live';
+  // Absence = compte plateforme (défaut) : on n'écrit la valeur que si la
+  // boutique a explicitement choisi d'encaisser avec son propre compte.
+  if (String(value.saspayOwner || '').trim().toLowerCase() === 'store') config.saspayOwner = 'store';
   return config;
 }
 
@@ -312,6 +340,63 @@ export async function loadStorePaymentCredential(
   }
 }
 
+/**
+ * SasPay : qui encaisse ?
+ *
+ * Par défaut la plateforme encaisse avec sa propre clé (un seul compte à
+ * configurer, aucun secret à demander au vendeur). Une boutique peut choisir
+ * son compte : sa clé est alors utilisée pour créer la session, vérifier le
+ * paiement et valider la signature de son webhook.
+ */
+export function saspayOwnerOf(config: PublicStorePaymentConfig | null | undefined): 'platform' | 'store' {
+  return config?.saspayOwner === 'store' ? 'store' : 'platform';
+}
+
+export type SaspayStoreKeyResolution =
+  | { ok: true; apiKey: string; owner: 'platform' | 'store' }
+  | { ok: false; owner: 'platform' | 'store'; error: string };
+
+export async function resolveSaspayStoreKey(
+  storeId: string,
+  config: PublicStorePaymentConfig | null | undefined,
+): Promise<SaspayStoreKeyResolution> {
+  const owner = saspayOwnerOf(config);
+  if (owner === 'platform') {
+    const { loadPaymentConfig } = await import('@/lib/paymentConfig');
+    const platform = await loadPaymentConfig();
+    if (!platform.saspayApiKey) {
+      return {
+        ok: false,
+        owner,
+        error: 'Le compte SasPay de la plateforme n’est pas configuré. Choisissez « ma propre clé » ou contactez l’administrateur.',
+      };
+    }
+    return { ok: true, owner, apiKey: platform.saspayApiKey };
+  }
+  const secrets = await loadStorePaymentCredential(storeId, 'saspay');
+  if (!secrets?.apiKey) {
+    return { ok: false, owner, error: 'La clé API SasPay de cette boutique est absente.' };
+  }
+  return { ok: true, owner, apiKey: secrets.apiKey };
+}
+
+/**
+ * Cohérence mode ↔ clé SasPay. L'environnement est porté par la clé
+ * (`sk_test_…` = sandbox) : une boutique en production qui saisit une clé de
+ * test encaisserait de faux paiements, et l'inverse enverrait de vrais
+ * clients sur une page de test.
+ */
+export function saspayKeyModeError(apiKey: string, env: 'live' | 'sandbox'): string | null {
+  const isTest = apiKey.trim().startsWith('sk_test_');
+  if (env === 'live' && isTest) {
+    return 'Cette clé SasPay est une clé de test (sk_test_). Passez la boutique en Sandbox ou utilisez votre clé sk_live_.';
+  }
+  if (env === 'sandbox' && !isTest) {
+    return 'En mode Sandbox, utilisez une clé SasPay de test (sk_test_).';
+  }
+  return null;
+}
+
 function keyHintFor(_provider: StorePaymentProvider, payload: StorePaymentSecretPayload): string | null {
   const value = payload.apiKey || payload.secretKey || payload.privateKey || '';
   if (!value) return null;
@@ -365,6 +450,15 @@ export async function saveStorePaymentMethod(
       if (!mergedSecrets.apiKey) {
         return { success: false, error: 'Renseignez la clé API FeexPay.' };
       }
+    }
+    // SasPay : le compte plateforme n'exige aucun secret ; le compte de la
+    // boutique exige sa clé, dans le mode qu'elle a choisi.
+    if (provider === 'saspay' && saspayOwnerOf(config) === 'store') {
+      if (!mergedSecrets.apiKey) {
+        return { success: false, error: 'Renseignez la clé API SasPay de votre compte (sk_live_… ou sk_test_…).' };
+      }
+      const keyModeError = saspayKeyModeError(mergedSecrets.apiKey, publicConfigEnv(config));
+      if (keyModeError) return { success: false, error: keyModeError };
     }
     // Cohérence mode ↔ clés : en production, toute clé ressemblant à une
     // clé de test est refusée ; en Sandbox, toute clé live est refusée.
@@ -574,19 +668,20 @@ export async function initializeStorePayment(input: {
   }
 
   // SasPay : le guichet est hébergé, il faut créer une session côté serveur.
-  const secrets = await loadStorePaymentCredential(input.storeId, 'saspay');
-  if (!secrets?.apiKey) {
-    return { ok: false, error: 'La clé API SasPay de cette boutique est absente.' };
+  // La clé dépend du porteur choisi (compte plateforme par défaut, ou compte
+  // de la boutique), et l'environnement se déduit de son préfixe.
+  const { config: saspayConfig } = await loadPaymentMethodConfig(input.storeId, 'saspay');
+  const saspayKey = await resolveSaspayStoreKey(input.storeId, saspayConfig);
+  if (!saspayKey.ok) {
+    return { ok: false, error: saspayKey.error };
   }
-  if (looksLikeSandboxKey(secrets.apiKey)) {
-    return {
-      ok: false,
-      error: 'La clé API SasPay de cette boutique ressemble à une clé de test. Le mode production est requis.',
-    };
+  const saspayModeError = saspayKeyModeError(saspayKey.apiKey, publicConfigEnv(saspayConfig));
+  if (saspayModeError) {
+    return { ok: false, error: saspayModeError };
   }
   try {
     const { createSaspayStoreCheckout, saspayStoreReturnUrl } = await import('@/lib/saspay');
-    const checkout = await createSaspayStoreCheckout(secrets.apiKey, {
+    const checkout = await createSaspayStoreCheckout(saspayKey.apiKey, {
       amount: Math.round(input.amount),
       paymentId: input.paymentId,
       description: `Commande ${input.orderId.slice(0, 8).toUpperCase()}`,
@@ -1117,8 +1212,9 @@ export async function confirmStorePayment(input: {
     }
 
     if (provider === 'saspay') {
-      const secrets = await loadStorePaymentCredential(row.storeId, provider);
-      if (!secrets?.apiKey) {
+      const { config } = await loadPaymentMethodConfig(row.storeId, provider);
+      const saspayKey = await resolveSaspayStoreKey(row.storeId, config);
+      if (!saspayKey.ok) {
         return { success: false, error: 'Le paiement SasPay de cette boutique est indisponible.' };
       }
       const { getSaspayCheckoutStatus, verifySaspayPayment, saspayPaymentMatches } = await import(
@@ -1127,11 +1223,11 @@ export async function confirmStorePayment(input: {
       if (!row.providerCheckoutId) {
         return { success: false, error: 'Session SasPay introuvable.' };
       }
-      const session = await getSaspayCheckoutStatus(secrets.apiKey, row.providerCheckoutId);
+      const session = await getSaspayCheckoutStatus(saspayKey.apiKey, row.providerCheckoutId);
       if (!session.transaction_id) {
         return { success: false, status: 'PENDING', error: 'Paiement en attente de confirmation.' };
       }
-      const payment = await verifySaspayPayment(secrets.apiKey, session.transaction_id);
+      const payment = await verifySaspayPayment(saspayKey.apiKey, session.transaction_id);
       if (
         !saspayPaymentMatches(session, payment, {
           sessionId: row.providerCheckoutId,
@@ -1142,6 +1238,16 @@ export async function confirmStorePayment(input: {
         return { success: false, status: 'PENDING', error: 'Paiement en attente de confirmation.' };
       }
       await markStorePaymentPaid(row, payment.id);
+      // `requested_amount` prouve le prix, pas ce que la boutique touche :
+      // on trace l'écart quand les frais sont à la charge du marchand, sans
+      // jamais bloquer un paiement pour autant.
+      const { saspayPaymentAmounts } = await import('@/lib/saspay');
+      const amounts = saspayPaymentAmounts(payment);
+      if (amounts.requested && amounts.net && Number(amounts.net) < Number(amounts.requested)) {
+        console.info(
+          `[store-payments] SasPay ${payment.id} : net ${amounts.net} < demandé ${amounts.requested} (frais ${amounts.feeChargeMode ?? 'non précisés'}).`,
+        );
+      }
       return { success: true, status: 'PAID' };
     }
 

@@ -14,7 +14,7 @@ import {
   Truck,
 } from 'lucide-react';
 import { db } from '@/db';
-import { deliveryEvents, digitalEntitlements, orderItems, orders, stores } from '@/db/schema';
+import { deliveryEvents, digitalEntitlements, orderItems, orderPayments, orders, stores } from '@/db/schema';
 import {
   DELIVERY_BUYER_LABELS,
   formatEtaRange,
@@ -22,6 +22,7 @@ import {
   type DeliveryStatus,
 } from '@/constants/delivery';
 import { storeUrl } from '@/lib/store-url';
+import { CHECKOUT_HOSTS } from '@/lib/saspay';
 import { DIGITAL_KINDS, digitalTrackingCopy, normalizeDigitalKind, type DigitalKind } from '@/lib/digital-cta';
 
 /**
@@ -110,6 +111,11 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
         events: Array<{ id: string; status: string; createdAt: Date }>;
         /** Natures vendues : elles décident du vocabulaire affiché. */
         kinds: Array<{ kind: string | null }>;
+        /**
+         * Guichet en attente. SasPay n'a pas de widget : sans ce lien, un
+         * acheteur qui ferme l'onglet n'a plus aucun moyen de payer.
+         */
+        payUrl: string | null;
       }
     | null = null;
 
@@ -127,7 +133,7 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
       .limit(1);
 
     if (order) {
-      const [items, events, kinds] = await Promise.all([
+      const [items, events, kinds, payments] = await Promise.all([
         db
           .select({
             id: orderItems.id,
@@ -149,8 +155,32 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
           .select({ kind: digitalEntitlements.kind })
           .from(digitalEntitlements)
           .where(eq(digitalEntitlements.orderId, order.order.id)),
+        db
+          .select({
+            provider: orderPayments.provider,
+            status: orderPayments.status,
+            checkoutUrl: orderPayments.checkoutUrl,
+          })
+          .from(orderPayments)
+          .where(eq(orderPayments.orderId, order.order.id))
+          .limit(1),
       ]);
-      row = { ...order, items, events, kinds };
+      /*
+       * Le lien de guichet vient de la base : on le rend uniquement pour
+       * SasPay, en attente, et sur un hôte de confiance — jamais une URL
+       * arbitraire qui transformerait la page publique en redirection ouverte.
+       */
+      const pending = payments[0];
+      let payUrl: string | null = null;
+      if (pending?.provider === 'saspay' && pending.status === 'PENDING' && pending.checkoutUrl) {
+        try {
+          const url = new URL(pending.checkoutUrl);
+          if (url.protocol === 'https:' && CHECKOUT_HOSTS.has(url.hostname)) payUrl = url.toString();
+        } catch {
+          payUrl = null;
+        }
+      }
+      row = { ...order, items, events, kinds, payUrl };
     }
   } catch (error) {
     console.error('[suivi] lecture impossible:', error);
@@ -363,11 +393,22 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
             {formatMoney(order.total)}
           </span>
         </div>
+        {unpaid && row.payUrl && (
+          <a
+            href={row.payUrl}
+            rel="noopener noreferrer"
+            className="mt-2 flex items-center justify-center rounded-xl bg-ink px-3 py-2.5 text-[12px] font-semibold text-white"
+          >
+            Payer maintenant par mobile money
+          </a>
+        )}
         {unpaid && (
           <p className="mt-1.5 text-[11px] leading-4 text-market-muted">
-            {isDigital
-              ? digitalCopy.note
-              : 'Le paiement se fait en espèces ou par mobile money, directement au vendeur.'}
+            {row.payUrl
+              ? 'Le guichet SasPay est encore ouvert : le paiement se confirme automatiquement dès qu’il aboutit.'
+              : isDigital
+                ? digitalCopy.note
+                : 'Le paiement se fait en espèces ou par mobile money, directement au vendeur.'}
           </p>
         )}
       </div>
