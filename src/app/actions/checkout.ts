@@ -827,12 +827,45 @@ for (const [storeId, storeOrder] of storeEntries) {
         )
       }
 
-      /* 2. Le créneau demandé est-il libre ? (rendez-vous, session) */
-      if (digitalKind === 'booking' || digitalKind === 'event') {
+      /* 2. Le créneau demandé est-il libre ? (rendez-vous) */
+      if (digitalKind === 'booking') {
         const check = await validateBookingSlot(productId, String(digitalChoice.slotAt || ''))
         if (!check.ok) reject(`${check.error} (« ${row.name} »)`)
         digitalContext.slotAt = check.startsAt.toISOString()
         digitalContext.slotEnd = check.endsAt.toISOString()
+      }
+
+      /*
+       * 2 bis. Une session n'a pas de créneaux à choisir : elle a une date,
+       * fixée par le vendeur. La placer dans les disponibilités obligeait
+       * l'acheteur à choisir une heure dans une grille de rendez-vous — et
+       * refusait l'achat quand le vendeur n'avait coché aucun jour.
+       */
+      if (digitalKind === 'event') {
+        const startsAt = row.digitalReleaseAt ? new Date(row.digitalReleaseAt) : null
+        if (!startsAt || Number.isNaN(startsAt.getTime())) {
+          reject(`« ${row.name} » n'a pas encore de date. Écrivez à la boutique.`)
+        }
+        if (startsAt.getTime() <= Date.now()) {
+          reject(`« ${row.name} » : cette session est déjà passée.`)
+        }
+        digitalContext.slotAt = startsAt.toISOString()
+        digitalContext.slotEnd = new Date(startsAt.getTime() + 90 * 60_000).toISOString()
+        if (row.digitalCapacity) {
+          const [booked] = await db
+            .select({ seats: sql<number>`coalesce(sum(${digitalBookings.seats}), 0)::int` })
+            .from(digitalBookings)
+            .where(
+              and(
+                eq(digitalBookings.productId, productId),
+                inArray(digitalBookings.status, ['held', 'confirmed']),
+              ),
+            )
+            .catch(() => [{ seats: 0 }])
+          if ((Number(booked?.seats) || 0) >= Number(row.digitalCapacity)) {
+            reject(`« ${row.name} » affiche complet.`)
+          }
+        }
       }
 
       /* 3. Formule de durée : le prix vient de la base, jamais du navigateur. */

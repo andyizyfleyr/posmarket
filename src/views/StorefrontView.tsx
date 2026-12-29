@@ -6171,7 +6171,9 @@ const WHOLESALE_FILTER = "wholesale";
                   ? "Vous recevez l’invitation dès le paiement."
                   : "Le vendeur vous enverra l’invitation."
                 : offerKind === "event"
-                  ? "Session en ligne, places limitées."
+                  ? releaseLabel
+                    ? `Session le ${releaseLabel}${digitalOffer?.capacity ? ` · ${digitalOffer.capacity} places` : ""}.`
+                    : "Le vendeur confirmera la date de la session."
                   : offerKind === "booking"
                     ? "La place est réservée dès le paiement."
                     : "";
