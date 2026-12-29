@@ -11,7 +11,7 @@ import { invalidateOrdersCache, incrementProductSales } from '@/db/api';
 import { ACCES_REFUSE } from '@/lib/authorization';
 import { rateLimit, rateLimitMessage, getClientIp } from '@/lib/rate-limit';
 import { stripJsonFences } from '@/lib/json-fences';
-import { publicSaspayError, saspayAppOrigin, saspayConfigured, saspayConnectionCheck } from '@/lib/saspay';
+import { publicSaspayError, saspayAppOrigin, saspayConfigured, saspayConnectionCheck, saspayErrorDiagnostic } from '@/lib/saspay';
 
 /**
  * Garde-fou commun à toutes les actions de ce fichier : elles appartiennent à
@@ -782,7 +782,14 @@ export async function getSystemSettings(): Promise<{ success: boolean; error?: s
  */
 export async function testSaspayConnectionAction(
   apiKeyInput?: string,
-): Promise<{ success: boolean; mode?: 'sandbox' | 'live'; code?: string | null; message: string }> {
+): Promise<{
+  success: boolean;
+  mode?: 'sandbox' | 'live';
+  code?: string | null;
+  /** Résumé technique (statut HTTP, cause, hôte) — jamais la clé. */
+  diagnostic?: string;
+  message: string;
+}> {
   if (!(await requirePamAdmin())) throw new Error(ACCES_REFUSE);
   try {
     // Une clé fraîchement saisie n'est pas encore en base : on teste celle du
@@ -805,11 +812,18 @@ export async function testSaspayConnectionAction(
       success: false,
       mode: result.mode,
       code: result.code,
-      message: `Connexion refusée en ${environment} — ${result.message}`,
+      diagnostic: result.diagnostic,
+      message: `Connexion refusée en ${environment} — ${result.message}${
+        result.diagnostic ? ` (${result.diagnostic})` : ''
+      }`,
     };
   } catch (error) {
     console.error('[admin] testSaspayConnectionAction:', error);
-    return { success: false, message: 'Test impossible : le serveur n’a pas pu joindre SasPay.' };
+    return {
+      success: false,
+      diagnostic: saspayErrorDiagnostic(error),
+      message: 'Test impossible : le serveur n’a pas pu joindre SasPay.',
+    };
   }
 }
 
