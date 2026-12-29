@@ -1,12 +1,11 @@
 'use client';
 
-import { CalendarDays, FileUp, KeyRound, Link2, MessageCircle, Plus, Trash2 } from 'lucide-react';
+import { CalendarDays, FileUp, KeyRound, Link2, MessageCircle, Plus, Trash2, Users } from 'lucide-react';
 
 import { DIGITAL_LINKS_MAX, normalizeDigitalLinkUrl, type DigitalLink } from '@/lib/digital-links';
 import { DIGITAL_QUESTIONS_MAX, type DigitalQuestion } from '@/lib/digital-questions';
 import { DIGITAL_VARIANTS_MAX } from '@/lib/digital-variants';
 import {
-  DIGITAL_CTAS,
   DIGITAL_KINDS,
   DIGITAL_KIND_ORDER,
   ctaAllowed,
@@ -140,51 +139,6 @@ export function DigitalKindPicker({
         <span className="font-semibold text-stone-700">{meta.label}</span> — {meta.summary}
       </p>
 
-    </div>
-  );
-}
-
-/**
- * Le verbe affiché sur la boutique — posé à côté du prix, pas au-dessus de la
- * nature : c'est une conséquence, et son effet se voit sur le prix.
- */
-export function DigitalCtaPicker({
-  value,
-  onChange,
-}: {
-  value: DigitalOfferValue;
-  onChange: (patch: Partial<DigitalOfferValue>) => void;
-}) {
-  const kind = normalizeDigitalKind(value.kind);
-  const meta = DIGITAL_KINDS[kind];
-  const cta = ctaAllowed(kind, value.cta) ? value.cta : meta.defaultCta;
-
-  return (
-    <div className="rounded-2xl border border-stone-200 bg-white p-4">
-      <span className={labelClass}>Bouton affiché sur la boutique</span>
-      <div className="flex flex-wrap gap-2">
-        {meta.allowed.map((option) => {
-          const active = option === cta;
-          return (
-            <button
-              key={option}
-              type="button"
-              onClick={() => onChange({ cta: option })}
-              aria-pressed={active}
-              className={`rounded-xl border px-3 py-2 text-[12px] font-semibold transition-colors ${
-                active
-                  ? 'border-brand bg-brand text-[color:var(--store-on-accent,#fff)]'
-                  : 'border-stone-200 bg-white text-gray-700 hover:border-stone-300'
-              }`}
-            >
-              {DIGITAL_CTAS[option].label}
-            </button>
-          );
-        })}
-      </div>
-      <p className="mt-1.5 text-[11px] font-medium leading-relaxed text-stone-500">
-        {DIGITAL_CTAS[cta].promise}
-      </p>
     </div>
   );
 }
@@ -374,6 +328,80 @@ export function DigitalQuestionsEditor({
  * Renvoie `null` quand la nature n'a rien à configurer (un simple fichier
  * payant) : l'étape 2 se réduit alors au prix et au fichier, sans bloc vide.
  */
+/* Une ligne par formule : durée, prix, retrait. Rien d'autre. */
+function PlanRows({
+  plans,
+  price,
+  onChange,
+  addDays,
+}: {
+  plans: DigitalPlanDraft[];
+  price?: number;
+  onChange: (plans: DigitalPlanDraft[]) => void;
+  addDays: number;
+}) {
+  return (
+    <div className="space-y-1.5">
+      {plans.map((plan, index) => (
+        <div key={index} className="flex items-center gap-2">
+          <div className="flex-1">
+            <input
+              type="number"
+              min={1}
+              max={3650}
+              inputMode="numeric"
+              aria-label="Durée en jours"
+              value={plan.durationDays || ''}
+              onChange={(event) => {
+                const next = [...plans];
+                next[index] = { ...plan, durationDays: Number(event.target.value) || addDays };
+                onChange(next);
+              }}
+              className={inputClass}
+              placeholder="Jours"
+            />
+            <p className="mt-0.5 text-[10px] font-medium text-stone-500">
+              {plan.durationDays > 0 ? durationLabel(plan.durationDays) : 'Durée'}
+            </p>
+          </div>
+          <div className="flex-1">
+            <input
+              type="number"
+              min={0}
+              step={100}
+              inputMode="numeric"
+              aria-label="Prix de la formule"
+              value={plan.price}
+              onChange={(event) => {
+                const next = [...plans];
+                next[index] = { ...plan, price: event.target.value };
+                onChange(next);
+              }}
+              className={inputClass}
+              placeholder={price ? String(price) : 'Prix'}
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => onChange(plans.filter((_, i) => i !== index))}
+            aria-label="Retirer cette formule"
+            className="rounded-lg border border-stone-200 bg-white p-2 text-stone-500 hover:text-rose-600"
+          >
+            <Trash2 size={14} />
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        onClick={() => onChange([...plans, { label: '', durationDays: addDays, price: '' }])}
+        className="inline-flex items-center gap-1 rounded-lg border border-dashed border-stone-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-gray-700"
+      >
+        <Plus size={12} /> Ajouter une durée
+      </button>
+    </div>
+  );
+}
+
 export function DigitalKindDetails({
   value,
   price,
@@ -474,20 +502,133 @@ export function DigitalKindDetails({
         </div>
       )}
 
-      {/* Formules de durée. */}
-      {needsPlans && (
+      {/*
+        Accès : trois options, fermées par défaut. Le vendeur qui veut juste
+        vendre un lien n'a rien à remplir de plus — c'est le cas le plus
+        fréquent, et c'était noyé sous trois formules pré-remplies.
+      */}
+      {kind === 'access' && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              aria-pressed={value.releaseAt != null}
+              onClick={() =>
+                onChange({ releaseAt: value.releaseAt != null ? undefined : '' })
+              }
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition ${
+                value.releaseAt != null
+                  ? 'border-brand bg-brand text-white'
+                  : 'border-stone-200 bg-white text-stone-600 hover:text-gray-900'
+              }`}
+            >
+              <CalendarDays size={12} /> Session en direct
+            </button>
+            <button
+              type="button"
+              aria-pressed={value.capacity != null}
+              onClick={() => onChange({ capacity: value.capacity != null ? undefined : 0 })}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition ${
+                value.capacity != null
+                  ? 'border-brand bg-brand text-white'
+                  : 'border-stone-200 bg-white text-stone-600 hover:text-gray-900'
+              }`}
+            >
+              <Users size={12} /> Places limitées
+            </button>
+            <button
+              type="button"
+              aria-pressed={plans.length > 0}
+              onClick={() =>
+                onPlansChange(
+                  plans.length > 0 ? [] : [{ label: '', durationDays: 30, price: '' }],
+                )
+              }
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition ${
+                plans.length > 0
+                  ? 'border-brand bg-brand text-white'
+                  : 'border-stone-200 bg-white text-stone-600 hover:text-gray-900'
+              }`}
+            >
+              <CalendarDays size={12} /> Durées d’accès
+            </button>
+          </div>
+
+          {value.releaseAt != null && (
+            <div>
+              <label htmlFor="digital-release" className={labelClass}>
+                Date et heure
+              </label>
+              <input
+                id="digital-release"
+                type="datetime-local"
+                value={value.releaseAt ? value.releaseAt.slice(0, 16) : ''}
+                onChange={(event) => onChange({ releaseAt: event.target.value })}
+                className={inputClass}
+              />
+            </div>
+          )}
+
+          {value.capacity != null && (
+            <div>
+              <label htmlFor="digital-capacity" className={labelClass}>
+                Places disponibles
+              </label>
+              <input
+                id="digital-capacity"
+                type="number"
+                min={0}
+                inputMode="numeric"
+                value={value.capacity || ''}
+                onChange={(event) =>
+                  onChange({
+                    capacity: event.target.value === '' ? undefined : Number(event.target.value),
+                  })
+                }
+                placeholder="Illimité"
+                className={inputClass}
+              />
+            </div>
+          )}
+
+          {plans.length > 0 && (
+            <div className="space-y-2">
+              <label className="flex items-center gap-2 text-[11px] font-semibold text-stone-600">
+                <input
+                  type="checkbox"
+                  checked={plans.some((plan) => plan.recurring === true)}
+                  onChange={(event) =>
+                    onPlansChange(
+                      plans.map((plan) => ({ ...plan, recurring: event.target.checked })),
+                    )
+                  }
+                  className="size-3.5 accent-brand"
+                />
+                Accès renouvelable — l’acheteur repaie pour prolonger
+              </label>
+              <PlanRows
+                plans={plans}
+                price={price}
+                onChange={onPlansChange}
+                addDays={30}
+              />
+              <p className="text-[10px] font-medium text-stone-500">
+                Prix vide = celui du produit. Sans durée, l’accès reste permanent.
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Location : les durées sont obligatoires, elles restent visibles. */}
+      {kind === 'rental' && (
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <span className={labelClass}>
-              {kind === 'rental' ? 'Durées proposées' : 'Formules proposées'}
-            </span>
+            <span className={labelClass}>Durées proposées</span>
             <button
               type="button"
               onClick={() =>
-                onPlansChange([
-                  ...plans,
-                  { label: '', durationDays: kind === 'rental' ? 2 : 30, price: '' },
-                ])
+                onPlansChange([...plans, { label: '', durationDays: 2, price: '' }])
               }
               className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-700"
             >
@@ -496,84 +637,17 @@ export function DigitalKindDetails({
           </div>
           {plans.length === 0 && (
             <p className="rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-800">
-              Au moins une formule est nécessaire : sans elle, l’achat est refusé.
+              Au moins une durée est nécessaire : sans elle, l’achat est refusé.
             </p>
           )}
-          {plans.map((plan, index) => (
-            <div key={index} className="grid grid-cols-[1fr_auto] items-center gap-2">
-              {kind === 'access' && (
-                <label className="col-span-2 flex items-center gap-2 text-[11px] font-semibold text-stone-600">
-                  <input
-                    type="checkbox"
-                    checked={plan.recurring === true}
-                    onChange={(event) => {
-                      const next = [...plans];
-                      next[index] = { ...plan, recurring: event.target.checked };
-                      onPlansChange(next);
-                    }}
-                    className="size-3.5 accent-brand"
-                  />
-                  Abonnement : se renouvelle par période (sans prélèvement automatique)
-                </label>
-              )}
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="sr-only" htmlFor={`plan-days-${index}`}>
-                    Durée en jours
-                  </label>
-                  <input
-                    id={`plan-days-${index}`}
-                    type="number"
-                    min={1}
-                    max={3650}
-                    inputMode="numeric"
-                    value={plan.durationDays || ''}
-                    onChange={(event) => {
-                      const next = [...plans];
-                      next[index] = { ...plan, durationDays: Number(event.target.value) || 0 };
-                      onPlansChange(next);
-                    }}
-                    className={inputClass}
-                    placeholder="Jours"
-                  />
-                  <p className="mt-1 text-[10px] font-medium text-stone-500">
-                    {plan.durationDays > 0 ? durationLabel(plan.durationDays) : 'Durée'}
-                  </p>
-                </div>
-                <div>
-                  <label className="sr-only" htmlFor={`plan-price-${index}`}>
-                    Prix de la formule
-                  </label>
-                  <input
-                    id={`plan-price-${index}`}
-                    type="number"
-                    min={0}
-                    step={100}
-                    inputMode="numeric"
-                    value={plan.price}
-                    onChange={(event) => {
-                      const next = [...plans];
-                      next[index] = { ...plan, price: event.target.value };
-                      onPlansChange(next);
-                    }}
-                    className={inputClass}
-                    placeholder={price ? String(price) : 'Prix'}
-                  />
-                  <p className="mt-1 text-[10px] font-medium text-stone-500">
-                    Vide = prix du produit
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => onPlansChange(plans.filter((_, i) => i !== index))}
-                aria-label="Retirer cette formule"
-                className="mt-1 rounded-lg border border-stone-200 bg-white p-2 text-stone-500 hover:text-rose-600"
-              >
-                <Trash2 size={14} />
-              </button>
-            </div>
-          ))}
+          {plans.length > 0 && (
+            <>
+              <PlanRows plans={plans} price={price} onChange={onPlansChange} addDays={2} />
+              <p className="text-[10px] font-medium text-stone-500">
+                Prix vide = celui du produit.
+              </p>
+            </>
+          )}
         </div>
       )}
 
@@ -754,50 +828,6 @@ export function DigitalKindDetails({
           <p className="mt-1 text-[11px] font-medium text-stone-500">
             Envoyé avec le rendez-vous confirmé. Laissez vide si vous appelez l’acheteur.
           </p>
-        </div>
-      )}
-
-      {/*
-        Accès : le lien est saisi plus haut (liste de liens). Ici, seulement
-        les options — une date si l'accès ouvre une session, un nombre de
-        places s'il est limité. Aucun fichier : un accès n'en livre jamais.
-      */}
-      {kind === 'access' && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label htmlFor="digital-release" className={labelClass}>
-              Date et heure (facultatif)
-            </label>
-            <input
-              id="digital-release"
-              type="datetime-local"
-              value={value.releaseAt ? value.releaseAt.slice(0, 16) : ''}
-              onChange={(event) => onChange({ releaseAt: event.target.value })}
-              className={inputClass}
-            />
-            <p className="mt-1 text-[11px] font-medium text-stone-500">
-              Pour une session en direct. Laissez vide pour un accès permanent.
-            </p>
-          </div>
-          <div>
-            <label htmlFor="digital-capacity" className={labelClass}>
-              Places disponibles
-            </label>
-            <input
-              id="digital-capacity"
-              type="number"
-              min={0}
-              inputMode="numeric"
-              value={value.capacity ?? ''}
-              onChange={(event) =>
-                onChange({
-                  capacity: event.target.value === '' ? undefined : Number(event.target.value),
-                })
-              }
-              placeholder="Illimité"
-              className={inputClass}
-            />
-          </div>
         </div>
       )}
 
