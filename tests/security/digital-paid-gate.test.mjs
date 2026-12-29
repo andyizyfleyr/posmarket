@@ -74,6 +74,17 @@ test('l’écran d’achat direct ne bascule plus en succès sans encaissement',
   assert.ok(guard > 0 && success > guard, 'la garde de paiement doit précéder le succès');
 });
 
+test('rejouer une commande rouvre un guichet SasPay resté sans adresse', () => {
+  const action = readFileSync(path.join(process.cwd(), 'src/app/actions/checkout.ts'), 'utf8');
+  // Une clé d'idempotence rejouée ne doit pas laisser l'acheteur avec un
+  // paiement FAILED sans URL : la session est rouverte.
+  assert.match(action, /needsGateway/);
+  const replay = action.indexOf('if (existing?.orderIds)');
+  const retry = action.indexOf('needsGateway');
+  assert.ok(replay > 0 && retry > replay, 'la reprise doit vivre dans le chemin de rejeu');
+  assert.match(action, /provider: 'saspay'/);
+});
+
 test('le serveur ne renvoie un jeton de téléchargement que pour une commande payée', () => {
   const action = readFileSync(path.join(process.cwd(), 'src/app/actions/checkout.ts'), 'utf8');
   assert.match(action, /eq\(orders\.paymentStatus, 'PAID'\)/);

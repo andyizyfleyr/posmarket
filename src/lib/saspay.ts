@@ -353,17 +353,31 @@ export interface SaspayCheckoutStatus {
  * alias documentés au lieu d'annoncer « réponse inattendue » pour un champ
  * simplement renommé.
  */
-function saspayCheckoutUrlFrom(data: JsonObject): string {
+type SaspayCheckoutUrlSource =
+  | 'checkout_url'
+  | 'payment_link.url'
+  | 'checkoutUrl'
+  | 'payment_url'
+  | 'url'
+  | 'slug';
+
+function saspayCheckoutUrlFrom(data: JsonObject): { url: string; source: SaspayCheckoutUrlSource } | null {
   const direct = data.checkout_url;
-  if (typeof direct === 'string' && direct.trim()) return direct.trim();
+  if (typeof direct === 'string' && direct.trim()) {
+    return { url: direct.trim(), source: 'checkout_url' };
+  }
   const link = data.payment_link;
   if (link && typeof link === 'object' && !Array.isArray(link)) {
     const nested = (link as JsonObject).url;
-    if (typeof nested === 'string' && nested.trim()) return nested.trim();
+    if (typeof nested === 'string' && nested.trim()) {
+      return { url: nested.trim(), source: 'payment_link.url' };
+    }
   }
   for (const key of ['checkoutUrl', 'payment_url', 'url'] as const) {
     const candidate = data[key];
-    if (typeof candidate === 'string' && candidate.trim()) return candidate.trim();
+    if (typeof candidate === 'string' && candidate.trim()) {
+      return { url: candidate.trim(), source: key };
+    }
   }
   /*
    * Dernier recours documenté : la réponse porte un `slug` et l'adresse est
@@ -374,9 +388,12 @@ function saspayCheckoutUrlFrom(data: JsonObject): string {
   const slug = data.slug;
   if (typeof slug === 'string' && /^[A-Za-z0-9_\-]{6,120}={0,2}$/.test(slug.trim())) {
     console.error('[saspay] adresse de guichet reconstruite depuis le slug de la session');
-    return `https://pay.saspay.me/checkout/${encodeURIComponent(slug.trim())}`;
+    return {
+      url: `https://pay.saspay.me/checkout/${encodeURIComponent(slug.trim())}`,
+      source: 'slug',
+    };
   }
-  return '';
+  return null;
 }
 
 /**
@@ -393,13 +410,17 @@ export function parseSaspayCheckout(data: JsonObject): { id: string; checkoutUrl
     console.error(`[saspay] session sans identifiant exploitable (champs reçus : ${fields})`);
     throw new SaspayApiError(0, 'invalid_checkout_id');
   }
-  const raw = saspayCheckoutUrlFrom(data);
-  if (!raw) {
+  const found = saspayCheckoutUrlFrom(data);
+  if (!found) {
     console.error(
       `[saspay] session ${saspayLogPath(String(data.id))} sans adresse de guichet (champs reçus : ${fields})`,
     );
     throw new SaspayApiError(0, 'invalid_checkout_url');
   }
+  if (found.source !== 'checkout_url') {
+    console.error(`[saspay] adresse de guichet lue dans « ${found.source} » (checkout_url absente)`);
+  }
+  const raw = found.url;
   let url: URL;
   try {
     url = new URL(raw);
@@ -704,6 +725,8 @@ export type SaspayCheckoutProbeResult =
       mode: SaspayMode;
       host: string;
       sessionIdFormat: 'uuid' | 'token';
+      /** Champ d'où vient l'adresse (`checkout_url` attendu en premier). */
+      source: string;
       fields: string[];
     }
   | {
@@ -749,8 +772,8 @@ export async function saspayCheckoutProbe(
         message: 'SasPay a créé une session mais sans identifiant exploitable.',
       };
     }
-    const raw = saspayCheckoutUrlFrom(data);
-    if (!raw) {
+    const found = saspayCheckoutUrlFrom(data);
+    if (!found) {
       return {
         ok: false,
         mode,
@@ -759,6 +782,7 @@ export async function saspayCheckoutProbe(
         message: 'SasPay a créé une session mais sans adresse de guichet.',
       };
     }
+    const raw = found.url;
     let host: string | null = null;
     let allowed = false;
     try {
@@ -795,6 +819,7 @@ export async function saspayCheckoutProbe(
       mode,
       host: host as string,
       sessionIdFormat: UUID.test(String(data.id)) ? 'uuid' : 'token',
+      source: found.source,
       fields,
     };
   } catch (error) {

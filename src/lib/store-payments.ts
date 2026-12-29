@@ -694,6 +694,10 @@ export async function initializeStorePayment(input: {
       .set({
         checkoutUrl: checkout.checkoutUrl,
         providerCheckoutId: checkout.id,
+        // Une tentative précédente a pu marquer FAILED faute de guichet :
+        // la commande reste à encaisser, on repart donc en attente.
+        status: 'PENDING',
+        failureReason: null,
         updatedAt: new Date(),
       })
       .where(eq(orderPayments.id, input.paymentId));
