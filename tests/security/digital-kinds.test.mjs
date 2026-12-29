@@ -11,6 +11,7 @@ import {
   normalizeDigitalKind,
 } from '../../src/lib/digital-cta.ts';
 import { sanitizeDigitalAnswers } from '../../src/lib/digital-questions.ts';
+import { readFileSync } from 'node:fs';
 
 /**
  * Le modèle des offres numériques a été refondu : six natures, et une seule
@@ -77,4 +78,18 @@ test('une question obligatoire sans réponse est refusée', () => {
   /* Une réponse à une question qui n'existe plus est ignorée. */
   const stray = sanitizeDigitalAnswers([{ label: 'Autre', answer: 'x' }], []);
   assert.equal(stray.answers.length, 0);
+});
+
+/**
+ * « Session en direct » ne s'ouvrait pas : la pastille écrivait `''`, et le
+ * parent relisait `releaseAt` avec `|| undefined` — le clic était donc annulé
+ * dans la même image. La visibilité doit vivre dans un état local, pas se
+ * déduire de la valeur écrite.
+ */
+test('les pastilles d’option d’accès gardent leur propre état', () => {
+  const source = readFileSync('src/components/inventory/DigitalOfferEditor.tsx', 'utf8');
+  assert.match(source, /useState\(\(\) => value\.releaseAt != null\)/, 'état de la session absent');
+  assert.match(source, /useState\(\(\) => value\.capacity != null\)/, 'état des places absent');
+  assert.match(source, /aria-pressed=\{sessionOpen\}/, 'pastille session non pilotée par son état');
+  assert.match(source, /\{sessionOpen && \(/, 'champ date non conditionné à l’état local');
 });

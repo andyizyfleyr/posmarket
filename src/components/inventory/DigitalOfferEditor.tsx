@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { CalendarDays, FileUp, KeyRound, Link2, MessageCircle, Plus, Trash2, Users } from 'lucide-react';
 
 import { DIGITAL_LINKS_MAX, normalizeDigitalLinkUrl, type DigitalLink } from '@/lib/digital-links';
@@ -429,6 +430,22 @@ export function DigitalKindDetails({
 }) {
   const kind = normalizeDigitalKind(value.kind);
   const cta = ctaAllowed(kind, value.cta) ? value.cta : DIGITAL_KINDS[kind].defaultCta;
+
+  /*
+   * Visibilité des options d'accès. Elle ne peut pas se déduire du seul
+   * `releaseAt` : un champ vidé (`''`) est relu comme absent par le parent,
+   * donc la pastille se refermait aussitôt cliquée. L'état vit ici, et
+   * s'ouvre si la fiche relue contient déjà une date ou des places.
+   */
+  const [sessionOpen, setSessionOpen] = useState(() => value.releaseAt != null);
+  const [seatsOpen, setSeatsOpen] = useState(() => value.capacity != null);
+  useEffect(() => {
+    if (value.releaseAt) setSessionOpen(true);
+  }, [value.releaseAt]);
+  useEffect(() => {
+    if (value.capacity != null) setSeatsOpen(true);
+  }, [value.capacity]);
+
   const needsPlans = kind === 'access' || kind === 'rental';
   const needsSchedule = kind === 'booking';
   const hasContent =
@@ -512,12 +529,14 @@ export function DigitalKindDetails({
           <div className="flex flex-wrap gap-1.5">
             <button
               type="button"
-              aria-pressed={value.releaseAt != null}
-              onClick={() =>
-                onChange({ releaseAt: value.releaseAt != null ? undefined : '' })
-              }
+              aria-pressed={sessionOpen}
+              onClick={() => {
+                const next = !sessionOpen;
+                setSessionOpen(next);
+                onChange({ releaseAt: next ? value.releaseAt ?? '' : undefined });
+              }}
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition ${
-                value.releaseAt != null
+                sessionOpen
                   ? 'border-brand bg-brand text-white'
                   : 'border-stone-200 bg-white text-stone-600 hover:text-gray-900'
               }`}
@@ -526,10 +545,14 @@ export function DigitalKindDetails({
             </button>
             <button
               type="button"
-              aria-pressed={value.capacity != null}
-              onClick={() => onChange({ capacity: value.capacity != null ? undefined : 0 })}
+              aria-pressed={seatsOpen}
+              onClick={() => {
+                const next = !seatsOpen;
+                setSeatsOpen(next);
+                onChange({ capacity: next ? value.capacity ?? 0 : undefined });
+              }}
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition ${
-                value.capacity != null
+                seatsOpen
                   ? 'border-brand bg-brand text-white'
                   : 'border-stone-200 bg-white text-stone-600 hover:text-gray-900'
               }`}
@@ -554,7 +577,7 @@ export function DigitalKindDetails({
             </button>
           </div>
 
-          {value.releaseAt != null && (
+          {sessionOpen && (
             <div>
               <label htmlFor="digital-release" className={labelClass}>
                 Date et heure
@@ -569,7 +592,7 @@ export function DigitalKindDetails({
             </div>
           )}
 
-          {value.capacity != null && (
+          {seatsOpen && (
             <div>
               <label htmlFor="digital-capacity" className={labelClass}>
                 Places disponibles
