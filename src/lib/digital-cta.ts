@@ -84,6 +84,11 @@ export interface KindMeta {
   tabLabel: string;
   /** Phrase « ce que je reçois », affichée dans la feuille d'achat. */
   receive: string;
+  /**
+   * Ligne de réassurance de la fiche produit. « Accès immédiat après paiement »
+   * était servi à tout le monde : faux pour un créneau, une sortie ou une clé.
+   */
+  reassurance: string;
 }
 
 export const DIGITAL_KINDS: Record<DigitalKind, KindMeta> = {
@@ -101,6 +106,7 @@ export const DIGITAL_KINDS: Record<DigitalKind, KindMeta> = {
     headline: 'Vos fichiers',
     tabLabel: 'Téléchargement',
     receive: 'Vos fichiers se téléchargent dès le paiement.',
+    reassurance: 'Téléchargement immédiat après paiement',
   },
   access: {
     /*
@@ -121,6 +127,7 @@ export const DIGITAL_KINDS: Record<DigitalKind, KindMeta> = {
     headline: 'Votre accès',
     tabLabel: 'Accès',
     receive: 'Le lien s’affiche dès le paiement.',
+    reassurance: 'Lien d’accès dès le paiement',
   },
   booking: {
     label: 'Rendez-vous',
@@ -134,6 +141,7 @@ export const DIGITAL_KINDS: Record<DigitalKind, KindMeta> = {
     headline: 'Votre rendez-vous',
     tabLabel: 'Créneau',
     receive: 'Vous choisissez un créneau, puis vous recevez le lien de la rencontre.',
+    reassurance: 'Créneau réservé au paiement',
   },
   preorder: {
     label: 'Précommande',
@@ -147,6 +155,7 @@ export const DIGITAL_KINDS: Record<DigitalKind, KindMeta> = {
     headline: 'Votre précommande',
     tabLabel: 'Sortie',
     receive: 'Le contenu s’ouvre à la date de sortie.',
+    reassurance: 'Ouverture à la date de sortie',
   },
   rental: {
     label: 'Location',
@@ -160,6 +169,7 @@ export const DIGITAL_KINDS: Record<DigitalKind, KindMeta> = {
     headline: 'Votre location',
     tabLabel: 'Location',
     receive: 'Le contenu s’ouvre à la date choisie, pour la durée louée.',
+    reassurance: 'Ouverture à la date choisie',
   },
   license: {
     label: 'Licence',
@@ -173,6 +183,7 @@ export const DIGITAL_KINDS: Record<DigitalKind, KindMeta> = {
     headline: 'Votre clé de licence',
     tabLabel: 'Clé',
     receive: 'Votre clé s’affiche dès le paiement.',
+    reassurance: 'Clé de licence dès le paiement',
   },
 };
 
@@ -491,4 +502,58 @@ const DIGITAL_SHEET: Record<DigitalKind, DigitalSheetCopy> = {
 
 export function digitalSheetCopy(kind: unknown): DigitalSheetCopy {
   return DIGITAL_SHEET[normalizeDigitalKind(kind)];
+}
+
+/**
+ * Texte de l'e-mail « votre achat est prêt », par nature.
+ *
+ * Le gabarit s'appelait `ACCES_FICHIER` et parlait de fichiers à tout le monde :
+ * un acheteur de rendez-vous ou de licence recevait « Vos fichiers sont prêts,
+ * téléchargez-les ». La notification push, elle, était déjà juste — d'où deux
+ * versions du même message dans la même journée.
+ */
+export interface DigitalMailCopy {
+  /** Titre de l'e-mail et de la notification. */
+  title: string;
+  /** Première phrase, après « Paiement reçu ». */
+  intro: string;
+  /** Note de pied de message. */
+  note: string;
+}
+
+const DIGITAL_MAIL: Record<DigitalKind, DigitalMailCopy> = {
+  file: {
+    title: 'Vos fichiers sont prêts',
+    intro: 'Téléchargez vos fichiers autant de fois que votre quota le permet.',
+    note: 'Ces liens sont personnels : ne les partagez pas. Conservez cet e-mail pour retélécharger plus tard.',
+  },
+  access: {
+    title: 'Votre accès est ouvert',
+    intro: 'Votre lien d’accès est disponible dès maintenant.',
+    note: 'Ce lien est personnel : il ouvre votre accès. Conservez cet e-mail pour le retrouver.',
+  },
+  booking: {
+    title: 'Votre rendez-vous est confirmé',
+    intro: 'Votre créneau est réservé : l’heure et le lien de la rencontre sont ci-dessous.',
+    note: 'Conservez cet e-mail : il contient votre créneau.',
+  },
+  preorder: {
+    title: 'Votre précommande est enregistrée',
+    intro: 'Le contenu s’ouvrira à la date de sortie : un e-mail vous préviendra ce jour-là.',
+    note: 'Conservez cet e-mail : il ouvre votre précommande le jour de la sortie.',
+  },
+  rental: {
+    title: 'Votre location est réservée',
+    intro: 'Votre location s’ouvre à la date choisie, pour la durée louée.',
+    note: 'Conservez cet e-mail : il ouvre votre location aux dates prévues.',
+  },
+  license: {
+    title: 'Votre clé de licence est prête',
+    intro: 'Votre clé est disponible ci-dessous.',
+    note: 'Conservez cet e-mail : il garde votre clé. Les appareils autorisés sont fixés par la boutique.',
+  },
+};
+
+export function digitalMailCopy(kind: unknown): DigitalMailCopy {
+  return DIGITAL_MAIL[normalizeDigitalKind(kind)];
 }

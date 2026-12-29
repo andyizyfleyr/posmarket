@@ -2000,7 +2000,17 @@ export async function submitCheckoutAction(
           orderId: sc.orderId,
           productId: line.productId,
           storeId: sc.storeId,
-          expiresAt: expiryByStore[sc.storeId] || null,
+          /*
+           * L'expiration est une règle de **lien de téléchargement** : elle ne
+           * vaut que pour les natures qui livrent un fichier figé. Appliquée à
+           * un accès, elle tuait au bout de 30 jours un accès vendu comme
+           * permanent ; un accès daté a sa propre fin (`access_until`), une
+           * licence sa clé, un rendez-vous son créneau.
+           */
+          expiresAt:
+            line.digitalKind === 'file' || line.digitalKind === 'preorder'
+              ? expiryByStore[sc.storeId] || null
+              : null,
           kind: line.digitalKind,
           /*
            * Une précommande reste « pending » jusqu'à la sortie : le droit

@@ -2,9 +2,21 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, Clock, Download, FileText, Loader2, ShieldOff } from 'lucide-react';
+import {
+  AlertTriangle,
+  CalendarClock,
+  CalendarX,
+  Clock,
+  Download,
+  FileText,
+  KeyRound,
+  Link2,
+  Loader2,
+  ShieldOff,
+} from 'lucide-react';
 import { loadMyFilesAction, type BuyerFile } from '@/app/actions/digital';
 import { digitalDownloadPath } from '@/lib/digital-link';
+import { DIGITAL_KINDS } from '@/lib/digital-cta';
 
 /*
  * « Mes achats » : la bibliothèque numérique de l'acheteur.
@@ -27,17 +39,73 @@ function formatSize(bytes: number | null) {
   return `${value < 10 && unit > 0 ? value.toFixed(1) : Math.round(value)} ${units[unit]}`;
 }
 
+/** Une seule règle d'état, et elle lit la nature achetée. */
 function stateOf(file: BuyerFile) {
+  const past = (value: string | null) => !!value && new Date(value).getTime() < Date.now();
   if (file.revoked) {
     return { tone: 'blocked' as const, label: 'Accès révoqué', Icon: ShieldOff };
   }
-  if (file.expiresAt && new Date(file.expiresAt).getTime() < Date.now()) {
+  if (file.bookingStatus && ['cancelled', 'no_show'].includes(file.bookingStatus)) {
+    return { tone: 'blocked' as const, label: 'Rendez-vous annulé', Icon: CalendarX };
+  }
+  if (past(file.accessUntil)) {
+    return {
+      tone: 'blocked' as const,
+      label: file.kind === 'rental' ? 'Location terminée' : 'Accès terminé',
+      Icon: Clock,
+    };
+  }
+  if (past(file.expiresAt)) {
     return { tone: 'blocked' as const, label: 'Lien expiré', Icon: Clock };
   }
-  if (file.maxDownloads && file.downloadCount >= file.maxDownloads) {
+  if (
+    (file.kind === 'file' || file.kind === 'preorder') &&
+    file.maxDownloads &&
+    file.downloadCount >= file.maxDownloads
+  ) {
     return { tone: 'blocked' as const, label: 'Quota atteint', Icon: AlertTriangle };
   }
-  return { tone: 'open' as const, label: 'Téléchargeable', Icon: Download };
+  if (file.kind === 'license' && !file.licenseKey) {
+    return { tone: 'blocked' as const, label: 'Clé en préparation', Icon: KeyRound };
+  }
+  switch (file.kind) {
+    case 'license':
+      return { tone: 'open' as const, label: 'Clé disponible', Icon: KeyRound };
+    case 'booking':
+      return { tone: 'open' as const, label: 'Créneau confirmé', Icon: CalendarClock };
+    case 'access':
+      return { tone: 'open' as const, label: 'Accès ouvert', Icon: Link2 };
+    case 'rental':
+      return { tone: 'open' as const, label: 'Location ouverte', Icon: Link2 };
+    default:
+      return { tone: 'open' as const, label: 'Téléchargeable', Icon: Download };
+  }
+}
+
+/** Icône et verbe de l'action principale, tirés de la nature. */
+function actionOf(kind: BuyerFile['kind']) {
+  switch (kind) {
+    case 'license':
+      return { label: DIGITAL_KINDS.license.ownedVerb, Icon: KeyRound };
+    case 'booking':
+      return { label: DIGITAL_KINDS.booking.ownedVerb, Icon: CalendarClock };
+    case 'access':
+      return { label: DIGITAL_KINDS.access.ownedVerb, Icon: Link2 };
+    case 'rental':
+      return { label: DIGITAL_KINDS.rental.ownedVerb, Icon: Link2 };
+    default:
+      return { label: DIGITAL_KINDS[kind].ownedVerb, Icon: Download };
+  }
+}
+
+function formatMoment(value: string): string {
+  return new Date(value).toLocaleString('fr-FR', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 }
 
 export function FilesTab() {
@@ -71,6 +139,11 @@ export function FilesTab() {
     }),
     [files],
   );
+  const summary = `${totals.count} achat${totals.count > 1 ? 's' : ''}${
+    totals.downloads > 0
+      ? ` · ${totals.downloads} téléchargement${totals.downloads > 1 ? 's' : ''}`
+      : ''
+  }`;
 
   if (loading) {
     return (
@@ -99,9 +172,10 @@ export function FilesTab() {
         <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f5f5f5] text-brand">
           <FileText size={22} aria-hidden="true" />
         </div>
-        <p className="mt-3 text-sm font-semibold text-ink">Aucun fichier pour le moment</p>
+        <p className="mt-3 text-sm font-semibold text-ink">Aucun achat pour le moment</p>
         <p className="mt-1 max-w-sm text-xs text-gray-500">
-          Vos achats numériques apparaîtront ici : fichier, lien d’accès, clé ou rendez-vous.
+          Vos achats numériques apparaîtront ici : fichier, accès, rendez-vous, précommande,
+          location ou clé de licence.
         </p>
         <Link
           href="/"
@@ -118,10 +192,7 @@ export function FilesTab() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold tracking-tight text-ink">Mes achats</h2>
-          <p className="mt-0.5 text-xs text-gray-500">
-            {totals.count} fichier{totals.count > 1 ? 's' : ''} · {totals.downloads} téléchargement
-            {totals.downloads > 1 ? 's' : ''} effectué{totals.downloads > 1 ? 's' : ''}
-          </p>
+          <p className="mt-0.5 text-xs text-gray-500">{summary}</p>
         </div>
       </div>
 
@@ -129,10 +200,19 @@ export function FilesTab() {
         {files.map((file) => {
           const state = stateOf(file);
           const blocked = state.tone === 'blocked';
+          const action = actionOf(file.kind);
+          const quotaKind = file.kind === 'file' || file.kind === 'preorder';
           const remaining =
-            file.maxDownloads && file.maxDownloads > 0
+            quotaKind && file.maxDownloads && file.maxDownloads > 0
               ? Math.max(0, file.maxDownloads - file.downloadCount)
               : null;
+          /* Ce qui identifie l'achat : le fichier, la clé, le créneau, ou rien. */
+          const detail =
+            file.kind === 'license' && file.licenseKey
+              ? file.licenseKey
+              : file.kind === 'booking' && file.bookingStartsAt
+                ? formatMoment(file.bookingStartsAt)
+                : [file.fileName, formatSize(file.fileSize)].filter(Boolean).join(' · ');
 
           return (
             <li
@@ -141,14 +221,13 @@ export function FilesTab() {
             >
               <div className="flex min-w-0 flex-1 items-start gap-3">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#f5f5f5] text-brand">
-                  <FileText size={18} aria-hidden="true" />
+                  <state.Icon size={18} aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-ink">{file.productName}</p>
                   <p className="mt-0.5 truncate text-xs text-gray-500">
-                    {file.storeName}
-                    {file.fileName ? ` · ${file.fileName}` : ''}
-                    {file.fileSize ? ` · ${formatSize(file.fileSize)}` : ''}
+                    {DIGITAL_KINDS[file.kind].label} · {file.storeName}
+                    {detail ? ` · ${detail}` : ''}
                   </p>
                   <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-gray-400">
                     <span className={`inline-flex items-center gap-1 font-semibold ${blocked ? 'text-stone-500' : 'text-emerald-600'}`}>
@@ -159,8 +238,14 @@ export function FilesTab() {
                         {remaining} téléchargement{remaining > 1 ? 's' : ''} restant{remaining > 1 ? 's' : ''}
                       </span>
                     )}
-                    {file.expiresAt && !blocked && (
-                      <span>jusqu’au {new Date(file.expiresAt).toLocaleDateString('fr-FR')}</span>
+                    {file.accessUntil && !blocked && (
+                      <span>
+                        {file.kind === 'rental' ? 'jusqu’au' : 'accès jusqu’au'}{' '}
+                        {new Date(file.accessUntil).toLocaleDateString('fr-FR')}
+                      </span>
+                    )}
+                    {file.expiresAt && !blocked && !file.accessUntil && (
+                      <span>lien valable jusqu’au {new Date(file.expiresAt).toLocaleDateString('fr-FR')}</span>
                     )}
                     {file.purchasedAt && <span>acheté le {new Date(file.purchasedAt).toLocaleDateString('fr-FR')}</span>}
                   </p>
@@ -170,14 +255,14 @@ export function FilesTab() {
               <div className="flex shrink-0 items-center gap-2">
                 {blocked ? (
                   <span className="rounded-xl bg-stone-100 px-3 py-2 text-[11px] font-semibold text-stone-500">
-                    Contactez la boutique
+                    Écrivez à la boutique
                   </span>
                 ) : (
                   <a
                     href={digitalDownloadPath(file.token)}
                     className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-brand px-4 text-xs font-semibold text-white hover:bg-[#2e3236]"
                   >
-                    <Download size={14} aria-hidden="true" /> Télécharger
+                    <action.Icon size={14} aria-hidden="true" /> {action.label}
                   </a>
                 )}
               </div>

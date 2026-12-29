@@ -58,6 +58,8 @@ export type DigitalAccessInfo = {
   revokedAt: Date | null;
   /** Date de la commande, pour rassurer l'acheteur (« acheté le… »). */
   purchasedAt: Date | null;
+  /** Montant payé : 0 = offre gratuite, donc pas de « paiement confirmé ». */
+  total: number;
   /* ── V2 : le droit n'est plus forcément un fichier ───────────────────── */
   kind: DigitalKind;
   /** Titre de la page d'accès, adapté au type (« Votre rendez-vous »…). */
@@ -98,6 +100,7 @@ const EMPTY: Omit<DigitalAccessInfo, 'reason' | 'token'> = {
   expiresAt: null,
   revokedAt: null,
   purchasedAt: null,
+  total: 0,
   kind: 'file',
   headline: 'Vos fichiers',
   accessUntil: null,
@@ -199,6 +202,7 @@ export const resolveDigitalAccess = cache(async function resolveDigitalAccess(
       entitlementId: digitalEntitlements.id,
       orderId: orders.id,
       purchasedAt: orders.date,
+      total: orders.total,
       paymentStatus: orders.paymentStatus,
       orderStatus: orders.status,
       productName: products.name,
@@ -256,6 +260,7 @@ export const resolveDigitalAccess = cache(async function resolveDigitalAccess(
     expiresAt: row.expiresAt ? new Date(row.expiresAt) : null,
     revokedAt: row.revokedAt ? new Date(row.revokedAt) : null,
     purchasedAt: row.purchasedAt ? new Date(row.purchasedAt) : null,
+    total: Number(row.total) || 0,
     kind,
     headline: accessHeadline(kind),
     accessUntil: row.accessUntil ? new Date(row.accessUntil) : null,

@@ -1,7 +1,7 @@
 import React from "react";
 import ProductMarketingActions from '@/components/storefront/ProductMarketingActions';
 import Image from "next/image";
-import { Package, ArrowRight, ChevronRight, Maximize2, Zap, Clock, Star, ShoppingCart, AlertCircle, Check, MessageCircle, ShieldCheck, RotateCcw, Truck, ChevronLeft, Loader2, Store, CheckCircle2, X, ChevronDown, Download, FileText } from "lucide-react";
+import { Package, ArrowRight, ChevronRight, Maximize2, Zap, Clock, Star, ShoppingCart, AlertCircle, Check, MessageCircle, ShieldCheck, RotateCcw, Truck, ChevronLeft, Loader2, Store, CheckCircle2, X, ChevronDown, Download, FileText, CalendarClock, KeyRound, Link2 } from "lucide-react";
 import Button from "@/components/Button";
 import { ProductTile } from "@/components/storefront/ProductTile";
 import { ProductRail } from "@/components/storefront/ProductRail";
@@ -18,9 +18,11 @@ import {
   DIGITAL_KINDS,
   accessHeadline,
   ctaLabel,
+  durationLabel,
   normalizeDigitalKind,
   resolveDigitalCta,
 } from "@/lib/digital-cta";
+import { loadDigitalOfferOptionsAction } from "@/app/actions/digital";
 import { DIGITAL_MAIN_CATEGORIES } from "@/constants";
 import {
   findVariantByOptions,
@@ -1091,6 +1093,45 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
       safeNavigate(`${digitalDownloadPath(ownedDownloadToken)}?telecharger=1`);
     };
 
+    /*
+     * Formules de durée : la fiche ne les connaissait pas, elle annonçait donc
+     * le prix du produit pendant que la feuille en facturait un autre. On les
+     * lit une fois, à l'ouverture de la page.
+     */
+    const [planPreview, setPlanPreview] = React.useState<{ label: string; price: number }[]>([]);
+    React.useEffect(() => {
+      if (!isDigital || !selectedProductDetails.id) return;
+      if (digitalKind !== 'access' && digitalKind !== 'rental') return;
+      let alive = true;
+      loadDigitalOfferOptionsAction(String(selectedProductDetails.id))
+        .then((res) => {
+          if (!alive || !res?.success || !res.options) return;
+          setPlanPreview(
+            res.options.plans.map((plan) => ({
+              label: plan.label || durationLabel(plan.durationDays),
+              price: Number(plan.price) || 0,
+            })),
+          );
+        })
+        .catch(() => undefined);
+      return () => {
+        alive = false;
+      };
+    }, [isDigital, selectedProductDetails.id, digitalKind]);
+
+    const lowestPlanPrice = planPreview.length > 0 ? Math.min(...planPreview.map((plan) => plan.price)) : null;
+    /* Le prix affiché est le plus bas réellement payable, avec « Dès ». */
+    const displayPrice = lowestPlanPrice !== null && lowestPlanPrice > 0 && lowestPlanPrice < basePrice
+      ? lowestPlanPrice
+      : basePrice;
+    const showFrom = (hasOptions && !allSelected) || displayPrice < basePrice;
+    const formulasLine =
+      planPreview.length > 1
+        ? planPreview.map((plan) => `${plan.label} · ${formatPriceLabel(plan.price)}`).join('  ·  ')
+        : planPreview.length === 1
+          ? `${planPreview[0].label} · ${formatPriceLabel(planPreview[0].price)}`
+          : '';
+
     // Le libellé annonce l'action réellement possible : proposer « Ajouter »
     // alors qu'il manque une option ne fait qu'un clic perdu.
     const primaryActionLabel =
@@ -1570,14 +1611,14 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                   <div className="min-w-0">
                     {/* Le montant se suffit à lui-même : on ne garde « À partir de »
                         que lorsque des options restent à choisir. */}
-                    {hasOptions && !allSelected && (
+                    {showFrom && (
                       <span className="block text-[10px] uppercase font-semibold tracking-wider text-gray-400 mb-1">
                         À partir de
                       </span>
                     )}
                     <div className="flex items-baseline gap-2 flex-wrap">
-                      <span className={`text-[28px] leading-none font-semibold tracking-tight ${isDigital && basePrice <= 0 ? 'text-emerald-600' : 'text-gray-950'}`}>
-                        {formatPriceLabel(basePrice)}
+                      <span className={`text-[28px] leading-none font-semibold tracking-tight ${isDigital && displayPrice <= 0 ? 'text-emerald-600' : 'text-gray-950'}`}>
+                        {formatPriceLabel(displayPrice)}
                       </span>
                       {product.unit && !hasOptions && !isDigital && (
                         <span className="text-sm font-medium text-gray-500">
@@ -1590,6 +1631,11 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                         </span>
                       )}
                     </div>
+                    {formulasLine && (
+                      <p className="mt-1.5 text-[11px] font-medium leading-snug text-gray-500">
+                        {formulasLine}
+                      </p>
+                    )}
                   </div>
                   {product.originalPrice && product.originalPrice > basePrice && (
                     <div className="flex flex-col items-end gap-0.5 flex-shrink-0">
@@ -1848,9 +1894,22 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                         Paiement sécurisé
                       </span>
                       <span className="text-gray-300">·</span>
+                      {/* Une ligne par nature : un créneau n'est pas un téléchargement. */}
                       <span className="flex items-center gap-1">
-                        <Download size={11} className="text-blue-600 flex-shrink-0" />
-                        Accès immédiat après paiement
+                        {(() => {
+                          const ReassuranceIcon =
+                            digitalKind === 'booking'
+                              ? CalendarClock
+                              : digitalKind === 'license'
+                                ? KeyRound
+                                : digitalKind === 'access' || digitalKind === 'rental'
+                                  ? Link2
+                                  : Download;
+                          return (
+                            <ReassuranceIcon size={11} className="text-blue-600 flex-shrink-0" />
+                          );
+                        })()}
+                        {DIGITAL_KINDS[digitalKind].reassurance}
                       </span>
                     </>
                   ) : (
@@ -1886,13 +1945,13 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                 {/* Price block: Fine, sleek & compact */}
                 <div className="p-3 rounded-xl bg-gray-50/80 border border-gray-100 mb-2.5 flex items-center justify-between gap-3">
                   <div className="flex items-baseline gap-1.5 flex-wrap min-w-0">
-                    {hasOptions && !allSelected && (
+                    {showFrom && (
                       <span className="text-[10px] font-semibold text-gray-400 uppercase">
                         Dès
                       </span>
                     )}
-                    <span className={`text-[22px] font-semibold tracking-tight leading-none ${isDigital && basePrice <= 0 ? 'text-emerald-600' : 'text-gray-950'}`}>
-                      {formatPriceLabel(basePrice)}
+                    <span className={`text-[22px] font-semibold tracking-tight leading-none ${isDigital && displayPrice <= 0 ? 'text-emerald-600' : 'text-gray-950'}`}>
+                      {formatPriceLabel(displayPrice)}
                     </span>
                     {product.unit && !hasOptions && !isDigital && (
                       <span className="text-[11px] font-medium text-gray-500">
@@ -1905,6 +1964,11 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                       </span>
                     )}
                   </div>
+                  {formulasLine && (
+                    <p className="mt-1 w-full text-[10px] font-medium leading-snug text-gray-500">
+                      {formulasLine}
+                    </p>
+                  )}
                   {product.originalPrice && product.originalPrice > basePrice && (
                     <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-100/70 border border-emerald-200 px-1.5 py-0.5 rounded-md flex-shrink-0">
                       -{discountPct}% Éco
