@@ -4,6 +4,7 @@ import { ShoppingCart, ShieldCheck, ChevronLeft, Store, MapPin, CreditCard, User
 import SuccessCheckLottie from "@/components/storefront/SuccessCheckLottie";
 import { PAYMENT_PROVIDER_LOGOS } from "@/lib/payment-logos";
 import { isOnlineProvider, type StoreCheckoutPaymentView } from "@/components/storefront/StorePaymentPanel";
+import { pendingGatewayPayments } from "@/lib/store-payment-status";
 import ProductImage from "@/components/ProductImage";
 import Button from "@/components/Button";
 import { PhoneInput } from "@/components/PhoneInput";
@@ -1192,6 +1193,12 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
           {checkoutStage === "success" && (() => {
             const referenceCommande =
               completedOrderStores[0]?.orderId?.slice(0, 8).toUpperCase() || null;
+            /*
+             * Guichet hébergé : la commande existe mais rien n'est encaissé.
+             * L'écran ne doit donc pas dire « Merci pour votre achat » ni
+             * proposer un téléchargement avant le paiement.
+             */
+            const pendingGateways = pendingGatewayPayments(props.storePayments);
             return (
             <div className="relative flex min-h-[40vh] flex-col items-center justify-center px-4 py-4 text-center md:py-8">
               {/* Halo décoratif derrière l'animation */}
@@ -1204,10 +1211,14 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
               <SuccessCheckLottie className="relative h-24 w-24 md:h-28 md:w-28" />
 
               <h3 className="relative mt-1 text-xl md:text-2xl font-semibold tracking-tight text-gray-900">
-                Commande réussie&nbsp;!
+                {pendingGateways.length > 0
+                  ? "Commande enregistrée !"
+                  : "Commande réussie !"}
               </h3>
               <p className="relative mt-1 text-xs font-semibold text-gray-500 md:text-sm">
-                Merci pour votre achat&nbsp;!
+                {pendingGateways.length > 0
+                  ? "Il reste à finaliser le paiement."
+                  : "Merci pour votre achat !"}
               </p>
 
               {referenceCommande && (
@@ -1233,20 +1244,13 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                 paiement pas encore. Sans ce bouton, l'acheteur qui ne
                 revient pas sur son suivi n'a aucun chemin vers le paiement.
               */}
-              {props.storePayments.some(
-                (payment) => payment.status === "PENDING" && payment.checkoutUrl,
-              ) && (
+              {pendingGateways.length > 0 && (
                 <div className="relative mt-4 w-full max-w-sm rounded-2xl border border-amber-200 bg-amber-50/60 p-3 text-left">
                   <p className="text-[11px] font-semibold uppercase tracking-widest text-amber-800">
                     Paiement à finaliser
                   </p>
                   <div className="mt-2 space-y-1.5">
-                    {props.storePayments
-                      .filter(
-                        (payment) =>
-                          payment.status === "PENDING" && payment.checkoutUrl,
-                      )
-                      .map((payment) => (
+                    {pendingGateways.map((payment) => (
                         <a
                           key={payment.id}
                           href={payment.checkoutUrl || "#"}
@@ -1275,7 +1279,8 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                 </div>
               )}
 
-              {(props.completedDownloads?.length ?? 0) > 0 && (
+              {pendingGateways.length === 0 &&
+                (props.completedDownloads?.length ?? 0) > 0 && (
                 <div className="relative mt-4 w-full max-w-sm rounded-2xl border border-gray-100 bg-white p-3 text-left shadow-sm">
                   <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-gray-900">
                     <Download size={13} className="text-brand" />
