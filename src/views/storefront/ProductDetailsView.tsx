@@ -15,6 +15,7 @@ import { storeUrl } from "@/lib/store-url";
 import { formatFileSize } from "@/utils/file-size";
 import { digitalDownloadPath } from "@/lib/digital-link";
 import {
+  DIGITAL_KINDS,
   accessHeadline,
   ctaLabel,
   normalizeDigitalKind,
@@ -301,14 +302,13 @@ function ProductStockRow({
      * produit, et un bouton grisé pour une offre parfaitement vendable.
      */
     const kind = normalizeDigitalKind(digitalKind);
-    const deliversFile =
-      kind === "file" || kind === "access" || kind === "rental" || kind === "preorder";
+    const deliversFile = kind === "file" || kind === "rental" || kind === "preorder";
     if (!deliversFile) {
       return (
         <div className="flex items-center gap-x-3 gap-y-1.5 flex-wrap">
           <p className="flex items-center gap-1.5 text-[12px] font-medium text-emerald-700">
             <Check size={13} className="flex-shrink-0" />
-            {accessHeadline(kind)}
+            {DIGITAL_KINDS[kind].receive}
           </p>
         </div>
       );
@@ -321,7 +321,7 @@ function ProductStockRow({
           {coveredByLinks ? (
             <p className="flex items-center gap-1.5 text-[12px] font-medium text-emerald-700">
               <Check size={13} className="flex-shrink-0" />
-              Contenu livré après paiement
+              {DIGITAL_KINDS[kind].receive}
             </p>
           ) : (
             <p className="flex items-center gap-1.5 text-[12px] font-medium text-amber-700">
@@ -336,7 +336,7 @@ function ProductStockRow({
       <div className="flex items-center gap-x-3 gap-y-1.5 flex-wrap">
         <p className="flex items-center gap-1.5 text-[12px] font-medium text-emerald-700">
           <Download size={13} className="flex-shrink-0" />
-          Téléchargement immédiat
+          {kind === 'file' ? 'Téléchargement immédiat' : DIGITAL_KINDS[kind].receive}
         </p>
         <div className="flex flex-wrap items-center gap-x-3 text-[11px] text-gray-500">
           <span className="flex items-center gap-1.5 min-w-0">
@@ -690,6 +690,8 @@ function ProductPageTabs({
   const rows = [
     product.deliveryTime ? { label: "Délai", value: product.deliveryTime } : null,
   ].filter(Boolean) as { label: string; value: string }[];
+  /* Nature de l'offre : elle décide du nom de l'onglet et de la phrase. */
+  const detailKind = normalizeDigitalKind(product.digitalKind);
 
   return (
     <div className="bg-white border-y lg:border border-gray-100 lg:rounded-2xl overflow-hidden lg:shadow-[0_4px_16px_rgba(0,0,0,0.02)]">
@@ -700,7 +702,10 @@ function ProductPageTabs({
            * Un fichier ne se livre pas : l'onglet annonce l'accès au
            * téléchargement, avec la même information (délai, format).
            */
-          { key: "delivery" as const, label: isDigital ? "Téléchargement" : "Livraison" },
+          {
+            key: "delivery" as const,
+            label: isDigital ? DIGITAL_KINDS[detailKind].tabLabel : "Livraison",
+          },
         ]).map((entry) => (
           <button
             key={entry.key}
@@ -737,7 +742,7 @@ function ProductPageTabs({
             ) : (
               <p className="text-sm text-gray-500">
                 {isDigital
-                  ? "Le fichier se télécharge immédiatement après le paiement, depuis votre compte."
+                  ? DIGITAL_KINDS[detailKind].receive
                   : "Le vendeur n'a pas précisé de conditions de livraison."}
               </p>
             )}
@@ -1045,11 +1050,11 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
      * liens : dans ce cas, aucun fichier n'est attendu, et la fiche ne doit
      * pas annoncer « bientôt disponible » sur une offre parfaitement vendable.
      */
+    /* Seules trois natures peuvent livrer un fichier ; un accès n'en a jamais. */
     const deliversFile =
       digitalKind === "file" ||
-      digitalKind === "access" ||
-      digitalKind === "rental" ||
-      digitalKind === "preorder";
+      digitalKind === "preorder" ||
+      digitalKind === "rental";
     const hasLinks = Boolean(product.digitalHasLinks);
     const missingDigitalFile =
       isDigital &&
@@ -1090,13 +1095,13 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
     // alors qu'il manque une option ne fait qu'un clic perdu.
     const primaryActionLabel =
       canDownload
-        ? "Télécharger"
+        ? DIGITAL_KINDS[digitalKind].ownedVerb
         : missingDigitalFile
         ? "Bientôt disponible"
         : isOutOfStock || isSelectedOutOfStock
         ? "Rupture"
         : isDigital
-        ? ctaLabel({ cta: digitalCta, price: Number(basePrice) || 0 })
+        ? ctaLabel({ cta: digitalCta, kind: digitalKind, price: Number(basePrice) || 0 })
         : hasOptions
           ? "Choisir les options"
           : isFood
@@ -1762,10 +1767,12 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                           className="h-11 w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-2 shadow-sm shadow-emerald-600/20 active:brightness-95 transition-colors"
                         >
                           <Download size={15} className="flex-shrink-0" />
-                          <span className="truncate">Télécharger</span>
+                          <span className="truncate">
+                            {DIGITAL_KINDS[digitalKind].ownedVerb}
+                          </span>
                         </button>
                         <p className="mt-1.5 text-center text-[11px] font-semibold text-emerald-700">
-                          Vous avez déjà ce fichier.
+                          Vous avez déjà cet achat.
                         </p>
                       </>
                     ) : (

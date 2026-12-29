@@ -408,8 +408,6 @@ export function DigitalKindDetails({
     needsSchedule ||
     cta === 'pay_want' ||
     kind === 'preorder' ||
-    kind === 'event' ||
-    kind === 'community' ||
     kind === 'license';
 
   if (!hasContent) return null;
@@ -423,24 +421,22 @@ export function DigitalKindDetails({
         <div className="min-w-0">
           <p className="text-sm font-semibold text-gray-800">
             {kind === 'access'
-              ? 'Vos formules d’accès'
+              ? 'Options de l’accès'
               : kind === 'rental'
                 ? 'Vos durées de location'
                 : kind === 'booking'
                   ? 'Vos disponibilités'
                   : kind === 'license'
                     ? 'Vos clés de licence'
-                    : kind === 'community'
-                      ? 'Votre invitation'
-                      : kind === 'event'
-                        ? 'Votre session'
-                        : kind === 'preorder'
-                          ? 'Votre sortie'
-                          : 'Montant libre'}
+                    : kind === 'preorder'
+                      ? 'Votre sortie'
+                      : 'Montant libre'}
           </p>
           <p className="text-[11px] font-medium text-stone-500">
-            {DIGITAL_KINDS[kind].requires === 'plan'
-              ? 'Sans formule, l’achat est refusé.'
+            {kind === 'access'
+              ? 'Tout est facultatif : sans date, l’accès reste permanent.'
+              : DIGITAL_KINDS[kind].requires === 'plan'
+              ? 'Sans durée, l’achat est refusé.'
               : DIGITAL_KINDS[kind].requires === 'availability'
                 ? 'Sans jour coché, aucun créneau n’est proposé.'
                 : DIGITAL_KINDS[kind].requires === 'release'
@@ -696,12 +692,12 @@ export function DigitalKindDetails({
         </div>
       )}
 
-      {/* Sortie d'une précommande ou d'une session. */}
-      {(kind === 'preorder' || kind === 'event') && (
+      {/* Sortie d'une précommande. */}
+      {kind === 'preorder' && (
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label htmlFor="digital-release" className={labelClass}>
-              {kind === 'event' ? 'Date et heure de la session' : 'Date de sortie'}
+              Date de sortie
             </label>
             <input
               id="digital-release"
@@ -761,21 +757,27 @@ export function DigitalKindDetails({
         </div>
       )}
 
-      {/* Communauté : invitation + places. */}
-      {(kind === 'community' || kind === 'event') && (
+      {/*
+        Accès : le lien est saisi plus haut (liste de liens). Ici, seulement
+        les options — une date si l'accès ouvre une session, un nombre de
+        places s'il est limité. Aucun fichier : un accès n'en livre jamais.
+      */}
+      {kind === 'access' && (
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label htmlFor="digital-join" className={labelClass}>
-              {kind === 'event' ? 'Lien de la session' : 'Lien d’invitation'}
+            <label htmlFor="digital-release" className={labelClass}>
+              Date et heure (facultatif)
             </label>
             <input
-              id="digital-join"
-              type="url"
-              value={value.joinUrl}
-              onChange={(event) => onChange({ joinUrl: event.target.value })}
-              placeholder="https://chat.whatsapp.com/…"
+              id="digital-release"
+              type="datetime-local"
+              value={value.releaseAt ? value.releaseAt.slice(0, 16) : ''}
+              onChange={(event) => onChange({ releaseAt: event.target.value })}
               className={inputClass}
             />
+            <p className="mt-1 text-[11px] font-medium text-stone-500">
+              Pour une session en direct. Laissez vide pour un accès permanent.
+            </p>
           </div>
           <div>
             <label htmlFor="digital-capacity" className={labelClass}>

@@ -177,7 +177,13 @@ async function fetchProductsBundle(storeId: string, withStats: boolean, limit: n
   const productsSel = db
     .select({
       ...lightweightProductFields,
-      digitalHasLinks: sql<boolean>`coalesce(jsonb_array_length(${products.digitalLinks}), 0) > 0`.as('digital_has_links'),
+      /*
+       * Un accès peut aussi porter un lien unique hérité (`digital_join_url`,
+       * ex-Communauté / Session) : la fiche doit le compter comme un contenu
+       * livrable, sinon elle annonce « bientôt disponible » sur une offre
+       * parfaitement vendable.
+       */
+      digitalHasLinks: sql<boolean>`(coalesce(jsonb_array_length(${products.digitalLinks}), 0) > 0 OR coalesce(${products.digitalJoinUrl}, '') <> '')`.as('digital_has_links'),
     })
     .from(products)
     .where(eq(products.storeId, storeId))

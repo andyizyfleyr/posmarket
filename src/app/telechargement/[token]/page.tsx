@@ -31,12 +31,17 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   try {
     const info = await resolveDigitalAccess(token);
     return {
-      title: info.reason === 'ready' ? `Télécharger ${info.fileName || info.productName}` : 'Téléchargement',
+      title:
+        info.reason === 'ready'
+          ? info.kind === 'file' || info.kind === 'preorder'
+            ? `Télécharger ${info.fileName || info.productName}`
+            : info.headline
+          : 'Votre achat',
       // Un lien d'achat n'a rien à faire dans un index de moteur.
       robots: { index: false, follow: false, nocache: true },
     };
   } catch {
-    return { title: 'Téléchargement', robots: { index: false, follow: false } };
+    return { title: 'Votre achat', robots: { index: false, follow: false } };
   }
 }
 
@@ -94,7 +99,7 @@ export default async function DigitalDownloadPage({ params, searchParams }: Page
               href="/mon-compte/fichiers"
               className="block text-center text-[12px] text-market-muted-soft underline underline-offset-2 hover:text-ink"
             >
-              Mes fichiers
+              {info.kind === 'file' ? 'Mes fichiers' : 'Mes achats'}
             </Link>
           }
         />
@@ -168,7 +173,7 @@ export default async function DigitalDownloadPage({ params, searchParams }: Page
         <div className="mt-3 rounded-2xl border border-line bg-white p-4">
           <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-market-muted-soft">
             <CalendarClock size={12} aria-hidden="true" />
-            {info.kind === 'event' ? 'Session' : 'Rendez-vous'}
+            {info.kind === 'access' ? 'Session' : 'Rendez-vous'}
           </p>
           <p className="mt-2 text-[14px] font-semibold text-ink">{formatMoment(info.booking.startsAt)}</p>
           <p className="mt-1 text-[11px] font-medium capitalize text-market-muted">
@@ -187,14 +192,14 @@ export default async function DigitalDownloadPage({ params, searchParams }: Page
         </div>
       ) : null}
 
-      {info.kind === 'community' && info.joinUrl ? (
+      {info.joinUrl && info.links.length === 0 ? (
         <a
           href={info.joinUrl}
           target="_blank"
           rel="noreferrer"
           className="mt-3 flex h-12 w-full items-center justify-center rounded-xl bg-ink text-[14px] font-semibold text-white transition-colors hover:bg-[#454b52]"
         >
-          Ouvrir l’invitation
+          {info.kind === 'access' ? 'Rejoindre' : 'Ouvrir'}
         </a>
       ) : null}
 
@@ -219,7 +224,7 @@ export default async function DigitalDownloadPage({ params, searchParams }: Page
 
       {info.releaseAt && !info.licenseKey ? (
         <p className="mt-3 rounded-xl bg-[#fafafa] px-3 py-2 text-[11px] leading-4 text-market-muted">
-          Sortie prévue le {formatMoment(info.releaseAt)}.
+          {info.kind === 'access' ? 'Session le' : 'Sortie prévue le'} {formatMoment(info.releaseAt)}.
         </p>
       ) : null}
 

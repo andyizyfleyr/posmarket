@@ -7,7 +7,7 @@ import { loadMyFilesAction, type BuyerFile } from '@/app/actions/digital';
 import { digitalDownloadPath } from '@/lib/digital-link';
 
 /*
- * « Mes fichiers » : la bibliothèque de l'acheteur.
+ * « Mes achats » : la bibliothèque numérique de l'acheteur.
  *
  * Le lien envoyé par e-mail reste le chemin normal — mais un e-mail se perd.
  * Cet onglet rend l'achat retrouvable depuis le compte, avec l'état réel de
@@ -51,10 +51,10 @@ export function FilesTab() {
       .then((result) => {
         if (!active) return;
         if (result.success) setFiles(result.files || []);
-        else setError(result.error || 'Vos fichiers sont momentanément indisponibles.');
+        else setError(result.error || 'Vos achats sont momentanément indisponibles.');
       })
       .catch(() => {
-        if (active) setError('Vos fichiers sont momentanément indisponibles.');
+        if (active) setError('Vos achats sont momentanément indisponibles.');
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -76,7 +76,7 @@ export function FilesTab() {
     return (
       <div className="flex flex-col items-center justify-center rounded-2xl border border-line bg-white px-6 py-16 text-center">
         <Loader2 size={22} className="animate-spin text-brand spinner-always" aria-hidden="true" />
-        <p className="mt-3 text-sm font-medium text-gray-500">Chargement de vos fichiers…</p>
+        <p className="mt-3 text-sm font-medium text-gray-500">Chargement de vos achats…</p>
       </div>
     );
   }
@@ -101,7 +101,7 @@ export function FilesTab() {
         </div>
         <p className="mt-3 text-sm font-semibold text-ink">Aucun fichier pour le moment</p>
         <p className="mt-1 max-w-sm text-xs text-gray-500">
-          Vos achats de fichiers apparaîtront ici, avec leur lien de téléchargement et le nombre de téléchargements restants.
+          Vos achats numériques apparaîtront ici : fichier, lien d’accès, clé ou rendez-vous.
         </p>
         <Link
           href="/"
@@ -117,7 +117,7 @@ export function FilesTab() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold tracking-tight text-ink">Mes fichiers</h2>
+          <h2 className="text-sm font-semibold tracking-tight text-ink">Mes achats</h2>
           <p className="mt-0.5 text-xs text-gray-500">
             {totals.count} fichier{totals.count > 1 ? 's' : ''} · {totals.downloads} téléchargement
             {totals.downloads > 1 ? 's' : ''} effectué{totals.downloads > 1 ? 's' : ''}

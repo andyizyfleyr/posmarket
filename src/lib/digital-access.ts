@@ -312,7 +312,7 @@ export const resolveDigitalAccess = cache(async function resolveDigitalAccess(
   const now = Date.now()
   const opensAt = base.releaseAt ? base.releaseAt.getTime() : null
   if (
-    (kind === 'preorder' || kind === 'event') &&
+    (kind === 'preorder' || kind === 'access') &&
     String(row.status || '').toLowerCase() === 'pending' &&
     opensAt !== null &&
     opensAt > now

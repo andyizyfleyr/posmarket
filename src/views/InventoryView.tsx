@@ -66,6 +66,7 @@ import {
   digitalDeliveryMissing,
   digitalDeliveryTakesFile,
   digitalDeliveryTakesLink,
+  digitalQuestionsAllowed,
   normalizeDigitalKind,
   resolveDigitalCta,
   type DigitalCta,
@@ -76,23 +77,21 @@ import { sanitizeDigitalVariants } from '@/lib/digital-variants';
 
 /** Titre de l'étape 2 : le contenu attendu dépend de la nature vendue. */
 function digitalKindStepTitle(kind: unknown): string {
-  switch (normalizeDigitalKind(kind)) {
+  const k = normalizeDigitalKind(kind);
+  const copy = DIGITAL_KINDS[k];
+  switch (k) {
     case 'access':
       return 'Le prix et le contenu de l’accès';
     case 'rental':
       return 'Le prix et le contenu de la location';
     case 'booking':
       return 'Le prix et vos disponibilités';
-    case 'event':
-      return 'Le prix et votre session';
     case 'preorder':
       return 'Le prix et la sortie';
     case 'license':
       return 'Le prix et les clés';
-    case 'community':
-      return 'Le prix et l’invitation';
     default:
-      return 'Le prix et le fichier';
+      return `Le prix et ${copy.unit === 'fichier' ? 'le fichier' : `le contenu`}`;
   }
 }
 
@@ -100,19 +99,15 @@ function digitalKindStepTitle(kind: unknown): string {
 function digitalKindStepHint(kind: unknown): string {
   switch (normalizeDigitalKind(kind)) {
     case 'access':
-      return 'Le prix, les liens ou le fichier livrés, puis les durées proposées : sans formule, l’achat est refusé.';
+      return 'Le prix, le lien qui ouvre la porte, puis — si vous voulez — une date, des places et des durées.';
     case 'rental':
-      return 'Le prix par période, les liens ou le fichier, puis les durées de location.';
+      return 'Le prix par période, le contenu livré, puis les durées de location.';
     case 'booking':
       return 'Le prix de la séance, puis vos jours et horaires de disponibilité.';
-    case 'event':
-      return 'Le prix de la place, la date de la session et le lien pour la rejoindre.';
     case 'preorder':
       return 'Le prix, la date de sortie et le contenu livré à cette date.';
     case 'license':
       return 'Le prix de la clé, puis les clés à distribuer.';
-    case 'community':
-      return 'Le prix de l’accès, le lien d’invitation et le nombre de places.';
     default:
       return 'Le prix, puis le fichier que l’acheteur téléchargera après paiement.';
   }
@@ -120,21 +115,18 @@ function digitalKindStepHint(kind: unknown): string {
 
 /** Ce que l'aperçu promet, selon la nature réellement vendue. */
 function digitalPromiseLabel(kind: unknown): string {
-  switch (normalizeDigitalKind(kind)) {
+  const k = normalizeDigitalKind(kind);
+  switch (k) {
     case 'access':
-      return 'Accès à durée';
+      return 'Lien après paiement';
     case 'rental':
       return 'Location à durée';
     case 'booking':
       return 'Créneau à choisir';
-    case 'event':
-      return 'Place sur la session';
     case 'preorder':
       return 'Accès à la sortie';
     case 'license':
       return 'Clé après paiement';
-    case 'community':
-      return 'Invitation immédiate';
     default:
       return 'Téléchargement immédiat';
   }
@@ -152,17 +144,15 @@ function resolveCtaForForm(kind: unknown, cta: unknown): DigitalCta {
 function digitalKindDetailLabel(kind: unknown): string {
   switch (normalizeDigitalKind(kind)) {
     case 'access':
+      return 'Lien et options';
     case 'rental':
-      return 'Formules';
+      return 'Durées';
     case 'booking':
       return 'Horaires';
-    case 'event':
     case 'preorder':
       return 'Date';
     case 'license':
       return 'Clés';
-    case 'community':
-      return 'Places';
     default:
       return 'Prix et fichier';
   }
@@ -180,7 +170,7 @@ function digitalKindDeliversFile(kind: unknown): boolean {
  * branché sur les réservations : on ne leur ajoute pas une liste.
  */
 function digitalLinksAllowed(kind: unknown): boolean {
-  return digitalDeliveryTakesLink(kind) && !['event', 'community'].includes(normalizeDigitalKind(kind));
+  return digitalDeliveryTakesLink(kind);
 }
 import { DescriptionBlocksEditor } from '@/components/storefront/DescriptionBlocksEditor';
 import { ProductDescription } from '@/components/storefront/ProductDescription';
@@ -883,8 +873,16 @@ const InventoryView: React.FC<InventoryViewProps> = ({
         payload.digitalQuestions = [];
         payload.digitalVariants = [];
       } else {
-        payload.digitalLinks = sanitizeDigitalLinks(formData.digitalLinks);
-        payload.digitalQuestions = sanitizeDigitalQuestions(formData.digitalQuestions);
+        const kindForPayload = normalizeDigitalKind(formData.digitalKind);
+        payload.digitalLinks = digitalLinksAllowed(kindForPayload)
+          ? sanitizeDigitalLinks(formData.digitalLinks)
+          : [];
+        payload.digitalQuestions = digitalQuestionsAllowed(
+          kindForPayload,
+          !!formData.digitalReleaseAt,
+        )
+          ? sanitizeDigitalQuestions(formData.digitalQuestions)
+          : [];
         payload.digitalVariants =
           normalizeDigitalKind(formData.digitalKind) === 'file'
             ? sanitizeDigitalVariants(formData.digitalVariants)
@@ -915,15 +913,14 @@ const InventoryView: React.FC<InventoryViewProps> = ({
          * sans minimum).
          */
         const kind = normalizeDigitalKind(formData.digitalKind);
-        if ((kind === 'access' || kind === 'rental') && digitalPlansDraft.length === 0) {
-          setSubmitError('Ajoutez au moins une formule de durée pour cette offre.');
+        /* Location : la durée est le prix, elle est obligatoire. Accès : la
+           durée est une option (un groupe n'expire pas). */
+        if (kind === 'rental' && digitalPlansDraft.length === 0) {
+          setSubmitError('Ajoutez au moins une durée de location.');
           setIsSubmitting(false);
           return;
         }
-        if (
-          kind === 'access' ||
-          kind === 'rental'
-        ) {
+        if (kind === 'access' || kind === 'rental') {
           const invalid = digitalPlansDraft.some(
             (plan) => !Number.isFinite(plan.durationDays) || plan.durationDays < 1,
           );
@@ -946,7 +943,13 @@ const InventoryView: React.FC<InventoryViewProps> = ({
         if (digitalLinksAllowed(kind)) {
           const links = sanitizeDigitalLinks(formData.digitalLinks);
           const hasFile = !!pendingDigitalFile || !!digitalFileMeta;
-          if (links.length === 0 && !hasFile) {
+          /* Un accès ne se livre que par un lien : aucun fichier à déposer. */
+          if (kind === 'access' && links.length === 0) {
+            setSubmitError(digitalDeliveryMissing(kind));
+            setIsSubmitting(false);
+            return;
+          }
+          if (kind !== 'access' && links.length === 0 && !hasFile) {
             setSubmitError(digitalDeliveryMissing(kind));
             setIsSubmitting(false);
             return;
@@ -963,17 +966,8 @@ const InventoryView: React.FC<InventoryViewProps> = ({
           setIsSubmitting(false);
           return;
         }
-        if (kind === 'community' && !String(formData.digitalJoinUrl || '').trim()) {
-          setSubmitError('Ajoutez le lien d’invitation de la communauté.');
-          setIsSubmitting(false);
-          return;
-        }
-        if ((kind === 'preorder' || kind === 'event') && !formData.digitalReleaseAt) {
-          setSubmitError(
-            kind === 'preorder'
-              ? 'Indiquez la date de sortie de la précommande.'
-              : 'Indiquez la date et l’heure de la session.',
-          );
+        if (kind === 'preorder' && !formData.digitalReleaseAt) {
+          setSubmitError('Indiquez la date de sortie de la précommande.');
           setIsSubmitting(false);
           return;
         }
@@ -1861,8 +1855,13 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                     />
                   )}
 
-                  {/* Questions à l'acheteur : 0 à 3, posées avant le paiement. */}
-                  {digitalForm && (
+                  {/* Questions à l'acheteur : 0 à 3, posées avant le paiement,
+                      et seulement quand la nature a quelque chose à préparer. */}
+                  {digitalForm &&
+                    digitalQuestionsAllowed(
+                      formData.digitalKind,
+                      !!formData.digitalReleaseAt,
+                    ) && (
                     <DigitalQuestionsEditor
                       questions={digitalQuestionsDraft}
                       onChange={(next) =>
@@ -2046,10 +2045,10 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                     />
                   )}
 
-                  {/* Conditions vendues avec le fichier : licence, version,
-                      quota. Sans fichier livré, il n'y a rien à encadrer. */}
+                  {/* Conditions vendues avec un fichier : licence, version,
+                      quota. Un accès ou une location n'ont rien à encadrer. */}
                   {businessType === 'digital' &&
-                    digitalKindDeliversFile(formData.digitalKind) && (
+                    ['file', 'preorder'].includes(normalizeDigitalKind(formData.digitalKind)) && (
                     <div className="space-y-4 rounded-2xl border border-stone-200 bg-stone-50/60 p-4">
                       <div className="flex items-center gap-2">
                         <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-stone-600 shadow-sm"><FileText size={16} /></span>

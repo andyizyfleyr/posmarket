@@ -15,6 +15,7 @@ import { lightweightProductFields } from '@/db/lightweight-product'
 import { sanitizeDigitalLinks } from '@/lib/digital-links'
 import { sanitizeDigitalQuestions } from '@/lib/digital-questions'
 import { sanitizeDigitalVariants } from '@/lib/digital-variants'
+import { digitalFields } from '@/lib/digital-cta'
 import { eq, and, sql, inArray, desc } from 'drizzle-orm'
 import { createClient } from '@/utils/supabase/server'
 import { normalizeOptions, normalizeVariants, buildVariantMatrix, sanitizeOptions, sanitizeVariants, sanitizeStringArray, sanitizeWholesaleTiers, MAX_VARIANT_OPTIONS, MAX_VALUES_PER_OPTION, MAX_VARIANTS, type ProductVariantDef } from '@/utils/variants'
@@ -75,6 +76,13 @@ type ProductInput = {
   digitalQuestions?: unknown;
   /** Appareils autorisés par clé de licence. */
   digitalMaxActivations?: number | string | null;
+  /** Variantes de contenu : `{ id, label, price, fileKey, fileName, fileSize }[]`. */
+  digitalVariants?: unknown;
+  /** Fichier déposé : jamais écrit par ce formulaire, sauf pour le vider. */
+  digitalFileKey?: string | null;
+  digitalFileName?: string | null;
+  digitalFileSize?: number | null;
+  digitalFileType?: string | null;
 };
 
 /**
@@ -534,7 +542,53 @@ export async function saveProductAction(product: ProductInput, storeId: string) 
         : isDigitalStore
           ? Math.min(50, Math.max(1, Math.trunc(Number(product.digitalMaxActivations)) || 1))
           : 1,
+      /*
+       * Versions du contenu : le fichier est déjà sur R2 (la clé vient de la
+       * confirmation d'envoi). On assainit quand même : le navigateur n'est
+       * jamais cru sur parole.
+       */
+      digitalVariants: product.digitalVariants === undefined
+        ? undefined
+        : isDigitalStore
+          ? sanitizeDigitalVariants(product.digitalVariants)
+          : [],
+      /* Jamais envoyés par le formulaire : seulement remis à zéro ci-dessous. */
+      digitalFileKey: undefined as string | null | undefined,
+      digitalFileName: undefined as string | null | undefined,
+      digitalFileSize: undefined as number | null | undefined,
+      digitalFileType: undefined as string | null | undefined,
     };
+
+    /*
+     * Un champ qui n'appartient pas à la nature est vidé, pas seulement caché.
+     * Sinon une requête fabriquée à la main dépose un fichier sur un accès, ou
+     * des conditions de téléchargement sur un rendez-vous.
+     */
+    const kindInput = product.digitalKind ?? dataToSave.digitalKind;
+    if (isDigitalStore && kindInput !== undefined) {
+      const kind = normalizeDigitalKind(kindInput);
+      const fields = digitalFields(kind);
+      if (!fields.includes('fileConditions')) {
+        dataToSave.digitalVersion = null;
+        dataToSave.digitalLicense = null;
+        dataToSave.digitalMaxDownloads = null;
+      }
+      if (!fields.includes('release')) dataToSave.digitalReleaseAt = null;
+      if (!fields.includes('deposit')) dataToSave.digitalDepositPct = null;
+      if (!fields.includes('capacity')) dataToSave.digitalCapacity = null;
+      if (!fields.includes('joinUrl')) dataToSave.digitalJoinUrl = null;
+      if (!fields.includes('links')) dataToSave.digitalLinks = [];
+      if (!fields.includes('variants')) dataToSave.digitalVariants = [];
+      if (!fields.includes('questions')) dataToSave.digitalQuestions = [];
+      if (!fields.includes('activations')) dataToSave.digitalMaxActivations = 1;
+      if (kind === 'access') {
+        /* Un accès n'a pas de fichier : on ne garde pas un dépôt fantôme. */
+        dataToSave.digitalFileKey = null;
+        dataToSave.digitalFileName = null;
+        dataToSave.digitalFileSize = null;
+        dataToSave.digitalFileType = null;
+      }
+    }
 
     let savedProduct;
     if (product.id && !product.id.startsWith('temp-')) {

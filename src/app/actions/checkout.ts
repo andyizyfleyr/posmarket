@@ -20,7 +20,7 @@ import {
   digitalMemberships,
   digitalPlans,
 } from '@/db/schema'
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
 import { cookies } from 'next/headers'
 import { getCurrentSession } from '@/app/actions/session'
@@ -865,17 +865,19 @@ for (const [storeId, storeOrder] of storeEntries) {
        */
       const hasFile =
         assetProducts.has(productId) || !!row.digitalFileKey || !!chosenVariant?.fileKey
-      const hasLink = Array.isArray(row.digitalLinks) && row.digitalLinks.length > 0
+      const hasLink =
+        (Array.isArray(row.digitalLinks) && row.digitalLinks.length > 0) ||
+        !!String(row.digitalJoinUrl || '').trim()
       if (digitalKind === 'file' && !hasFile) {
         reject(
           `« ${row.name} » n'est pas encore téléchargeable : le vendeur doit déposer le fichier.`,
         )
       }
-      if (
-        ['access', 'rental', 'preorder'].includes(digitalKind) &&
-        !hasFile &&
-        !hasLink
-      ) {
+      /* Un accès se livre par un lien, jamais par un fichier. */
+      if (digitalKind === 'access' && !hasLink) {
+        reject(`« ${row.name} » n'a pas encore de lien : le vendeur doit l'ajouter.`)
+      }
+      if (['rental', 'preorder'].includes(digitalKind) && !hasFile && !hasLink) {
         reject(
           `« ${row.name} » n'a encore ni lien ni fichier : le vendeur doit ajouter le contenu livré.`,
         )
@@ -896,8 +898,8 @@ for (const [storeId, storeOrder] of storeEntries) {
        * l'acheteur à choisir une heure dans une grille de rendez-vous — et
        * refusait l'achat quand le vendeur n'avait coché aucun jour.
        */
-      if (digitalKind === 'event') {
-        const startsAt = row.digitalReleaseAt ? new Date(row.digitalReleaseAt) : null
+      if (digitalKind === 'access' && row.digitalReleaseAt) {
+        const startsAt = new Date(row.digitalReleaseAt)
         if (!startsAt || Number.isNaN(startsAt.getTime())) {
           reject(`« ${row.name} » n'a pas encore de date. Écrivez à la boutique.`)
         }
@@ -1000,10 +1002,23 @@ for (const [storeId, storeOrder] of storeEntries) {
         reject(`« ${row.name} » n’a plus de clé disponible. Écrivez à la boutique.`)
       }
 
-      /* 5. Communauté : la capacité est vérifiée avant l'encaissement. */
-      if (digitalKind === 'community' && row.digitalCapacity) {
-        const taken = membershipCount.get(productId) || 0
-        if (taken >= Number(row.digitalCapacity)) {
+      /*
+       * 5. Places : un accès limité se compte sur les droits déjà ouverts.
+       * L'ancien comptage passait par les invitations (Communauté) ; l'accès
+       * n'a plus d'invitation, il a un lien et des places.
+       */
+      if (digitalKind === 'access' && row.digitalCapacity) {
+        const [taken] = await db
+          .select({ total: sql<number>`count(*)::int` })
+          .from(digitalEntitlements)
+          .where(
+            and(
+              eq(digitalEntitlements.productId, productId),
+              isNull(digitalEntitlements.revokedAt),
+            ),
+          )
+          .catch(() => [{ total: 0 }])
+        if ((Number(taken?.total) || 0) >= Number(row.digitalCapacity)) {
           reject(`« ${row.name} » est complet pour le moment.`)
         }
       }
@@ -2012,7 +2027,8 @@ export async function submitCheckoutAction(
         const bookingRows = digitalLines
           .filter(
             (line) =>
-              (line.digitalKind === 'booking' || line.digitalKind === 'event') &&
+              (line.digitalKind === 'booking' ||
+                (line.digitalKind === 'access' && !!line.digitalContext.slotAt)) &&
               !!line.digitalContext.slotAt,
           )
           .map((line) => {

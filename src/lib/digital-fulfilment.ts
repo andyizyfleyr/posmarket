@@ -5,7 +5,6 @@ import {
   digitalBookings,
   digitalEntitlements,
   digitalLicenseKeys,
-  digitalMemberships,
   orders,
   products,
   stores,
@@ -95,6 +94,7 @@ export async function fulfilDigitalOrder(orderId: string): Promise<{ fulfilled: 
       productId: digitalEntitlements.productId,
       storeId: digitalEntitlements.storeId,
       kind: digitalEntitlements.kind,
+      bookingId: digitalEntitlements.bookingId,
       status: digitalEntitlements.status,
       accessUntil: digitalEntitlements.accessUntil,
       licenseKey: digitalEntitlements.licenseKey,
@@ -191,8 +191,8 @@ export async function fulfilDigitalOrder(orderId: string): Promise<{ fulfilled: 
         }
       }
 
-      /* 3. Rendez-vous : une place retenue devient confirmée. */
-      if (kind === 'booking' || kind === 'event') {
+      /* 3. Rendez-vous (et accès daté) : une place retenue devient confirmée. */
+      if (kind === 'booking' || row.bookingId) {
         await db
           .update(digitalBookings)
           .set({ status: 'confirmed' })
@@ -205,27 +205,11 @@ export async function fulfilDigitalOrder(orderId: string): Promise<{ fulfilled: 
         fulfilled += 1
       }
 
-      /* 4. Communauté : l'invitation est créée une seule fois. */
-      if (kind === 'community') {
-        const existing = await db
-          .select({ id: digitalMemberships.id })
-          .from(digitalMemberships)
-          .where(eq(digitalMemberships.entitlementId, row.id))
-          .limit(1)
-        if (existing.length === 0) {
-          await db.insert(digitalMemberships).values({
-            productId: String(row.productId),
-            storeId: String(row.storeId),
-            orderId,
-            entitlementId: row.id,
-            email: null,
-            phone: null,
-            status: 'invited',
-            inviteUrl: row.joinUrl || null,
-          })
-          fulfilled += 1
-        }
-      }
+      /*
+       * 4. Accès daté : la place est confirmée quand la réservation existe
+       * (créée par le tunnel pour une session). Plus d'invitation séparée :
+       * l'accès livre son lien, la réservation porte la date.
+       */
 
       /* 5. Précommande : ouverture automatique si la sortie est déjà passée. */
       if (kind === 'preorder' && row.releaseAt && new Date(row.releaseAt) <= now) {
