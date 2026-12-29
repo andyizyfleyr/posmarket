@@ -11,7 +11,7 @@ import {
   Send,
   ClipboardList
 } from 'lucide-react';
-import { getSystemSettings, updateSystemSettings, getEmailTestEventsAction, sendTestEmailAction, sendAllTestEmailsAction } from '@/app/actions/admin';
+import { getSystemSettings, updateSystemSettings, getEmailTestEventsAction, sendTestEmailAction, sendAllTestEmailsAction, testSaspayConnectionAction } from '@/app/actions/admin';
 import Loader from '@/components/Loader';
 
 interface SystemSettings {
@@ -129,6 +129,25 @@ export default function AdminSettingsPage() {
       setAllResult({ ok: false, message: msg });
     } else {
       setAllResult({ ok: res.success, message: `${res.sent}/${res.sent + res.failures.length} emails envoyés${res.failures.length ? ` — échecs : ${res.failures.map(f => f.key).join(', ')}` : ''}` });
+    }
+  };
+
+  const [saspayTest, setSaspayTest] = useState<{ ok: boolean; message: string } | null>(null);
+  const [testingSaspay, setTestingSaspay] = useState(false);
+
+  const handleTestSaspay = async () => {
+    if (!settings) return;
+    setTestingSaspay(true);
+    setSaspayTest(null);
+    try {
+      // La clé saisie (non encore enregistrée) est testée en priorité ; sinon
+      // le serveur teste celle qui est en base. Elle ne revient jamais ici.
+      const res = await testSaspayConnectionAction(settings.saspay_api_key?.trim() || undefined);
+      setSaspayTest({ ok: res.success, message: res.message });
+    } catch {
+      setSaspayTest({ ok: false, message: 'Test impossible : session expirée ou serveur injoignable.' });
+    } finally {
+      setTestingSaspay(false);
     }
   };
 
@@ -487,6 +506,16 @@ export default function AdminSettingsPage() {
               Checkout hébergé mobile money et carte. Le mode est défini par la clé : sk_test_ pour les tests, sk_live_ pour la production.
               {settings.saspay_mode && <strong> Mode actuel : {settings.saspay_mode === 'live' ? 'production' : 'test'}.</strong>}
             </p>
+            <div className="grid md:grid-cols-2 gap-3 mb-3">
+              <div className={`rounded-xl p-3 border ${settings.saspay_mode === 'sandbox' ? 'bg-amber-50/60 border-amber-100' : 'bg-white border-gray-100'}`}>
+                <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-tight mb-1">Endpoint API (production)</p>
+                <p className="text-xs text-gray-600 font-mono break-all">https://api.saspay.me/api/v1</p>
+              </div>
+              <div className={`rounded-xl p-3 border ${settings.saspay_mode === 'sandbox' ? 'bg-amber-50/60 border-amber-200' : 'bg-white border-gray-100'}`}>
+                <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-tight mb-1">Endpoint API (test)</p>
+                <p className="text-xs text-gray-600 font-mono break-all">https://sandbox-api.saspay.me/api/v1</p>
+              </div>
+            </div>
             <div className="grid md:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="saspay-api-key" className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1 block">Clé API secrète</label>
@@ -512,6 +541,23 @@ export default function AdminSettingsPage() {
                   placeholder={settings.saspay_webhook_secret_set ? 'Configuré — laisser vide pour conserver' : 'Secret de signature SasPay'}
                 />
               </div>
+              <div className="md:col-span-2 flex flex-col sm:flex-row sm:items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleTestSaspay}
+                  disabled={testingSaspay}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-violet-600 text-white text-xs font-semibold hover:bg-violet-700 disabled:opacity-60 transition-colors"
+                >
+                  {testingSaspay ? <RefreshCcw size={14} className="animate-spin" /> : <Shield size={14} />}
+                  Tester la connexion
+                </button>
+                <p className="text-[11px] text-gray-500">Appel serveur sur l&apos;environnement de la clé : aucune transaction n&apos;est créée.</p>
+              </div>
+              {saspayTest && (
+                <div className={`md:col-span-2 rounded-xl p-3 border text-[11px] font-semibold ${saspayTest.ok ? 'bg-emerald-50 border-emerald-100 text-emerald-700' : 'bg-rose-50 border-rose-100 text-rose-700'}`}>
+                  {saspayTest.message}
+                </div>
+              )}
               <div className="md:col-span-2 bg-white rounded-xl p-3 border border-gray-100">
                 <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-tight mb-1">URL du webhook</p>
                 <p className="text-xs text-gray-600 font-mono break-all">{settings.saspay_webhook_url || 'https://votre-domaine.com/api/saspay/webhook'}</p>
@@ -520,6 +566,7 @@ export default function AdminSettingsPage() {
               </div>
             </div>
             <p className="text-[11px] text-violet-700 mt-3 flex items-start gap-2"><Lock size={14} className="shrink-0" /> Les secrets enregistrés ne sont jamais réaffichés. Ne changez pas de clé tant que des paiements sont en attente.</p>
+            <p className="text-[11px] text-gray-500 mt-2">Les boutiques encaissent par défaut sur ce compte SasPay ; chacune peut choisir sa propre clé dans ses réglages de paiement.</p>
           </div>
         </div>
       </div>
