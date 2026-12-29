@@ -451,7 +451,9 @@ export async function extendDigitalAccessAction(
       .limit(1)
     if (!row) return { success: false, error: 'Achat introuvable.' }
 
-    const naturallyTimed = row.kind === 'access' || row.kind === 'rental'
+    // `event` / `community` / `session` restent en base sur les vieilles fiches.
+    const kind = normalizeDigitalKind(row.kind)
+    const naturallyTimed = kind === 'access' || kind === 'rental'
     const field: 'access' | 'file' = target ?? (row.accessUntil || naturallyTimed ? 'access' : 'file')
 
     const safeDays = Number.isFinite(days) ? Math.max(0, Math.min(Math.trunc(days), 3650)) : 0

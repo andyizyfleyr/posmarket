@@ -21,7 +21,7 @@ import type { DigitalAlert, DigitalAlertKind, DigitalAlerts } from '@/lib/digita
  */
 const ALERT_ICON: Record<DigitalAlertKind, React.ElementType> = {
   'no-rights': ShieldAlert,
-  'missing-file': FileText,
+  'missing-delivery': FileText,
   'email-pending': Mail,
   expired: Clock,
   quota: Download,
@@ -31,9 +31,9 @@ const ALERT_ICON: Record<DigitalAlertKind, React.ElementType> = {
 const ALERT_ACTION_LABEL: Record<DigitalAlert['action'], string> = {
   resend: 'Envoyer le lien',
   grant: 'Créer le lien',
-  upload: 'Ajouter le contenu',
+  upload: 'Compléter l’offre',
   extend: 'Prolonger 30 j',
-  quota: '5 de plus',
+  quota: '5 retraits de plus',
   order: 'Ouvrir',
 };
 
@@ -486,7 +486,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
             <ul className="mt-3 space-y-2">
               {alerts?.items.map((alert) => {
                 const Icon = ALERT_ICON[alert.kind];
-                const label = ALERT_ACTION_LABEL[alert.action];
+                const label = alert.actionLabel || ALERT_ACTION_LABEL[alert.action];
                 const busy = busyAlert === alert.id;
                 return (
                   <li key={alert.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2">
@@ -531,7 +531,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
                 <h2 className="text-base font-semibold text-[#2b2f33] sm:text-lg">Acheteurs à relancer</h2>
-                <p className="text-sm text-[#65676b]">Lien reçu, jamais ouvert après 48 h. Un rappel suffit souvent.</p>
+                <p className="text-sm text-[#65676b]">Envoi reçu, jamais ouvert après 48 h. Un rappel suffit souvent.</p>
               </div>
               <span className="rounded-full bg-[#f2f2f2] px-2 py-0.5 text-[11px] font-semibold text-[#4b4f56]">{alerts?.relanceTotal || relance.length}</span>
             </div>

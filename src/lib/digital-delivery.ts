@@ -13,12 +13,19 @@
  */
 
 import { db } from '@/db'
-import { digitalEntitlements, orders, products, stores } from '@/db/schema'
-import { and, desc, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm'
+import { digitalBookings, digitalEntitlements, orders, products, stores } from '@/db/schema'
+import { and, desc, eq, gte, inArray, isNull, lt, sql } from 'drizzle-orm'
 import { notify } from '@/lib/notifications'
 import { orderEmailProducts } from '@/lib/email'
 import {
+  DIGITAL_EXPIRED_ACTION,
+  DIGITAL_EXPIRED_LABEL,
   DIGITAL_KINDS,
+  DIGITAL_MISSING_DELIVERY,
+  DIGITAL_MISSING_DELIVERY_ACTION,
+  DIGITAL_MISSING_NOUN,
+  DIGITAL_NOT_CREATED,
+  DIGITAL_NOT_CREATED_ACTION,
   digitalMailCopy,
   normalizeDigitalKind,
   type DigitalKind,
@@ -246,7 +253,7 @@ export async function digitalProductStats(storeId: string) {
 export type DigitalAlertKind =
     | 'email-pending'
     | 'no-rights'
-    | 'missing-file'
+    | 'missing-delivery'
     | 'expired'
     | 'quota'
     | 'unpaid'
@@ -260,6 +267,12 @@ export type DigitalAlert = {
     title: string
     detail: string
     action: DigitalAlertAction
+    /**
+     * Libellé du bouton quand le verbe générique ne dit pas la vérité
+     * (« Créer le lien » pour un rendez-vous, « Retrait + 30 j » pour un
+     * fichier, « Prolonger 30 j » pour un accès).
+     */
+    actionLabel?: string
     orderId?: string | null
     entitlementId?: string | null
     productId?: string | null
@@ -271,6 +284,8 @@ export type DigitalRelance = {
     productName: string
     email: string
     days: number
+    /** Nature vendue : décide du mot employé par le rappel. */
+    kind: DigitalKind
 }
 
 export type DigitalAlerts = {
@@ -283,7 +298,7 @@ export type DigitalAlerts = {
 
 const EMPTY_ALERTS: DigitalAlerts = {
     items: [],
-    counts: { 'email-pending': 0, 'no-rights': 0, 'missing-file': 0, expired: 0, quota: 0, unpaid: 0 },
+    counts: { 'email-pending': 0, 'no-rights': 0, 'missing-delivery': 0, expired: 0, quota: 0, unpaid: 0 },
     total: 0,
     relance: [],
     relanceTotal: 0,
@@ -337,9 +352,10 @@ export async function digitalDeliveryAlerts(storeId: string): Promise<DigitalAle
                 .select({
                     entitlementId: digitalEntitlements.id,
                     orderId: orders.id,
-                    productName: sql<string>`COALESCE(${products.name}, 'Fichier')`,
+                    productName: sql<string>`COALESCE(${products.name}, 'Achat numérique')`,
                     email: sql<string>`COALESCE(${orders.buyerEmail}, '')`,
                     date: orders.date,
+                    kind: digitalEntitlements.kind,
                     total: sql<number>`count(*) OVER ()`,
                 })
                 .from(digitalEntitlements)
@@ -355,12 +371,21 @@ export async function digitalDeliveryAlerts(storeId: string): Promise<DigitalAle
                 .orderBy(desc(orders.date))
                 .limit(SAMPLE),
 
-            // 2. Commande payée d'un fichier sans aucun droit : rien à ouvrir.
+            // 2. Commande numérique payée sans aucun droit : rien à ouvrir.
             db
                 .select({
                     orderId: orders.id,
                     email: sql<string>`COALESCE(${orders.buyerEmail}, '')`,
                     date: orders.date,
+                    // Plusieurs lignes = plusieurs natures ; la première nomme
+                    // l'alerte, les autres restent visibles dans la commande.
+                    kind: sql<string>`COALESCE((
+                        SELECT p.digital_kind FROM order_items oi
+                          JOIN products p ON p.id = oi.product_id
+                         WHERE oi.order_id = ${orders.id}
+                           AND COALESCE(p.business_type, 'digital') = 'digital'
+                         LIMIT 1
+                    ), 'file')`,
                     total: sql<number>`count(*) OVER ()`,
                 })
                 .from(orders)
@@ -373,12 +398,16 @@ export async function digitalDeliveryAlerts(storeId: string): Promise<DigitalAle
                 .orderBy(desc(orders.date))
                 .limit(SAMPLE),
 
-            // 3. Fiche publiée sans fichier : la page produit promet un
-            //    téléchargement qui n'existe pas.
+            // 3. Fiche publiée dont la livraison manque. Ce qui « manque »
+            //    dépend de la nature : un fichier pour un fichier ou une
+            //    précommande, un lien pour un accès ou une location, une clé
+            //    disponible pour une licence. Signaler « fichier manquant » à
+            //    un vendeur d'accès était un faux problème.
             db
                 .select({
                     productId: products.id,
                     name: products.name,
+                    kind: products.digitalKind,
                     total: sql<number>`count(*) OVER ()`,
                 })
                 .from(products)
@@ -386,28 +415,53 @@ export async function digitalDeliveryAlerts(storeId: string): Promise<DigitalAle
                     eq(products.storeId, storeId),
                     sql`COALESCE(${products.businessType}, 'digital') = 'digital'`,
                     sql`COALESCE(${products.isOnline}, true) = true`,
-                    or(isNull(products.digitalFileKey), eq(products.digitalFileKey, '')),
+                    sql`(
+                        (COALESCE(${products.digitalKind}, 'file') IN ('file', 'preorder')
+                            AND (${products.digitalFileKey} IS NULL OR ${products.digitalFileKey} = ''))
+                        OR (COALESCE(${products.digitalKind}, 'file') IN ('access', 'rental')
+                            AND COALESCE(jsonb_array_length(${products.digitalLinks}), 0) = 0
+                            AND (${products.digitalJoinUrl} IS NULL OR ${products.digitalJoinUrl} = ''))
+                        OR (COALESCE(${products.digitalKind}, 'file') = 'license'
+                            AND NOT EXISTS (
+                                SELECT 1 FROM digital_license_keys k
+                                 WHERE k.product_id = ${products.id} AND k.status = 'available'
+                            ))
+                    )`,
                 ))
                 .limit(SAMPLE),
 
-            // 4. Lien expiré : le clic renvoie « ce lien a expiré ».
+            // 4. Échéance dépassée : le clic ne donne plus rien. La date qui
+            //    compte dépend de la nature — fenêtre de retrait d'un fichier,
+            //    durée d'un accès, créneau d'un rendez-vous.
             db
                 .select({
                     entitlementId: digitalEntitlements.id,
                     orderId: orders.id,
-                    productName: sql<string>`COALESCE(${products.name}, 'Fichier')`,
+                    productName: sql<string>`COALESCE(${products.name}, 'Achat numérique')`,
                     email: sql<string>`COALESCE(${orders.buyerEmail}, '')`,
                     date: orders.date,
+                    kind: digitalEntitlements.kind,
                     total: sql<number>`count(*) OVER ()`,
                 })
                 .from(digitalEntitlements)
                 .innerJoin(orders, eq(orders.id, digitalEntitlements.orderId))
                 .leftJoin(products, eq(products.id, digitalEntitlements.productId))
+                .leftJoin(digitalBookings, eq(digitalBookings.id, digitalEntitlements.bookingId))
                 .where(and(
                     eq(digitalEntitlements.storeId, storeId),
                     paid,
                     isNull(digitalEntitlements.revokedAt),
-                    sql`${digitalEntitlements.expiresAt} IS NOT NULL AND ${digitalEntitlements.expiresAt} < NOW()`,
+                    sql`(
+                        (COALESCE(${digitalEntitlements.kind}, 'file') IN ('access', 'rental', 'community', 'event', 'session')
+                            AND ${digitalEntitlements.accessUntil} IS NOT NULL
+                            AND ${digitalEntitlements.accessUntil} < NOW())
+                        OR (COALESCE(${digitalEntitlements.kind}, 'file') = 'booking'
+                            AND ${digitalBookings.startsAt} IS NOT NULL
+                            AND ${digitalBookings.startsAt} < NOW())
+                        OR (COALESCE(${digitalEntitlements.kind}, 'file') IN ('file', 'preorder', 'license')
+                            AND ${digitalEntitlements.expiresAt} IS NOT NULL
+                            AND ${digitalEntitlements.expiresAt} < NOW())
+                    )`,
                     gte(orders.date, since90),
                 ))
                 .orderBy(desc(orders.date))
@@ -418,9 +472,10 @@ export async function digitalDeliveryAlerts(storeId: string): Promise<DigitalAle
                 .select({
                     entitlementId: digitalEntitlements.id,
                     orderId: orders.id,
-                    productName: sql<string>`COALESCE(${products.name}, 'Fichier')`,
+                    productName: sql<string>`COALESCE(${products.name}, 'Achat numérique')`,
                     email: sql<string>`COALESCE(${orders.buyerEmail}, '')`,
                     downloads: digitalEntitlements.downloadCount,
+                    kind: digitalEntitlements.kind,
                     total: sql<number>`count(*) OVER ()`,
                 })
                 .from(digitalEntitlements)
@@ -430,6 +485,9 @@ export async function digitalDeliveryAlerts(storeId: string): Promise<DigitalAle
                     eq(digitalEntitlements.storeId, storeId),
                     paid,
                     isNull(digitalEntitlements.revokedAt),
+                    // Un quota n'existe que pour ce qui se retire : un accès
+                    // ou une licence n'ont pas de « téléchargements épuisés ».
+                    sql`COALESCE(${digitalEntitlements.kind}, 'file') IN ('file', 'preorder')`,
                     sql`(${digitalEntitlements.expiresAt} IS NULL OR ${digitalEntitlements.expiresAt} > NOW())`,
                     sql`COALESCE(${digitalEntitlements.maxDownloads}, ${products.digitalMaxDownloads}, 0) > 0`,
                     sql`${digitalEntitlements.downloadCount} >= COALESCE(${digitalEntitlements.maxDownloads}, ${products.digitalMaxDownloads}, 0)`,
@@ -468,9 +526,10 @@ export async function digitalDeliveryAlerts(storeId: string): Promise<DigitalAle
                 .select({
                     orderId: orders.id,
                     entitlementId: digitalEntitlements.id,
-                    productName: sql<string>`COALESCE(${products.name}, 'Fichier')`,
+                    productName: sql<string>`COALESCE(${products.name}, 'Achat numérique')`,
                     email: sql<string>`COALESCE(${orders.buyerEmail}, '')`,
                     date: orders.date,
+                    kind: digitalEntitlements.kind,
                     total: sql<number>`count(*) OVER ()`,
                 })
                 .from(digitalEntitlements)
@@ -492,60 +551,88 @@ export async function digitalDeliveryAlerts(storeId: string): Promise<DigitalAle
         const counts = {
             'email-pending': total(emailPending[0]?.total),
             'no-rights': total(noRights[0]?.total),
-            'missing-file': total(missingFiles[0]?.total),
+            'missing-delivery': total(missingFiles[0]?.total),
             expired: total(expired[0]?.total),
             quota: total(quota[0]?.total),
             unpaid: total(unpaid[0]?.total),
         } as Record<DigitalAlertKind, number>
 
         const items: DigitalAlert[] = [
-            ...noRights.map((row): DigitalAlert => ({
-                kind: 'no-rights',
-                id: `no-rights-${row.orderId}`,
-                title: 'Commande payée, aucun lien de téléchargement',
-                detail: `${row.email || 'acheteur sans e-mail'} · payé il y a ${daysSince(row.date)} j · commande ${row.orderId.slice(0, 8).toUpperCase()}`,
-                action: 'grant',
-                orderId: row.orderId,
-            })),
-            ...missingFiles.map((row): DigitalAlert => ({
-                kind: 'missing-file',
-                id: `missing-file-${row.productId}`,
-                title: `${row.name} : fiche en ligne sans fichier`,
-                detail: 'La page produit est achetable mais le téléchargement renvoie une erreur.',
-                action: 'upload',
-                productId: row.productId,
-            })),
-            ...emailPending.map((row): DigitalAlert => ({
-                kind: 'email-pending',
-                id: `email-pending-${row.entitlementId}`,
-                title: `${row.productName} : lien jamais envoyé`,
-                detail: `${row.email || 'acheteur sans e-mail'} · payé il y a ${daysSince(row.date)} j · aucun e-mail parti`,
-                action: 'resend',
-                orderId: row.orderId,
-                entitlementId: row.entitlementId,
-            })),
-            ...expired.map((row): DigitalAlert => ({
-                kind: 'expired',
-                id: `expired-${row.entitlementId}`,
-                title: `${row.productName} : lien expiré`,
-                detail: `${row.email || 'acheteur sans e-mail'} · le clic renvoie « lien expiré »`,
-                action: 'extend',
-                orderId: row.orderId,
-                entitlementId: row.entitlementId,
-            })),
-            ...quota.map((row): DigitalAlert => ({
-                kind: 'quota',
-                id: `quota-${row.entitlementId}`,
-                title: `${row.productName} : téléchargements épuisés`,
-                detail: `${row.email || 'acheteur sans e-mail'} · ${row.downloads} téléchargement(s) consommé(s)`,
-                action: 'quota',
-                orderId: row.orderId,
-                entitlementId: row.entitlementId,
-            })),
+            ...noRights.map((row): DigitalAlert => {
+                const kind = normalizeDigitalKind(row.kind)
+                return {
+                    kind: 'no-rights',
+                    id: `no-rights-${row.orderId}`,
+                    title: `Commande payée, ${DIGITAL_NOT_CREATED[kind]}`,
+                    detail: `${row.email || 'acheteur sans e-mail'} · payé il y a ${daysSince(row.date)} j · commande ${row.orderId.slice(0, 8).toUpperCase()}`,
+                    action: 'grant',
+                    actionLabel: DIGITAL_NOT_CREATED_ACTION[kind],
+                    orderId: row.orderId,
+                }
+            }),
+            ...missingFiles.map((row): DigitalAlert => {
+                const kind = normalizeDigitalKind(row.kind)
+                const copy = DIGITAL_MISSING_DELIVERY[kind]
+                return {
+                    kind: 'missing-delivery',
+                    id: `missing-delivery-${row.productId}`,
+                    title: `${row.name} : ${copy.title}`,
+                    detail: copy.detail,
+                    action: 'upload',
+                    actionLabel: DIGITAL_MISSING_DELIVERY_ACTION[kind],
+                    productId: row.productId,
+                }
+            }),
+            ...emailPending.map((row): DigitalAlert => {
+                const kind = normalizeDigitalKind(row.kind)
+                return {
+                    kind: 'email-pending',
+                    id: `email-pending-${row.entitlementId}`,
+                    title: `${row.productName} : rien n’a été envoyé`,
+                    detail: `${row.email || 'acheteur sans e-mail'} · payé il y a ${daysSince(row.date)} j · l’acheteur n’a reçu ni e-mail ni ${DIGITAL_MISSING_NOUN[kind]}`,
+                    action: 'resend',
+                    orderId: row.orderId,
+                    entitlementId: row.entitlementId,
+                }
+            }),
+            ...expired.map((row): DigitalAlert => {
+                const kind = normalizeDigitalKind(row.kind)
+                // Un créneau passé ne se prolonge pas : on rouvre la commande.
+                const booking = kind === 'booking'
+                return {
+                    kind: 'expired',
+                    id: `expired-${row.entitlementId}`,
+                    title: `${row.productName} : ${DIGITAL_EXPIRED_LABEL[kind]}`,
+                    detail: `${row.email || 'acheteur sans e-mail'} · ${
+                        booking
+                            ? 'la date du rendez-vous est passée'
+                            : kind === 'access' || kind === 'rental'
+                                ? 'la durée vendue est écoulée, le clic ne donne plus rien'
+                                : 'le clic renvoie « ce contenu n’est plus disponible »'
+                    }`,
+                    action: booking ? 'order' : 'extend',
+                    actionLabel: DIGITAL_EXPIRED_ACTION[kind],
+                    orderId: row.orderId,
+                    entitlementId: row.entitlementId,
+                }
+            }),
+            ...quota.map((row): DigitalAlert => {
+                const kind = normalizeDigitalKind(row.kind)
+                return {
+                    kind: 'quota',
+                    id: `quota-${row.entitlementId}`,
+                    title: `${row.productName} : retraits épuisés`,
+                    detail: `${row.email || 'acheteur sans e-mail'} · ${row.downloads} retrait${Number(row.downloads) > 1 ? 's' : ''} sur ${DIGITAL_KINDS[kind].unit}`,
+                    action: 'quota',
+                    actionLabel: '5 retraits de plus',
+                    orderId: row.orderId,
+                    entitlementId: row.entitlementId,
+                }
+            }),
             ...unpaid.map((row): DigitalAlert => ({
                 kind: 'unpaid',
                 id: `unpaid-${row.orderId}`,
-                title: 'Paiement en attente, fichier toujours fermé',
+                title: 'Paiement en attente, contenu toujours fermé',
                 detail: `${row.email || 'acheteur sans e-mail'} · en attente depuis ${daysSince(row.date)} j`,
                 action: 'order',
                 orderId: row.orderId,
@@ -562,6 +649,7 @@ export async function digitalDeliveryAlerts(storeId: string): Promise<DigitalAle
                 productName: row.productName,
                 email: row.email,
                 days: daysSince(row.date),
+                kind: normalizeDigitalKind(row.kind),
             })),
             relanceTotal: total(relance[0]?.total),
         }

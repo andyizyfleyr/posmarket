@@ -166,3 +166,27 @@ consultations pour une licence.
 Deux dates coexistent et ne se confondent pas : `access_until` (durée vendue
 d'un accès ou d'une location) et `expires_at` (fenêtre de retrait d'un fichier
 ou d'une précommande). Prolonger écrit dans la bonne.
+
+## 8. Les alertes du vendeur
+
+Le tableau de bord signale six blocages. Chacun se nomme avec les mots de la
+nature vendue — un seul endroit les décide (`src/lib/digital-cta.ts`) :
+
+| Alerte | Ce qu'elle regarde | Exemple selon la nature |
+|---|---|---|
+| `email-pending` | Droit payé, e-mail jamais parti | « rien n'a été envoyé » · « ni e-mail ni clé de licence » |
+| `no-rights` | Commande payée sans droit créé | « aucun accès ouvert », « aucun créneau réservé », « aucune clé attribuée » |
+| `missing-delivery` | Fiche en ligne dont la livraison manque | fichier déposé, lien livré, ou clés disponibles selon la nature |
+| `expired` | Échéance dépassée | `expires_at` d'un fichier, `access_until` d'un accès, créneau d'un rendez-vous |
+| `quota` | Retraits épuisés | uniquement fichier et précommande |
+| `unpaid` | Paiement en attente > 24 h | « contenu toujours fermé » |
+
+Chaque alerte porte son propre verbe : « Ajouter le fichier », « Ajouter le
+lien », « Ajouter des clés », « Ouvrir l'accès », « Retrait + 30 j »,
+« Prolonger 30 j ». Un créneau passé ne se prolonge pas : l'action rouvre la
+commande.
+
+L'export CSV des ventes numériques suit la même règle : colonne **Nature**,
+colonne **Échéance** (date de retrait, fin d'accès ou créneau), statut par
+nature (« Téléchargé » / « Ouvert » / « Créneau passé »), clé réellement
+attribuée.
