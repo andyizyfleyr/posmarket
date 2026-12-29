@@ -2434,11 +2434,27 @@ export async function submitCheckoutAction(
       // `response.customer` (inexistant) et n'enregistrait jamais le jeton,
       // privant l'acheteur de tout suivi de commande.
       customer: { name: customerName, email: buyerEmail, phone: buyerPhone },
-      // Fichiers achetés : le jeton de téléchargement est renvoyé pour que
-      // l'écran de confirmation propose le lien tout de suite. L'accès reste
-      // fermé tant que la commande n'est pas payée (cf. /api/digital/[token]).
+      /*
+       * Fichiers achetés : le jeton de téléchargement est renvoyé pour que
+       * l'écran de confirmation propose le lien tout de suite — mais
+       * UNIQUEMENT pour une commande déjà encaissée. Avec un guichet hébergé
+       * (SasPay), la commande naît PENDING : renvoyer son jeton faisait
+       * afficher « Paiement confirmé » et un bouton de téléchargement alors
+       * que rien n'avait été débité.
+       */
       downloads: await (async () => {
         try {
+          const paidOrders = await db
+            .select({ id: orders.id })
+            .from(orders)
+            .where(
+              and(
+                inArray(orders.id, createdOrderIds),
+                eq(orders.paymentStatus, 'PAID'),
+              ),
+            )
+          const paidOrderIds = paidOrders.map((row) => row.id)
+          if (paidOrderIds.length === 0) return []
           const rows = await db
             .select({
               token: digitalEntitlements.token,
@@ -2449,7 +2465,7 @@ export async function submitCheckoutAction(
             })
             .from(digitalEntitlements)
             .leftJoin(products, eq(products.id, digitalEntitlements.productId))
-            .where(inArray(digitalEntitlements.orderId, createdOrderIds))
+            .where(inArray(digitalEntitlements.orderId, paidOrderIds))
           return rows.map((row) => ({
             token: row.token,
             orderId: row.orderId,

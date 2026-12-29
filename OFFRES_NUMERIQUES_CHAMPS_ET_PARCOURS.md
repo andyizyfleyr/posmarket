@@ -290,6 +290,25 @@ même fonction : les deux ne peuvent plus se contredire. Un acheteur d'accès ne
 lit jamais « téléchargement » ; c'est vérifié par un test pour chaque paire
 état × nature réellement atteignable.
 
+### Un achat n'est « confirmé » qu'une fois encaissé
+
+Le guichet SasPay est **hébergé** : la commande naît avant le paiement, la
+ligne `order_payments` part en `PENDING` et l'acheteur est redirigé. La feuille
+d'achat direct ouvrait alors « Paiement confirmé » — et proposait le
+téléchargement — sans qu'un franc soit débité. Trois verrous désormais :
+
+| Endroit | Règle |
+|---|---|
+| `src/lib/store-payment-status.ts` | `unsettledStorePayments` / `isPaymentSettled` / `canRevealDigitalDownloads` : une seule vérité, partagée par les écrans |
+| Feuille d'achat direct | phase `gateway` (« Paiement à finaliser » + bouton vers le guichet) dès qu'un paiement n'est pas `PAID` ; le succès, le son et le jeton « acheté » n'arrivent qu'après |
+| `submitCheckoutAction` | `downloads` ne contient que les droits de commandes déjà `PAID` — le serveur ne donne plus de jeton d'avance |
+
+Le guichet reste rejoignable après coup : écran de succès du panier
+(« Paiement à finaliser »), page `/suivi/<jeton>`, et retour SasPay qui
+redirige maintenant vers le suivi de la commande plutôt que vers l'accueil.
+Rouvrir la feuille pour un produit dont le guichet est encore ouvert propose
+de reprendre ce paiement au lieu de créer une seconde commande.
+
 ### Ce que le paiement écrit
 
 Deux natures naissent `pending`, pour deux raisons distinctes :

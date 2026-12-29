@@ -26,7 +26,7 @@ const FeexPayWidget = dynamic(() => import("@/components/payments/FeexPayWidget"
 });
 import Image from "next/image";
 import { ProductSkeleton } from "@/components/Skeleton";
-import { ShoppingCart, Search, Store, ChevronLeft, Star, X, CheckCircle2, User, Zap, ArrowRight, Loader2, ChevronRight, ShoppingBasketIcon, AlertCircle, RotateCcw, Mail, MailCheck, AlertTriangle, Download } from "lucide-react";
+import { ShoppingCart, Search, Store, ChevronLeft, Star, X, CheckCircle2, User, Zap, ArrowRight, Loader2, ChevronRight, ShoppingBasketIcon, AlertCircle, RotateCcw, Mail, MailCheck, AlertTriangle, Download, CreditCard } from "lucide-react";
 import {
   StoreData,
   Product,
@@ -62,6 +62,7 @@ import {
 } from '@/lib/digital-cta';
 import { fetchStorePaymentMethodsAction } from "@/app/actions/storePayments";
 import { type StoreCheckoutPaymentView } from "@/components/storefront/StorePaymentPanel";
+import { unsettledStorePayments } from "@/lib/store-payment-status";
 import { quoteCartTotalsAction, quoteCheckoutAction } from "@/app/actions/checkout";
 import {
   fetchCartDeliveryOptionsAction,
@@ -1485,8 +1486,22 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   /** E-mail de livraison du fichier : c'est là que part le lien de téléchargement. */
   const [digitalBuyEmail, setDigitalBuyEmail] = useState("");
   const [digitalBuyPhase, setDigitalBuyPhase] = useState<
-    "form" | "paying" | "success" | "error"
+    "form" | "paying" | "gateway" | "success" | "error"
   >("form");
+  /**
+   * Guichet hébergé (SasPay) : la commande existe mais rien n'a été payé.
+   * L'URL vient du serveur, on ne peut pas la reconstruire ici.
+   */
+  const [digitalBuyGatewayUrl, setDigitalBuyGatewayUrl] = useState<string | null>(null);
+  /*
+   * Guichets laissés ouverts, par produit. Fermer la feuille sans payer ne
+   * doit pas obliger à recommencer un achat : on rouvre le même guichet au
+   * lieu de créer une seconde commande pour la même chose.
+   */
+  const pendingDigitalGatewaysRef = useRef<
+    Record<string, { url: string; amount: number }>
+  >({});
+  const [digitalBuyGatewayAmount, setDigitalBuyGatewayAmount] = useState<number | null>(null);
   const [digitalBuyError, setDigitalBuyError] = useState<string | null>(null);
   const [digitalBuyDownloads, setDigitalBuyDownloads] = useState<
     Array<{
@@ -2674,6 +2689,13 @@ const WHOLESALE_FILTER = "wholesale";
     setDigitalBuyPhase("form");
     setDigitalBuyError(null);
     setDigitalBuyDownloads([]);
+    const pendingGateway = pendingDigitalGatewaysRef.current[product.id];
+    setDigitalBuyGatewayUrl(pendingGateway?.url || null);
+    setDigitalBuyGatewayAmount(pendingGateway?.amount ?? null);
+    if (pendingGateway) {
+      // Guichet déjà ouvert : on propose de reprendre, pas de racheter.
+      setDigitalBuyPhase("gateway");
+    }
     directBuyKeyRef.current = newIdempotencyKey();
     /* L'e-mail déjà utilisé est proposé : il ne se ressaisit pas à chaque achat. */
     let remembered = (user?.email || "").trim();
@@ -2890,14 +2912,48 @@ const WHOLESALE_FILTER = "wholesale";
     const downloads = Array.isArray(result.response?.downloads)
       ? result.response.downloads
       : [];
-    setDigitalBuyDownloads(downloads);
+    const payments = Array.isArray(result.response?.payments)
+      ? result.response.payments
+      : [];
+    /*
+     * SasPay (et tout guichet hébergé) ne passe pas par un widget : la
+     * commande est créée puis l'acheteur est envoyé sur le guichet. Sans ce
+     * contrôle, l'écran annonçait « Paiement confirmé » — et proposait le
+     * téléchargement — alors qu'aucun franc n'avait été débité.
+     *
+     * Seul un paiement effectivement encaissé ouvre la phase de succès.
+     */
+    const unpaidPayment = unsettledStorePayments(payments)[0];
+    if (unpaidPayment) {
+      setDigitalBuyPhase(unpaidPayment.checkoutUrl ? "gateway" : "error");
+      setDigitalBuyGatewayUrl(unpaidPayment.checkoutUrl || null);
+      if (unpaidPayment.checkoutUrl) {
+        pendingDigitalGatewaysRef.current[target.id] = {
+          url: unpaidPayment.checkoutUrl,
+          amount: Number(unpaidPayment.amount) || price,
+        };
+        setDigitalBuyGatewayAmount(Number(unpaidPayment.amount) || price);
+      }
+      setDigitalBuyError(
+        unpaidPayment.checkoutUrl
+          ? null
+          : unpaidPayment.error ||
+            "Le paiement n’a pas abouti : rien n’a été débité. Réessayez ou choisissez un autre moyen de paiement.",
+      );
+      return;
+    }
+
+    const paidDownloads = downloads;
+    setDigitalBuyDownloads(paidDownloads);
     /*
      * Le fichier vient d'être payé sur cet appareil : la fiche passe tout de
      * suite en « Télécharger » (même si la confirmation du fournisseur arrive
      * par webhook un peu plus tard, le jeton est déjà créé).
      */
-    const purchasedToken = downloads.find((download) => download?.token)?.token;
+    const purchasedToken = paidDownloads.find((download) => download?.token)?.token;
     if (purchasedToken) setOwnedDigital((previous) => ({ ...previous, [target.id]: purchasedToken }));
+    delete pendingDigitalGatewaysRef.current[target.id];
+    setDigitalBuyGatewayAmount(null);
     setDigitalBuyPhase("success");
     playSuccessSound();
     /* Commande enregistrée : l'achat suivant repart sur une clé neuve. */
@@ -6292,7 +6348,71 @@ const WHOLESALE_FILTER = "wholesale";
               </button>
             </div>
 
-            {digitalBuyPhase === "success" ? (
+            {digitalBuyPhase === "gateway" ? (
+              <div className="text-center">
+                <div className="mx-auto mb-2 grid h-12 w-12 place-items-center rounded-full bg-amber-50 text-amber-600">
+                  <CreditCard size={24} />
+                </div>
+                <p className="text-[15px] font-semibold text-gray-900">
+                  Paiement à finaliser
+                </p>
+                <p className="mt-1 text-[11px] font-semibold leading-relaxed text-gray-500">
+                  Votre commande est enregistrée, mais rien n’a encore été
+                  débité. Terminez le paiement sur le guichet SasPay (mobile
+                  money) : votre accès s’ouvre tout seul dès la confirmation.
+                </p>
+                {digitalBuyGatewayUrl && (
+                  <Button
+                    onClick={() => {
+                      if (digitalBuyGatewayUrl) window.location.assign(digitalBuyGatewayUrl);
+                    }}
+                    fullWidth
+                    size="lg"
+                    className="mt-3"
+                    icon={<ArrowRight size={14} />}
+                    iconPosition="right"
+                  >
+                    Payer{" "}
+                    {formatPriceLabel(digitalBuyGatewayAmount ?? price)}
+                  </Button>
+                )}
+                <Button
+                  onClick={() => setDigitalBuyTarget(null)}
+                  variant="ghost"
+                  size="sm"
+                  fullWidth
+                  className="mt-1.5"
+                >
+                  Payer plus tard
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    /*
+                     * Changer de moyen : nouvelle clé d'idempotence, sinon le
+                     * serveur rejouerait la commande SasPay déjà créée.
+                     * La commande abandonnée reste en attente, comme toute
+                     * commande dont le guichet n'est jamais réglé.
+                     */
+                    delete pendingDigitalGatewaysRef.current[
+                      digitalBuyTarget.id
+                    ];
+                    setDigitalBuyGatewayUrl(null);
+                    setDigitalBuyGatewayAmount(null);
+                    directBuyKeyRef.current = newIdempotencyKey();
+                    setDigitalBuyPhase("form");
+                  }}
+                  className="mt-2 text-[11px] font-semibold text-gray-500 underline decoration-gray-300 underline-offset-2"
+                >
+                  Choisir un autre moyen de paiement
+                </button>
+                <p className="mt-2 text-[10px] font-semibold leading-relaxed text-gray-400">
+                  Vous pouvez aussi fermer cette fenêtre : le lien reste
+                  disponible dans « Mes commandes » et sur la page de suivi de
+                  la commande.
+                </p>
+              </div>
+            ) : digitalBuyPhase === "success" ? (
               <div className="text-center">
                 <div className="mx-auto mb-2 grid h-12 w-12 place-items-center rounded-full bg-emerald-50 text-emerald-600">
                   <CheckCircle2 size={26} />

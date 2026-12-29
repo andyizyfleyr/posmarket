@@ -50,6 +50,16 @@ Le panier marketplace est découpé par boutique ; chaque boutique propose **ses
 4. **COD / USSD** : quand le vendeur marque la commande `COMPLETED`, le serveur passe le paiement boutique en `PAID` (encaissement main propre ; USSD ne concerne que les commandes historiques). Les paiements en ligne ne sont **jamais** marqués payés par cette transition — seul le fournisseur fait foi.
 5. La commande est marquée payée **uniquement après vérification serveur**. Un rejeu de webhook est sans effet (transition conditionnelle sur `status = 'PENDING'`).
 
+### Guichet hébergé : aucun succès avant l'encaissement
+
+SasPay crée la commande **avant** le paiement. Trois écrans doivent donc dire « paiement à finaliser », jamais « payé » :
+
+- **feuille d'achat direct** d'un fichier/clé : phase dédiée avec le bouton vers le guichet, et le suivi qui reste joignable ;
+- **écran de succès du panier** : titre « Commande enregistrée », bloc « Paiement à finaliser », et **aucun lien de téléchargement** ;
+- **serveur** : `submitCheckoutAction` ne renvoie un jeton de téléchargement que pour une commande `PAID` — la règle `/api/digital/<jeton>` (`unpaid`) s'applique aussi à la réponse de commande.
+
+La décision vit dans `src/lib/store-payment-status.ts` (`unsettledStorePayments`, `isPaymentSettled`, `canRevealDigitalDownloads`), testée par `tests/security/digital-paid-gate.test.mjs`. Le retour SasPay redirige vers `/suivi/<jeton>` de la commande concernée.
+
 ## Visibilité côté vendeur et acheteur
 
 - **Vendeur** (`/orders`) : badge d'encaissement par commande en ligne (« À encaisser », « Payée », « Échec paiement ») sur la liste et dans le détail (mode, référence fournisseur, rappel de ne pas livrer avant confirmation).
