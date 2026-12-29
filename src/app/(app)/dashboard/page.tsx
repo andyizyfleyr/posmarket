@@ -8,6 +8,7 @@ import { Product, Order, StaffRole, StaffPermissions } from '@/types';
 import { resolveCurrentStoreId, resolveStorePermissions } from '@/lib/current-store';
 import { toClientOrders, toClientProducts } from '@/lib/product-image-url';
 import { digitalDeliveryAlerts } from '@/lib/digital-delivery';
+import { loadDigitalAudit } from '@/lib/digital-audit-query';
 
 export default async function DashboardPage() {
   // La boutique courante est dédupliquée par requête : le layout a déjà
@@ -31,10 +32,17 @@ export default async function DashboardPage() {
    * absolu (une livraison cassée ne dépend pas de la période affichée), et il
    * demande des requêtes agrégées que le navigateur ne peut pas faire sur des
    * données déjà tronquées.
+   *
+   * Deux regards indépendants, menés de front : les alertes disent « on ne
+   * peut pas servir », le diagnostic dit « on a servi quelque chose qui ne
+   * correspond pas à ce qui a été vendu ». Aucun des deux ne déduit l'autre.
    */
-  const digitalAlerts = store?.business_type === 'digital'
-    ? await digitalDeliveryAlerts(storeId).catch(() => null)
-    : null;
+  const [digitalAlerts, digitalAudit] = store?.business_type === 'digital'
+    ? await Promise.all([
+        digitalDeliveryAlerts(storeId).catch(() => null),
+        loadDigitalAudit(storeId),
+      ])
+    : [null, null];
 
   // Les images base64 ne doivent jamais entrer dans le payload RSC : 141
   // produits représentaient 16,6 Mo de HTML. Les URLs servent les images à la
@@ -52,6 +60,7 @@ export default async function DashboardPage() {
       userRole={role as unknown as StaffRole}
       permissions={permissions as unknown as StaffPermissions}
       digitalAlerts={digitalAlerts}
+      digitalAudit={digitalAudit}
     />
   );
 }
