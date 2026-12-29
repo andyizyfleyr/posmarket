@@ -1554,7 +1554,38 @@ export async function submitCheckoutAction(
             orderId: replayed[0],
             orderIds: replayed,
             orders: await loadCheckoutOrders(replayed),
-            payments: await loadCheckoutPayments(replayed),
+            /*
+             * Une première tentative peut avoir échoué après la création de la
+             * commande (guichet SasPay non ouvert). Sans reprise ici, l'acheteur
+             * rejouait la même clé d'idempotence et retrouvait indéfiniment un
+             * paiement mort, sans aucune URL de guichet. On rouvre donc la
+             * session d'un paiement SasPay resté sans adresse.
+             */
+            payments: await (async () => {
+              const payments = await loadCheckoutPayments(replayed)
+              const needsGateway = payments.filter(
+                (payment) =>
+                  payment.provider === 'saspay' &&
+                  !payment.checkoutUrl &&
+                  String(payment.status || '').toUpperCase() !== 'PAID',
+              )
+              if (needsGateway.length === 0) return payments
+              for (const payment of needsGateway) {
+                await initializeStorePayment({
+                  paymentId: payment.id,
+                  orderId: payment.orderId,
+                  storeId: payment.storeId,
+                  provider: 'saspay',
+                  amount: payment.amount,
+                  customer: {
+                    name: String(customer.name || ''),
+                    email: String(customer.email || '').trim(),
+                    phone: String(customer.phone || '').replace(/\D/g, ''),
+                  },
+                }).catch(() => undefined)
+              }
+              return loadCheckoutPayments(replayed)
+            })(),
             // Même forme que la réponse nominale : le rejeu d'une clé
             // d'idempotence doit permettre au mobile d'enregistrer le jeton
             // push de l'invité, comme la première réponse.

@@ -9,7 +9,9 @@ import {
   publicSaspayError,
   saspayApiBase,
   saspayBusinessMessage,
+  parseSaspayCheckout,
   saspayCheckoutHostAllowed,
+  saspayCheckoutProbe,
   saspayErrorDiagnostic,
   isSaspaySessionId,
   saspayMode,
@@ -111,6 +113,71 @@ test('le guichet accepte saspay.me et ses sous-domaines, jamais un domaine dégu
   for (const invalid of ['', 'a', 'id avec espaces', 'a/b', 'x'.repeat(200), 42, null]) {
     assert.equal(isSaspaySessionId(invalid), false);
   }
+});
+
+test('l’adresse du guichet est lue dans le bon champ, et on le dit', t => {
+  const originalError = console.error;
+  const logged = [];
+  console.error = (...args) => { logged.push(args.join(' ')); };
+  t.after(() => { console.error = originalError; });
+
+  const fromPrimary = parseSaspayCheckout({
+    id: SESSION,
+    checkout_url: 'https://checkout.saspay.me/pay/1',
+  });
+  assert.deepEqual(fromPrimary, { id: SESSION, checkoutUrl: 'https://checkout.saspay.me/pay/1' });
+  assert.equal(logged.some((line) => line.includes('checkout_url absente')), false);
+
+  const fromLink = parseSaspayCheckout({
+    id: SESSION,
+    payment_link: { url: 'https://pay.saspay.me/checkout/2' },
+  });
+  assert.deepEqual(fromLink, { id: SESSION, checkoutUrl: 'https://pay.saspay.me/checkout/2' });
+  assert.match(logged.join('\n'), /lue dans « payment_link\.url »/);
+
+  const fromSlug = parseSaspayCheckout({ id: SESSION, slug: 'kZ2v9rT4bQxL8mNpYw==' });
+  assert.match(fromSlug.checkoutUrl, /^https:\/\/pay\.saspay\.me\/checkout\//);
+  assert.match(logged.join('\n'), /reconstruite depuis le slug/);
+});
+
+test('la sonde d’administration rapporte l’hôte et la source de l’adresse', async t => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  globalThis.fetch = async () => envelope({
+    id: SESSION,
+    slug: 'kZ2v9rT4bQxL8mNpYw==',
+    payment_link: { url: 'https://checkout.saspay.me/pay/alias' },
+  }, 201);
+  const ok = await saspayCheckoutProbe(KEY, {
+    amount: 1000,
+    customerEmail: 'test@example.test',
+    returnUrl: 'https://shop.example.test/pam/settings',
+  });
+  assert.equal(ok.ok, true);
+  assert.equal(ok.host, 'checkout.saspay.me');
+  assert.equal(ok.source, 'payment_link.url');
+  assert.equal(ok.sessionIdFormat, 'uuid');
+
+  globalThis.fetch = async () => envelope({ id: SESSION }, 201);
+  const noUrl = await saspayCheckoutProbe(KEY, {
+    amount: 1000,
+    customerEmail: 'test@example.test',
+    returnUrl: 'https://shop.example.test/pam/settings',
+  });
+  assert.equal(noUrl.ok, false);
+  assert.equal(noUrl.reason, 'invalid_checkout_url');
+  assert.ok(Array.isArray(noUrl.fields) && noUrl.fields.includes('id'));
+
+  globalThis.fetch = async () => envelope({ id: SESSION, checkout_url: 'https://evil.test/pay' }, 201);
+  const notAllowed = await saspayCheckoutProbe(KEY, {
+    amount: 1000,
+    customerEmail: 'test@example.test',
+    returnUrl: 'https://shop.example.test/pam/settings',
+  });
+  assert.equal(notAllowed.reason, 'checkout_url_not_allowed');
+  assert.match(notAllowed.message, /hors de son domaine/);
+  assert.match(notAllowed.message, /evil\.test/);
 });
 
 test('l’environnement se déduit de la clé : sk_test_ ne touche jamais l’API de production', () => {

@@ -873,7 +873,7 @@ export async function probeSaspayCheckoutAction(
         success: true,
         host: result.host,
         fields: result.fields,
-        message: `Session de test créée sur ${environment} : guichet ${result.host} (identifiant ${result.sessionIdFormat}). Aucun débit.`,
+        message: `Session de test créée sur ${environment} : guichet ${result.host} (identifiant ${result.sessionIdFormat}, adresse lue dans ${result.source}). Aucun débit.`,
       };
     }
     const details = [
