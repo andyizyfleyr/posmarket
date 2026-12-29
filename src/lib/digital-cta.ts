@@ -504,6 +504,109 @@ export function digitalSheetCopy(kind: unknown): DigitalSheetCopy {
   return DIGITAL_SHEET[normalizeDigitalKind(kind)];
 }
 
+/* -------------------------------------------------------------------------- */
+/* Alertes du vendeur : le mot dépend de la nature                             */
+/* -------------------------------------------------------------------------- */
+
+/*
+ * Ces six alertes parlaient « fichier » à tout le monde : un vendeur de
+ * rendez-vous lisait « Fichier manquant » et « téléchargements épuisés » pour
+ * une offre qui n'en a jamais eu. Les tables vivent ici, avec les autres
+ * libellés, pour qu'une seule décision serve le tableau de bord, l'export CSV
+ * et les tests.
+ */
+
+/** Ce que l'acheteur aurait dû recevoir et n'a pas reçu. */
+export const DIGITAL_MISSING_NOUN: Record<DigitalKind, string> = {
+  file: 'lien de téléchargement',
+  access: 'lien d’accès',
+  booking: 'confirmation de rendez-vous',
+  preorder: 'lien de retrait',
+  rental: 'lien de location',
+  license: 'clé de licence',
+};
+
+/** « Commande payée, … » : ce qui n'a pas été créé au paiement. */
+export const DIGITAL_NOT_CREATED: Record<DigitalKind, string> = {
+  file: 'aucun lien de téléchargement',
+  access: 'aucun accès ouvert',
+  booking: 'aucun créneau réservé',
+  preorder: 'aucun lien de retrait',
+  rental: 'aucune location ouverte',
+  license: 'aucune clé attribuée',
+};
+
+/** Pourquoi le clic de l'acheteur ne donne plus rien. */
+export const DIGITAL_EXPIRED_LABEL: Record<DigitalKind, string> = {
+  file: 'lien de téléchargement expiré',
+  access: 'durée d’accès terminée',
+  booking: 'créneau passé',
+  preorder: 'lien de retrait expiré',
+  rental: 'location terminée',
+  license: 'clé expirée',
+};
+
+/** Ce qui manque sur une fiche en ligne : le titre et la raison. */
+export const DIGITAL_MISSING_DELIVERY: Record<DigitalKind, { title: string; detail: string }> = {
+  file: {
+    title: 'fiche en ligne sans fichier',
+    detail: 'La page produit est achetable mais le téléchargement renverrait une erreur.',
+  },
+  preorder: {
+    title: 'précommande sans fichier',
+    detail: 'La page vend une sortie future, mais aucun fichier n’est déposé.',
+  },
+  access: {
+    title: 'accès en ligne sans lien',
+    detail: 'La page vend un accès, mais aucun lien n’est livré après paiement.',
+  },
+  rental: {
+    title: 'location en ligne sans lien',
+    detail: 'La page loue un contenu, mais aucun lien n’est livré après paiement.',
+  },
+  license: {
+    title: 'plus aucune clé en stock',
+    detail: 'Un acheteur paierait sans recevoir de clé : ajoutez des clés avant de vendre.',
+  },
+  booking: {
+    title: 'rendez-vous impossible à réserver',
+    detail: 'La page vend un rendez-vous mais aucun créneau n’est réservable.',
+  },
+};
+
+/** Verbe du bouton pour compléter une fiche dont la livraison manque. */
+export const DIGITAL_MISSING_DELIVERY_ACTION: Record<DigitalKind, string> = {
+  file: 'Ajouter le fichier',
+  access: 'Ajouter le lien',
+  booking: 'Configurer les créneaux',
+  preorder: 'Déposer le fichier',
+  rental: 'Ajouter le lien',
+  license: 'Ajouter des clés',
+};
+
+/** Verbe du bouton quand rien n'a été créé au paiement. */
+export const DIGITAL_NOT_CREATED_ACTION: Record<DigitalKind, string> = {
+  file: 'Créer le lien',
+  access: 'Ouvrir l’accès',
+  booking: 'Réserver le créneau',
+  preorder: 'Préparer le retrait',
+  rental: 'Ouvrir la location',
+  license: 'Attribuer une clé',
+};
+
+/** Verbe du bouton quand l'échéance est dépassée. */
+export const DIGITAL_EXPIRED_ACTION: Record<DigitalKind, string> = {
+  file: 'Retrait + 30 j',
+  access: 'Prolonger 30 j',
+  booking: 'Ouvrir',
+  preorder: 'Retrait + 30 j',
+  rental: 'Prolonger 30 j',
+  license: 'Prolonger 30 j',
+};
+
+/** Une nature qui délivre un fichier : elle seule peut en manquer un. */
+export const DIGITAL_DELIVERS_FILE: DigitalKind[] = ['file', 'preorder'];
+
 /**
  * Comment compter les consultations d'un droit.
  *

@@ -10,11 +10,13 @@ import {
   orderItems,
   products,
   customers,
+  digitalBookings,
   digitalEntitlements,
 } from '@/db/schema'
 import { and, desc, eq, inArray } from 'drizzle-orm'
 import { toCsv } from '@/lib/csv'
 import { digitalDownloadUrl } from '@/lib/digital-link'
+import { DIGITAL_KINDS, normalizeDigitalKind } from '@/lib/digital-cta'
 
 type Guard =
   | { ok: true; userId: string; isSuperAdmin?: boolean }
@@ -201,7 +203,12 @@ export async function exportDigitalAccessCsvAction(storeId: string): Promise<Csv
         downloadCount: digitalEntitlements.downloadCount,
         lastDownloadAt: digitalEntitlements.lastDownloadAt,
         expiresAt: digitalEntitlements.expiresAt,
+        accessUntil: digitalEntitlements.accessUntil,
+        licenseKey: digitalEntitlements.licenseKey,
+        kind: digitalEntitlements.kind,
         revokedAt: digitalEntitlements.revokedAt,
+        bookingStatus: digitalBookings.status,
+        bookingStartsAt: digitalBookings.startsAt,
         orderId: orders.id,
         buyerEmail: orders.buyerEmail,
         paymentStatus: orders.paymentStatus,
@@ -215,47 +222,78 @@ export async function exportDigitalAccessCsvAction(storeId: string): Promise<Csv
       .from(digitalEntitlements)
       .innerJoin(orders, eq(orders.id, digitalEntitlements.orderId))
       .leftJoin(products, eq(products.id, digitalEntitlements.productId))
+      .leftJoin(digitalBookings, eq(digitalBookings.id, digitalEntitlements.bookingId))
       .where(eq(digitalEntitlements.storeId, storeId))
       .orderBy(desc(digitalEntitlements.createdAt))
       .limit(EXPORT_LIMIT)
 
+    /*
+     * L'état se dit avec les mots de la nature : « Jamais téléchargé » n'a
+     * aucun sens pour un rendez-vous, ni « Expiré » pour une location dont la
+     * durée n'a pas commencé.
+     */
     const state = (row: (typeof rows)[number]) => {
+      const kind = normalizeDigitalKind(row.kind)
       if (row.revokedAt) return 'Révoqué'
       if (String(row.paymentStatus || '').toUpperCase() !== 'PAID') return 'En attente de paiement'
-      if (row.expiresAt && new Date(row.expiresAt).getTime() < Date.now()) return 'Expiré'
-      if (Number(row.downloadCount) > 0) return 'Téléchargé'
-      return 'Jamais téléchargé'
+      const now = Date.now()
+      const timed = kind === 'access' || kind === 'rental'
+      if (kind === 'booking') {
+        if (row.bookingStartsAt && new Date(row.bookingStartsAt).getTime() < now) return 'Créneau passé'
+      } else if (timed) {
+        if (row.accessUntil && new Date(row.accessUntil).getTime() < now) return 'Accès terminé'
+      } else if (row.expiresAt && new Date(row.expiresAt).getTime() < now) {
+        return 'Expiré'
+      }
+      if (Number(row.downloadCount) > 0) return kind === 'file' ? 'Téléchargé' : 'Ouvert'
+      return kind === 'file' ? 'Jamais téléchargé' : 'Jamais ouvert'
     }
 
-    const body = rows.map((row) => [
-      dateFr(row.createdAt),
-      row.orderId.slice(0, 8).toUpperCase(),
-      (row.buyerEmail || '').trim(),
-      row.productName || 'Produit supprimé',
-      row.fileName || '',
-      row.fileSize ? `${(Number(row.fileSize) / (1024 * 1024)).toFixed(1)} Mo` : '',
-      row.license || '',
-      row.version || '',
-      Number(row.downloadCount) || 0,
-      row.lastDownloadAt ? new Date(row.lastDownloadAt).toLocaleString('fr-FR') : '',
-      row.expiresAt ? dateFr(row.expiresAt) : 'Sans expiration',
-      state(row),
-      digitalDownloadUrl(row.token),
-    ])
+    /** La date qui compte pour l'acheteur, selon la nature. */
+    const deadline = (row: (typeof rows)[number]) => {
+      const kind = normalizeDigitalKind(row.kind)
+      if (kind === 'booking') return row.bookingStartsAt ? `Créneau ${dateFr(row.bookingStartsAt)}` : ''
+      const date = kind === 'access' || kind === 'rental' ? row.accessUntil : row.expiresAt
+      return date ? dateFr(date) : 'Sans échéance'
+    }
+
+    const body = rows.map((row) => {
+      const kind = normalizeDigitalKind(row.kind)
+      const fileKind = kind === 'file' || kind === 'preorder'
+      return [
+        dateFr(row.createdAt),
+        row.orderId.slice(0, 8).toUpperCase(),
+        (row.buyerEmail || '').trim(),
+        DIGITAL_KINDS[kind].label,
+        row.productName || 'Produit supprimé',
+        fileKind ? row.fileName || '' : '',
+        fileKind && row.fileSize ? `${(Number(row.fileSize) / (1024 * 1024)).toFixed(1)} Mo` : '',
+        row.version || '',
+        row.license || '',
+        row.licenseKey || '',
+        Number(row.downloadCount) || 0,
+        row.lastDownloadAt ? new Date(row.lastDownloadAt).toLocaleString('fr-FR') : '',
+        deadline(row),
+        state(row),
+        digitalDownloadUrl(row.token),
+      ]
+    })
 
     const csv = toCsv(
       [
         'Date d’achat',
         'Référence',
         'Acheteur (e-mail)',
+        'Nature',
         'Produit',
         'Fichier',
         'Taille',
-        'Licence',
         'Version',
-        'Téléchargements',
+        'Licence',
+        'Clé délivrée',
+        'Ouvertures',
         'Dernier accès',
-        'Expiration',
+        'Échéance',
         'Statut',
         'Lien',
       ],
