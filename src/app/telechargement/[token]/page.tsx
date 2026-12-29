@@ -117,7 +117,8 @@ export default async function DigitalDownloadPage({ params, searchParams }: Page
       {/* Ouvre le lien = preuve d'achat : on retient l'appareil pour la fiche produit. */}
       <RememberDevice token={info.token} />
       <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f1fbf3] px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
-        <Check size={12} strokeWidth={3} aria-hidden="true" /> Paiement confirmé
+        <Check size={12} strokeWidth={3} aria-hidden="true" />
+        {info.total > 0 ? 'Paiement confirmé' : 'Achat confirmé'}
       </span>
 
       <h1 className="mt-3 break-words text-[21px] font-semibold leading-[1.25] tracking-[-0.02em] text-ink sm:text-[24px]">
@@ -222,15 +223,22 @@ export default async function DigitalDownloadPage({ params, searchParams }: Page
         </div>
       ) : null}
 
-      {info.releaseAt && !info.licenseKey ? (
+      {info.releaseAt && !info.licenseKey && info.kind !== 'file' ? (
         <p className="mt-3 rounded-xl bg-[#fafafa] px-3 py-2 text-[11px] leading-4 text-market-muted">
-          {info.kind === 'access' ? 'Session le' : 'Sortie prévue le'} {formatMoment(info.releaseAt)}.
+          {releaseLabel(info.kind)} {formatMoment(info.releaseAt)}.
+        </p>
+      ) : null}
+
+      {/* Un rendez-vous sans lien de réunion : dire comment la rencontre se fait. */}
+      {info.kind === 'booking' && info.booking && !info.joinUrl && !info.booking.joinUrl ? (
+        <p className="mt-2 rounded-xl bg-[#fafafa] px-3 py-2 text-[11px] leading-4 text-market-muted">
+          La boutique vous contacte pour la rencontre. Écrivez-lui si vous n’avez rien reçu.
         </p>
       ) : null}
 
       {info.accessUntil ? (
         <p className="mt-3 text-[11px] font-semibold text-market-muted">
-          Accès ouvert jusqu’au {formatMoment(info.accessUntil)}.
+          {untilLabel(info.kind)} {formatMoment(info.accessUntil)}.
         </p>
       ) : null}
 
@@ -262,7 +270,7 @@ export default async function DigitalDownloadPage({ params, searchParams }: Page
             ·
           </span>
           <Link href="/mon-compte/fichiers" className="underline underline-offset-2 hover:text-ink">
-            Mes fichiers
+            {info.kind === 'file' ? 'Mes fichiers' : 'Mes achats'}
           </Link>
         </p>
       </div>
@@ -271,6 +279,22 @@ export default async function DigitalDownloadPage({ params, searchParams }: Page
 }
 
 /** Date et heure lisibles, heure de Cotonou (UTC+1, jamais de décalage serveur). */
+/** Ce que la date annoncée signifie, nature par nature. */
+function releaseLabel(kind: string): string {
+  if (kind === 'access') return 'Session le';
+  if (kind === 'rental') return 'Location du';
+  if (kind === 'preorder') return 'Sortie prévue le';
+  return 'Date';
+}
+
+/** Fin de l'accès acheté : un mot par nature, jamais « accès » pour une location. */
+function untilLabel(kind: string): string {
+  if (kind === 'rental') return 'Location jusqu’au';
+  if (kind === 'preorder') return 'Contenu accessible jusqu’au';
+  if (kind === 'license') return 'Clé valable jusqu’au';
+  return 'Accès ouvert jusqu’au';
+}
+
 function formatMoment(date: Date): string {
   return new Intl.DateTimeFormat('fr-FR', {
     timeZone: 'Africa/Porto-Novo',

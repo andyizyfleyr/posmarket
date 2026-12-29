@@ -898,7 +898,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                                             <option value="365">1 an</option>
                                         </select>
                                         <p className="mt-1.5 text-xs leading-relaxed text-stone-500">
-                                            Passé ce délai, le lien répond « expiré ». L’achat reste valable : vous pouvez le prolonger depuis la commande, ou en envoyer un nouveau.
+                                            Vaut pour les fichiers et les précommandes. Passé ce délai, le lien répond « expiré ». L’achat reste valable : vous pouvez le prolonger depuis la commande, ou en envoyer un nouveau. Un accès, une location ou une licence suivent leur propre échéance.
                                         </p>
                                     </div>
 

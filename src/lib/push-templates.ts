@@ -2,6 +2,7 @@ import type { NotificationEvent } from '@/types';
 import type { ProductEmailItem } from '@/lib/email';
 import type { PushChannelId } from '@/lib/push';
 import { copyFor, normalizeVertical, type Vertical } from '@/lib/vertical-copy';
+import { digitalMailCopy } from '@/lib/digital-cta';
 
 /**
  * Textes des notifications push, par événement.
@@ -178,15 +179,16 @@ const TEMPLATES: Partial<Record<NotificationEvent, (d: PushData) => TemplateResu
         }
       : null,
 
-  ACCES_FICHIER: (d) =>
-    d.order || d.store
-      ? {
-          title: 'Vos fichiers sont prêts',
-          body: `Votre achat${d.store ? ` chez ${text(d.store)}` : ''} est disponible. Ouvrez l'application pour télécharger votre fichier.`,
-          url: orderUrl(d),
-          channelId: 'orders',
-        }
-      : null,
+  ACCES_FICHIER: (d) => {
+    if (!d.order && !d.store) return null
+    const copy = digitalMailCopy(d.digitalKind)
+    return {
+      title: copy.title,
+      body: `${copy.intro}${d.store ? ` Chez ${text(d.store)}.` : ''}`,
+      url: orderUrl(d),
+      channelId: 'orders',
+    }
+  },
 
   RELANCE_PANIER_ABANDONNE: (d) => ({
     title: 'Votre panier vous attend',

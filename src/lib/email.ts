@@ -7,6 +7,7 @@ import { generateProductSlug } from '@/utils/slug'
 import { digitalDownloadUrl } from '@/lib/digital-link';
 import { storeUrl } from '@/lib/store-url';
 import { copyFor, normalizeVertical, type Vertical } from '@/lib/vertical-copy';
+import { digitalMailCopy } from '@/lib/digital-cta';
 
 // ---------------------------------------------------------------------------
 // Configuration (paramètres admin /pam/settings -> system_settings, repli env)
@@ -876,19 +877,29 @@ const renderers: Record<string, EmailRenderer> = {
    * création de la commande (avec Mobile Money, l'acheteur paie souvent
    * quelques secondes/minutes après avoir validé). Un seul envoi par droit.
    */
+  /*
+   * Un seul événement pour les six natures : le texte suit ce qui a été
+   * acheté. Un rendez-vous annonçait « vos fichiers sont prêts ».
+   */
   ACCES_FICHIER: {
-    subject: (d) => (ref(d) ? `Vos fichiers — ${ref(d)}` : 'Vos fichiers sont prêts'),
-    build: (d) => ({
-      title: 'Vos fichiers sont prêts',
-      status: { text: 'Payé', tone: 'success' },
-      meta: [ref(d), d.store],
-      intro: 'Paiement reçu. Téléchargez vos fichiers autant de fois que votre quota le permet.',
-      preheader: ids(['Vos fichiers sont disponibles', d.store ? `chez ${d.store}` : '', 'Lien personnel.']),
-      products: d.products,
-      cta: hasDownloads(d.products) ? null : { href: account(), label: 'Retrouver mes achats' },
-      secondary: hasDownloads(d.products) ? { href: account(), label: 'Retrouver tous mes achats' } : null,
-      note: 'Ces liens sont personnels : ne les partagez pas. Conservez cet e-mail pour retélécharger plus tard.',
-    }),
+    subject: (d) => {
+      const copy = digitalMailCopy(d.digitalKind)
+      return ref(d) ? `${copy.title} — ${ref(d)}` : copy.title
+    },
+    build: (d) => {
+      const copy = digitalMailCopy(d.digitalKind)
+      return {
+        title: copy.title,
+        status: { text: 'Payé', tone: 'success' },
+        meta: [ref(d), d.store],
+        intro: `Paiement reçu. ${copy.intro}`,
+        preheader: ids([copy.title, d.store ? `chez ${d.store}` : '', 'Lien personnel.']),
+        products: d.products,
+        cta: hasDownloads(d.products) ? null : { href: account(), label: 'Retrouver mes achats' },
+        secondary: hasDownloads(d.products) ? { href: account(), label: 'Retrouver tous mes achats' } : null,
+        note: copy.note,
+      }
+    },
   },
 
   COMMANDE_PRET: {
@@ -1301,7 +1312,7 @@ const EMAIL_TEST_EVENTS: EmailTestEvent[] = [
   { key: 'COMMANDE_LIVREE', label: 'Commande livrée', audience: 'Acheteur', sample: () => ({ emailData: { order: '1042', store: 'Ma Belle Boutique', storeSlug: 'ma-belle-boutique', total: '12000', items: 2, products: [{ name: 'Huile d\'arachide 1L', slug: 'huile-d-arachide-1l-1a2b3c', image: 'https://placehold.co/96x96/E8EAED/5F6368?text=H', price: '2 500', qty: 2 }, { name: 'Riz parfumé 5kg', slug: 'riz-parfume-5kg-4d5e6f', image: 'https://placehold.co/96x96/E8EAED/5F6368?text=R', price: '7 000', qty: 1 }] } }) },
   { key: 'COMMANDE_ANNULEE', label: 'Commande annulée', audience: 'Acheteur', sample: () => ({ emailData: { order: '1042', store: 'Ma Belle Boutique', storeSlug: 'ma-belle-boutique', items: 2, products: [{ name: 'Huile d\'arachide 1L', slug: 'huile-d-arachide-1l-1a2b3c', price: '2 500', qty: 2 }, { name: 'Riz parfumé 5kg', slug: 'riz-parfume-5kg-4d5e6f', price: '7 000', qty: 1 }] } }) },
   { key: 'RECU_PAIEMENT', label: 'Reçu de paiement', audience: 'Acheteur', sample: () => ({ emailData: { order: '1042', total: '12000', store: 'Ma Belle Boutique', paymentLabel: 'Carte' } }) },
-  { key: 'ACCES_FICHIER', label: 'Fichiers prêts à télécharger', audience: 'Acheteur', sample: () => ({ emailData: { order: '1042', store: 'Ma Belle Boutique', storeSlug: 'ma-belle-boutique', products: [{ name: 'Pack de 12 modèles de flyers', price: '7 500', qty: 1, detail: 'Licence commerciale', downloadUrl: 'https://posmarket-eight.vercel.app/telechargement/exemple-de-jeton' }] } }) },
+  { key: 'ACCES_FICHIER', label: 'Achat numérique prêt', audience: 'Acheteur', sample: () => ({ emailData: { order: '1042', store: 'Ma Belle Boutique', storeSlug: 'ma-belle-boutique', products: [{ name: 'Pack de 12 modèles de flyers', price: '7 500', qty: 1, detail: 'Licence commerciale', downloadUrl: 'https://posmarket-eight.vercel.app/telechargement/exemple-de-jeton' }] } }) },
   { key: 'DEMANDE_AVIS', label: 'Demande d\'avis', audience: 'Acheteur', sample: () => ({ emailData: { order: '1042', store: 'Ma Belle Boutique', storeSlug: 'ma-belle-boutique', items: 2, products: [{ name: 'Huile d\'arachide 1L', slug: 'huile-d-arachide-1l-1a2b3c', price: '2 500', qty: 2 }, { name: 'Riz parfumé 5kg', slug: 'riz-parfume-5kg-4d5e6f', price: '7 000', qty: 1 }] } }) },
   { key: 'RELANCE_PANIER_ABANDONNE', label: 'Panier abandonné', audience: 'Acheteur', sample: () => ({ emailData: { name: 'Awa', items: 2, total: '7500', store: 'Ma Belle Boutique', storeSlug: 'ma-belle-boutique' } }) },
   { key: 'NOUVELLE_COMMANDE', label: 'Nouvelle commande reçue', audience: 'Vendeur', sample: () => ({ emailData: { order: '1042', buyer: 'Awa', phone: '+229 01 23 45 67', store: 'Ma Belle Boutique', storeSlug: 'ma-belle-boutique', total: '12000', items: 2, payment: 'CARTE', paymentLabel: 'Carte', products: [{ name: 'Huile d\'arachide 1L', slug: 'huile-d-arachide-1l-1a2b3c', price: '2 500', qty: 2 }, { name: 'Riz parfumé 5kg', slug: 'riz-parfume-5kg-4d5e6f', price: '7 000', qty: 1 }] } }) },

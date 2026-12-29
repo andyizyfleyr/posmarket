@@ -13,6 +13,7 @@ import { randomBytes } from 'node:crypto'
 import { db } from '@/db'
 import {
   digitalAvailability,
+  digitalBookings,
   digitalBuyerDevices,
   digitalEntitlements,
   digitalLicenseKeys,
@@ -38,7 +39,12 @@ import { digitalExpiryByStore, sendDigitalAccessEmail } from '@/lib/digital-deli
 import { resolveOwnedDigital } from '@/lib/digital-ownership'
 import { DIGITAL_TOKEN_RE, resolveDigitalAccess } from '@/lib/digital-access'
 import { ensureVisitorId } from '@/lib/visitor'
-import { durationLabel, normalizeDigitalKind, resolveDigitalCta } from '@/lib/digital-cta'
+import {
+    durationLabel,
+    normalizeDigitalKind,
+    resolveDigitalCta,
+    type DigitalKind,
+} from '@/lib/digital-cta'
 import { readDigitalQuestions } from '@/lib/digital-questions'
 import { readDigitalVariants, sanitizeDigitalVariants } from '@/lib/digital-variants'
 import { listBookableSlots } from '@/lib/digital-booking'
@@ -602,9 +608,17 @@ export async function grantMissingDigitalAccessAction(
 
 
 
-/** Un fichier acheté, tel que l'acheteur doit le voir. */
+/**
+ * Un achat numérique, tel que l'acheteur doit le voir.
+ *
+ * La nature fait partie du contrat : sans elle, l'écran ne pouvait afficher
+ * qu'une chose — « fichier / Téléchargeable / Télécharger » — pour un accès,
+ * une clé ou un rendez-vous.
+ */
 export type BuyerFile = {
     entitlementId: string;
+    /** Nature achetée : fichier, accès, rendez-vous, précommande, location, licence. */
+    kind: DigitalKind;
     productName: string;
     fileName: string | null;
     fileSize: number | null;
@@ -614,9 +628,21 @@ export type BuyerFile = {
     downloadCount: number;
     maxDownloads: number | null;
     lastDownloadAt: string | null;
+    /** Fin de l'accès acheté (abonnement, location) — distincte du lien. */
+    accessUntil: string | null;
+    /** Fin de validité du lien lui-même. */
     expiresAt: string | null;
     revoked: boolean;
     purchasedAt: string | null;
+    /** Clé de licence, si la nature en produit une. */
+    licenseKey: string | null;
+    /** Créneau réservé, pour un rendez-vous ou une session. */
+    bookingStartsAt: string | null;
+    bookingStatus: string | null;
+    /** Lien de session / réunion, s'il existe. */
+    joinUrl: string | null;
+    /** Le vendeur a déposé des liens (accès, location, précommande). */
+    hasLinks: boolean;
 };
 
 /**
@@ -658,37 +684,62 @@ export async function loadMyFilesAction(): Promise<{ success: boolean; files?: B
                 lastDownloadAt: digitalEntitlements.lastDownloadAt,
                 expiresAt: digitalEntitlements.expiresAt,
                 revokedAt: digitalEntitlements.revokedAt,
+                kind: digitalEntitlements.kind,
+                accessUntil: digitalEntitlements.accessUntil,
+                licenseKey: digitalEntitlements.licenseKey,
+                overrideMax: digitalEntitlements.maxDownloads,
                 orderId: orders.id,
                 purchasedAt: orders.date,
                 storeName: stores.name,
                 productName: products.name,
                 fileName: products.digitalFileName,
                 fileSize: products.digitalFileSize,
-                maxDownloads: products.digitalMaxDownloads,
+                productMax: products.digitalMaxDownloads,
+                /* Le lien d'invitation et les liens livrés vivent sur le produit :
+                   l'écran du compte doit pouvoir dire « ouvrir mon accès ». */
+                joinUrl: products.digitalJoinUrl,
+                links: products.digitalLinks,
+                bookingStartsAt: digitalBookings.startsAt,
+                bookingStatus: digitalBookings.status,
             })
             .from(digitalEntitlements)
             .innerJoin(orders, eq(orders.id, digitalEntitlements.orderId))
             .innerJoin(stores, eq(stores.id, digitalEntitlements.storeId))
             .leftJoin(products, eq(products.id, digitalEntitlements.productId))
+            .leftJoin(digitalBookings, eq(digitalBookings.id, digitalEntitlements.bookingId))
             .where(and(ownership, sql`UPPER(COALESCE(${orders.paymentStatus}, '')) = 'PAID'`))
             .orderBy(sql`${orders.date} DESC`)
             .limit(200)
 
-        const files: BuyerFile[] = (rows || []).map((row) => ({
-            entitlementId: row.entitlementId,
-            productName: row.productName || 'Fichier',
-            fileName: row.fileName,
-            fileSize: row.fileSize,
-            storeName: row.storeName || 'Boutique',
-            orderId: row.orderId,
-            token: row.token,
-            downloadCount: Number(row.downloadCount) || 0,
-            maxDownloads: row.maxDownloads ?? null,
-            lastDownloadAt: row.lastDownloadAt ? new Date(row.lastDownloadAt).toISOString() : null,
-            expiresAt: row.expiresAt ? new Date(row.expiresAt).toISOString() : null,
-            revoked: !!row.revokedAt,
-            purchasedAt: row.purchasedAt ? new Date(row.purchasedAt).toISOString() : null,
-        }))
+        const files: BuyerFile[] = (rows || []).map((row) => {
+            const kind = normalizeDigitalKind(row.kind)
+            /* La surcharge du droit prime sur la règle du produit : le compte
+               annonçait « quota atteint » alors que la page de livraison en
+               accordait encore. */
+            const maxDownloads = row.overrideMax ?? row.productMax ?? null
+            return {
+                entitlementId: row.entitlementId,
+                kind,
+                productName: row.productName || 'Achat numérique',
+                fileName: row.fileName,
+                fileSize: row.fileSize,
+                storeName: row.storeName || 'Boutique',
+                orderId: row.orderId,
+                token: row.token,
+                downloadCount: Number(row.downloadCount) || 0,
+                maxDownloads: maxDownloads === null ? null : Number(maxDownloads),
+                lastDownloadAt: row.lastDownloadAt ? new Date(row.lastDownloadAt).toISOString() : null,
+                accessUntil: row.accessUntil ? new Date(row.accessUntil).toISOString() : null,
+                expiresAt: row.expiresAt ? new Date(row.expiresAt).toISOString() : null,
+                revoked: !!row.revokedAt,
+                purchasedAt: row.purchasedAt ? new Date(row.purchasedAt).toISOString() : null,
+                licenseKey: row.licenseKey || null,
+                bookingStartsAt: row.bookingStartsAt ? new Date(row.bookingStartsAt).toISOString() : null,
+                bookingStatus: row.bookingStatus || null,
+                joinUrl: row.joinUrl || null,
+                hasLinks: Array.isArray(row.links) && row.links.length > 0,
+            }
+        })
 
         return { success: true, files }
     } catch (error) {
