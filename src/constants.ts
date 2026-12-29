@@ -190,6 +190,43 @@ export const CATEGORY_MAPPING: Record<string, string> = {
   'Papeterie': 'Livres & Papeterie',
   'Jouets': 'Jouets & Enfants',
   'Bébés': 'Jouets & Enfants',
+  /*
+   * Trente rayons ajoutés après les premiers retours vendeurs : les catégories
+   * existantes étaient trop larges (« Alimentation » couvrait les épices, les
+   * céréales et les couches). Chaque ajout suit une catégorie parente déjà
+   * présente, pour que le filtre par verticale continue de marcher.
+   * La migration 0082 pose les mêmes lignes en base, à l'identique.
+   */
+  'Flacons & Pots': 'Cosmétique & Emballage',
+  'Étiquettes & Stickers': 'Cosmétique & Emballage',
+  'Sacs Kraft & Emballage': 'Cosmétique & Emballage',
+  'Accessoires Téléphone': 'Électronique & High-Tech',
+  'Informatique': 'Électronique & High-Tech',
+  'Énergie & Solaire': 'Électronique & High-Tech',
+  'Bijoux & Fantaisie': 'Mode & Accessoires',
+  'Pagnes & Tissus': 'Mode & Accessoires',
+  'Lunettes': 'Mode & Accessoires',
+  'Produits Locaux': 'Épicerie & Supermarché',
+  'Épices & Condiments': 'Épicerie & Supermarché',
+  'Céréales & Légumineuses': 'Épicerie & Supermarché',
+  'Huiles & Corps Gras': 'Épicerie & Supermarché',
+  'Hygiène & Entretien': 'Épicerie & Supermarché',
+  'Bébé & Couches': 'Épicerie & Supermarché',
+  'Grillades & Braisés': 'Restauration & Livraison Rapide',
+  'Poisson & Fruits de Mer': 'Restauration & Livraison Rapide',
+  'Jus & Cocktails': 'Restauration & Livraison Rapide',
+  'Pâtisserie': 'Restauration & Livraison Rapide',
+  'Cuisine & Vaisselle': 'Mobilier & Décoration',
+  'Linge de Maison': 'Mobilier & Décoration',
+  'Soins Capillaires': 'Beauté, Santé & Bien-être',
+  'Parfums': 'Beauté, Santé & Bien-être',
+  'Compléments Alimentaires': 'Beauté, Santé & Bien-être',
+  'Pièces Détachées': 'Auto & Moto',
+  'Lubrifiants & Huiles Moteur': 'Auto & Moto',
+  'Équipement Sportif': 'Sport & Loisirs',
+  'Vélos & Trottinettes': 'Sport & Loisirs',
+  'Peinture & Revêtement': 'Bricolage & Jardin',
+  'Fournitures Scolaires': 'Livres & Papeterie',
   'Général': 'Divers'
 };
 

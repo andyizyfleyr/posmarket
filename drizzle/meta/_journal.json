@@ -412,6 +412,13 @@
       "when": 1799900000000,
       "tag": "0081_digital_kinds_merge",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1800000000000,
+      "tag": "0082_product_categories_more",
+      "breakpoints": true
     }
   ]
 }
