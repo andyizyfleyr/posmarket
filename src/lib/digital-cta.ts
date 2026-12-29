@@ -421,3 +421,74 @@ export function digitalQuestionsAllowed(kind: unknown, dated = false): boolean {
   if (k === 'access') return dated;
   return true;
 }
+
+/**
+ * Textes de la feuille d'achat, par nature.
+ *
+ * La feuille parlait de « fichier » à tout le monde : un rendez-vous annonçait
+ * « E-mail pour recevoir le fichier » et « Le fichier se télécharge dès la
+ * confirmation du paiement ». Une offre de créneau n'a rien à télécharger —
+ * c'est exactement ce que la refonte devait supprimer, et l'écran d'achat y
+ * avait échappé.
+ */
+export interface DigitalSheetCopy {
+  /** Libellé du champ e-mail. */
+  emailLabel: string;
+  /** Ce qui part à cette adresse, avant la clause de temps. */
+  emailLead: string;
+  /** Ligne sous le bouton de paiement. */
+  payNote: string;
+  /** Bouton quand l'offre est offerte (prix à 0). */
+  freeCta: string;
+  /** Fin de phrase quand la boutique n'a pas de paiement en ligne. */
+  unavailable: string;
+}
+
+const DIGITAL_SHEET: Record<DigitalKind, DigitalSheetCopy> = {
+  file: {
+    emailLabel: 'E-mail pour recevoir le fichier',
+    emailLead: 'Votre lien de téléchargement y sera envoyé dès',
+    payNote: 'Le fichier se télécharge dès la confirmation du paiement.',
+    freeCta: 'Obtenir le fichier',
+    unavailable: 'ce fichier ne peut pas être acheté pour le moment.',
+  },
+  access: {
+    emailLabel: 'E-mail pour recevoir votre accès',
+    emailLead: 'Votre lien d’accès y sera envoyé dès',
+    payNote: 'Votre lien s’ouvre dès la confirmation du paiement.',
+    freeCta: 'Rejoindre',
+    unavailable: 'cet accès ne peut pas être acheté pour le moment.',
+  },
+  booking: {
+    emailLabel: 'E-mail pour recevoir le rendez-vous',
+    emailLead: 'La confirmation et le lien du rendez-vous y seront envoyés dès',
+    payNote: 'Votre créneau est réservé dès le paiement.',
+    freeCta: 'Réserver ma place',
+    unavailable: 'ce rendez-vous ne peut pas être réservé pour le moment.',
+  },
+  preorder: {
+    emailLabel: 'E-mail pour recevoir le contenu',
+    emailLead: 'Votre lien y sera envoyé dès',
+    payNote: 'Le contenu s’ouvre à la date de sortie.',
+    freeCta: 'Précommander',
+    unavailable: 'cette précommande ne peut pas être achetée pour le moment.',
+  },
+  rental: {
+    emailLabel: 'E-mail pour recevoir la location',
+    emailLead: 'Votre lien de location y sera envoyé dès',
+    payNote: 'Votre location s’ouvre à la date choisie, pour la durée louée.',
+    freeCta: 'Louer',
+    unavailable: 'cette location ne peut pas être louée pour le moment.',
+  },
+  license: {
+    emailLabel: 'E-mail pour recevoir la clé',
+    emailLead: 'Votre clé y sera envoyée dès',
+    payNote: 'Votre clé s’affiche dès la confirmation du paiement.',
+    freeCta: 'Obtenir ma clé',
+    unavailable: 'cette licence ne peut pas être achetée pour le moment.',
+  },
+};
+
+export function digitalSheetCopy(kind: unknown): DigitalSheetCopy {
+  return DIGITAL_SHEET[normalizeDigitalKind(kind)];
+}
