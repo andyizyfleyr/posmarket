@@ -76,6 +76,18 @@ if (!url) {
 const MIGRATIONS = [
   {
     /*
+     * Livraison par liens : un accès ou une location se remettent souvent par
+     * une URL (espace membre, vidéo privée), pas par un fichier déposé.
+     *
+     * Sonde : la colonne `digital_links` existe → la migration est passée.
+     */
+    file: '0076_digital_links.sql',
+    describe: 'produits numériques : liens de livraison après paiement',
+    probe: `SELECT 1 FROM information_schema.columns
+            WHERE table_name = 'products' AND column_name = 'digital_links'`,
+  },
+  {
+    /*
      * Produits numériques V2 : type d'offre, verbe affiché (CTA), fichiers
      * multiples, formules de durée, disponibilités, rendez-vous, clés de
      * licence et invitations communauté.

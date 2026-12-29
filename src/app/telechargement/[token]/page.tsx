@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { AlertTriangle, CalendarClock, Check, KeyRound, Lock } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, CalendarClock, Check, KeyRound, Lock } from 'lucide-react';
 import { DIGITAL_ACCESS_MESSAGE, resolveDigitalAccess } from '@/lib/digital-access';
 import { digitalDownloadPath } from '@/lib/digital-link';
 import { storeUrl } from '@/lib/store-url';
@@ -192,6 +192,25 @@ export default async function DigitalDownloadPage({ params, searchParams }: Page
         >
           Ouvrir l’invitation
         </a>
+      ) : null}
+
+      {/* Le contenu d'un accès, d'une location ou d'une précommande : des
+          liens, pas un fichier. Un bouton par lien, libellé par le vendeur. */}
+      {info.links.length > 0 ? (
+        <div className="mt-3 space-y-2">
+          {info.links.map((link, index) => (
+            <a
+              key={`${link.url}-${index}`}
+              href={link.url}
+              target="_blank"
+              rel="noreferrer"
+              className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl bg-ink px-4 py-3 text-left text-[14px] font-semibold text-white transition-colors hover:bg-[#454b52]"
+            >
+              <span className="min-w-0 truncate">{link.label}</span>
+              <ArrowUpRight size={16} aria-hidden="true" className="shrink-0 opacity-80" />
+            </a>
+          ))}
+        </div>
       ) : null}
 
       {info.releaseAt && !info.licenseKey ? (

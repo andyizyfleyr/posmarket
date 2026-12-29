@@ -45,8 +45,10 @@ import Button from '../components/Button';
 import { deleteProductAction, bulkDeleteProductsAction, getProductsAction, duplicateProductAction } from '@/app/actions/inventory';
 import { saveProductRequest } from '@/lib/inventory-save';
 import {
+  DigitalCtaPicker,
   DigitalKindDetails,
   DigitalKindPicker,
+  DigitalLinksEditor,
   type DigitalAvailabilityDraft,
   type DigitalOfferValue,
   type DigitalPlanDraft,
@@ -59,46 +61,50 @@ import {
 import {
   DIGITAL_KINDS,
   ctaLabel,
+  digitalDeliveryMissing,
+  digitalDeliveryTakesFile,
+  digitalDeliveryTakesLink,
   normalizeDigitalKind,
   resolveDigitalCta,
   type DigitalCta,
 } from '@/lib/digital-cta';
+import { sanitizeDigitalLinks, type DigitalLink } from '@/lib/digital-links';
 
 /** Titre de l'étape 2 : le contenu attendu dépend de la nature vendue. */
 function digitalKindStepTitle(kind: unknown): string {
   switch (normalizeDigitalKind(kind)) {
     case 'access':
-      return 'Vos formules d’accès';
+      return 'Le prix et le contenu de l’accès';
     case 'rental':
-      return 'Vos durées de location';
+      return 'Le prix et le contenu de la location';
     case 'booking':
-      return 'Vos disponibilités';
+      return 'Le prix et vos disponibilités';
     case 'event':
-      return 'Votre session';
+      return 'Le prix et votre session';
     case 'preorder':
-      return 'Votre sortie';
+      return 'Le prix et la sortie';
     case 'license':
-      return 'Vos clés';
+      return 'Le prix et les clés';
     case 'community':
-      return 'Votre invitation';
+      return 'Le prix et l’invitation';
     default:
       return 'Le prix et le fichier';
   }
 }
 
-/** Une ligne, sous le titre de l'étape 2. */
+/** Une ligne, sous le titre de la dernière étape. */
 function digitalKindStepHint(kind: unknown): string {
   switch (normalizeDigitalKind(kind)) {
     case 'access':
-      return 'Le prix, puis les durées proposées : sans formule, l’achat est refusé.';
+      return 'Le prix, les liens ou le fichier livrés, puis les durées proposées : sans formule, l’achat est refusé.';
     case 'rental':
-      return 'Le prix par période, puis les durées de location.';
+      return 'Le prix par période, les liens ou le fichier, puis les durées de location.';
     case 'booking':
       return 'Le prix de la séance, puis vos jours et horaires de disponibilité.';
     case 'event':
       return 'Le prix de la place, la date de la session et le lien pour la rejoindre.';
     case 'preorder':
-      return 'Le prix, la date de sortie et le fichier livré à cette date.';
+      return 'Le prix, la date de sortie et le contenu livré à cette date.';
     case 'license':
       return 'Le prix de la clé, puis les clés à distribuer.';
     case 'community':
@@ -160,8 +166,17 @@ function digitalKindDetailLabel(kind: unknown): string {
 
 /** Seules ces natures livrent un fichier : elles seules exigent un dépôt. */
 function digitalKindDeliversFile(kind: unknown): boolean {
-  const value = normalizeDigitalKind(kind);
-  return value === 'file' || value === 'access' || value === 'rental' || value === 'preorder';
+  return digitalDeliveryTakesFile(kind);
+}
+
+/**
+ * Natures qui se livrent par une liste de liens.
+ *
+ * Session et communauté ont déjà leur champ unique (« lien d'invitation »),
+ * branché sur les réservations : on ne leur ajoute pas une liste.
+ */
+function digitalLinksAllowed(kind: unknown): boolean {
+  return digitalDeliveryTakesLink(kind) && !['event', 'community'].includes(normalizeDigitalKind(kind));
 }
 import { DescriptionBlocksEditor } from '@/components/storefront/DescriptionBlocksEditor';
 import { ProductDescription } from '@/components/storefront/ProductDescription';
@@ -268,7 +283,8 @@ const InventoryView: React.FC<InventoryViewProps> = ({
    * l'enregistrement impose ces règles côté données.
    */
   const digitalForm = businessType === 'digital';
-  const lastStep = digitalForm ? 2 : 3;
+  /* Trois étapes, numérique compris : la nature, la fiche, le contenu. */
+  const lastStep = 3;
   const [currentStep, setCurrentStep] = useState(1);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [_variantNotice, setVariantNotice] = useState<string | null>(null);
@@ -375,6 +391,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
         digitalDepositPct: product.digitalDepositPct ?? undefined,
         digitalCapacity: product.digitalCapacity ?? undefined,
         digitalJoinUrl: product.digitalJoinUrl || '',
+        digitalLinks: Array.isArray(product.digitalLinks) ? product.digitalLinks : [],
       };
     }
     return {
@@ -386,7 +403,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
       businessType, options: [], variants: [],
       digitalLicense: digitalDefaults?.license || '', digitalVersion: '',
       digitalMaxDownloads: digitalDefaults?.maxDownloads,
-      digitalKind: 'file', digitalCta: 'buy',
+      digitalKind: 'file', digitalCta: 'buy', digitalLinks: [],
     };
   });
 
@@ -403,6 +420,12 @@ const InventoryView: React.FC<InventoryViewProps> = ({
     capacity: formData.digitalCapacity ?? undefined,
     joinUrl: formData.digitalJoinUrl || '',
   };
+
+  /* Les liens tels qu'ils sont saisis (URL non encore validée comprise). */
+  const digitalLinksDraft: DigitalLink[] = (formData.digitalLinks ?? []).map((link) => ({
+    label: String(link?.label ?? ''),
+    url: String(link?.url ?? ''),
+  }));
 
   /*
    * Changement de nature : on écrit le champ, on remet le verbe dans le cadre
@@ -793,8 +816,19 @@ const InventoryView: React.FC<InventoryViewProps> = ({
         }
       }
       const payload = editingProduct ? { ...editingProduct, ...formData, description } : { ...formData, description };
+      /*
+       * Les liens partent assainis : une ligne vide ou une URL `javascript:`
+       * n'est jamais enregistrée, même si elle est encore à l'écran.
+       */
+      if (!digitalForm) payload.digitalLinks = [];
+      else payload.digitalLinks = sanitizeDigitalLinks(formData.digitalLinks);
 
       if (digitalForm) {
+        if (formData.price === undefined || formData.price === null || !Number.isFinite(Number(formData.price))) {
+          setSubmitError('Renseignez un prix en FCFA (mettez 0 pour offrir le contenu).');
+          setIsSubmitting(false);
+          return;
+        }
         // Toujours publié (une offre numérique se vend en ligne, pas en
         // caisse), et livraison immédiate : ni délai, ni préparation. Aucune
         // déclinaison : un accès n'a pas de couleur ni de taille.
@@ -831,6 +865,31 @@ const InventoryView: React.FC<InventoryViewProps> = ({
         }
         if (kind === 'booking' && digitalAvailabilityDraft.weekdays.length === 0) {
           setSubmitError('Choisissez au moins un jour de disponibilité pour les rendez-vous.');
+          setIsSubmitting(false);
+          return;
+        }
+        /*
+         * Le contenu livrable : un fichier, un lien, ou les deux selon la
+         * nature. Sans lui, la vente est refusée par le tunnel — autant le dire
+         * ici, sur l'écran qui permet de le corriger.
+         */
+        if (digitalLinksAllowed(kind)) {
+          const links = sanitizeDigitalLinks(formData.digitalLinks);
+          const hasFile = !!pendingDigitalFile || !!digitalFileMeta;
+          if (links.length === 0 && !hasFile) {
+            setSubmitError(digitalDeliveryMissing(kind));
+            setIsSubmitting(false);
+            return;
+          }
+          const typed = digitalLinksDraft.filter((link) => link.url.trim() !== '');
+          if (typed.length !== links.length) {
+            setSubmitError('Un des liens saisis n’est pas une adresse valide (http:// ou https://).');
+            setIsSubmitting(false);
+            return;
+          }
+        }
+        if (kind === 'file' && !pendingDigitalFile && !digitalFileMeta) {
+          setSubmitError(digitalDeliveryMissing(kind));
           setIsSubmitting(false);
           return;
         }
@@ -1221,12 +1280,12 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                 return <article key={product.id} className={viewType === 'grid' ? `relative flex min-w-0 flex-col rounded-2xl border p-3 transition ${isSelected ? 'border-stone-400 bg-stone-50' : 'border-stone-200 hover:border-stone-300 hover:shadow-sm'}` : `grid grid-cols-[16px_48px_minmax(0,1fr)] items-start gap-x-2 gap-y-2 px-3 py-3 transition sm:flex sm:flex-wrap sm:items-center sm:gap-4 sm:px-6 sm:py-4 ${isSelected ? 'bg-stone-50' : 'hover:bg-stone-50/70'}`}>
                   <label className={viewType === 'grid' ? 'absolute left-4 top-4 z-10 rounded-md bg-white/90 p-1 shadow-sm' : 'shrink-0'}><span className="sr-only">Sélectionner {product.name}</span><input type="checkbox" checked={isSelected} onChange={() => toggleSelect(product.id)} className="h-4 w-4 rounded border-stone-300 accent-[#2e3236]" /></label>
                   <div className={viewType === 'grid' ? 'relative mb-3 aspect-square w-full' : 'relative h-12 w-12 shrink-0 sm:h-20 sm:w-20'}><ProductImage src={product.image} alt={product.name} sizes={IMAGE_SIZES.inventoryGrid} containerClassName="rounded-xl border border-stone-100 bg-stone-50" /></div>
-                  <div className="min-w-0 flex-1"><h3 className="break-words text-xs font-semibold text-stone-900 sm:truncate sm:text-sm" title={product.name}>{product.name}</h3><p className="mt-1 break-words text-xs text-stone-500 sm:truncate">{product.category || 'Sans catégorie'}</p><div className="mt-2 flex flex-wrap items-center gap-2"><span className={`site-badge rounded-md text-[11px] font-semibold ${businessType === 'digital' ? 'bg-[#f5f5f5] text-[#2e3236]' : product.isOnline !== false ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700'}`}>{businessType === 'digital' ? DIGITAL_KINDS[normalizeDigitalKind(product.digitalKind)].label : product.isOnline !== false ? 'En ligne et caisse' : 'Caisse uniquement'}</span>{businessType === 'digital' && digitalKindDeliversFile(product.digitalKind) && !product.digitalFileName && <span className="site-badge rounded-md bg-rose-50 text-[11px] font-semibold text-rose-700">Fichier manquant</span>}{!!product.rating && <span className="inline-flex items-center gap-1 text-xs text-stone-500"><Star size={12} className="fill-amber-400 text-amber-400" /> {product.rating.toFixed(1)} ({formatNumber(product.reviewCount || 0)})</span>}</div></div>
+                  <div className="min-w-0 flex-1"><h3 className="break-words text-xs font-semibold text-stone-900 sm:truncate sm:text-sm" title={product.name}>{product.name}</h3><p className="mt-1 break-words text-xs text-stone-500 sm:truncate">{product.category || 'Sans catégorie'}</p><div className="mt-2 flex flex-wrap items-center gap-2"><span className={`site-badge rounded-md text-[11px] font-semibold ${businessType === 'digital' ? 'bg-[#f5f5f5] text-[#2e3236]' : product.isOnline !== false ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700'}`}>{businessType === 'digital' ? DIGITAL_KINDS[normalizeDigitalKind(product.digitalKind)].label : product.isOnline !== false ? 'En ligne et caisse' : 'Caisse uniquement'}</span>{businessType === 'digital' && normalizeDigitalKind(product.digitalKind) === 'file' && !product.digitalFileName && <span className="site-badge rounded-md bg-rose-50 text-[11px] font-semibold text-rose-700">Fichier manquant</span>}{!!product.rating && <span className="inline-flex items-center gap-1 text-xs text-stone-500"><Star size={12} className="fill-amber-400 text-amber-400" /> {product.rating.toFixed(1)} ({formatNumber(product.reviewCount || 0)})</span>}</div></div>
                   <div className={viewType === 'grid' ? 'mt-3 flex flex-wrap items-end justify-between gap-2 sm:mt-4 sm:flex-nowrap' : 'col-start-3 flex w-full min-w-0 items-center justify-between gap-2 sm:ml-0 sm:w-auto sm:flex-none sm:justify-end sm:gap-4'}><div className="sm:min-w-28"><p className="text-sm font-semibold text-stone-900">{formatCurrency(product.price)}{product.unit && product.unit !== 'pièce' && <span className="text-xs font-normal text-stone-500"> / {product.unit}</span>}</p>{!!product.wholesalePrice && <p className="mt-1 text-[11px] text-stone-500">Gros : {formatCurrency(product.wholesalePrice)}</p>}<p className={`mt-1 flex flex-wrap items-center gap-x-2 text-xs font-semibold ${lowStock ? 'text-red-600' : 'text-stone-500'}`}>{businessType === 'digital' ? (
                           <>
                             <span className="inline-flex items-center gap-1"><Download size={12} />{formatNumber(digitalStats?.[product.id]?.downloads || 0)} téléchargement{(digitalStats?.[product.id]?.downloads || 0) > 1 ? 's' : ''}</span>
                             <span className="text-stone-400">·</span>
-                            <span className="max-w-[160px] truncate text-stone-500" title={product.digitalFileName || 'Aucun fichier'}>{product.digitalFileName ? `${product.digitalFileName}${product.digitalFileSize ? ` · ${formatFileSize(product.digitalFileSize)}` : ''}` : 'Aucun fichier'}</span>
+                            <span className="max-w-[160px] truncate text-stone-500" title={product.digitalFileName || (digitalKindDeliversFile(product.digitalKind) ? 'Aucun fichier' : 'Liens livrés après paiement')}>{product.digitalFileName ? `${product.digitalFileName}${product.digitalFileSize ? ` · ${formatFileSize(product.digitalFileSize)}` : ''}` : digitalKindDeliversFile(product.digitalKind) ? 'Aucun fichier' : 'Contenu livré après paiement'}</span>
                           </>
                         ) : <>{lowStock && <AlertCircle size={12} className="mr-1 inline" />}Stock : {product.stock}</>}</p></div>
                     {permissions.canManageInventory && <div className="flex shrink-0 gap-1"><button type="button" onClick={() => void handleCopyProductLink(product)} aria-label={`Copier le lien de ${product.name}`} title="Copier le lien de la fiche" className="rounded-lg p-2.5 text-stone-400 hover:bg-stone-100 hover:text-stone-900">{copiedId === product.id ? <Check size={16} className="text-emerald-600" /> : <Link2 size={16} />}</button><button type="button" onClick={() => void handleDuplicate(product)} disabled={duplicatingId === product.id} aria-label={`Dupliquer ${product.name}`} title="Dupliquer cette fiche (copie hors ligne)" className="rounded-lg p-2.5 text-stone-400 hover:bg-stone-100 hover:text-stone-900 disabled:opacity-50">{duplicatingId === product.id ? <Loader2 size={16} className="animate-spin spinner-always" /> : <Copy size={16} />}</button><button type="button" onClick={() => handleOpenModal(product)} aria-label={`Modifier ${product.name}`} className="rounded-lg p-2.5 text-stone-500 hover:bg-stone-100 hover:text-stone-900"><Edit size={16} /></button><button type="button" onClick={() => handleDelete(product.id, product.name)} aria-label={`Supprimer ${product.name}`} className="rounded-lg p-2.5 text-stone-400 hover:bg-red-50 hover:text-red-600"><Trash2 size={16} /></button></div>}</div>
@@ -1244,25 +1303,29 @@ const InventoryView: React.FC<InventoryViewProps> = ({
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_285px] lg:gap-6">
             <div className="min-w-0 overflow-hidden rounded-2xl border border-stone-200/80 bg-white shadow-[0_8px_28px_rgba(41,37,36,0.04)] sm:rounded-3xl">
               <nav aria-label="Étapes du formulaire produit" className="border-b border-stone-100 px-4 py-4 sm:px-7 sm:py-5">
-                <div className={`grid gap-1 sm:gap-3 ${digitalForm ? 'grid-cols-2' : 'grid-cols-3'}`}>
+                <div className="grid grid-cols-3 gap-1 sm:gap-3">
                   {[
                     {
                       s: 1,
-                      label: digitalForm ? 'Offre' : 'Informations',
-                      detail: digitalForm ? 'Nature et identité' : 'Identité et médias',
+                      label: digitalForm ? 'Nature' : 'Informations',
+                      detail: digitalForm ? 'Ce que vous vendez' : 'Identité et médias',
                     },
                     {
                       s: 2,
-                      label: digitalForm ? 'Contenu' : 'Vente',
-                      detail: digitalForm ? digitalKindDetailLabel(formData.digitalKind) : 'Prix et fichier',
+                      label: digitalForm ? 'Fiche' : 'Vente',
+                      detail: digitalForm ? 'Nom, photos, description' : 'Prix et fichier',
                     },
-                    ...(digitalForm ? [] : [{ s: 3, label: 'Variantes', detail: 'Options du produit' }]),
+                    {
+                      s: 3,
+                      label: digitalForm ? 'Contenu' : 'Variantes',
+                      detail: digitalForm ? digitalKindDetailLabel(formData.digitalKind) : 'Options du produit',
+                    },
                   ].map((step) => {
                     const isActive = currentStep === step.s;
                     const isCompleted = currentStep > step.s;
                     return <button key={step.s} type="button" aria-current={isActive ? 'step' : undefined}
                       onClick={() => {
-                        if (step.s < currentStep || (step.s === 2 && formData.name?.trim()) || (step.s === 3 && formData.name?.trim() && Number(formData.price) > 0)) {
+                        if (step.s < currentStep || (step.s === 2 && formData.name?.trim()) || (step.s === 3 && formData.name?.trim() && formData.price !== undefined)) {
                           setCurrentStep(step.s); setSubmitError(null);
                         }
                       }}
@@ -1276,25 +1339,29 @@ const InventoryView: React.FC<InventoryViewProps> = ({
               <div className="p-4 sm:p-7 md:p-8">
                 <div className="mb-4 border-b border-stone-100 pb-3 sm:mb-7 sm:pb-5">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2e3236]">Étape {currentStep} sur {lastStep}</p>
-                  <h2 className="mt-1.5 text-lg font-semibold tracking-tight text-stone-900 sm:text-xl">{currentStep === 1 ? (digitalForm ? 'Ce que vous vendez' : 'Présentez votre produit') : currentStep === 2 ? (digitalForm ? digitalKindStepTitle(formData.digitalKind) : 'Définissez vos conditions de vente') : 'Personnalisez vos variantes'}</h2>
-                  <p className="mt-1.5 text-sm leading-relaxed text-stone-500">{currentStep === 1 ? (digitalForm ? 'Choisissez la nature de l’offre, puis nommez-la. Les champs suivants en découlent.' : 'Les informations essentielles qui permettront de le reconnaître.') : currentStep === 2 ? (digitalForm ? digitalKindStepHint(formData.digitalKind) : 'Renseignez le prix, le stock et les options de vente.') : 'Ajoutez des options si votre produit existe en plusieurs versions.'}</p>
+                  <h2 className="mt-1.5 text-lg font-semibold tracking-tight text-stone-900 sm:text-xl">{currentStep === 1 ? (digitalForm ? 'Ce que vous vendez' : 'Présentez votre produit') : currentStep === 2 ? (digitalForm ? 'Présentez votre offre' : 'Définissez vos conditions de vente') : digitalForm ? digitalKindStepTitle(formData.digitalKind) : 'Personnalisez vos variantes'}</h2>
+                  <p className="mt-1.5 text-sm leading-relaxed text-stone-500">{currentStep === 1 ? (digitalForm ? 'Une seule décision : la nature. Tous les champs suivants en découlent.' : 'Les informations essentielles qui permettront de le reconnaître.') : currentStep === 2 ? (digitalForm ? 'Un nom, une photo, une description. Ce que l’acheteur voit avant de payer.' : 'Renseignez le prix, le stock et les options de vente.') : digitalForm ? digitalKindStepHint(formData.digitalKind) : 'Ajoutez des options si votre produit existe en plusieurs versions.'}</p>
                 </div>
               {/* ============================================================ */}
               {/* STEP 1: IDENTITÉ & MÉDIAS                                    */}
               {/* ============================================================ */}
-              {currentStep === 1 && (
-                <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
-                  {/*
-                    La nature de l'offre est la première décision, pas la
-                    dernière : elle décide des champs de l'étape suivante.
-                  */}
-                  {digitalForm && (
-                    <DigitalKindPicker
-                      value={digitalOfferValue}
-                      onChange={handleDigitalOfferChange}
-                    />
-                  )}
+              {/*
+                Étape 1 numérique : uniquement la nature. Rien d'autre à
+                l'écran — les champs de livraison, de prix et de conditions
+                n'existent pas encore, puisque la nature les décide.
+              */}
+              {digitalForm && currentStep === 1 && (
+                <div className="space-y-4 animate-in slide-in-from-right-4 duration-300">
+                  <DigitalKindPicker
+                    value={digitalOfferValue}
+                    onChange={handleDigitalOfferChange}
+                  />
+                </div>
+              )}
 
+              {/* Étape 2 numérique / étape 1 ailleurs : la fiche. */}
+              {(digitalForm ? currentStep === 2 : currentStep === 1) && (
+                <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
                   {/* Nom du produit */}
                   <div>
                     <div className="flex items-center justify-between mb-2">
@@ -1466,120 +1533,6 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                     </div>
                   </div>
 
-                  {/* Fichier du produit digital — même carte que les photos.
-                      Inutile pour un rendez-vous, une licence ou une
-                      communauté : ces offres n'ont rien à télécharger. */}
-                  {businessType === 'digital' &&
-                    digitalKindDeliversFile(formData.digitalKind) && (
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <label className="text-xs font-semibold text-gray-700 uppercase tracking-wider flex items-center gap-1.5">
-                          <Download size={14} className="text-brand" />
-                          Fichier du produit
-                        </label>
-                        <span className="text-[10px] font-semibold text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
-                          {pendingDigitalFile || digitalFileMeta ? '1 fichier' : 'Aucun fichier'}
-                        </span>
-                      </div>
-                      <div className="space-y-3 rounded-2xl border border-dashed border-stone-300 bg-stone-50/60 p-4">
-                        {(pendingDigitalFile || digitalFileMeta) && (
-                          <div className="flex items-center gap-3 rounded-xl border border-stone-200 bg-white p-3">
-                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#f5f5f5] text-brand">
-                              <Download size={18} />
-                            </span>
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-sm font-semibold text-gray-900">
-                                {pendingDigitalFile?.name || digitalFileMeta?.name}
-                              </span>
-                              <span className="block text-[11px] font-semibold text-gray-500">
-                                {formatFileSize(pendingDigitalFile?.size ?? digitalFileMeta?.size)}
-                                {' · '}
-                                {digitalFileBusy
-                                  ? 'téléversement en cours'
-                                  : pendingDigitalFile
-                                    ? 'à envoyer à l’enregistrement'
-                                    : 'en ligne'}
-                              </span>
-                              {digitalFileBusy && (
-                                <span className="mt-2 block">
-                                  <span className="flex items-center justify-between gap-2 text-[11px] font-semibold text-stone-700">
-                                    <span className="text-brand">{digitalUploadProgress === 0 ? 'Préparation de l’envoi…' : 'Téléversement'}</span>
-                                    <span className="tabular-nums text-stone-600">{digitalUploadProgress}%</span>
-                                  </span>
-                                  <span
-                                    role="progressbar"
-                                    aria-valuemin={0}
-                                    aria-valuemax={100}
-                                    aria-valuenow={digitalUploadProgress}
-                                    aria-label="Progression du téléversement du fichier"
-                                    className="mt-1 block h-2 w-full overflow-hidden rounded-full bg-stone-200"
-                                  >
-                                    <span
-                                      className={`block h-full rounded-full bg-gradient-to-r from-[#2e3236] to-brand transition-[width] duration-300 ease-out ${digitalUploadProgress === 0 ? 'animate-pulse' : ''}`}
-                                      style={{ width: `${Math.max(digitalUploadProgress, 4)}%` }}
-                                    />
-                                  </span>
-                                </span>
-                              )}
-                            </span>
-                            <button
-                              type="button"
-                              disabled={digitalFileBusy}
-                              onClick={async () => {
-                                if (pendingDigitalFile) {
-                                  setPendingDigitalFile(null);
-                                  setDigitalUploadProgress(0);
-                                  return;
-                                }
-                                if (!editingProduct?.id) return;
-                                setDigitalFileBusy(true);
-                                const cleared = await clearDigitalFileAction(editingProduct.id);
-                                setDigitalFileBusy(false);
-                                if (cleared.success) setDigitalFileMeta(null);
-                                else setSubmitError(cleared.error || 'Suppression impossible.');
-                              }}
-                              className="p-1 rounded-lg bg-red-600 text-white hover:brightness-110 transition-all shadow-sm disabled:opacity-50"
-                              title="Retirer le fichier"
-                            >
-                              <Trash2 size={12} />
-                            </button>
-                          </div>
-                        )}
-                        <label className={`flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-stone-300 bg-stone-50 px-4 py-4 text-xs font-semibold text-[#2e3236] transition-all ${digitalFileBusy ? 'opacity-60' : 'cursor-pointer hover:border-brand hover:bg-stone-100'}`}>
-                          <Upload size={15} />
-                          {pendingDigitalFile || digitalFileMeta ? 'Remplacer le fichier' : 'Déposer le fichier'}
-                          <input
-                            type="file"
-                            className="hidden"
-                            disabled={digitalFileBusy}
-                            onChange={(e) => {
-                              const file = e.target.files?.[0];
-                              e.target.value = '';
-                              if (!file) return;
-                              if (file.size > 200 * 1024 * 1024) {
-                                setSubmitError('Fichier trop volumineux (200 Mo maximum).');
-                                return;
-                              }
-                              setSubmitError(null);
-                              setPendingDigitalFile(file);
-                            }}
-                          />
-                        </label>
-                        {pendingDigitalFile || digitalFileMeta ? (
-                          <p className="flex items-start gap-2 pt-1 text-xs leading-relaxed text-stone-500">
-                            <Info size={12} className="text-brand shrink-0" />
-                            PDF, ZIP, vidéo, audio… 200 Mo maximum. Le fichier reste privé : l’acheteur ne peut le télécharger qu’après le paiement de sa commande.
-                          </p>
-                        ) : (
-                          <p className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold leading-relaxed text-rose-700">
-                            <AlertCircle size={13} className="mt-0.5 shrink-0" />
-                            Aucun fichier joint : l’acheteur paierait sans rien pouvoir télécharger. Déposez le fichier avant d’enregistrer.
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
                   {/* Canal & Visibilité — sans objet pour un fichier : il se
                       vend uniquement en ligne, il est donc toujours publié. */}
                   {!digitalForm && (
@@ -1611,9 +1564,9 @@ const InventoryView: React.FC<InventoryViewProps> = ({
               )}
 
               {/* ============================================================ */}
-              {/* STEP 2: TARIFS & STOCK                                       */}
+              {/* STEP 2 (3 en numérique) : PRIX, CONTENU LIVRÉ, CONDITIONS    */}
               {/* ============================================================ */}
-              {currentStep === 2 && (
+              {currentStep === (digitalForm ? 3 : 2) && (
                 <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
                   {/* Prix & Stock Grid */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
@@ -1769,6 +1722,143 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                             />
                             <p className="text-[10px] text-brand mt-1 font-semibold">Tapez l&apos;unité personnalisée de votre choix</p>
                           </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {digitalForm && (
+                    <DigitalCtaPicker
+                      value={digitalOfferValue}
+                      onChange={handleDigitalOfferChange}
+                    />
+                  )}
+
+                  {/* Liens livrés : le contenu d'un accès, d'une location ou
+                      d'une précommande. Une alternative au fichier, pas un
+                      supplément — le vendeur choisit son moyen de livraison. */}
+                  {digitalForm && digitalLinksAllowed(formData.digitalKind) && (
+                    <DigitalLinksEditor
+                      links={digitalLinksDraft}
+                      onChange={(next) => setFormData((previous) => ({ ...previous, digitalLinks: next }))}
+                    />
+                  )}
+
+                  {/* Fichier du produit digital — même carte que les photos.
+                      Inutile pour un rendez-vous, une licence ou une
+                      communauté : ces offres n'ont rien à télécharger. */}
+                  {businessType === 'digital' &&
+                    digitalKindDeliversFile(formData.digitalKind) && (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-semibold text-gray-700 uppercase tracking-wider flex items-center gap-1.5">
+                          <Download size={14} className="text-brand" />
+                          Fichier du produit
+                        </label>
+                        <span className="text-[10px] font-semibold text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
+                          {pendingDigitalFile || digitalFileMeta ? '1 fichier' : 'Aucun fichier'}
+                        </span>
+                      </div>
+                      <div className="space-y-3 rounded-2xl border border-dashed border-stone-300 bg-stone-50/60 p-4">
+                        {(pendingDigitalFile || digitalFileMeta) && (
+                          <div className="flex items-center gap-3 rounded-xl border border-stone-200 bg-white p-3">
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#f5f5f5] text-brand">
+                              <Download size={18} />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-sm font-semibold text-gray-900">
+                                {pendingDigitalFile?.name || digitalFileMeta?.name}
+                              </span>
+                              <span className="block text-[11px] font-semibold text-gray-500">
+                                {formatFileSize(pendingDigitalFile?.size ?? digitalFileMeta?.size)}
+                                {' · '}
+                                {digitalFileBusy
+                                  ? 'téléversement en cours'
+                                  : pendingDigitalFile
+                                    ? 'à envoyer à l’enregistrement'
+                                    : 'en ligne'}
+                              </span>
+                              {digitalFileBusy && (
+                                <span className="mt-2 block">
+                                  <span className="flex items-center justify-between gap-2 text-[11px] font-semibold text-stone-700">
+                                    <span className="text-brand">{digitalUploadProgress === 0 ? 'Préparation de l’envoi…' : 'Téléversement'}</span>
+                                    <span className="tabular-nums text-stone-600">{digitalUploadProgress}%</span>
+                                  </span>
+                                  <span
+                                    role="progressbar"
+                                    aria-valuemin={0}
+                                    aria-valuemax={100}
+                                    aria-valuenow={digitalUploadProgress}
+                                    aria-label="Progression du téléversement du fichier"
+                                    className="mt-1 block h-2 w-full overflow-hidden rounded-full bg-stone-200"
+                                  >
+                                    <span
+                                      className={`block h-full rounded-full bg-gradient-to-r from-[#2e3236] to-brand transition-[width] duration-300 ease-out ${digitalUploadProgress === 0 ? 'animate-pulse' : ''}`}
+                                      style={{ width: `${Math.max(digitalUploadProgress, 4)}%` }}
+                                    />
+                                  </span>
+                                </span>
+                              )}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={digitalFileBusy}
+                              onClick={async () => {
+                                if (pendingDigitalFile) {
+                                  setPendingDigitalFile(null);
+                                  setDigitalUploadProgress(0);
+                                  return;
+                                }
+                                if (!editingProduct?.id) return;
+                                setDigitalFileBusy(true);
+                                const cleared = await clearDigitalFileAction(editingProduct.id);
+                                setDigitalFileBusy(false);
+                                if (cleared.success) setDigitalFileMeta(null);
+                                else setSubmitError(cleared.error || 'Suppression impossible.');
+                              }}
+                              className="p-1 rounded-lg bg-red-600 text-white hover:brightness-110 transition-all shadow-sm disabled:opacity-50"
+                              title="Retirer le fichier"
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          </div>
+                        )}
+                        <label className={`flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-stone-300 bg-stone-50 px-4 py-4 text-xs font-semibold text-[#2e3236] transition-all ${digitalFileBusy ? 'opacity-60' : 'cursor-pointer hover:border-brand hover:bg-stone-100'}`}>
+                          <Upload size={15} />
+                          {pendingDigitalFile || digitalFileMeta ? 'Remplacer le fichier' : 'Déposer le fichier'}
+                          <input
+                            type="file"
+                            className="hidden"
+                            disabled={digitalFileBusy}
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = '';
+                              if (!file) return;
+                              if (file.size > 200 * 1024 * 1024) {
+                                setSubmitError('Fichier trop volumineux (200 Mo maximum).');
+                                return;
+                              }
+                              setSubmitError(null);
+                              setPendingDigitalFile(file);
+                            }}
+                          />
+                        </label>
+                        {pendingDigitalFile || digitalFileMeta ? (
+                          <p className="flex items-start gap-2 pt-1 text-xs leading-relaxed text-stone-500">
+                            <Info size={12} className="text-brand shrink-0" />
+                            PDF, ZIP, vidéo, audio… 200 Mo maximum. Le fichier reste privé : l’acheteur ne peut le télécharger qu’après le paiement de sa commande.
+                          </p>
+                        ) : digitalLinksDraft.some((link) => link.url.trim() !== '') ? (
+                          /* Des liens suffisent : le fichier devient facultatif. */
+                          <p className="flex items-start gap-2 pt-1 text-xs leading-relaxed text-stone-500">
+                            <Info size={12} className="text-brand shrink-0" />
+                            Facultatif : vos liens sont déjà livrés. Ajoutez un fichier seulement si l’offre en comporte un.
+                          </p>
+                        ) : (
+                          <p className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold leading-relaxed text-rose-700">
+                            <AlertCircle size={13} className="mt-0.5 shrink-0" />
+                            Aucun contenu livré : déposez un fichier ou ajoutez un lien, sinon l’acheteur paierait pour rien.
+                          </p>
                         )}
                       </div>
                     </div>
@@ -2183,8 +2273,17 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                       type="button"
                       onClick={() => {
                         if (currentStep === 1) {
-                          if (!formData.name || !formData.name.trim()) {
+                          /* Numérique : la nature est déjà choisie (défaut =
+                             fichier). Rien à valider, on avance. */
+                          if (!digitalForm && (!formData.name || !formData.name.trim())) {
                             setSubmitError('Veuillez renseigner le nom du produit avant de continuer.');
+                            return;
+                          }
+                        } else if (currentStep === 2 && digitalForm) {
+                          /* Étape « Fiche » : le nom est la seule chose qui
+                             bloque, la photo et la description restent libres. */
+                          if (!formData.name || !formData.name.trim()) {
+                            setSubmitError('Donnez un nom à votre offre avant de continuer.');
                             return;
                           }
                         } else if (currentStep === 2) {

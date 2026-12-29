@@ -128,6 +128,59 @@ export const DIGITAL_KINDS: Record<DigitalKind, KindMeta> = {
   },
 };
 
+/**
+ * Moyens de livraison autorisés, par nature.
+ *
+ * C'est la seule table qui décide des champs affichés dans le formulaire :
+ *
+ *   - `file`  : un dépôt de fichier ;
+ *   - `link`  : une ou plusieurs URL révélées après paiement.
+ *
+ * Un rendez-vous (`booking`) n'apparaît pas : il n'y a rien à livrer, seulement
+ * un créneau. Une licence non plus (les clés ont leur propre stock), et une
+ * session garde son lien unique `digitalJoinUrl`, déjà branché sur les
+ * réservations.
+ */
+export type DigitalDelivery = 'file' | 'link';
+
+export const DIGITAL_DELIVERY: Record<DigitalKind, DigitalDelivery[]> = {
+  file: ['file'],
+  access: ['file', 'link'],
+  rental: ['file', 'link'],
+  preorder: ['file', 'link'],
+  booking: [],
+  event: ['link'],
+  license: [],
+  community: ['link'],
+};
+
+/** Ce qu'il faut déposer pour que l'offre soit vendable. */
+export function digitalDelivery(kind: unknown): DigitalDelivery[] {
+  return DIGITAL_DELIVERY[normalizeDigitalKind(kind)];
+}
+
+export function digitalDeliveryTakesFile(kind: unknown): boolean {
+  return digitalDelivery(kind).includes('file');
+}
+
+export function digitalDeliveryTakesLink(kind: unknown): boolean {
+  return digitalDelivery(kind).includes('link');
+}
+
+/** Message unique quand il manque la livraison, côté écran comme côté serveur. */
+export function digitalDeliveryMissing(kind: unknown): string {
+  const k = normalizeDigitalKind(kind);
+  const media = DIGITAL_DELIVERY[k];
+  if (media.length === 0) return '';
+  if (media.length === 2) {
+    return `${DIGITAL_KINDS[k].label} : ajoutez un lien ou un fichier — sans contenu, l’acheteur paierait pour rien.`;
+  }
+  if (media[0] === 'link') {
+    return `${DIGITAL_KINDS[k].label} : ajoutez le lien — sans lui, l’acheteur ne peut pas entrer.`;
+  }
+  return `${DIGITAL_KINDS[k].label} : déposez le fichier — sans lui, l’acheteur paierait pour rien.`;
+}
+
 export const DIGITAL_CTAS: Record<DigitalCta, CtaMeta> = {
   buy: { label: 'Acheter', promise: 'Paiement unique, contenu immédiat.' },
   get_free: { label: 'Obtenir', promise: 'Gratuit, le contenu reste accessible.' },

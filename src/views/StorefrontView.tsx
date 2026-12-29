@@ -2510,10 +2510,18 @@ const WHOLESALE_FILTER = "wholesale";
     const kind = normalizeDigitalKind(
       (product as unknown as { digitalKind?: string | null }).digitalKind,
     );
-    const deliversFile =
-      kind === 'file' || kind === 'access' || kind === 'rental' || kind === 'preorder';
-    if (!deliversFile) return false;
-    return !(product as unknown as { digitalFileName?: string | null }).digitalFileName;
+    /*
+     * Un accès, une location ou une précommande peuvent se livrer par un lien
+     * au lieu d'un fichier : le vendeur choisit. Il n'y a donc « rien à
+     * livrer » que si ni le fichier ni les liens n'existent.
+     */
+    const hasFile = !!(product as unknown as { digitalFileName?: string | null }).digitalFileName;
+    const hasLinks = !!(product as unknown as { digitalHasLinks?: boolean | null }).digitalHasLinks;
+    if (kind === 'file') return !hasFile;
+    if (kind === 'access' || kind === 'rental' || kind === 'preorder') {
+      return !hasFile && !hasLinks;
+    }
+    return false;
   };
 
   const addToCart = (

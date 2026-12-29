@@ -3,6 +3,7 @@ import { db } from '@/db'
 import { digitalBookings, digitalEntitlements, orders, products, stores } from '@/db/schema'
 import { eq } from 'drizzle-orm'
 import { accessHeadline, normalizeDigitalKind, type DigitalKind } from '@/lib/digital-cta'
+import { sanitizeDigitalLinks, type DigitalLink } from '@/lib/digital-links'
 
 /**
  * État d'un lien de téléchargement, décidé à un seul endroit.
@@ -72,6 +73,11 @@ export type DigitalAccessInfo = {
   } | null;
   /** Lien d'invitation communauté / session (jamais une clé R2). */
   joinUrl: string | null;
+  /**
+   * Contenu payant livré en liens (accès, location, précommande). Lu à
+   * l'ouverture : si le vendeur corrige son lien, tous ses acheteurs suivent.
+   */
+  links: DigitalLink[];
   /** Sortie annoncée d'une précommande. */
   releaseAt: Date | null;
 };
@@ -97,6 +103,7 @@ const EMPTY: Omit<DigitalAccessInfo, 'reason' | 'token'> = {
   seats: 1,
   booking: null,
   joinUrl: null,
+  links: [],
   releaseAt: null,
 };
 
@@ -207,6 +214,7 @@ export const resolveDigitalAccess = cache(async function resolveDigitalAccess(
       licenseKey: digitalEntitlements.licenseKey,
       seats: digitalEntitlements.seats,
       joinUrl: products.digitalJoinUrl,
+      links: products.digitalLinks,
       releaseAt: products.digitalReleaseAt,
       bookingStartsAt: digitalBookings.startsAt,
       bookingEndsAt: digitalBookings.endsAt,
@@ -255,6 +263,7 @@ export const resolveDigitalAccess = cache(async function resolveDigitalAccess(
         }
       : null,
     joinUrl: row.joinUrl || null,
+    links: sanitizeDigitalLinks(row.links),
     releaseAt: row.releaseAt ? new Date(row.releaseAt) : null,
   }
 
@@ -302,12 +311,20 @@ export const resolveDigitalAccess = cache(async function resolveDigitalAccess(
     return { ...base, reason: 'pending-key' }
   }
   /*
-   * Un fichier n'est requis que pour les types qui livrent un fichier. Une
-   * réservation, une clé ou une invitation n'en ont pas — les déclarer
-   * « no-file » fermerait des accès parfaitement valides.
+   * Un contenu est requis, mais pas forcément un fichier : un accès, une
+   * location et une précommande peuvent se livrer par des liens. Un lien
+   * suffit donc, et une réservation, une clé ou une invitation n'ont ni l'un
+   * ni l'autre.
    */
-  const needsFile = kind === 'file' || kind === 'access' || kind === 'rental' || kind === 'preorder'
+  const needsFile = kind === 'file'
   if (needsFile && !base.fileKey) return { ...base, reason: 'no-file' }
+  if (
+    ['access', 'rental', 'preorder'].includes(kind) &&
+    !base.fileKey &&
+    base.links.length === 0
+  ) {
+    return { ...base, reason: 'no-file' }
+  }
 
   return base
 })

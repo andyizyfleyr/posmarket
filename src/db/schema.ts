@@ -172,6 +172,8 @@ export const products = pgTable('products', {
   digitalCapacity: integer('digital_capacity'),
   /** Lien de session ou d'invitation (webinaire, Discord, Notion…). */
   digitalJoinUrl: text('digital_join_url'),
+  /** Contenu payant livré en liens : `{ label, url }[]`. Jamais public. */
+  digitalLinks: jsonb('digital_links').default([]).notNull(),
   options: jsonb('options').default([]),
   variants: jsonb('variants').default([]),
   searchVector: text('search_vector').notNull().default(''),
