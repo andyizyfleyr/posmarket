@@ -25,7 +25,42 @@ export function saspayApiBase(apiKey: string): string {
 }
 // La documentation montre pay.saspay.me, mais les liens réels peuvent aussi
 // être servis depuis checkout.saspay.me. Ne pas autoriser tous les sous-domaines.
+/**
+ * Hôtes historiquement connus du guichet. Conservé pour la lisibilité et les
+ * diagnostics ; la règle appliquée est `saspayCheckoutHostAllowed`
+ * (`saspay.me` + sous-domaines), car SasPay en ajoute sans prévenir.
+ */
 export const CHECKOUT_HOSTS = new Set(['checkout.saspay.me', 'pay.saspay.me']);
+
+/**
+ * Domaine du guichet : `saspay.me` et ses sous-domaines.
+ *
+ * La liste fermée `checkout.saspay.me` / `pay.saspay.me` refusait les adresses
+ * que SasPay renvoie réellement selon l'environnement (bac à sable, nouveaux
+ * hôtes). Résultat : « La réponse du guichet SasPay n'est pas celle
+ * attendue » alors que la session venait d'être créée. Le suffixe est vérifié
+ * sur une frontière de point (`saspay.me`, `pay.saspay.me`), jamais par
+ * `includes` : `saspay.me.evil.test` reste refusé.
+ */
+const SASPAY_DOMAIN = 'saspay.me';
+
+export function saspayCheckoutHostAllowed(hostname: string): boolean {
+  const host = String(hostname || '').trim().toLowerCase().replace(/\.$/, '');
+  if (!host) return false;
+  return host === SASPAY_DOMAIN || host.endsWith(`.${SASPAY_DOMAIN}`);
+}
+
+/**
+ * Identifiant de session : SasPay documente un UUID, mais expose aussi un
+ * `slug` base64. Refuser tout ce qui n'est pas un UUID bloquait une session
+ * pourtant valide ; l'identifiant part dans une URL encodée, jamais dans une
+ * requête SQL brute.
+ */
+export function isSaspaySessionId(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  if (UUID.test(value)) return true;
+  return /^[A-Za-z0-9_\-]{6,120}={0,2}$/.test(value);
+}
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function isSaspayId(value: unknown): value is string {
@@ -300,18 +335,7 @@ export async function createSaspayCheckout(apiKey: string, input: SaspayCheckout
     return_url: input.returnUrl,
     metadata: { posmarket_payment_id: input.transactionId },
   });
-  if (!isSaspayId(data.id)) throw new SaspayApiError(0, 'invalid_checkout_id');
-  const checkoutUrl = typeof data.checkout_url === 'string' ? data.checkout_url : '';
-  let url: URL;
-  try {
-    url = new URL(checkoutUrl);
-  } catch {
-    throw new SaspayApiError(0, 'invalid_checkout_url');
-  }
-  if (url.protocol !== 'https:' || !CHECKOUT_HOSTS.has(url.hostname) || url.port || url.username || url.password) {
-    throw new SaspayApiError(0, 'checkout_url_not_allowed');
-  }
-  return { id: data.id, checkoutUrl: url.toString() };
+  return parseSaspayCheckout(data);
 }
 
 export interface SaspayCheckoutStatus {
@@ -322,7 +346,84 @@ export interface SaspayCheckoutStatus {
 }
 
 /**
- * Guichet hébergé pour une commande boutique. Le metadata porte l'identifiant
+ * Adresse du guichet dans une réponse SasPay.
+ *
+ * La documentation expose `checkout_url` ; d'autres versions de l'API
+ * renvoient la même adresse sous `payment_link.url` ou `url`. On accepte les
+ * alias documentés au lieu d'annoncer « réponse inattendue » pour un champ
+ * simplement renommé.
+ */
+function saspayCheckoutUrlFrom(data: JsonObject): string {
+  const direct = data.checkout_url;
+  if (typeof direct === 'string' && direct.trim()) return direct.trim();
+  const link = data.payment_link;
+  if (link && typeof link === 'object' && !Array.isArray(link)) {
+    const nested = (link as JsonObject).url;
+    if (typeof nested === 'string' && nested.trim()) return nested.trim();
+  }
+  for (const key of ['checkoutUrl', 'payment_url', 'url'] as const) {
+    const candidate = data[key];
+    if (typeof candidate === 'string' && candidate.trim()) return candidate.trim();
+  }
+  /*
+   * Dernier recours documenté : la réponse porte un `slug` et l'adresse est
+   * `https://pay.saspay.me/checkout/<slug>` (exemple officiel de la doc, y
+   * compris pour l'API de test). On ne le fait que si aucun champ d'adresse
+   * n'est présent, et on le journalise.
+   */
+  const slug = data.slug;
+  if (typeof slug === 'string' && /^[A-Za-z0-9_\-]{6,120}={0,2}$/.test(slug.trim())) {
+    console.error('[saspay] adresse de guichet reconstruite depuis le slug de la session');
+    return `https://pay.saspay.me/checkout/${encodeURIComponent(slug.trim())}`;
+  }
+  return '';
+}
+
+/**
+ * Valide une session créée par SasPay et rend son adresse de guichet.
+ *
+ * Chaque refus est journalisé avec la cause exacte — champ manquant, hôte
+ * refusé, identifiant inexploitable — et les clés reçues (jamais les
+ * valeurs) : sans cela, « la réponse n'est pas celle attendue » ne dit pas
+ * au support ce qu'il faut corriger.
+ */
+export function parseSaspayCheckout(data: JsonObject): { id: string; checkoutUrl: string } {
+  const fields = Object.keys(data).slice(0, 30).join(',');
+  if (!isSaspaySessionId(data.id)) {
+    console.error(`[saspay] session sans identifiant exploitable (champs reçus : ${fields})`);
+    throw new SaspayApiError(0, 'invalid_checkout_id');
+  }
+  const raw = saspayCheckoutUrlFrom(data);
+  if (!raw) {
+    console.error(
+      `[saspay] session ${saspayLogPath(String(data.id))} sans adresse de guichet (champs reçus : ${fields})`,
+    );
+    throw new SaspayApiError(0, 'invalid_checkout_url');
+  }
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    console.error(`[saspay] adresse de guichet illisible pour la session ${saspayLogPath(String(data.id))}`);
+    throw new SaspayApiError(0, 'invalid_checkout_url');
+  }
+  if (
+    url.protocol !== 'https:' ||
+    url.port ||
+    url.username ||
+    url.password ||
+    !saspayCheckoutHostAllowed(url.hostname)
+  ) {
+    console.error(
+      `[saspay] adresse de guichet refusée : hôte=${url.hostname} protocole=${url.protocol} (attendu : *.saspay.me en HTTPS)`,
+    );
+    throw new SaspayApiError(0, 'checkout_url_not_allowed');
+  }
+  return { id: data.id, checkoutUrl: url.toString() };
+}
+
+/** Guichet hébergé pour une commande boutique.
+ * Le metadata porte l'identifiant
  * local de `order_payments` : c'est la seule façon de rattacher un webhook
  * SasPay (qui ne contient pas l'id de session) à la bonne commande.
  */
@@ -357,18 +458,7 @@ export async function createSaspayStoreCheckout(
     return_url: input.returnUrl,
     metadata: { posmarket_order_payment_id: input.paymentId },
   });
-  if (!isSaspayId(data.id)) throw new SaspayApiError(0, 'invalid_checkout_id');
-  const checkoutUrl = typeof data.checkout_url === 'string' ? data.checkout_url : '';
-  let url: URL;
-  try {
-    url = new URL(checkoutUrl);
-  } catch {
-    throw new SaspayApiError(0, 'invalid_checkout_url');
-  }
-  if (url.protocol !== 'https:' || !CHECKOUT_HOSTS.has(url.hostname) || url.port || url.username || url.password) {
-    throw new SaspayApiError(0, 'checkout_url_not_allowed');
-  }
-  return { id: data.id, checkoutUrl: url.toString() };
+  return parseSaspayCheckout(data);
 }
 
 /** Retrouve la session SasPay d'une transaction pour une commande boutique. */
@@ -595,6 +685,126 @@ export async function saspayConnectionCheck(apiKey: string): Promise<
       message: publicSaspayError(error),
       code: error instanceof SaspayApiError ? error.code : null,
       diagnostic: saspayErrorDiagnostic(error),
+    };
+  }
+}
+
+/**
+ * Essai réel d'une session de guichet, pour l'administration.
+ *
+ * « La réponse du guichet n'est pas celle attendue » ne dit pas quel champ ni
+ * quel hôte a été refusé — et l'administrateur n'a pas toujours les journaux
+ * sous la main. Cette sonde crée une session de test (jamais payée, aucun
+ * débit), puis rend l'hôte reçu, le format d'identifiant et les champs
+ * présents. C'est ce qui permet de corriger en une passe.
+ */
+export type SaspayCheckoutProbeResult =
+  | {
+      ok: true;
+      mode: SaspayMode;
+      host: string;
+      sessionIdFormat: 'uuid' | 'token';
+      fields: string[];
+    }
+  | {
+      ok: false;
+      mode: SaspayMode;
+      reason: SaspayApiErrorReason | 'configuration';
+      status?: number;
+      code?: string | null;
+      host?: string | null;
+      fields?: string[];
+      message: string;
+    };
+
+export async function saspayCheckoutProbe(
+  apiKey: string,
+  input: { amount: number; customerEmail: string; returnUrl: string },
+): Promise<SaspayCheckoutProbeResult> {
+  const mode = saspayMode(apiKey);
+  if (!saspayConfigured(apiKey)) {
+    return {
+      ok: false,
+      mode,
+      reason: 'configuration',
+      message: 'Clé API SasPay absente ou mal formée (sk_live_… ou sk_test_…).',
+    };
+  }
+  try {
+    const data = await saspayRequest(apiKey, '/checkout-sessions/', {
+      amount: `${Math.max(100, Math.round(input.amount))}.00`,
+      currency: 'XOF',
+      description: 'Test de configuration PosMarket',
+      customer_email: input.customerEmail,
+      customer_name: 'Test PosMarket',
+      return_url: input.returnUrl,
+    });
+    const fields = Object.keys(data).slice(0, 30);
+    if (!isSaspaySessionId(data.id)) {
+      return {
+        ok: false,
+        mode,
+        reason: 'invalid_checkout_id',
+        fields,
+        message: 'SasPay a créé une session mais sans identifiant exploitable.',
+      };
+    }
+    const raw = saspayCheckoutUrlFrom(data);
+    if (!raw) {
+      return {
+        ok: false,
+        mode,
+        reason: 'invalid_checkout_url',
+        fields,
+        message: 'SasPay a créé une session mais sans adresse de guichet.',
+      };
+    }
+    let host: string | null = null;
+    let allowed = false;
+    try {
+      const url = new URL(raw);
+      host = url.hostname;
+      allowed =
+        url.protocol === 'https:' &&
+        !url.port &&
+        !url.username &&
+        !url.password &&
+        saspayCheckoutHostAllowed(url.hostname);
+    } catch {
+      return {
+        ok: false,
+        mode,
+        reason: 'invalid_checkout_url',
+        fields,
+        host: null,
+        message: 'SasPay a renvoyé une adresse de guichet illisible.',
+      };
+    }
+    if (!allowed) {
+      return {
+        ok: false,
+        mode,
+        reason: 'checkout_url_not_allowed',
+        fields,
+        host,
+        message: `SasPay a renvoyé une adresse hors de son domaine (hôte : ${host || 'inconnu'}).`,
+      };
+    }
+    return {
+      ok: true,
+      mode,
+      host: host as string,
+      sessionIdFormat: UUID.test(String(data.id)) ? 'uuid' : 'token',
+      fields,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      mode,
+      reason: error instanceof SaspayApiError ? error.reason : 'configuration',
+      status: error instanceof SaspayApiError ? error.status : undefined,
+      code: error instanceof SaspayApiError ? error.code : null,
+      message: publicSaspayError(error),
     };
   }
 }

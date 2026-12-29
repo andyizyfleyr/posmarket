@@ -22,7 +22,7 @@ import {
   type DeliveryStatus,
 } from '@/constants/delivery';
 import { storeUrl } from '@/lib/store-url';
-import { CHECKOUT_HOSTS } from '@/lib/saspay';
+import { saspayCheckoutHostAllowed } from '@/lib/saspay';
 import { DIGITAL_KINDS, digitalTrackingCopy, normalizeDigitalKind, type DigitalKind } from '@/lib/digital-cta';
 
 /**
@@ -175,7 +175,7 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
       if (pending?.provider === 'saspay' && pending.status === 'PENDING' && pending.checkoutUrl) {
         try {
           const url = new URL(pending.checkoutUrl);
-          if (url.protocol === 'https:' && CHECKOUT_HOSTS.has(url.hostname)) payUrl = url.toString();
+          if (url.protocol === 'https:' && saspayCheckoutHostAllowed(url.hostname)) payUrl = url.toString();
         } catch {
           payUrl = null;
         }
