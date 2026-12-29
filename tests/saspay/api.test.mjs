@@ -11,6 +11,7 @@ import {
   saspayBusinessMessage,
   parseSaspayCheckout,
   saspayCheckoutHostAllowed,
+  saspayFrameAllowed,
   saspayCheckoutProbe,
   saspayErrorDiagnostic,
   isSaspaySessionId,
@@ -113,6 +114,24 @@ test('le guichet accepte saspay.me et ses sous-domaines, jamais un domaine dégu
   for (const invalid of ['', 'a', 'id avec espaces', 'a/b', 'x'.repeat(200), 42, null]) {
     assert.equal(isSaspaySessionId(invalid), false);
   }
+});
+
+test('le guichet n’est encadré que si ses en-têtes l’autorisent', () => {
+  const headers = (map) => ({ get: (name) => map[name.toLowerCase()] ?? null });
+  const origin = 'https://posmarket.test';
+
+  // Aucune consigne : les navigateurs autorisent l'encadrement.
+  assert.equal(saspayFrameAllowed(headers({}), origin), true);
+  assert.equal(saspayFrameAllowed(headers({ 'x-frame-options': 'DENY' }), origin), false);
+  assert.equal(saspayFrameAllowed(headers({ 'x-frame-options': 'SAMEORIGIN' }), origin), false);
+  assert.equal(saspayFrameAllowed(headers({ 'x-frame-options': 'ALLOW-FROM https://posmarket.test' }), origin), false);
+  assert.equal(saspayFrameAllowed(headers({ 'content-security-policy': "frame-ancestors 'none'" }), origin), false);
+  assert.equal(saspayFrameAllowed(headers({ 'content-security-policy': "default-src 'self'; frame-ancestors 'none';" }), origin), false);
+  assert.equal(saspayFrameAllowed(headers({ 'content-security-policy': 'frame-ancestors *' }), origin), true);
+  assert.equal(saspayFrameAllowed(headers({ 'content-security-policy': 'frame-ancestors https://posmarket.test' }), origin), true);
+  assert.equal(saspayFrameAllowed(headers({ 'content-security-policy': 'frame-ancestors https://autre.test' }), origin), false);
+  // Origine inconnue (APP_URL absent) : on n'encadre pas plutôt que de risquer une page blanche.
+  assert.equal(saspayFrameAllowed(headers({ 'content-security-policy': 'frame-ancestors https://posmarket.test' }), ''), false);
 });
 
 test('l’adresse du guichet est lue dans le bon champ, et on le dit', t => {

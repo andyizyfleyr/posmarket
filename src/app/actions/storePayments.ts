@@ -122,6 +122,29 @@ export async function refreshStorePaymentAction(
   return confirmStorePaymentAction(orderId, token);
 }
 
+/**
+ * Le guichet SasPay peut-il s'afficher dans la feuille (iframe) ?
+ *
+ * La question se tranche côté serveur : les en-têtes `X-Frame-Options` et
+ * `Content-Security-Policy: frame-ancestors` ne sont pas lisibles depuis le
+ * navigateur à cause du cross-origin. Action publique et sans état : elle ne
+ * fait que lire les en-têtes d'une URL déjà whitelistée (`*.saspay.me`).
+ */
+export async function canEmbedSaspayCheckoutAction(
+  checkoutUrl: string,
+): Promise<{ success: boolean; frameable: boolean; reason: string }> {
+  try {
+    const url = String(checkoutUrl || '').trim();
+    if (!url) return { success: false, frameable: false, reason: 'adresse absente' };
+    const { saspayCheckoutFramePolicy } = await import('@/lib/saspay');
+    const policy = await saspayCheckoutFramePolicy(url);
+    return { success: true, frameable: policy.frameable, reason: policy.reason };
+  } catch (error) {
+    console.error('[store-payments] frame policy:', error);
+    return { success: false, frameable: false, reason: 'vérification impossible' };
+  }
+}
+
 export async function fetchOrderPaymentsAction(
   orderIds: string[],
 ): Promise<{ success: boolean; payments?: Array<{ id: string; orderId: string; status: string }> }> {

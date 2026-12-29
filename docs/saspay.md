@@ -59,6 +59,26 @@ En mode « compte PosMarket », la plateforme encaisse et reverse au vendeur ; l
 
 Un paiement boutique confirmé après vérification (`statut PAID`, transaction `SUCCESS`, montant demandé exact, devise XOF) met la commande à `PAID`. Si `net_amount` est inférieur au montant demandé (frais `DEDUCTED`), l'écart est tracé dans les journaux ; `order_payments` ne stocke pas encore ces colonnes (migration à prévoir pour un rapprochement comptable ligne à ligne).
 
+## Paiement dans la feuille (iframe)
+
+Le guichet SasPay s'affiche dans la feuille d'achat direct quand il accepte
+l'encadrement, et non plus en quittant la page :
+
+1. le serveur lit les en-têtes du guichet (`saspayCheckoutFramePolicy`) :
+   `X-Frame-Options` (`DENY`/`SAMEORIGIN` → refus) et `frame-ancestors`
+   (`'none'` → refus, origine PosMarket → accord, `*` → accord). La réponse est
+   mémorisée 10 minutes par origine ;
+2. autorisé → iframe dans la feuille, pleine hauteur, avec « Ouvrir en grand »
+   en repli ;
+3. refusé (ou `APP_URL` absente) → fenêtre dédiée 480×780, avec la raison
+   affichée ; si le navigateur bloque les fenêtres, on retombe sur la
+   navigation.
+
+Dans tous les cas, la feuille interroge `refreshStorePaymentAction` toutes les
+4 secondes (jusqu'à 10 minutes) : dès que le serveur confirme `PAID`, elle
+passe au succès et récupère le jeton du fichier. Le webhook et la vérification
+serveur restent seuls juges — l'iframe ne fait qu'afficher.
+
 ## Rapprochement des webhooks
 
 Le payload SasPay ne contient pas l'identifiant de session. La jointure se fait via `GET /checkout-sessions/?status=PAID&page=1&page_size=100`. Pour rester sous la limite de **300 requêtes/minute** sans jamais servir une liste périmée :

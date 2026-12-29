@@ -303,6 +303,20 @@ téléchargement — sans qu'un franc soit débité. Trois verrous désormais :
 | Feuille d'achat direct | phase `gateway` (« Paiement à finaliser » + bouton vers le guichet) dès qu'un paiement n'est pas `PAID` ; le succès, le son et le jeton « acheté » n'arrivent qu'après |
 | `submitCheckoutAction` | `downloads` ne contient que les droits de commandes déjà `PAID` — le serveur ne donne plus de jeton d'avance |
 
+**Le paiement se fait dans la feuille.** Un achat direct ne doit pas faire
+perdre la fiche du produit : le guichet SasPay s'affiche en **iframe dans la
+feuille** quand ses en-têtes l'autorisent. La décision est prise par le
+serveur (`saspayCheckoutFramePolicy`), seul à pouvoir lire `X-Frame-Options`
+et `Content-Security-Policy: frame-ancestors` en cross-origin. Si le guichet
+interdit l'encadrement (ou si `APP_URL` manque), la feuille ouvre une
+**fenêtre dédiée** — jamais une navigation qui remplacerait la page.
+
+Pendant que le guichet est ouvert, la feuille interroge le serveur toutes les
+4 secondes (`refreshStorePaymentAction`) ; dès qu'il répond `PAID`, elle passe
+au succès, récupère le jeton (`loadOwnedDigitalAction`) et affiche le fichier.
+L'acheteur n'a donc ni onglet à retrouver, ni e-mail à chercher : le paiement
+mobile money se valide sur son téléphone, l'écran suit tout seul.
+
 Le guichet reste rejoignable après coup : écran de succès du panier
 (« Paiement à finaliser »), page `/suivi/<jeton>`, et retour SasPay qui
 redirige maintenant vers le suivi de la commande plutôt que vers l'accueil.
