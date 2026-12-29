@@ -16,15 +16,21 @@ import {
 } from 'lucide-react';
 import { loadMyFilesAction, type BuyerFile } from '@/app/actions/digital';
 import { digitalDownloadPath } from '@/lib/digital-link';
-import { DIGITAL_KINDS } from '@/lib/digital-cta';
+import {
+  DIGITAL_DEADLINE_REACHED,
+  DIGITAL_KINDS,
+  digitalDeadlineLabel,
+  digitalUsageSummary,
+} from '@/lib/digital-cta';
 
 /*
  * « Mes achats » : la bibliothèque numérique de l'acheteur.
  *
  * Le lien envoyé par e-mail reste le chemin normal — mais un e-mail se perd.
  * Cet onglet rend l'achat retrouvable depuis le compte, avec l'état réel de
- * chaque fichier (téléchargements restants, expiration, révocation). Il évite
- * au vendeur de renvoyer des liens à la main.
+ * chaque droit (retraits restants, échéance, révocation). Il évite au vendeur
+ * de renvoyer des accès à la main — et il parle la langue de ce qui a été
+ * acheté : « téléchargements » n'existe que pour un fichier.
  */
 
 function formatSize(bytes: number | null) {
@@ -48,15 +54,15 @@ function stateOf(file: BuyerFile) {
   if (file.bookingStatus && ['cancelled', 'no_show'].includes(file.bookingStatus)) {
     return { tone: 'blocked' as const, label: 'Rendez-vous annulé', Icon: CalendarX };
   }
+  /* Créneau passé : plus rien à rejoindre, même si le jeton reste valable. */
+  if (file.kind === 'booking' && past(file.bookingStartsAt)) {
+    return { tone: 'blocked' as const, label: DIGITAL_DEADLINE_REACHED.booking, Icon: Clock };
+  }
   if (past(file.accessUntil)) {
-    return {
-      tone: 'blocked' as const,
-      label: file.kind === 'rental' ? 'Location terminée' : 'Accès terminé',
-      Icon: Clock,
-    };
+    return { tone: 'blocked' as const, label: DIGITAL_DEADLINE_REACHED[file.kind], Icon: Clock };
   }
   if (past(file.expiresAt)) {
-    return { tone: 'blocked' as const, label: 'Lien expiré', Icon: Clock };
+    return { tone: 'blocked' as const, label: DIGITAL_DEADLINE_REACHED[file.kind], Icon: Clock };
   }
   if (
     (file.kind === 'file' || file.kind === 'preorder') &&
@@ -132,18 +138,16 @@ export function FilesTab() {
     };
   }, []);
 
-  const totals = useMemo(
-    () => ({
-      count: files.length,
-      downloads: files.reduce((total, file) => total + file.downloadCount, 0),
-    }),
+  const totals = useMemo(() => ({ count: files.length }), [files]);
+  /*
+   * Chaque famille garde son compteur : des retraits de fichiers et des
+   * consultations de licence ne s'additionnent pas.
+   */
+  const usage = useMemo(
+    () => digitalUsageSummary(files.map((file) => ({ kind: file.kind, count: file.downloadCount }))),
     [files],
   );
-  const summary = `${totals.count} achat${totals.count > 1 ? 's' : ''}${
-    totals.downloads > 0
-      ? ` · ${totals.downloads} téléchargement${totals.downloads > 1 ? 's' : ''}`
-      : ''
-  }`;
+  const summary = `${totals.count} achat${totals.count > 1 ? 's' : ''}${usage ? ` · ${usage}` : ''}`;
 
   if (loading) {
     return (
@@ -235,7 +239,8 @@ export function FilesTab() {
                     </span>
                     {remaining !== null && !blocked && (
                       <span>
-                        {remaining} téléchargement{remaining > 1 ? 's' : ''} restant{remaining > 1 ? 's' : ''}
+                        {remaining} téléchargement{remaining > 1 ? 's' : ''} restant
+                        {remaining > 1 ? 's' : ''}
                       </span>
                     )}
                     {file.accessUntil && !blocked && (
@@ -245,7 +250,10 @@ export function FilesTab() {
                       </span>
                     )}
                     {file.expiresAt && !blocked && !file.accessUntil && (
-                      <span>lien valable jusqu’au {new Date(file.expiresAt).toLocaleDateString('fr-FR')}</span>
+                      <span>
+                        {digitalDeadlineLabel(file.kind)}{' '}
+                        {new Date(file.expiresAt).toLocaleDateString('fr-FR')}
+                      </span>
                     )}
                     {file.purchasedAt && <span>acheté le {new Date(file.purchasedAt).toLocaleDateString('fr-FR')}</span>}
                   </p>

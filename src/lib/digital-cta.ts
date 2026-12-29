@@ -747,6 +747,60 @@ export function digitalUsageLabel(kind: unknown, count: number): string {
 }
 
 /**
+ * Le mot de l'échéance atteinte, par nature.
+ *
+ * « Lien expiré » sur une licence ou une location est faux : ce qui s'est
+ * arrêté n'est pas un lien. La bibliothèque de l'acheteur et le tiroir
+ * commandes lisaient chacun leur version — ils lisent maintenant celle-ci.
+ */
+export const DIGITAL_DEADLINE_REACHED: Record<DigitalKind, string> = {
+  file: 'Lien expiré',
+  access: 'Accès terminé',
+  booking: 'Créneau passé',
+  preorder: 'Retrait expiré',
+  rental: 'Location terminée',
+  license: 'Licence expirée',
+};
+
+/** Comment annoncer la date qui ferme le droit (« lien valable jusqu'au »…). */
+export function digitalDeadlineLabel(kind: unknown): string {
+  const k = normalizeDigitalKind(kind);
+  if (k === 'preorder') return 'retrait possible jusqu’au';
+  if (k === 'license') return 'licence valable jusqu’au';
+  if (k === 'access' || k === 'rental') return 'accès jusqu’au';
+  if (k === 'booking') return 'créneau';
+  return 'lien valable jusqu’au';
+}
+
+/**
+ * Le total d'ouvertures d'une bibliothèque, groupé par mot juste.
+ *
+ * Additionner des retraits et des consultations donnerait « 12 téléchargements »
+ * à un acheteur qui n'a acheté qu'un rendez-vous et une licence. Chaque famille
+ * garde son compteur, et l'ordre suit le poids de ce qui a été acheté.
+ */
+export function digitalUsageSummary(
+  entries: Array<{ kind: unknown; count: number }>,
+): string {
+  const groups = { file: 0, open: 0, license: 0 };
+  for (const entry of entries) {
+    const count = Math.max(0, Number(entry.count) || 0);
+    if (!count) continue;
+    const kind = normalizeDigitalKind(entry.kind);
+    if (kind === 'file' || kind === 'preorder') groups.file += count;
+    else if (kind === 'license') groups.license += count;
+    else groups.open += count;
+  }
+  return [
+    groups.file ? digitalUsageLabel('file', groups.file) : '',
+    groups.open ? digitalUsageLabel('access', groups.open) : '',
+    groups.license ? digitalUsageLabel('license', groups.license) : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/**
  * Ce que le vendeur lit dans son propre dos, par nature.
  *
  * Le service après-vente d'un achat numérique parle au vendeur : « renvoyer le

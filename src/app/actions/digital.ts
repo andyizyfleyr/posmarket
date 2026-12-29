@@ -822,8 +822,9 @@ export async function loadMyFilesAction(): Promise<{ success: boolean; files?: B
 
         return { success: true, files }
     } catch (error) {
-        console.error('[digital] fichiers de l’acheteur indisponibles', error)
-        return { success: false, error: 'Vos fichiers sont momentanément indisponibles.' }
+        console.error('[digital] achats de l’acheteur indisponibles', error)
+        /* Une seule phrase pour les six natures : miroir de l'onglet « Mes achats ». */
+        return { success: false, error: 'Vos achats sont momentanément indisponibles.' }
     }
 }
 
