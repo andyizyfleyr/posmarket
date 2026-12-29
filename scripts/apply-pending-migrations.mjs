@@ -76,6 +76,39 @@ if (!url) {
 const MIGRATIONS = [
   {
     /*
+     * Questions à l'acheteur, activations de licence, relance avant la fin
+     * d'un accès.
+     *
+     * Sonde : la colonne `digital_questions` existe → la migration est passée.
+     */
+    file: '0077_digital_advanced.sql',
+    describe: 'produits numériques : questions, activations, relance de renouvellement',
+    probe: `SELECT 1 FROM information_schema.columns
+            WHERE table_name = 'products' AND column_name = 'digital_questions'`,
+  },
+  {
+    /*
+     * Postes activés par clé de licence.
+     *
+     * Sonde : la table `digital_activations` existe → la migration est passée.
+     */
+    file: '0078_digital_activations.sql',
+    describe: 'clés de licence : postes activés (limite d’appareils)',
+    probe: `SELECT 1 FROM information_schema.tables WHERE table_name = 'digital_activations'`,
+  },
+  {
+    /*
+     * Abonnement : une formule d'accès peut se renouveler.
+     *
+     * Sonde : la colonne `recurring` existe sur `digital_plans`.
+     */
+    file: '0079_digital_plan_recurring.sql',
+    describe: 'formules d’accès : renouvellement par période',
+    probe: `SELECT 1 FROM information_schema.columns
+            WHERE table_name = 'digital_plans' AND column_name = 'recurring'`,
+  },
+  {
+    /*
      * Livraison par liens : un accès ou une location se remettent souvent par
      * une URL (espace membre, vidéo privée), pas par un fichier déposé.
      *

@@ -92,6 +92,10 @@ export interface Product {
    * sortent jamais vers la boutique publique.
    */
   digitalHasLinks?: boolean | null;
+  /** Questions posées à l'acheteur : `{ label, required }[]`. */
+  digitalQuestions?: Array<{ label: string; required: boolean }> | null;
+  /** Appareils autorisés par clé de licence. */
+  digitalMaxActivations?: number | null;
   preparationTime?: string;
   /** Date de publication ISO — sert au classement « Nouveautés ». */
   createdAt?: string;
@@ -134,6 +138,10 @@ export interface CartItem {
     slotAt?: string | null;
     amount?: number;
     durationDays?: number;
+    /** Location : date de début choisie par l'acheteur. */
+    rentalStartAt?: string;
+    /** Réponses aux questions du vendeur. */
+    answers?: Array<{ label: string; answer: string }>;
   } | null;
 }
 

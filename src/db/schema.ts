@@ -174,6 +174,10 @@ export const products = pgTable('products', {
   digitalJoinUrl: text('digital_join_url'),
   /** Contenu payant livré en liens : `{ label, url }[]`. Jamais public. */
   digitalLinks: jsonb('digital_links').default([]).notNull(),
+  /** Questions posées à l'acheteur au moment de l'achat : `{ label, required }[]`. */
+  digitalQuestions: jsonb('digital_questions').default([]).notNull(),
+  /** Nombre d'appareils sur lesquels une clé de licence peut être activée. */
+  digitalMaxActivations: integer('digital_max_activations').default(1).notNull(),
   options: jsonb('options').default([]),
   variants: jsonb('variants').default([]),
   searchVector: text('search_vector').notNull().default(''),
@@ -444,6 +448,8 @@ export const digitalEntitlements = pgTable('digital_entitlements', {
   revokedAt: timestamp('revoked_at', { withTimezone: true }),
   /** Preuve d'envoi de l'e-mail « vos fichiers sont prêts » (idempotence). */
   accessEmailSentAt: timestamp('access_email_sent_at', { withTimezone: true }),
+  /** Relance « votre accès se termine » envoyée (une seule fois). */
+  renewalRemindedAt: timestamp('renewal_reminded_at', { withTimezone: true }),
   /**
    * Quota propre à cet achat (null = celui du produit). Permet d'accorder
    * « 5 téléchargements de plus » au cas par cas, sans changer la règle de
@@ -1253,6 +1259,8 @@ export const digitalPlans = pgTable('digital_plans', {
   seats: integer('seats').default(1).notNull(),
   position: integer('position').default(0).notNull(),
   active: boolean('active').default(true).notNull(),
+  /** Abonnement : la période se repaie d'avance, sans prélèvement automatique. */
+  recurring: boolean('recurring').default(false).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => [index('digital_plans_product_idx').on(t.productId, t.position)]);
 
@@ -1322,6 +1330,22 @@ export const digitalLicenseKeys = pgTable('digital_license_keys', {
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   assignedAt: timestamp('assigned_at', { withTimezone: true }),
 }, (t) => [index('digital_license_keys_pool_idx').on(t.productId, t.status)]);
+
+/**
+ * Poste activé par une clé de licence. Une ligne = un appareil (`fingerprint`
+ * fourni par le logiciel du vendeur). La contrainte d'unicité rend l'appel
+ * idempotent : réactiver le même poste ne consomme pas de place.
+ */
+export const digitalActivations = pgTable('digital_activations', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  keyId: uuid('key_id').references(() => digitalLicenseKeys.id, { onDelete: 'cascade' }).notNull(),
+  productId: uuid('product_id').references(() => products.id, { onDelete: 'cascade' }).notNull(),
+  storeId: uuid('store_id').references(() => stores.id, { onDelete: 'cascade' }).notNull(),
+  entitlementId: uuid('entitlement_id'),
+  fingerprint: text('fingerprint').notNull(),
+  label: text('label'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [uniqueIndex('digital_activations_key_fingerprint_idx').on(t.keyId, t.fingerprint)]);
 
 /** Invitation à une communauté (Discord, WhatsApp, Notion…) liée à un achat. */
 export const digitalMemberships = pgTable('digital_memberships', {

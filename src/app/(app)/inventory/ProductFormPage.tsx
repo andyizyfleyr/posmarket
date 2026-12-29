@@ -25,7 +25,14 @@ export default async function ProductFormPage({ id, type }: { id?: string; type?
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) notFound();
     // `digital_links` n'est pas dans le payload public : on l'ajoute ici, pour
     // le vendeur seul, afin qu'il retrouve ses liens en rouvrant la fiche.
-    const [p] = await db.select({ ...lightweightProductFields, digitalLinks: products.digitalLinks }).from(products).where(and(eq(products.id, id), eq(products.storeId, storeId))).limit(1);
+    const [p] = await db
+      .select({
+        ...lightweightProductFields,
+        digitalLinks: products.digitalLinks,
+        digitalQuestions: products.digitalQuestions,
+        digitalMaxActivations: products.digitalMaxActivations,
+      })
+      .from(products).where(and(eq(products.id, id), eq(products.storeId, storeId))).limit(1);
     if (!p) notFound();
     const options = normalizeOptions(p.options);
     product = toClientProduct({

@@ -39,6 +39,7 @@ import { resolveOwnedDigital } from '@/lib/digital-ownership'
 import { DIGITAL_TOKEN_RE, resolveDigitalAccess } from '@/lib/digital-access'
 import { ensureVisitorId } from '@/lib/visitor'
 import { durationLabel, normalizeDigitalKind, resolveDigitalCta } from '@/lib/digital-cta'
+import { readDigitalQuestions } from '@/lib/digital-questions'
 import { listBookableSlots } from '@/lib/digital-booking'
 
 /**
@@ -716,6 +717,8 @@ export type DigitalPlanInput = {
   label?: string
   durationDays?: number | string
   price?: number | string | null
+  /** Abonnement : période payée d'avance, relance avant la fin. */
+  recurring?: boolean
 }
 
 export type DigitalAvailabilityInput = {
@@ -779,6 +782,7 @@ export async function saveDigitalOfferConfigAction(
             priceOverride: price === null ? null : String(price),
             position: index,
             active: true,
+            recurring: kind === 'access' && plan.recurring === true,
           }
         })
         .filter((row): row is NonNullable<typeof row> => !!row)
@@ -873,7 +877,7 @@ export async function generateLicenseKeysAction(
 
   try {
     const [product] = await db
-      .select({ kind: products.digitalKind })
+      .select({ kind: products.digitalKind, maxActivations: products.digitalMaxActivations })
       .from(products)
       .where(and(eq(products.id, productId), eq(products.storeId, access.storeId)))
       .limit(1)
@@ -882,11 +886,15 @@ export async function generateLicenseKeysAction(
       return { success: false, error: 'Ce produit ne vend pas de licence.' }
     }
 
+    /* La limite d'activations est une règle du produit, recopiée sur chaque
+       clé : la changer plus tard ne réécrit pas les clés déjà vendues. */
+    const maxActivations = Math.min(50, Math.max(1, Number(product.maxActivations) || 1))
     const values = Array.from({ length: safeCount }, () => ({
       productId,
       storeId: access.storeId,
       key: `PM-${licenseKeyBlock()}-${licenseKeyBlock()}-${licenseKeyBlock()}`,
       status: 'available',
+      maxActivations,
     }))
     const inserted = await db
       .insert(digitalLicenseKeys)
@@ -924,9 +932,15 @@ export type DigitalOfferOptions = {
     price: number
     /** Prix propre à la formule, `null` = prix du produit. */
     override: number | null
+    /** Abonnement : la période se repaie d'avance. */
+    recurring: boolean
   }>
   slots: Array<{ startsAt: string; endsAt: string; label: string; remaining: number }>
   licenseStock: number
+  /** Questions posées à l'acheteur avant le paiement (0 à 3). */
+  questions: Array<{ label: string; required: boolean }>
+  /** Appareils autorisés par clé de licence. */
+  maxActivations: number
   /** Règle hebdomadaire en cours (pré-remplit l'écran vendeur). */
   availability: {
     weekdays: number[]
@@ -961,6 +975,8 @@ export async function loadDigitalOfferOptionsAction(
         depositPct: products.digitalDepositPct,
         capacity: products.digitalCapacity,
         joinUrl: products.digitalJoinUrl,
+        questions: products.digitalQuestions,
+        maxActivations: products.digitalMaxActivations,
         businessType: products.businessType,
       })
       .from(products)
@@ -981,6 +997,7 @@ export async function loadDigitalOfferOptionsAction(
               label: digitalPlans.label,
               durationDays: digitalPlans.durationDays,
               priceOverride: digitalPlans.priceOverride,
+              recurring: digitalPlans.recurring,
             })
             .from(digitalPlans)
             .where(and(eq(digitalPlans.productId, productId), eq(digitalPlans.active, true)))
@@ -1049,9 +1066,12 @@ export async function loadDigitalOfferOptionsAction(
           durationDays: Number(plan.durationDays) || 0,
           price: plan.priceOverride != null ? Number(plan.priceOverride) : basePrice,
           override: plan.priceOverride != null ? Number(plan.priceOverride) : null,
+          recurring: !!plan.recurring,
         })),
         slots: slotRows,
         licenseStock: Number(keyRows?.[0]?.total) || 0,
+        questions: readDigitalQuestions(product.questions),
+        maxActivations: Math.min(50, Math.max(1, Number(product.maxActivations) || 1)),
         availability,
       },
     }

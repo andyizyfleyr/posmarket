@@ -74,7 +74,11 @@ export default async function DigitalDownloadPage({ params, searchParams }: Page
       <Shell>
         <Notice
           title={message.title}
-          body={message.body}
+          body={
+            info.reason === 'rental-upcoming' && info.releaseAt
+              ? `Votre location est confirmée. Le contenu s’ouvrira le ${formatMoment(info.releaseAt)}.`
+              : message.body
+          }
           action={
             info.storeSlug ? (
               <Link

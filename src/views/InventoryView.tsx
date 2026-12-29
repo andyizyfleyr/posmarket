@@ -48,6 +48,7 @@ import {
   DigitalKindDetails,
   DigitalKindPicker,
   DigitalLinksEditor,
+  DigitalQuestionsEditor,
   type DigitalAvailabilityDraft,
   type DigitalOfferValue,
   type DigitalPlanDraft,
@@ -68,6 +69,7 @@ import {
   type DigitalCta,
 } from '@/lib/digital-cta';
 import { sanitizeDigitalLinks, type DigitalLink } from '@/lib/digital-links';
+import { DIGITAL_QUESTIONS_MAX, sanitizeDigitalQuestions, type DigitalQuestion } from '@/lib/digital-questions';
 
 /** Titre de l'étape 2 : le contenu attendu dépend de la nature vendue. */
 function digitalKindStepTitle(kind: unknown): string {
@@ -391,6 +393,8 @@ const InventoryView: React.FC<InventoryViewProps> = ({
         digitalCapacity: product.digitalCapacity ?? undefined,
         digitalJoinUrl: product.digitalJoinUrl || '',
         digitalLinks: Array.isArray(product.digitalLinks) ? product.digitalLinks : [],
+        digitalQuestions: Array.isArray(product.digitalQuestions) ? product.digitalQuestions : [],
+        digitalMaxActivations: product.digitalMaxActivations ?? 1,
       };
     }
     return {
@@ -402,7 +406,8 @@ const InventoryView: React.FC<InventoryViewProps> = ({
       businessType, options: [], variants: [],
       digitalLicense: digitalDefaults?.license || '', digitalVersion: '',
       digitalMaxDownloads: digitalDefaults?.maxDownloads,
-      digitalKind: 'file', digitalCta: 'buy', digitalLinks: [],
+      digitalKind: 'file', digitalCta: 'buy', digitalLinks: [], digitalQuestions: [],
+      digitalMaxActivations: 1,
     };
   });
 
@@ -418,7 +423,14 @@ const InventoryView: React.FC<InventoryViewProps> = ({
     depositPct: formData.digitalDepositPct ?? undefined,
     capacity: formData.digitalCapacity ?? undefined,
     joinUrl: formData.digitalJoinUrl || '',
+    maxActivations: formData.digitalMaxActivations ?? 1,
   };
+
+  /* Questions telles qu'elles sont saisies (une ligne vide reste affichée). */
+  const digitalQuestionsDraft: DigitalQuestion[] = (formData.digitalQuestions ?? []).map((q) => ({
+    label: String(q?.label ?? ''),
+    required: Boolean(q?.required),
+  }));
 
   /* Les liens tels qu'ils sont saisis (URL non encore validée comprise). */
   const digitalLinksDraft: DigitalLink[] = (formData.digitalLinks ?? []).map((link) => ({
@@ -441,6 +453,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
       ...('depositPct' in patch ? { digitalDepositPct: patch.depositPct } : {}),
       ...('capacity' in patch ? { digitalCapacity: patch.capacity } : {}),
       ...('joinUrl' in patch ? { digitalJoinUrl: patch.joinUrl } : {}),
+      ...('maxActivations' in patch ? { digitalMaxActivations: patch.maxActivations } : {}),
     }));
 
     if (patch.kind && digitalPlansDraft.length === 0) {
@@ -474,6 +487,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
             res.options.plans.map((plan) => ({
               label: plan.label,
               durationDays: plan.durationDays,
+              recurring: plan.recurring === true,
               price: plan.override != null ? String(plan.override) : '',
             })),
           );
@@ -819,8 +833,13 @@ const InventoryView: React.FC<InventoryViewProps> = ({
        * Les liens partent assainis : une ligne vide ou une URL `javascript:`
        * n'est jamais enregistrée, même si elle est encore à l'écran.
        */
-      if (!digitalForm) payload.digitalLinks = [];
-      else payload.digitalLinks = sanitizeDigitalLinks(formData.digitalLinks);
+      if (!digitalForm) {
+        payload.digitalLinks = [];
+        payload.digitalQuestions = [];
+      } else {
+        payload.digitalLinks = sanitizeDigitalLinks(formData.digitalLinks);
+        payload.digitalQuestions = sanitizeDigitalQuestions(formData.digitalQuestions);
+      }
 
       if (digitalForm) {
         if (formData.price === undefined || formData.price === null || !Number.isFinite(Number(formData.price))) {
@@ -828,10 +847,12 @@ const InventoryView: React.FC<InventoryViewProps> = ({
           setIsSubmitting(false);
           return;
         }
-        // Toujours publié (une offre numérique se vend en ligne, pas en
-        // caisse), et livraison immédiate : ni délai, ni préparation. Aucune
-        // déclinaison : un accès n'a pas de couleur ni de taille.
-        payload.isOnline = true;
+        /*
+         * En ligne par définition, mais publié seulement si le vendeur le
+         * décide : `isOnline = false` = brouillon, invisible sur la boutique.
+         * Livraison immédiate, aucune déclinaison de couleur ou de taille.
+         */
+        payload.isOnline = formData.isOnline !== false;
         payload.deliveryTime = '';
         payload.preparationTime = '';
         payload.options = [];
@@ -970,6 +991,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
               ? digitalPlansDraft.map((plan) => ({
                   label: plan.label,
                   durationDays: plan.durationDays,
+                  recurring: plan.recurring === true,
                   price: plan.price === '' ? null : Number(plan.price),
                 }))
               : [],
@@ -1532,8 +1554,40 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                     </div>
                   </div>
 
+                  {/* Publication d'une offre numérique : brouillon ou en
+                      ligne. Un brouillon n'apparaît pas sur la boutique, mais
+                      se configure et se complète sans pression. */}
+                  {digitalForm && (
+                    <div className="flex items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-stone-50 p-4">
+                      <div className="flex items-center gap-3">
+                        <div className={`flex h-10 w-10 items-center justify-center rounded-xl text-white ${formData.isOnline !== false ? 'bg-brand shadow-md shadow-black/10' : 'bg-gray-400'}`}>
+                          {formData.isOnline !== false ? <Globe size={20} /> : <FileText size={20} />}
+                        </div>
+                        <div>
+                          <div className="text-sm font-semibold leading-tight text-gray-900">
+                            {formData.isOnline !== false ? 'Publié sur la boutique' : 'Brouillon — invisible sur la boutique'}
+                          </div>
+                          <p className="mt-0.5 text-xs font-medium text-gray-500">
+                            {formData.isOnline !== false
+                              ? 'Les clients peuvent voir et acheter cette offre.'
+                              : 'Vous gardez la main : rien n’est vendable tant que vous ne publiez pas.'}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setFormData({ ...formData, isOnline: formData.isOnline === false })}
+                        className={`relative h-6 w-12 shrink-0 rounded-full shadow-inner transition-all duration-300 ${formData.isOnline !== false ? 'bg-brand' : 'bg-gray-300'}`}
+                        aria-label="Basculer entre brouillon et publié"
+                        aria-pressed={formData.isOnline !== false}
+                      >
+                        <div className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow-sm transition-all duration-300 ${formData.isOnline !== false ? 'left-7' : 'left-1'}`} />
+                      </button>
+                    </div>
+                  )}
+
                   {/* Canal & Visibilité — sans objet pour un fichier : il se
-                      vend uniquement en ligne, il est donc toujours publié. */}
+                      vend uniquement en ligne. */}
                   {!digitalForm && (
                   <div className="flex items-center justify-between p-4 bg-stone-50 rounded-2xl border border-stone-200">
                     <div className="flex items-center gap-3">
@@ -1754,6 +1808,16 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                     <DigitalLinksEditor
                       links={digitalLinksDraft}
                       onChange={(next) => setFormData((previous) => ({ ...previous, digitalLinks: next }))}
+                    />
+                  )}
+
+                  {/* Questions à l'acheteur : 0 à 3, posées avant le paiement. */}
+                  {digitalForm && (
+                    <DigitalQuestionsEditor
+                      questions={digitalQuestionsDraft}
+                      onChange={(next) =>
+                        setFormData((previous) => ({ ...previous, digitalQuestions: next }))
+                      }
                     />
                   )}
 

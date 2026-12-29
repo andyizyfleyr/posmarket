@@ -32,6 +32,8 @@ export type DigitalAccessReason =
   | 'access-ended'
   /** Précommande : la sortie n'est pas encore arrivée. */
   | 'upcoming'
+  /** Location réservée : la date de début n'est pas encore arrivée. */
+  | 'rental-upcoming'
   /** Licence sans clé disponible : le vendeur doit réapprovisionner. */
   | 'pending-key'
   /** Rendez-vous annulé par la boutique. */
@@ -156,6 +158,10 @@ export const DIGITAL_ACCESS_MESSAGE: Record<DigitalAccessReason, { title: string
     title: 'Bientôt disponible',
     body: 'Votre précommande est enregistrée : vous recevrez le contenu le jour de la sortie.',
   },
+  'rental-upcoming': {
+    title: 'Location réservée',
+    body: 'Votre location est confirmée. Le contenu s’ouvrira à la date de début choisie.',
+  },
   'pending-key': {
     title: 'Clé en préparation',
     body: 'Votre paiement est enregistré. La boutique vous envoie votre clé dès qu’elle en a une.',
@@ -220,6 +226,7 @@ export const resolveDigitalAccess = cache(async function resolveDigitalAccess(
       bookingEndsAt: digitalBookings.endsAt,
       bookingStatus: digitalBookings.status,
       bookingJoinUrl: digitalBookings.joinUrl,
+      context: digitalEntitlements.context,
     })
     .from(digitalEntitlements)
     .innerJoin(orders, eq(orders.id, digitalEntitlements.orderId))
@@ -267,6 +274,13 @@ export const resolveDigitalAccess = cache(async function resolveDigitalAccess(
     releaseAt: row.releaseAt ? new Date(row.releaseAt) : null,
   }
 
+  /* Location : l'ouverture est la date de début réservée, pas une sortie. */
+  if (kind === 'rental') {
+    const start = (row.context as { rentalStartAt?: string } | null)?.rentalStartAt
+    const parsed = start ? new Date(start) : null
+    if (parsed && !Number.isNaN(parsed.getTime())) base.releaseAt = parsed
+  }
+
   if (CANCELLED_STATUSES.has(String(row.orderStatus || '').toUpperCase())) {
     return { ...base, reason: 'cancelled' }
   }
@@ -291,6 +305,10 @@ export const resolveDigitalAccess = cache(async function resolveDigitalAccess(
     opensAt > now
   ) {
     return { ...base, reason: 'upcoming' }
+  }
+  /* Location réservée pour plus tard : rien à ouvrir avant la date. */
+  if (kind === 'rental' && base.releaseAt && base.releaseAt.getTime() > now) {
+    return { ...base, reason: 'rental-upcoming' }
   }
   /* Rendez-vous annulé par la boutique : plus rien à honorer. */
   if (base.booking && ['cancelled', 'no_show'].includes(base.booking.status)) {

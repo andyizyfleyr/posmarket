@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, lte, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, lte, sql } from 'drizzle-orm'
 
 import { db } from '@/db'
 import {
@@ -6,9 +6,13 @@ import {
   digitalEntitlements,
   digitalLicenseKeys,
   digitalMemberships,
+  orders,
   products,
+  stores,
 } from '@/db/schema'
 import { normalizeDigitalKind } from '@/lib/digital-cta'
+import { digitalDownloadUrl } from '@/lib/digital-link'
+import { sendEmail } from '@/lib/email'
 
 /**
  * Livraison d'un achat numérique au moment où l'argent est confirmé.
@@ -38,6 +42,8 @@ function addDays(date: Date, days: number): Date {
 type Context = {
   durationDays?: number
   slotAt?: string
+  rentalStartAt?: string
+  rentalEndAt?: string
   planLabel?: string
   depositPct?: number
   amount?: number
@@ -106,6 +112,19 @@ export async function fulfilDigitalOrder(orderId: string): Promise<{ fulfilled: 
   let fulfilled = 0
   const now = new Date()
 
+  /*
+   * Renouvellement : un abonnement racheté prolonge l'accès existant au lieu de
+   * repartir de zéro. On retrouve l'acheteur par l'e-mail de la commande, jamais
+   * par le navigateur.
+   */
+  const [order] = await db
+    .select({ email: orders.buyerEmail })
+    .from(orders)
+    .where(eq(orders.id, orderId))
+    .limit(1)
+    .catch(() => [])
+  const buyerEmail = String(order?.email || '').trim().toLowerCase()
+
   for (const row of rows) {
     const kind: FulfilledKind = normalizeDigitalKind(row.kind)
     const context = (row.context || {}) as Context
@@ -114,9 +133,42 @@ export async function fulfilDigitalOrder(orderId: string): Promise<{ fulfilled: 
       /* 1. Durée achetée : accès et location. */
       if ((kind === 'access' || kind === 'rental') && !row.accessUntil) {
         const days = Math.max(1, Number(context.durationDays) || (kind === 'rental' ? 1 : 30))
+        /*
+         * Location réservée pour plus tard : l'accès court à partir de la date
+         * choisie, pas du jour du paiement. Un accès, lui, démarre au paiement.
+         */
+        const bookedStart = kind === 'rental' && context.rentalStartAt
+          ? new Date(String(context.rentalStartAt))
+          : null
+        let start =
+          bookedStart && !Number.isNaN(bookedStart.getTime()) && bookedStart.getTime() > now.getTime()
+            ? bookedStart
+            : now
+
+        if (kind === 'access' && buyerEmail) {
+          const [previous] = await db
+            .select({ accessUntil: digitalEntitlements.accessUntil })
+            .from(digitalEntitlements)
+            .innerJoin(orders, eq(orders.id, digitalEntitlements.orderId))
+            .where(
+              and(
+                eq(digitalEntitlements.productId, String(row.productId)),
+                eq(digitalEntitlements.kind, 'access'),
+                eq(digitalEntitlements.status, 'active'),
+                isNull(digitalEntitlements.revokedAt),
+                sql`lower(${orders.buyerEmail}) = ${buyerEmail}`,
+                sql`${digitalEntitlements.accessUntil} > ${now.toISOString()}`,
+              ),
+            )
+            .orderBy(desc(digitalEntitlements.accessUntil))
+            .limit(1)
+            .catch(() => [])
+          const end = previous?.accessUntil ? new Date(previous.accessUntil) : null
+          if (end && end.getTime() > start.getTime()) start = end
+        }
         await db
           .update(digitalEntitlements)
-          .set({ accessUntil: addDays(now, days), status: 'active' })
+          .set({ accessUntil: addDays(start, days), status: 'active' })
           .where(
             and(
               eq(digitalEntitlements.id, row.id),
@@ -198,6 +250,81 @@ export async function fulfilDigitalOrder(orderId: string): Promise<{ fulfilled: 
  * Appelé par le cron `/api/cron/notifications` (8 h) — pas de nouveau cron,
  * pas de nouvelle fenêtre de facturation.
  */
+/**
+ * Rappel de fin d'accès : sept jours avant, une fois, et une seule.
+ *
+ * Podia envoie ce mail pour ses abonnements ; sans lui, un accès qui s'arrête
+ * est vécu comme une panne. `renewal_reminded_at` rend l'envoi unique même si
+ * le cron tourne plusieurs fois par jour. Aucun débit automatique : le rappel
+ * propose de racheter, il ne prélève rien.
+ */
+async function sendRenewalReminders(now: Date): Promise<number> {
+  const horizon = new Date(now.getTime() + 7 * 86_400_000)
+  const due = await db
+    .select({
+      id: digitalEntitlements.id,
+      token: digitalEntitlements.token,
+      accessUntil: digitalEntitlements.accessUntil,
+      email: orders.buyerEmail,
+      productName: products.name,
+      storeName: stores.name,
+      storeSlug: stores.slug,
+    })
+    .from(digitalEntitlements)
+    .innerJoin(orders, eq(orders.id, digitalEntitlements.orderId))
+    .leftJoin(products, eq(products.id, digitalEntitlements.productId))
+    .leftJoin(stores, eq(stores.id, digitalEntitlements.storeId))
+    .where(
+      and(
+        eq(digitalEntitlements.status, 'active'),
+        inArray(digitalEntitlements.kind, ['access', 'rental']),
+        isNull(digitalEntitlements.renewalRemindedAt),
+        isNull(digitalEntitlements.revokedAt),
+        lte(digitalEntitlements.accessUntil, horizon),
+        sql`${digitalEntitlements.accessUntil} > ${now.toISOString()}`,
+      ),
+    )
+    .limit(200)
+    .catch(() => [])
+
+  let sent = 0
+  for (const row of due) {
+    const email = String(row.email || '').trim()
+    const until = row.accessUntil ? new Date(row.accessUntil) : null
+    const when = until
+      ? until.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
+      : ''
+
+    if (email.includes('@') && until) {
+      const url = digitalDownloadUrl(row.token)
+      const result = await sendEmail({
+        to: email,
+        subject: `Votre accès à « ${row.productName || 'votre achat'} » se termine bientôt`,
+        html: `
+          <p>Bonjour,</p>
+          <p>Votre accès à <strong>${row.productName || 'votre achat'}</strong>
+             chez ${row.storeName || 'la boutique'} se termine le <strong>${when}</strong>.</p>
+          <p>Pour continuer sans interruption, renouvelez depuis la boutique :</p>
+          <p><a href="${url}">Voir mon accès</a></p>
+          <p>Si vous ne renouvelez pas, rien n'est prélevé : l'accès s'arrête
+             simplement à la date indiquée.</p>
+        `.trim(),
+      }).catch(() => ({ error: 'envoi impossible' }))
+      /* Un échec SMTP ne doit pas condamner le rappel : il repassera demain. */
+      if (result?.error) continue
+      sent += 1
+    }
+
+    await db
+      .update(digitalEntitlements)
+      .set({ renewalRemindedAt: now })
+      .where(eq(digitalEntitlements.id, row.id))
+      .catch(() => undefined)
+  }
+
+  return sent
+}
+
 export async function runDigitalMaintenance(): Promise<{ opened: number; closed: number }> {
   const now = new Date()
   let opened = 0
@@ -249,6 +376,10 @@ export async function runDigitalMaintenance(): Promise<{ opened: number; closed:
       .returning({ id: digitalEntitlements.id })
       .catch(() => [])
     closed = expired.length
+
+    /* Rappel J-7, après l'expiration : l'ordre évite de relancer un droit mort. */
+    const reminded = await sendRenewalReminders(now)
+    if (reminded > 0) console.log(`[digital] ${reminded} rappel(s) de renouvellement envoyé(s)`)
   } catch (error) {
     console.error('[digital] entretien impossible', error)
   }
