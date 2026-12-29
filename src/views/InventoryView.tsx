@@ -77,65 +77,18 @@ import {
   sanitizeDigitalLinks,
   type DigitalLink,
 } from '@/lib/digital-links';
-import { DIGITAL_QUESTIONS_MAX, sanitizeDigitalQuestions, type DigitalQuestion } from '@/lib/digital-questions';
+import { sanitizeDigitalQuestions, type DigitalQuestion } from '@/lib/digital-questions';
 import { sanitizeDigitalVariants } from '@/lib/digital-variants';
 
-/** Titre de l'étape 2 : le contenu attendu dépend de la nature vendue. */
-function digitalKindStepTitle(kind: unknown): string {
-  const k = normalizeDigitalKind(kind);
-  const copy = DIGITAL_KINDS[k];
-  switch (k) {
-    case 'access':
-      return 'Le prix et le contenu de l’accès';
-    case 'rental':
-      return 'Le prix et le contenu de la location';
-    case 'booking':
-      return 'Le prix et vos disponibilités';
-    case 'preorder':
-      return 'Le prix et la sortie';
-    case 'license':
-      return 'Le prix et les clés';
-    default:
-      return `Le prix et ${copy.unit === 'fichier' ? 'le fichier' : `le contenu`}`;
-  }
-}
+/*
+ * Les textes de l'étape 3 (titre, phrase, libellé du fil) et la promesse de
+ * l'aperçu vivaient ici dans quatre `switch` séparés. Ils sont désormais dans
+ * `DIGITAL_KINDS`, avec le reste du vocabulaire : ajouter une nature ne peut
+ * plus laisser un écran derrière.
+ */
+const digitalKindStepTitle = (kind: unknown) => DIGITAL_KINDS[normalizeDigitalKind(kind)].stepTitle;
 
-/** Une ligne, sous le titre de la dernière étape. */
-function digitalKindStepHint(kind: unknown): string {
-  switch (normalizeDigitalKind(kind)) {
-    case 'access':
-      return 'Le prix, le lien qui ouvre la porte, puis — si vous voulez — une date, des places et des durées.';
-    case 'rental':
-      return 'Le prix par période, le contenu livré, puis les durées de location.';
-    case 'booking':
-      return 'Le prix de la séance, puis vos jours et horaires de disponibilité.';
-    case 'preorder':
-      return 'Le prix, la date de sortie et le contenu livré à cette date.';
-    case 'license':
-      return 'Le prix de la clé, puis les clés à distribuer.';
-    default:
-      return 'Le prix, puis le fichier que l’acheteur téléchargera après paiement.';
-  }
-}
-
-/** Ce que l'aperçu promet, selon la nature réellement vendue. */
-function digitalPromiseLabel(kind: unknown): string {
-  const k = normalizeDigitalKind(kind);
-  switch (k) {
-    case 'access':
-      return 'Lien après paiement';
-    case 'rental':
-      return 'Location à durée';
-    case 'booking':
-      return 'Créneau à choisir';
-    case 'preorder':
-      return 'Accès à la sortie';
-    case 'license':
-      return 'Clé après paiement';
-    default:
-      return 'Téléchargement immédiat';
-  }
-}
+const digitalKindStepHint = (kind: unknown) => DIGITAL_KINDS[normalizeDigitalKind(kind)].stepHint;
 
 /** Le verbe réellement affiché sur la boutique, forcé dans la matrice du type. */
 function resolveCtaForForm(kind: unknown, cta: unknown): DigitalCta {
@@ -145,28 +98,7 @@ function resolveCtaForForm(kind: unknown, cta: unknown): DigitalCta {
   });
 }
 
-/** Libellé court affiché dans le fil d'étapes. */
-function digitalKindDetailLabel(kind: unknown): string {
-  switch (normalizeDigitalKind(kind)) {
-    case 'access':
-      return 'Lien et options';
-    case 'rental':
-      return 'Durées';
-    case 'booking':
-      return 'Horaires';
-    case 'preorder':
-      return 'Date';
-    case 'license':
-      return 'Clés';
-    default:
-      return 'Prix et fichier';
-  }
-}
-
-/** Seules ces natures livrent un fichier : elles seules exigent un dépôt. */
-function digitalKindDeliversFile(kind: unknown): boolean {
-  return digitalDeliveryTakesFile(kind);
-}
+const digitalKindDetailLabel = (kind: unknown) => DIGITAL_KINDS[normalizeDigitalKind(kind)].stepDetail;
 
 /**
  * Natures qui se livrent par une liste de liens.
@@ -1252,7 +1184,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                             const count = (formData.variants || []).length;
                             if (stockless) {
                               if (count > 0) return `${count} variante${count > 1 ? 's' : ''}`;
-                              return digitalPromiseLabel(formData.digitalKind);
+                              return DIGITAL_KINDS[normalizeDigitalKind(formData.digitalKind)].reassurance;
                             }
                             if (count > 0) {
                               const totalStock = (formData.variants || []).reduce((acc, v) => acc + (Number(v.stock) || 0), 0);
@@ -1407,7 +1339,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                           <>
                             <span className="inline-flex items-center gap-1"><Download size={12} />{digitalUsageLabel(product.digitalKind, digitalStats?.[product.id]?.downloads || 0)}</span>
                             <span className="text-stone-400">·</span>
-                            <span className="max-w-[160px] truncate text-stone-500" title={product.digitalFileName || (digitalKindDeliversFile(product.digitalKind) ? 'Aucun fichier' : 'Liens livrés après paiement')}>{product.digitalFileName ? `${product.digitalFileName}${product.digitalFileSize ? ` · ${formatFileSize(product.digitalFileSize)}` : ''}` : digitalKindDeliversFile(product.digitalKind) ? 'Aucun fichier' : 'Contenu livré après paiement'}</span>
+                            <span className="max-w-[160px] truncate text-stone-500" title={product.digitalFileName || (digitalDeliveryTakesFile(product.digitalKind) ? 'Aucun fichier' : 'Liens livrés après paiement')}>{product.digitalFileName ? `${product.digitalFileName}${product.digitalFileSize ? ` · ${formatFileSize(product.digitalFileSize)}` : ''}` : digitalDeliveryTakesFile(product.digitalKind) ? 'Aucun fichier' : 'Contenu livré après paiement'}</span>
                           </>
                         ) : <>{lowStock && <AlertCircle size={12} className="mr-1 inline" />}Stock : {product.stock}</>}</p></div>
                     {permissions.canManageInventory && <div className="flex shrink-0 gap-1"><button type="button" onClick={() => void handleCopyProductLink(product)} aria-label={`Copier le lien de ${product.name}`} title="Copier le lien de la fiche" className="rounded-lg p-2.5 text-stone-400 hover:bg-stone-100 hover:text-stone-900">{copiedId === product.id ? <Check size={16} className="text-emerald-600" /> : <Link2 size={16} />}</button><button type="button" onClick={() => void handleDuplicate(product)} disabled={duplicatingId === product.id} aria-label={`Dupliquer ${product.name}`} title="Dupliquer cette fiche (copie hors ligne)" className="rounded-lg p-2.5 text-stone-400 hover:bg-stone-100 hover:text-stone-900 disabled:opacity-50">{duplicatingId === product.id ? <Loader2 size={16} className="animate-spin spinner-always" /> : <Copy size={16} />}</button><button type="button" onClick={() => handleOpenModal(product)} aria-label={`Modifier ${product.name}`} className="rounded-lg p-2.5 text-stone-500 hover:bg-stone-100 hover:text-stone-900"><Edit size={16} /></button><button type="button" onClick={() => handleDelete(product.id, product.name)} aria-label={`Supprimer ${product.name}`} className="rounded-lg p-2.5 text-stone-400 hover:bg-red-50 hover:text-red-600"><Trash2 size={16} /></button></div>}</div>
@@ -1952,7 +1884,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                       Inutile pour un rendez-vous, une licence ou une
                       communauté : ces offres n'ont rien à télécharger. */}
                   {businessType === 'digital' &&
-                    digitalKindDeliversFile(formData.digitalKind) && (
+                    digitalDeliveryTakesFile(formData.digitalKind) && (
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
                         <label className="text-xs font-semibold text-gray-700 uppercase tracking-wider flex items-center gap-1.5">

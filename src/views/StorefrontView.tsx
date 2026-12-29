@@ -53,6 +53,7 @@ import {
 } from '@/app/actions/digital';
 import {
   DIGITAL_KINDS,
+  digitalDeliveryPending,
   digitalSheetCopy,
   accessHeadline,
   ctaLabel,
@@ -2523,25 +2524,18 @@ const WHOLESALE_FILTER = "wholesale";
   const digitalFilePending = (product: StorefrontProduct): boolean => {
     if (!isDigitalProduct(product)) return false;
     /*
-     * Seules les natures qui livrent un fichier peuvent être « en préparation ».
-     * Une réservation, une licence ou une communauté n'ont rien à déposer :
-     * les bloquer ici fermait la vente d'offres parfaitement servables.
+     * Le moyen de livraison dépend de la nature (`DIGITAL_DELIVERY`) : un
+     * fichier attend un dépôt, un accès attend un lien, une licence et un
+     * rendez-vous n'attendent rien. La règle était recopiée ici à la main, et
+     * un accès sans lien restait vendable jusqu'au refus du serveur.
      */
     const kind = normalizeDigitalKind(
       (product as unknown as { digitalKind?: string | null }).digitalKind,
     );
-    /*
-     * Un accès, une location ou une précommande peuvent se livrer par un lien
-     * au lieu d'un fichier : le vendeur choisit. Il n'y a donc « rien à
-     * livrer » que si ni le fichier ni les liens n'existent.
-     */
-    const hasFile = !!(product as unknown as { digitalFileName?: string | null }).digitalFileName;
-    const hasLinks = !!(product as unknown as { digitalHasLinks?: boolean | null }).digitalHasLinks;
-    if (kind === 'file') return !hasFile;
-    if (kind === 'access' || kind === 'rental' || kind === 'preorder') {
-      return !hasFile && !hasLinks;
-    }
-    return false;
+    return digitalDeliveryPending(kind, {
+      file: !!(product as unknown as { digitalFileName?: string | null }).digitalFileName,
+      links: !!(product as unknown as { digitalHasLinks?: boolean | null }).digitalHasLinks,
+    });
   };
 
   const addToCart = (

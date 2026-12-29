@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { CalendarDays, FileUp, KeyRound, Link2, MessageCircle, Plus, Trash2, Users } from 'lucide-react';
 
 import { DIGITAL_LINKS_MAX, normalizeDigitalLinkUrl, type DigitalLink } from '@/lib/digital-links';
@@ -432,19 +432,19 @@ export function DigitalKindDetails({
   const cta = ctaAllowed(kind, value.cta) ? value.cta : DIGITAL_KINDS[kind].defaultCta;
 
   /*
-   * Visibilité des options d'accès. Elle ne peut pas se déduire du seul
-   * `releaseAt` : un champ vidé (`''`) est relu comme absent par le parent,
-   * donc la pastille se refermait aussitôt cliquée. L'état vit ici, et
-   * s'ouvre si la fiche relue contient déjà une date ou des places.
+   * Visibilité des options d'accès.
+   *
+   * Elle ne peut pas se déduire du seul `releaseAt` : un champ vidé (`''`) est
+   * relu comme absent par le parent, donc la pastille se refermait aussitôt
+   * cliquée. Mais un simple état local ne suffisait pas non plus : à
+   * l'ouverture d'une fiche déjà datée, la pastille restait fermée. On garde
+   * donc un choix explicite (`null` tant que le vendeur n'a rien décidé) qui
+   * retombe sur le contenu réel de la fiche — sans effet de bord.
    */
-  const [sessionOpen, setSessionOpen] = useState(() => value.releaseAt != null);
-  const [seatsOpen, setSeatsOpen] = useState(() => value.capacity != null);
-  useEffect(() => {
-    if (value.releaseAt) setSessionOpen(true);
-  }, [value.releaseAt]);
-  useEffect(() => {
-    if (value.capacity != null) setSeatsOpen(true);
-  }, [value.capacity]);
+  const [sessionChoice, setSessionChoice] = useState<boolean | null>(null);
+  const [seatsChoice, setSeatsChoice] = useState<boolean | null>(null);
+  const sessionOpen = sessionChoice ?? value.releaseAt != null;
+  const seatsOpen = seatsChoice ?? value.capacity != null;
 
   const needsPlans = kind === 'access' || kind === 'rental';
   const needsSchedule = kind === 'booking';
@@ -464,33 +464,22 @@ export function DigitalKindDetails({
           <CalendarDays size={16} />
         </span>
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-gray-800">
-            {kind === 'access'
-              ? 'Options de l’accès'
-              : kind === 'rental'
-                ? 'Vos durées de location'
-                : kind === 'booking'
-                  ? 'Vos disponibilités'
-                  : kind === 'license'
-                    ? 'Vos clés de licence'
-                    : kind === 'preorder'
-                      ? 'Votre sortie'
-                      : 'Montant libre'}
-          </p>
+          {/* Le titre et la phrase viennent de `DIGITAL_KINDS` : un `switch`
+              ici finissait toujours par ignorer une nature ajoutée plus tard. */}
+          <p className="text-sm font-semibold text-gray-800">{DIGITAL_KINDS[kind].optionsTitle}</p>
           <p className="text-[11px] font-medium text-stone-500">
-            {kind === 'access'
-              ? 'Tout est facultatif : sans date, l’accès reste permanent.'
-              : DIGITAL_KINDS[kind].requires === 'plan'
-              ? 'Sans durée, l’achat est refusé.'
-              : DIGITAL_KINDS[kind].requires === 'availability'
-                ? 'Sans jour coché, aucun créneau n’est proposé.'
-                : DIGITAL_KINDS[kind].requires === 'release'
-                  ? 'Sans date, la publication est bloquée.'
-                  : DIGITAL_KINDS[kind].requires === 'keys'
-                    ? 'Sans clé libre, la vente est bloquée avant encaissement.'
-                    : DIGITAL_KINDS[kind].requires === 'join'
-                      ? 'Sans lien, l’acheteur ne peut pas entrer.'
-                      : 'Le serveur refuse tout montant inférieur.'}
+            {DIGITAL_KINDS[kind].optionsHint ??
+              (DIGITAL_KINDS[kind].requires === 'plan'
+                ? 'Sans durée, l’achat est refusé.'
+                : DIGITAL_KINDS[kind].requires === 'availability'
+                  ? 'Sans jour coché, aucun créneau n’est proposé.'
+                  : DIGITAL_KINDS[kind].requires === 'release'
+                    ? 'Sans date, la publication est bloquée.'
+                    : DIGITAL_KINDS[kind].requires === 'keys'
+                      ? 'Sans clé libre, la vente est bloquée avant encaissement.'
+                      : DIGITAL_KINDS[kind].requires === 'join'
+                        ? 'Sans lien, l’acheteur ne peut pas entrer.'
+                        : 'Le serveur refuse tout montant inférieur.')}
           </p>
         </div>
       </div>
@@ -532,7 +521,7 @@ export function DigitalKindDetails({
               aria-pressed={sessionOpen}
               onClick={() => {
                 const next = !sessionOpen;
-                setSessionOpen(next);
+                setSessionChoice(next);
                 onChange({ releaseAt: next ? value.releaseAt ?? '' : undefined });
               }}
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition ${
@@ -548,7 +537,7 @@ export function DigitalKindDetails({
               aria-pressed={seatsOpen}
               onClick={() => {
                 const next = !seatsOpen;
-                setSeatsOpen(next);
+                setSeatsChoice(next);
                 onChange({ capacity: next ? value.capacity ?? 0 : undefined });
               }}
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition ${
@@ -804,32 +793,30 @@ export function DigitalKindDetails({
               className={inputClass}
             />
           </div>
-          {kind === 'preorder' && (
-            <div>
-              <label htmlFor="digital-deposit" className={labelClass}>
-                Acompte (%)
-              </label>
-              <input
-                id="digital-deposit"
-                type="number"
-                min={0}
-                max={99}
-                inputMode="numeric"
-                value={value.depositPct ?? ''}
-                onChange={(event) =>
-                  onChange({
-                    depositPct:
-                      event.target.value === '' ? undefined : Number(event.target.value),
-                  })
-                }
-                placeholder="0 = paiement total"
-                className={inputClass}
-              />
-              <p className="mt-1 text-[11px] font-medium text-stone-500">
-                Le solde est réclamé par vous à la sortie.
-              </p>
-            </div>
-          )}
+          <div>
+            <label htmlFor="digital-deposit" className={labelClass}>
+              Acompte (%)
+            </label>
+            <input
+              id="digital-deposit"
+              type="number"
+              min={0}
+              max={99}
+              inputMode="numeric"
+              value={value.depositPct ?? ''}
+              onChange={(event) =>
+                onChange({
+                  depositPct:
+                    event.target.value === '' ? undefined : Number(event.target.value),
+                })
+              }
+              placeholder="0 = paiement total"
+              className={inputClass}
+            />
+            <p className="mt-1 text-[11px] font-medium text-stone-500">
+              Le solde est réclamé par vous à la sortie.
+            </p>
+          </div>
         </div>
       )}
 

@@ -89,8 +89,24 @@ test('une question obligatoire sans réponse est refusée', () => {
  */
 test('les pastilles d’option d’accès gardent leur propre état', () => {
   const source = readFileSync('src/components/inventory/DigitalOfferEditor.tsx', 'utf8');
-  assert.match(source, /useState\(\(\) => value\.releaseAt != null\)/, 'état de la session absent');
-  assert.match(source, /useState\(\(\) => value\.capacity != null\)/, 'état des places absent');
+  // Un choix explicite (`null` = rien décidé), qui retombe sur la fiche relue :
+  // ni la valeur écrite seule, ni un effet qui rouvrirait la pastille après coup.
+  assert.match(
+    source,
+    /const \[sessionChoice, setSessionChoice\] = useState<boolean \| null>\(null\)/,
+    'état de la session absent',
+  );
+  assert.match(
+    source,
+    /const sessionOpen = sessionChoice \?\? value\.releaseAt != null/,
+    'la pastille ne retombe pas sur la fiche',
+  );
+  assert.match(
+    source,
+    /const seatsOpen = seatsChoice \?\? value\.capacity != null/,
+    'la pastille des places ne retombe pas sur la fiche',
+  );
+  assert.equal(/useEffect\(/.test(source), false, 'un effet de bord est revenu');
   assert.match(source, /aria-pressed=\{sessionOpen\}/, 'pastille session non pilotée par son état');
   assert.match(source, /\{sessionOpen && \(/, 'champ date non conditionné à l’état local');
 });

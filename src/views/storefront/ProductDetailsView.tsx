@@ -18,6 +18,8 @@ import {
   DIGITAL_KINDS,
   accessHeadline,
   ctaLabel,
+  digitalDeliveryPending,
+  digitalDeliveryTakesFile,
   durationLabel,
   normalizeDigitalKind,
   resolveDigitalCta,
@@ -304,7 +306,8 @@ function ProductStockRow({
      * produit, et un bouton grisé pour une offre parfaitement vendable.
      */
     const kind = normalizeDigitalKind(digitalKind);
-    const deliversFile = kind === "file" || kind === "rental" || kind === "preorder";
+    // Même arbitrage que le formulaire : seules ces natures déposent un fichier.
+    const deliversFile = digitalDeliveryTakesFile(kind);
     if (!deliversFile) {
       return (
         <div className="flex items-center gap-x-3 gap-y-1.5 flex-wrap">
@@ -338,7 +341,7 @@ function ProductStockRow({
       <div className="flex items-center gap-x-3 gap-y-1.5 flex-wrap">
         <p className="flex items-center gap-1.5 text-[12px] font-medium text-emerald-700">
           <Download size={13} className="flex-shrink-0" />
-          {kind === 'file' ? 'Téléchargement immédiat' : DIGITAL_KINDS[kind].receive}
+          {DIGITAL_KINDS[kind].reassurance}
         </p>
         <div className="flex flex-wrap items-center gap-x-3 text-[11px] text-gray-500">
           <span className="flex items-center gap-1.5 min-w-0">
@@ -1052,17 +1055,12 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
      * liens : dans ce cas, aucun fichier n'est attendu, et la fiche ne doit
      * pas annoncer « bientôt disponible » sur une offre parfaitement vendable.
      */
-    /* Seules trois natures peuvent livrer un fichier ; un accès n'en a jamais. */
-    const deliversFile =
-      digitalKind === "file" ||
-      digitalKind === "preorder" ||
-      digitalKind === "rental";
-    const hasLinks = Boolean(product.digitalHasLinks);
     const missingDigitalFile =
       isDigital &&
-      deliversFile &&
-      !product.digitalFileName &&
-      !(hasLinks && digitalKind !== "file");
+      digitalDeliveryPending(digitalKind, {
+        file: Boolean(product.digitalFileName),
+        links: Boolean(product.digitalHasLinks),
+      });
     const isBuyDisabled =
       isOutOfStock || isSelectedOutOfStock || missingDigitalFile;
     const pendingWholesaleStockMissing =
