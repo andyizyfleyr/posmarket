@@ -15,6 +15,7 @@ import { cartNoun, cartNounLower, verticalOfProduct } from "@/constants";
 import type { Coupon, NotificationType, StoreData } from "@/types";
 import type { StorefrontProduct } from "../StorefrontView";
 import { digitalDownloadPath } from '@/lib/digital-link';
+import { DIGITAL_KINDS, normalizeDigitalKind, type DigitalKind } from '@/lib/digital-cta';
 import { normalizePlaceName } from '@/constants/delivery';
 import type { PublicStoreDeliveryOption } from '@/app/actions/delivery';
 
@@ -154,12 +155,22 @@ export interface CartCheckoutViewBundle {
 export function CartCheckoutView(props: CartCheckoutViewBundle) {
   /**
    * Panier 100 % numérique : le tunnel garde les mêmes étapes et les mêmes
-   * composants, mais parle de téléchargement et non de livraison.
+   * composants, mais ne parle ni de livraison ni de téléchargement — la nature
+   * vendue décide. Un panier de rendez-vous ne se « télécharge » pas.
    */
   const digitalOnly =
     props.cart.length > 0 &&
     props.cart.every((line) => line.product?.businessType === 'digital');
-  const fulfillmentWord = digitalOnly ? 'Téléchargement' : 'Livraison';
+  const cartKinds: DigitalKind[] = Array.from(
+    new Set(
+      props.cart.map((line) => normalizeDigitalKind((line.product as { digitalKind?: string | null } | undefined)?.digitalKind)),
+    ),
+  );
+  /** Ce qui se passe après paiement, dit avec les mots de la nature vendue. */
+  const digitalReady = cartKinds.length === 1
+    ? DIGITAL_KINDS[cartKinds[0]].reassurance
+    : 'Tout s’ouvre dès la confirmation du paiement.';
+  const fulfillmentWord = 'Livraison';
 
   const {
     checkoutStage, countryGate, cart, cartItemsCount, isNavigating, expandedCartStores,
@@ -396,7 +407,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                   : [{ id: "cart", label: cartWord, icon: ShoppingCart }]),
                 {
                   id: "shipping",
-                  label: fulfillmentWord,
+                  label: digitalOnly ? 'Coordonnées' : fulfillmentWord,
                   icon: digitalOnly ? Download : MapPin,
                 },
                 { id: "payment", label: "Paiement", icon: CreditCard },
@@ -1034,7 +1045,7 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                           </p>
                           <p className="mt-0.5 text-[11px] font-medium leading-relaxed text-emerald-800">
                             Ces produits sont offerts : aucun paiement ne vous sera demandé.
-                            Validez votre commande, le téléchargement s’ouvre immédiatement.
+                            Validez votre commande. {digitalReady}
                           </p>
                         </div>
                       </div>
@@ -1104,8 +1115,8 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                           {methods.length === 0 && !isFreeCart && (
                             <p className="rounded-xl border border-dashed border-gray-200 bg-gray-50/70 px-3 py-2.5 text-[11px] font-semibold leading-relaxed text-gray-500">
                               Cette boutique n’a pas encore activé de paiement en
-                              ligne. Les fichiers se téléchargent après paiement :
-                              choisissez une autre boutique ou revenez plus tard.
+                              ligne. Le contenu s’ouvre après paiement : choisissez
+                              une autre boutique ou revenez plus tard.
                             </p>
                           )}
                           {methods.map((method) => {
@@ -1215,13 +1226,13 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                 </button>
               )}
 
-              {/* Produits digitaux : le fichier se télécharge tout de suite
-                  après paiement, depuis cet écran. */}
+              {/* Achats numériques : le contenu s'ouvre depuis cet écran dès
+                  que le paiement est confirmé. */}
               {(props.completedDownloads?.length ?? 0) > 0 && (
                 <div className="relative mt-4 w-full max-w-sm rounded-2xl border border-gray-100 bg-white p-3 text-left shadow-sm">
                   <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-gray-900">
                     <Download size={13} className="text-brand" />
-                    Vos téléchargements
+                    Vos achats
                   </p>
                   <div className="mt-2 space-y-1.5">
                     {props.completedDownloads!.map((download) => (
@@ -1247,8 +1258,8 @@ export function CartCheckoutView(props: CartCheckoutViewBundle) {
                     ))}
                   </div>
                   <p className="mt-2 text-[10px] font-semibold leading-relaxed text-gray-400">
-                    Le lien s’ouvre dès que le paiement est confirmé. Conservez
-                    cette page ou votre reçu : il reste valable.
+                    {digitalReady} Conservez cette page ou votre reçu : le lien
+                    reste valable.
                   </p>
                 </div>
               )}

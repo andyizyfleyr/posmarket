@@ -31,7 +31,7 @@ const ALERT_ICON: Record<DigitalAlertKind, React.ElementType> = {
 const ALERT_ACTION_LABEL: Record<DigitalAlert['action'], string> = {
   resend: 'Envoyer le lien',
   grant: 'Créer le lien',
-  upload: 'Ajouter le fichier',
+  upload: 'Ajouter le contenu',
   extend: 'Prolonger 30 j',
   quota: '5 de plus',
   order: 'Ouvrir',
@@ -410,9 +410,9 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
    */
   const cards = isDigitalStore
     ? [
-        { title: 'Revenus fichiers', value: formatCurrency(data.digital.revenue), icon: Wallet, trend: data.digital.revenueTrend },
-        { title: 'Fichiers vendus', value: formatNumber(data.digital.filesSold), icon: FileText, trend: data.digital.filesSoldTrend },
-        { title: 'Téléchargements', value: formatNumber(data.digital.downloads), icon: Download, trend: data.digital.downloadsTrend },
+        { title: 'Revenus numériques', value: formatCurrency(data.digital.revenue), icon: Wallet, trend: data.digital.revenueTrend },
+        { title: 'Offres vendues', value: formatNumber(data.digital.filesSold), icon: FileText, trend: data.digital.filesSoldTrend },
+        { title: 'Ouvertures', value: formatNumber(data.digital.downloads), icon: Download, trend: data.digital.downloadsTrend },
         { title: 'Taux de récupération', value: `${data.digital.recoveryRate} %`, icon: Percent, trend: data.digital.recoveryRateTrend },
       ]
     : [
@@ -455,7 +455,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
         </section>
         {/*
           La carte n'apparaît que s'il reste un blocage : elle sert à voir ce qui
-          empêche un acheteur de recevoir son fichier, pas à féliciter. Une fois
+          empêche un acheteur de recevoir son achat, pas à féliciter. Une fois
           tout traité, elle disparaît et rend la place aux chiffres.
         */}
         {isDigitalStore && attentionCount > 0 && (
@@ -470,7 +470,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
                   À traiter maintenant
                   <span className="rounded-full bg-amber-600 px-2 py-0.5 text-[11px] font-semibold text-white">{attentionCount}</span>
                 </h2>
-                <p className="text-sm text-amber-800">Ce qui empêche un acheteur de recevoir son fichier.</p>
+                <p className="text-sm text-amber-800">Ce qui empêche un acheteur de recevoir son achat.</p>
               </div>
               <button
                 type="button"
@@ -561,16 +561,16 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
 {permissions.canViewReports && <section className={`${panelClass} min-h-[300px]`}><div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="text-base font-semibold text-[#2b2f33] sm:text-lg">Évolution des ventes</h2><p className="mt-0.5 text-sm text-[#65676b]">Montant des commandes sur la période</p></div></div><SalesChart points={data.chart} total={data.revenue} /></section>}
 
         </div>
-        <div><div className="mb-3 px-3 sm:px-0"><h2 className="text-base font-semibold text-[#2b2f33] sm:text-lg">{isDigitalStore ? 'Vos fichiers' : 'Vos produits'}</h2></div><div className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div><div className="mb-3 px-3 sm:px-0"><h2 className="text-base font-semibold text-[#2b2f33] sm:text-lg">{isDigitalStore ? 'Vos offres' : 'Vos produits'}</h2></div><div className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3">
 {!isDigitalStore && (<>
 <section className={panelClass}><div className="flex items-center justify-between gap-2 border-b border-[#e4e6eb] pb-3"><div><h2 className="text-base font-semibold text-[#2b2f33] sm:text-lg">Meilleures ventes</h2><p className="text-sm text-[#65676b]">Quantités vendues sur la période</p></div><Flame size={20} className="text-[#2e3236]" /></div>{data.topSelling.length ? <div className="mt-2">{data.topSelling.map(product => <button key={product.id} onClick={() => router.push(`/product/${product.id}`)} className={listButton}><span className="h-12 w-12 shrink-0"><ProductImage src={product.image} alt={product.name} sizes="48px" containerClassName="rounded-md" /></span><span className="min-w-0 flex-1"><span className="block break-words text-xs font-semibold text-[#2b2f33] sm:truncate sm:text-sm">{product.name}</span><span className="block break-words text-xs text-[#65676b] sm:truncate">{product.category}</span></span><span className="shrink-0 text-sm font-semibold text-[#2e3236]">x{formatNumber(product.sold)}</span></button>)}</div> : <p className="py-8 text-center text-sm text-[#65676b]">Aucune vente sur cette période.</p>}</section>
 <section className={panelClass}><div className="flex items-center justify-between gap-2 border-b border-[#e4e6eb] pb-3"><div><h2 className="text-base font-semibold text-[#2b2f33] sm:text-lg">Produits les plus vus</h2><p className="text-sm text-[#65676b]">Vues cumulées</p></div><Eye size={20} className="text-blue-500" /></div>{data.mostVisited.length ? <div className="mt-2">{data.mostVisited.map(product => <button key={product.id} onClick={() => router.push(`/product/${product.id}`)} className={listButton}><span className="h-11 w-11 shrink-0"><ProductImage src={product.image} alt={product.name} sizes="44px" containerClassName="rounded-md" /></span><span className="min-w-0 flex-1"><span className="block break-words text-xs font-semibold text-[#2b2f33] sm:truncate sm:text-sm">{product.name}</span></span><span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-blue-600" aria-label={`${formatNumber(product.views || 0)} vues`}><Eye size={15} aria-hidden="true" />{formatNumber(product.views || 0)}</span></button>)}</div> : <p className="py-8 text-center text-sm text-[#65676b]">Aucune visite enregistrée.</p>}</section>
-<section className={panelClass}><div className="flex items-start justify-between gap-2 border-b border-[#e4e6eb] pb-3"><div><h2 className="text-base font-semibold text-[#2b2f33] sm:text-lg">{store?.business_type === 'digital' ? 'Catalogue numérique' : store?.business_type === 'food' ? 'Plats en pause' : 'Alertes de stock'}</h2><p className="text-sm text-[#65676b]">{store?.business_type === 'digital' ? 'Vente sans stock' : store?.business_type === 'food' ? 'Articles indisponibles' : 'Selon vos seuils d’alerte'}</p></div><TriangleAlert size={20} className="shrink-0 text-amber-500" /></div>{data.lowStock.length ? <div className="mt-2">{data.lowStock.map(product => <div key={product.id} className="flex items-center gap-3 rounded-lg p-2"><span className="h-11 w-11 shrink-0"><ProductImage src={product.image} alt={product.name} sizes="44px" containerClassName="rounded-md" /></span><span className="min-w-0 flex-1 break-words text-xs font-semibold text-[#2b2f33] sm:truncate sm:text-sm">{product.name}</span><span className={`shrink-0 text-xs font-semibold ${store?.business_type === 'food' || product.stock < 5 ? 'text-red-500' : 'text-[#333333]'}`} aria-label={store?.business_type === 'food' ? 'En pause' : `${product.stock} en stock`}>{store?.business_type === 'food' ? 'En pause' : product.stock}</span></div>)}</div> : <div className="flex flex-col items-center py-7 text-center text-[#65676b]"><Package size={23} /><p className="mt-2 text-sm">{store?.business_type === 'digital' ? 'Vos fichiers se vendent sans limite : rien à réapprovisionner.' : store?.business_type === 'food' ? 'Aucun plat en pause.' : 'Aucune alerte de stock.'}</p></div>}</section>
+<section className={panelClass}><div className="flex items-start justify-between gap-2 border-b border-[#e4e6eb] pb-3"><div><h2 className="text-base font-semibold text-[#2b2f33] sm:text-lg">{store?.business_type === 'digital' ? 'Catalogue numérique' : store?.business_type === 'food' ? 'Plats en pause' : 'Alertes de stock'}</h2><p className="text-sm text-[#65676b]">{store?.business_type === 'digital' ? 'Vente sans stock' : store?.business_type === 'food' ? 'Articles indisponibles' : 'Selon vos seuils d’alerte'}</p></div><TriangleAlert size={20} className="shrink-0 text-amber-500" /></div>{data.lowStock.length ? <div className="mt-2">{data.lowStock.map(product => <div key={product.id} className="flex items-center gap-3 rounded-lg p-2"><span className="h-11 w-11 shrink-0"><ProductImage src={product.image} alt={product.name} sizes="44px" containerClassName="rounded-md" /></span><span className="min-w-0 flex-1 break-words text-xs font-semibold text-[#2b2f33] sm:truncate sm:text-sm">{product.name}</span><span className={`shrink-0 text-xs font-semibold ${store?.business_type === 'food' || product.stock < 5 ? 'text-red-500' : 'text-[#333333]'}`} aria-label={store?.business_type === 'food' ? 'En pause' : `${product.stock} en stock`}>{store?.business_type === 'food' ? 'En pause' : product.stock}</span></div>)}</div> : <div className="flex flex-col items-center py-7 text-center text-[#65676b]"><Package size={23} /><p className="mt-2 text-sm">{store?.business_type === 'digital' ? 'Vos offres se vendent sans limite : rien à réapprovisionner.' : store?.business_type === 'food' ? 'Aucun plat en pause.' : 'Aucune alerte de stock.'}</p></div>}</section>
 </>)}
 {isDigitalStore && (<>
 <section className={panelClass}>
   <div className="flex items-center justify-between gap-2 border-b border-[#e4e6eb] pb-3">
-    <h2 className="text-base font-semibold text-[#2b2f33] sm:text-lg">Fichiers qui rapportent</h2>
+    <h2 className="text-base font-semibold text-[#2b2f33] sm:text-lg">Offres qui rapportent</h2>
     <Wallet size={20} className="shrink-0 text-[#2e3236]" />
   </div>
   {data.digital.topEarning.length ? (
@@ -586,7 +586,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
         </button>
       ))}
     </div>
-  ) : <p className="py-8 text-center text-sm text-[#65676b]">Aucune vente de fichier sur cette période.</p>}
+  ) : <p className="py-8 text-center text-sm text-[#65676b]">Aucune vente numérique sur cette période.</p>}
 </section>
 <section className={panelClass}>
   <div className="flex items-center justify-between gap-2 border-b border-[#e4e6eb] pb-3">
@@ -612,7 +612,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
 </section>
 <section className={panelClass}>
   <div className="flex items-center justify-between gap-2 border-b border-[#e4e6eb] pb-3">
-    <h2 className="text-base font-semibold text-[#2b2f33] sm:text-lg">Fichiers dormants</h2>
+    <h2 className="text-base font-semibold text-[#2b2f33] sm:text-lg">Offres dormantes</h2>
     <Package size={20} className="shrink-0 text-[#2e3236]" />
   </div>
   {data.digital.dormant.length ? (
@@ -630,7 +630,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
   ) : (
     <div className="flex flex-col items-center py-7 text-center text-[#65676b]">
       <Package size={23} aria-hidden="true" />
-      <p className="mt-2 text-sm">Aucun fichier en sommeil.</p>
+      <p className="mt-2 text-sm">Aucune offre en sommeil.</p>
     </div>
   )}
 </section>

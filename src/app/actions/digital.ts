@@ -422,25 +422,62 @@ export async function rotateDigitalTokenAction(entitlementId: string): Promise<D
   }
 }
 
-/** Repousse l'expiration de `days` jours (0 = sans expiration). */
+/**
+ * Repousse une échéance de `days` jours (0 = sans échéance).
+ *
+ * Deux dates coexistent sur un droit :
+ *   · `accessUntil` — la durée d'accès vendue (offre « Accès », location) ;
+ *   · `expiresAt`   — la fenêtre de retrait d'un fichier ou d'une précommande.
+ * Prolonger un accès doit bouger la bonne : toucher `expiresAt` d'une offre
+ * « Accès » ne changeait rien pour l'acheteur.
+ */
 export async function extendDigitalAccessAction(
   entitlementId: string,
   days: number,
-): Promise<DigitalAccessActionResult> {
+  target?: 'access' | 'file',
+): Promise<DigitalAccessActionResult & { accessUntil?: string | null; expiresAt?: string | null }> {
   const access = await requireEntitlementAccess(entitlementId)
   if (!access.ok) return { success: false, error: access.error }
 
   try {
+    const [row] = await db
+      .select({
+        kind: digitalEntitlements.kind,
+        accessUntil: digitalEntitlements.accessUntil,
+        expiresAt: digitalEntitlements.expiresAt,
+      })
+      .from(digitalEntitlements)
+      .where(eq(digitalEntitlements.id, entitlementId))
+      .limit(1)
+    if (!row) return { success: false, error: 'Achat introuvable.' }
+
+    const naturallyTimed = row.kind === 'access' || row.kind === 'rental'
+    const field: 'access' | 'file' = target ?? (row.accessUntil || naturallyTimed ? 'access' : 'file')
+
     const safeDays = Number.isFinite(days) ? Math.max(0, Math.min(Math.trunc(days), 3650)) : 0
-    const expiresAt = safeDays > 0 ? new Date(Date.now() + safeDays * 24 * 60 * 60 * 1000) : null
+    // La nouvelle date part de l'échéance en cours quand elle est encore
+    // devant nous : prolonger un accès de 90 jours ne doit pas le raccourcir.
+    const current = field === 'access' ? row.accessUntil : row.expiresAt
+    const base = current && current.getTime() > Date.now() ? current.getTime() : Date.now()
+    const next = safeDays > 0 ? new Date(base + safeDays * 24 * 60 * 60 * 1000) : null
+
     await db
       .update(digitalEntitlements)
-      .set({ expiresAt })
+      .set(field === 'access' ? { accessUntil: next } : { expiresAt: next })
       .where(eq(digitalEntitlements.id, entitlementId))
     refreshTag(`orders:${access.storeId}`)
+
+    if (field === 'access') {
+      return {
+        success: true,
+        accessUntil: next ? next.toISOString() : null,
+        message: next ? `Accès prolongé de ${safeDays} jours.` : "Durée d'accès retirée.",
+      }
+    }
     return {
       success: true,
-      message: expiresAt ? `Accès prolongé de ${safeDays} jours.` : 'Expiration supprimée : le lien reste actif.',
+      expiresAt: next ? next.toISOString() : null,
+      message: next ? `Retrait ouvert ${safeDays} jours de plus.` : 'Date de retrait supprimée : le lien reste actif.',
     }
   } catch (error) {
     console.error('[digital] prolongation impossible', error)

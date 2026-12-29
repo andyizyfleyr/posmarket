@@ -355,14 +355,16 @@ export const INVENTORY_COPY: Record<Vertical, InventoryCopy> = {
     emptyTitle: 'Aucun plat trouvé',
   },
   digital: {
-    title: 'Mes fichiers',
-    subtitle: 'Vos fichiers et leurs prix. Vente illimitée : aucun stock à tenir.',
-    addLabel: 'Ajouter un fichier',
+    /* Une boutique numérique ne vend pas que des fichiers : accès, locations,
+     * rendez-vous, licences. Le catalogue parle donc d'« offres ». */
+    title: 'Mon catalogue',
+    subtitle: 'Vos offres numériques et leurs prix. Vente illimitée : aucun stock à tenir.',
+    addLabel: 'Ajouter une offre',
     showTransfer: false,
     showPos: false,
     showChannelFilter: false,
-    searchPlaceholder: 'Rechercher un fichier...',
-    emptyTitle: 'Aucun fichier trouvé',
+    searchPlaceholder: 'Rechercher une offre...',
+    emptyTitle: 'Aucune offre trouvée',
   },
 };
 

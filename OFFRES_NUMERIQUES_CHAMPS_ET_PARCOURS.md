@@ -144,3 +144,25 @@ réservée — ouvre le <date> » ; un accès daté affiche sa session.
 - Pas de débit automatique du solde d'une précommande ni d'un abonnement.
 - Pas de TVA numérique, pas de facture spécifique.
 - Une offre numérique ne passe jamais en caisse (`cod` indisponible).
+
+## 7. Les écrans qui parlent de l'achat
+
+Même règle partout : **la nature vendue décide du mot**. Un achat de
+rendez-vous ne « se télécharge » pas, une licence ne se « prolonge » pas comme
+un fichier.
+
+| Surface | Ce qu'elle affiche désormais |
+|---|---|
+| Commandes (tiroir) | Nature lue dans `DIGITAL_KINDS` ; compteurs de retrait réservés aux fichiers et précommandes ; créneau pour un rendez-vous ; clé et postes pour une licence ; « Prolonger 90 j » agit sur `access_until` |
+| Pastille de liste | Le ou les libellés de nature, plus « N fichiers » |
+| `/suivi/<jeton>` | Titre et note tirés de `DIGITAL_TRACKING` (nature lue en base) |
+| Tunnel panier | « Vos achats », réassurance de la nature, jamais « Téléchargement » |
+| Menu, Réglages, tableau de bord | « Catalogue », « Contenus », « Offres vendues », « Ouvertures » |
+
+Le compteur d'un droit change aussi de mot (`digitalUsageLabel`) :
+téléchargements pour un fichier, ouvertures pour un accès ou un rendez-vous,
+consultations pour une licence.
+
+Deux dates coexistent et ne se confondent pas : `access_until` (durée vendue
+d'un accès ou d'une location) et `expires_at` (fenêtre de retrait d'un fichier
+ou d'une précommande). Prolonger écrit dans la bonne.

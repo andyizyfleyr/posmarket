@@ -119,7 +119,7 @@ export function wholesaleLabel(vertical: BusinessVertical): string {
  * d'un fichier.
  */
 export function fulfillmentLabel(vertical: BusinessVertical): string {
-  return vertical === 'digital' ? 'Téléchargement' : 'Livraison';
+  return vertical === 'digital' ? 'Achat numérique' : 'Livraison';
 }
 
 export function fulfillmentPastLabel(vertical: BusinessVertical): string {
@@ -129,7 +129,7 @@ export function fulfillmentPastLabel(vertical: BusinessVertical): string {
 
 export function fulfillmentCopy(vertical: BusinessVertical): string {
   if (vertical === 'digital') {
-    return 'Fichier numérique — téléchargement immédiat après paiement.';
+    return 'Contenu numérique — disponible dès la confirmation du paiement.';
   }
   if (vertical === 'food') {
     return 'Préparé par la boutique, retrait ou livraison selon les zones desservies.';

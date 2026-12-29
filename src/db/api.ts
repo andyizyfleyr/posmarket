@@ -1,6 +1,6 @@
 import { unstable_cache } from 'next/cache';
 import { db } from './index';
-import { products, customers, orders, orderItems, stores, profiles, productStats, invoices, digitalEntitlements } from './schema';
+import { products, customers, orders, orderItems, stores, profiles, productStats, invoices, digitalEntitlements, digitalBookings } from './schema';
 import { lightweightProductFields } from './lightweight-product';
 import { eq, desc, inArray, sql, and } from 'drizzle-orm';
 import { resyncVariantsFromJson } from './variants';
@@ -77,6 +77,9 @@ type DigitalAccessRes = {
   accessUntil: Date | null;
   licenseKey: string | null;
   seats: number | null;
+  /** Créneau réservé (rendez-vous, session datée). */
+  bookingStartsAt: Date | null;
+  bookingStatus: string | null;
 };
 
 type OrderItemBundle = {
@@ -601,9 +604,12 @@ async function getOrdersForStore(storeId: string, limit: number | null = 100) {
           accessUntil: digitalEntitlements.accessUntil,
           licenseKey: digitalEntitlements.licenseKey,
           seats: digitalEntitlements.seats,
+          bookingStartsAt: digitalBookings.startsAt,
+          bookingStatus: digitalBookings.status,
         })
         .from(digitalEntitlements)
         .leftJoin(products, eq(products.id, digitalEntitlements.productId))
+        .leftJoin(digitalBookings, eq(digitalBookings.id, digitalEntitlements.bookingId))
         .where(inArray(digitalEntitlements.orderId, ids))))).flat();
 
       accessByOrder = (granted || []).reduce((acc: Record<string, DigitalAccessRes[]>, row) => {
@@ -627,6 +633,8 @@ async function getOrdersForStore(storeId: string, limit: number | null = 100) {
           accessUntil: row.accessUntil,
           licenseKey: row.licenseKey,
           seats: row.seats == null ? null : Number(row.seats),
+          bookingStartsAt: row.bookingStartsAt ?? null,
+          bookingStatus: row.bookingStatus ?? null,
         });
         return acc;
       }, {});

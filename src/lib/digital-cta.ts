@@ -505,6 +505,72 @@ export function digitalSheetCopy(kind: unknown): DigitalSheetCopy {
 }
 
 /**
+ * Comment compter les consultations d'un droit.
+ *
+ * « 3 téléchargements » n'a aucun sens pour un rendez-vous ou une clé de
+ * licence : le compteur existe pour toutes les natures, le mot change.
+ */
+export function digitalUsageLabel(kind: unknown, count: number): string {
+  const k = normalizeDigitalKind(kind);
+  const n = Math.max(0, Number(count) || 0);
+  if (k === 'file' || k === 'preorder') return `${n} téléchargement${n > 1 ? 's' : ''}`;
+  if (k === 'license') return `${n} consultation${n > 1 ? 's' : ''}`;
+  return `${n} ouverture${n > 1 ? 's' : ''}`;
+}
+
+/**
+ * Ce que la page de suivi publique annonce, par nature.
+ *
+ * Elle affichait « Téléchargement · Fichiers disponibles » à un acheteur de
+ * rendez-vous, de licence ou d'accès. Le titre dépend de ce qui a été vendu.
+ */
+export interface DigitalTrackingCopy {
+  /** Titre quand le paiement est confirmé. */
+  ready: string;
+  /** Titre quand le paiement n'est pas encore confirmé. */
+  waiting: string;
+  /** Phrase sous le total tant que le paiement manque. */
+  note: string;
+}
+
+export const DIGITAL_TRACKING: Record<DigitalKind, DigitalTrackingCopy> = {
+  file: {
+    ready: 'Fichier disponible',
+    waiting: 'Fichier en attente de paiement',
+    note: 'Le fichier s’ouvre dès que le paiement est confirmé : aucun envoi à attendre.',
+  },
+  access: {
+    ready: 'Accès ouvert',
+    waiting: 'Accès en attente de paiement',
+    note: 'Votre accès s’ouvre dès que le paiement est confirmé.',
+  },
+  booking: {
+    ready: 'Rendez-vous réservé',
+    waiting: 'Rendez-vous en attente de paiement',
+    note: 'Votre créneau est réservé dès que le paiement est confirmé.',
+  },
+  preorder: {
+    ready: 'Précommande confirmée',
+    waiting: 'Précommande en attente de paiement',
+    note: 'Le contenu s’ouvre à la date de sortie, une fois le paiement confirmé.',
+  },
+  rental: {
+    ready: 'Location ouverte',
+    waiting: 'Location en attente de paiement',
+    note: 'Votre location s’ouvre dès que le paiement est confirmé.',
+  },
+  license: {
+    ready: 'Licence délivrée',
+    waiting: 'Licence en attente de paiement',
+    note: 'Votre clé s’affiche dès que le paiement est confirmé.',
+  },
+};
+
+export function digitalTrackingCopy(kind: unknown): DigitalTrackingCopy {
+  return DIGITAL_TRACKING[normalizeDigitalKind(kind)];
+}
+
+/**
  * Texte de l'e-mail « votre achat est prêt », par nature.
  *
  * Le gabarit s'appelait `ACCES_FICHIER` et parlait de fichiers à tout le monde :

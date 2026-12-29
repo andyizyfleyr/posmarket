@@ -83,7 +83,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, onViewChange, onLogout, 
         <SidebarItem
           id="tour-sidebar-inventory"
           icon={<Package size={22} />}
-          label={isDigital ? 'Fichiers' : 'Stocks'}
+          label={isDigital ? 'Catalogue' : 'Stocks'}
           active={currentView === 'inventory'}
           onClick={() => onViewChange('inventory')}
         />
