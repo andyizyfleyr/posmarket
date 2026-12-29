@@ -87,6 +87,11 @@ export interface Product {
   digitalJoinUrl?: string | null;
   /** Contenu payant livré en liens (`{ label, url }[]`), jamais public. */
   digitalLinks?: Array<{ label: string; url: string }> | null;
+  /**
+   * Le vendeur a-t-il déposé des liens ? Booléen seul : les URL payantes ne
+   * sortent jamais vers la boutique publique.
+   */
+  digitalHasLinks?: boolean | null;
   preparationTime?: string;
   /** Date de publication ISO — sert au classement « Nouveautés ». */
   createdAt?: string;

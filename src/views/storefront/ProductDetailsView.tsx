@@ -266,6 +266,7 @@ function ProductStockRow({
   digitalVersion,
   digitalMaxDownloads,
   digitalKind,
+  digitalHasLinks,
   deliveryTime,
   preparationTime,
 }: {
@@ -282,6 +283,8 @@ function ProductStockRow({
   digitalMaxDownloads?: number | null;
   /** Nature de l'offre : une réservation n'a pas de fichier à déposer. */
   digitalKind?: string | null;
+  /** Le vendeur a déposé des liens : le fichier devient facultatif. */
+  digitalHasLinks?: boolean | null;
   deliveryTime?: string;
   preparationTime?: string;
 }) {
@@ -311,12 +314,21 @@ function ProductStockRow({
       );
     }
     if (!digitalFileName) {
+      /* Des liens suffisent : ce n'est pas une offre en préparation. */
+      const coveredByLinks = Boolean(digitalHasLinks) && kind !== "file";
       return (
         <div className="flex items-center gap-x-3 gap-y-1.5 flex-wrap">
-          <p className="flex items-center gap-1.5 text-[12px] font-medium text-amber-700">
-            <AlertCircle size={13} className="flex-shrink-0" />
-            Fichier en préparation — bientôt téléchargeable
-          </p>
+          {coveredByLinks ? (
+            <p className="flex items-center gap-1.5 text-[12px] font-medium text-emerald-700">
+              <Check size={13} className="flex-shrink-0" />
+              Contenu livré après paiement
+            </p>
+          ) : (
+            <p className="flex items-center gap-1.5 text-[12px] font-medium text-amber-700">
+              <AlertCircle size={13} className="flex-shrink-0" />
+              Fichier en préparation — bientôt téléchargeable
+            </p>
+          )}
         </div>
       );
     }
@@ -1028,13 +1040,22 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
       digitalKind,
       digitalCta: product.digitalCta,
     });
-    const needsDigitalFile =
+    /*
+     * Un accès, une location ou une précommande peuvent se livrer par des
+     * liens : dans ce cas, aucun fichier n'est attendu, et la fiche ne doit
+     * pas annoncer « bientôt disponible » sur une offre parfaitement vendable.
+     */
+    const deliversFile =
       digitalKind === "file" ||
       digitalKind === "access" ||
       digitalKind === "rental" ||
       digitalKind === "preorder";
+    const hasLinks = Boolean(product.digitalHasLinks);
     const missingDigitalFile =
-      isDigital && needsDigitalFile && !product.digitalFileName;
+      isDigital &&
+      deliversFile &&
+      !product.digitalFileName &&
+      !(hasLinks && digitalKind !== "file");
     const isBuyDisabled =
       isOutOfStock || isSelectedOutOfStock || missingDigitalFile;
     const pendingWholesaleStockMissing =
@@ -1589,6 +1610,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                     digitalVersion={product.digitalVersion}
                     digitalMaxDownloads={product.digitalMaxDownloads}
                     digitalKind={product.digitalKind}
+                    digitalHasLinks={product.digitalHasLinks}
                     isSelectedOutOfStock={isSelectedOutOfStock}
                     isFood={isFood}
                     deliveryTime={product.deliveryTime}
@@ -1895,6 +1917,7 @@ function ProductDetailsContent(props: ProductDetailsProps & { selectedProductDet
                     digitalVersion={product.digitalVersion}
                     digitalMaxDownloads={product.digitalMaxDownloads}
                     digitalKind={product.digitalKind}
+                    digitalHasLinks={product.digitalHasLinks}
                     isSelectedOutOfStock={isSelectedOutOfStock}
                     isFood={isFood}
                     deliveryTime={product.deliveryTime}
