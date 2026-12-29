@@ -217,3 +217,17 @@ serveur refusait la commande.
 Dupliquer une offre recopie toute la configuration (nature, liens, questions,
 variantes, date, places, clés d'activation) sauf l'état de publication ; les
 clés déjà générées ne sont pas dupliquées — le stock se remplit par offre.
+
+## 10. Les messages qui partent après l'achat
+
+| Message | Ce qui change |
+|---|---|
+| Reçu de commande | Le bouton de chaque ligne suit la nature (`ownedVerb`) : « Télécharger », « Ouvrir mon accès », « Voir mon rendez-vous », « Voir ma clé ». Il était écrit « Télécharger » pour tout le monde. |
+| E-mail « votre achat est prêt » | Déjà par nature (`digitalMailCopy`), sujet et preheader compris. |
+| Notification push de confirmation | « Votre achat s'ouvre au paiement » au lieu de « Vos fichiers s'ouvrent » ; la phrase de travail du vendeur dit « le contenu ». |
+| Rappel de fin d'accès | `DIGITAL_END` par nature : un accès n'annonce pas la fin d'une location, et la dernière phrase nomme ce qui s'arrête (« la location s'arrête »). |
+
+Le rappel J-7 ne part plus avant **la moitié de la durée vendue** : une location
+de 48 h recevait « renouvelez maintenant » quelques heures après l'achat. La
+fenêtre est `min(7 jours, durée / 2)`, et un échec d'envoi ne marque plus le
+droit comme rappelé (il repasse le lendemain).

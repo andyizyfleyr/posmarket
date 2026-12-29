@@ -92,7 +92,7 @@ function prepLine(d: PushData): string {
     case 'food':
       return ' À lancer en cuisine.';
     case 'digital':
-      return ' Le fichier se débloque au paiement.';
+      return ' Le contenu se débloque au paiement.';
     default:
       return ' À emballer, puis prévenir le client.';
   }
@@ -110,7 +110,7 @@ const TEMPLATES: Partial<Record<NotificationEvent, (d: PushData) => TemplateResu
         v === 'food'
           ? `${store} a reçu votre commande${d.total ? ` de ${money(d.total)} FCFA` : ''} et lance la préparation.`
           : v === 'digital'
-            ? `${store} a reçu votre commande${d.total ? ` de ${money(d.total)} FCFA` : ''}. Vos fichiers s'ouvrent au paiement.`
+            ? `${store} a reçu votre commande${d.total ? ` de ${money(d.total)} FCFA` : ''}. Votre achat s’ouvre au paiement.`
             : `${store} a bien reçu votre commande${d.total ? ` de ${money(d.total)} FCFA` : ''}.`,
       url: orderUrl(d),
       channelId: 'orders',

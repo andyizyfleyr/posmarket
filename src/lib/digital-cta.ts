@@ -664,6 +664,75 @@ export const DIGITAL_EXPIRED_ACTION: Record<DigitalKind, string> = {
 export const DIGITAL_DELIVERS_FILE: DigitalKind[] = ['file', 'preorder'];
 
 /**
+ * Comment annoncer la fin d'un droit, selon ce qui a été vendu.
+ *
+ * Le rappel J-7 s'appelait « Votre accès … se termine » pour tout le monde :
+ * une location de 48 h recevait le mot d'un abonnement. `{produit}` est
+ * remplacé par le nom de l'offre.
+ */
+export interface DigitalEndCopy {
+  /** Objet de l'e-mail. */
+  subject: string;
+  /** Début de phrase : ce qui se termine, et de quoi. */
+  holder: string;
+  /** Bouton de l'e-mail. */
+  cta: string;
+  /** Sujet de la phrase « … s'arrête à la date indiquée ». */
+  stop: string;
+}
+
+export const DIGITAL_END: Record<DigitalKind, DigitalEndCopy> = {
+  file: {
+    subject: 'Votre lien de téléchargement pour « {produit} » ferme bientôt',
+    holder: 'Votre lien de téléchargement pour',
+    cta: 'Rouvrir mon fichier',
+    stop: 'le lien',
+  },
+  access: {
+    subject: 'Votre accès à « {produit} » se termine bientôt',
+    holder: 'Votre accès à',
+    cta: 'Voir mon accès',
+    stop: 'l’accès',
+  },
+  booking: {
+    subject: 'Votre rendez-vous « {produit} » approche',
+    holder: 'Votre rendez-vous',
+    cta: 'Voir mon rendez-vous',
+    stop: 'le rendez-vous',
+  },
+  preorder: {
+    subject: 'Votre retrait de « {produit} » ferme bientôt',
+    holder: 'Votre retrait de',
+    cta: 'Voir ma précommande',
+    stop: 'le retrait',
+  },
+  rental: {
+    subject: 'Votre location de « {produit} » se termine bientôt',
+    holder: 'Votre location de',
+    cta: 'Voir ma location',
+    stop: 'la location',
+  },
+  license: {
+    subject: 'Votre licence « {produit} » arrive à échéance',
+    holder: 'Votre licence',
+    cta: 'Voir ma clé',
+    stop: 'la licence',
+  },
+};
+
+/** Remplit `{produit}` dans une phrase de fin de droit. */
+export function digitalEndCopy(kind: unknown, product: string): DigitalEndCopy {
+  const copy = DIGITAL_END[normalizeDigitalKind(kind)];
+  const name = product || 'votre achat';
+  return {
+    subject: copy.subject.replace('{produit}', name),
+    holder: copy.holder,
+    cta: copy.cta,
+    stop: copy.stop,
+  };
+}
+
+/**
  * Comment compter les consultations d'un droit.
  *
  * « 3 téléchargements » n'a aucun sens pour un rendez-vous ou une clé de
