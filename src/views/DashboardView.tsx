@@ -396,7 +396,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
     setNotice(null);
     try {
       const result = await resendDigitalAccessAction(accessId);
-      setNotice(result.success ? (result.message || 'Lien renvoyé.') : result.error);
+      setNotice(result.success ? (result.message || 'Envoi relancé.') : result.error);
     } finally {
       setBusyAccess(null);
     }

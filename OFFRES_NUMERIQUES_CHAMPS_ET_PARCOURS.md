@@ -334,3 +334,34 @@ La logique vit dans `src/lib/digital-audit.ts` (fonction pure, testée sans
 base) ; le script ne fait que lire et afficher. Un droit légitimement en
 attente — précommande non sortie, licence sans clé, rendez-vous honoré — ne
 produit aucun bruit.
+
+## 12. Le vendeur aussi
+
+Le vocabulaire de l'acheteur était propre ; côté vendeur, le service
+après-vente parlait encore fichier pour tout le monde. Trois phrases et un
+bouton, dans `DIGITAL_SELLER` (`src/lib/digital-cta.ts`) :
+
+| Nature | Bouton | Après l'envoi | Ce qui manque | Le geste |
+|---|---|---|---|---|
+| Fichier | Renvoyer le lien | Lien de téléchargement renvoyé | le fichier a été retiré du produit | ajoutez-le de nouveau |
+| Accès | Renvoyer l'accès | Lien d'accès renvoyé | le lien a été retiré du produit | ajoutez-le de nouveau |
+| Location | Renvoyer l'accès | Lien de location renvoyé | le lien a été retiré du produit | ajoutez-le de nouveau |
+| Précommande | Renvoyer le lien | Lien de retrait renvoyé | le fichier a été retiré du produit | ajoutez-le de nouveau |
+| Rendez-vous | Renvoyer le rendez-vous | Rendez-vous renvoyé | le lien de session a été retiré | ajoutez-le de nouveau |
+| Licence | Renvoyer la clé | Clé renvoyée | aucune clé n'est disponible en stock | ajoutez des clés au stock |
+
+Ce que ça change concrètement :
+
+- **Le bouton du tiroir commande** dit ce qu'il renvoie : « Renvoyer la clé »
+  sur une licence, « Renvoyer le rendez-vous » sur un créneau. Il était écrit
+  « Renvoyer le lien » pour les six natures.
+- **Le refus d'envoi** nomme ce que le vendeur doit aller ajouter — et pas un
+  fichier sur une offre qui n'en a jamais eu.
+- **« +5 retraits »** parle le compteur de la nature (`digitalUsageLabel`) :
+  ouvertures pour un accès, consultations pour une licence.
+- **Les droits réparés** (« Créer les droits manquants ») recopient la nature
+  de la fiche. Ils étaient insérés sans `kind`, donc en **fichier** par défaut :
+  réparer un rendez-vous créait un droit qui s'annonçait comme un
+  téléchargement, et la page d'accès refusait ensuite un contenu qui n'en était
+  pas un. Une date de retrait n'est plus posée que sur un fichier ou une
+  précommande, et une précommande ou une licence réparée naît `pending`.
