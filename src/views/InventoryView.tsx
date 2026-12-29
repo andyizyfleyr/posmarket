@@ -520,19 +520,15 @@ const InventoryView: React.FC<InventoryViewProps> = ({
       ...('maxActivations' in patch ? { digitalMaxActivations: patch.maxActivations } : {}),
     }));
 
+    /*
+     * Un accès démarre sans durée : le cas courant est un lien permanent, et
+     * trois formules pré-remplies noyaient le champ qui compte (le lien). La
+     * location, elle, ne peut pas se vendre sans durée : une ligne suffit
+     * comme point de départ.
+     */
     if (patch.kind && digitalPlansDraft.length === 0) {
-      if (patch.kind === 'access') {
-        setDigitalPlansDraft([
-          { label: '1 mois', durationDays: 30, price: '' },
-          { label: '3 mois', durationDays: 90, price: '' },
-          { label: '1 an', durationDays: 365, price: '' },
-        ]);
-      } else if (patch.kind === 'rental') {
-        setDigitalPlansDraft([
-          { label: '24 h', durationDays: 1, price: '' },
-          { label: '48 h', durationDays: 2, price: '' },
-          { label: '72 h', durationDays: 3, price: '' },
-        ]);
+      if (patch.kind === 'rental') {
+        setDigitalPlansDraft([{ label: '', durationDays: 2, price: '' }]);
       }
     }
   };
