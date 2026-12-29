@@ -11,7 +11,7 @@ import { invalidateOrdersCache, incrementProductSales } from '@/db/api';
 import { ACCES_REFUSE } from '@/lib/authorization';
 import { rateLimit, rateLimitMessage, getClientIp } from '@/lib/rate-limit';
 import { stripJsonFences } from '@/lib/json-fences';
-import { publicSaspayError, saspayAppOrigin, saspayConfigured } from '@/lib/saspay';
+import { publicSaspayError, saspayAppOrigin, saspayConfigured, saspayConnectionCheck } from '@/lib/saspay';
 
 /**
  * Garde-fou commun à toutes les actions de ce fichier : elles appartiennent à
@@ -768,6 +768,48 @@ export async function getSystemSettings(): Promise<{ success: boolean; error?: s
     return { success: true, settings };
   } catch {
     return { success: false, error: 'Impossible de charger les paramètres.', settings: { maintenance: false, auto_indexing: true, weekly_reports: true, payment_provider: 'kkiapay', smtp_pass_set: false } };
+  }
+}
+
+/**
+ * Sonde de connexion SasPay depuis l'écran d'administration.
+ *
+ * L'écran ne peut pas tester une clé depuis le navigateur (le secret ne doit
+ * jamais y revenir) : l'appel part du serveur. La réponse dit sur quel
+ * environnement l'appel a été fait et, quand SasPay le fournit, le code
+ * métier (`merchant_suspended`, `insufficient_balance`…), sinon l'écran ne
+ * saurait pas distinguer une clé morte d'un compte bloqué.
+ */
+export async function testSaspayConnectionAction(
+  apiKeyInput?: string,
+): Promise<{ success: boolean; mode?: 'sandbox' | 'live'; code?: string | null; message: string }> {
+  if (!(await requirePamAdmin())) throw new Error(ACCES_REFUSE);
+  try {
+    // Une clé fraîchement saisie n'est pas encore en base : on teste celle du
+    // formulaire si elle existe, sinon celle qui est enregistrée.
+    const typed = String(apiKeyInput || '').trim();
+    let apiKey = typed;
+    if (!apiKey) {
+      const rows = await db.select().from(systemSettings).where(eq(systemSettings.key, 'saspay_api_key'));
+      apiKey = (rows[0]?.value || process.env.SASPAY_API_KEY || '').trim();
+    }
+    if (!apiKey) {
+      return { success: false, message: 'Aucune clé SasPay enregistrée : saisissez-la puis enregistrez.' };
+    }
+    const result = await saspayConnectionCheck(apiKey);
+    const environment = result.mode === 'sandbox' ? 'test (sandbox-api.saspay.me)' : 'production (api.saspay.me)';
+    if (result.ok) {
+      return { success: true, mode: result.mode, message: `Connexion réussie en ${environment}.` };
+    }
+    return {
+      success: false,
+      mode: result.mode,
+      code: result.code,
+      message: `Connexion refusée en ${environment} — ${result.message}`,
+    };
+  } catch (error) {
+    console.error('[admin] testSaspayConnectionAction:', error);
+    return { success: false, message: 'Test impossible : le serveur n’a pas pu joindre SasPay.' };
   }
 }
 

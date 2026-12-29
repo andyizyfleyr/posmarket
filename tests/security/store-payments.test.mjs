@@ -95,6 +95,11 @@ const SCHEMA_MOCK = `
   exports.storePaymentCredentials = { __table: 'store_payment_credentials' };
 `;
 
+/** Faux paymentConfig : la clé plateforme est pilotable par le test. */
+const PAYMENT_CONFIG_MOCK = `
+  exports.loadPaymentConfig = async () => ({ saspayApiKey: globalThis.__platformSaspayKey || '' });
+`;
+
 /** Faux revalidate (hors Next.js). */
 const REVALIDATE_MOCK = `exports.refreshTag = () => {};`;
 
@@ -180,6 +185,7 @@ async function loadWithDb({ rows = [], ordersRows = null, credentialRows = [] } 
     '@/db/schema': SCHEMA_MOCK,
     '@/lib/revalidate': REVALIDATE_MOCK,
     '@/lib/saspay': SASPAY_MOCK,
+    '@/lib/paymentConfig': PAYMENT_CONFIG_MOCK,
     'drizzle-orm': DRIZZLE_MOCK,
   });
 }
@@ -224,8 +230,9 @@ test('normalizeStorePaymentProvider normalise les alias historiques', async () =
   assert.equal(normalizeStorePaymentProvider('FEDAPAY'), 'fedapay');
   assert.equal(normalizeStorePaymentProvider('feexpay'), 'feexpay');
   assert.equal(normalizeStorePaymentProvider('FEEXPAY'), 'feexpay');
-  // SasPay / USSD : retirés pour les boutiques — nouvelles commandes refusées.
-  assert.equal(normalizeStorePaymentProvider('saspay'), null);
+  // SasPay de nouveau proposé ; USSD reste refusé (pas de confirmation en ligne).
+  assert.equal(normalizeStorePaymentProvider('saspay'), 'saspay');
+  assert.equal(normalizeStorePaymentProvider('SASPAY'), 'saspay');
   assert.equal(normalizeStorePaymentProvider('ussd'), null);
   assert.equal(normalizeStorePaymentProvider('bitcoin'), null);
 });
@@ -297,17 +304,81 @@ test('saveStorePaymentMethod refuse une clé secrète de test (production unique
   assert.match(res.error || '', /production/i);
 });
 
-test('saveStorePaymentMethod refuse SasPay (moyen retiré pour les boutiques)', async () => {
+test('SasPay : la plateforme encaisse par défaut, sans aucun secret demandé', async () => {
   const mod = await loadWithDb();
-  for (const secrets of [{ apiKey: 'sk_live_valid' }, { apiKey: 'sk_test_123456' }]) {
-    const res = await mod.saveStorePaymentMethod('store-1', 'saspay', {
-      enabled: true,
-      config: {},
-      secrets,
-    });
-    assert.equal(res.success, false);
-    assert.match(res.error || '', /pris en charge/i);
-  }
+  assert.deepEqual(mod.SUPPORTED_STORE_PROVIDERS.includes('saspay'), true);
+  assert.equal(mod.saspayOwnerOf({}), 'platform');
+  // SasPay n'est jamais « prépayé » : pas de widget, pas de preuve avant commande.
+  assert.equal(mod.requiresPrepaidProof('saspay'), false);
+  assert.equal(mod.requiresPrepaidProof('kkiapay'), true);
+  assert.equal(mod.requiresPrepaidProof('fedapay'), true);
+  assert.equal(mod.requiresPrepaidProof('feexpay'), true);
+  assert.equal(mod.requiresPrepaidProof('cod'), false);
+  assert.equal(mod.saspayOwnerOf({ saspayOwner: 'store' }), 'store');
+  // `pickPublicConfig` ne garde le choix que s'il est explicite.
+  assert.equal(mod.pickPublicConfig({}).saspayOwner, undefined);
+  assert.equal(mod.pickPublicConfig({ saspayOwner: 'STORE' }).saspayOwner, 'store');
+  assert.equal(mod.pickPublicConfig({ saspayOwner: 'autre' }).saspayOwner, undefined);
+
+  const res = await mod.saveStorePaymentMethod('store-1', 'saspay', {
+    enabled: true,
+    config: { saspayOwner: 'platform' },
+    secrets: {},
+  });
+  assert.equal(res.success, true, res.error);
+  // Absence de choix ≡ compte plateforme : rien à stocker, rien à demander.
+  assert.equal(globalThis.__storePaymentsTestState.inserted[0].config.saspayOwner, undefined);
+});
+
+test('SasPay : « ma propre clé » exige une clé cohérente avec le mode', async () => {
+  const mod = await loadWithDb();
+  const missing = await mod.saveStorePaymentMethod('store-1', 'saspay', {
+    enabled: true,
+    config: { saspayOwner: 'store' },
+    secrets: {},
+  });
+  assert.equal(missing.success, false);
+  assert.match(missing.error || '', /clé API SasPay/i);
+
+  const testKeyInLive = await mod.saveStorePaymentMethod('store-1', 'saspay', {
+    enabled: true,
+    config: { saspayOwner: 'store', env: 'live' },
+    secrets: { apiKey: 'sk_test_123456' },
+  });
+  assert.equal(testKeyInLive.success, false);
+  assert.match(testKeyInLive.error || '', /test/i);
+
+  const liveKeyInSandbox = await mod.saveStorePaymentMethod('store-1', 'saspay', {
+    enabled: true,
+    config: { saspayOwner: 'store', env: 'sandbox' },
+    secrets: { apiKey: 'sk_live_123456' },
+  });
+  assert.equal(liveKeyInSandbox.success, false);
+  assert.match(liveKeyInSandbox.error || '', /sandbox/i);
+
+  const ok = await mod.saveStorePaymentMethod('store-1', 'saspay', {
+    enabled: true,
+    config: { saspayOwner: 'store', env: 'live' },
+    secrets: { apiKey: 'sk_live_123456' },
+  });
+  assert.equal(ok.success, true, ok.error);
+});
+
+test('resolveSaspayStoreKey choisit la clé plateforme ou celle de la boutique', async () => {
+  const mod = await loadWithDb({
+    credentialRows: [{ provider: 'saspay', payload: encryptPayload({ apiKey: 'sk_live_boutique' }) }],
+  });
+  globalThis.__platformSaspayKey = 'sk_live_plateforme';
+  const platform = await mod.resolveSaspayStoreKey('store-1', { saspayOwner: 'platform' });
+  assert.deepEqual(platform, { ok: true, owner: 'platform', apiKey: 'sk_live_plateforme' });
+  const store = await mod.resolveSaspayStoreKey('store-1', { saspayOwner: 'store' });
+  assert.deepEqual(store, { ok: true, owner: 'store', apiKey: 'sk_live_boutique' });
+
+  globalThis.__platformSaspayKey = '';
+  const missing = await mod.resolveSaspayStoreKey('store-1', {});
+  assert.equal(missing.ok, false);
+  assert.match(missing.error || '', /plateforme/i);
+  delete globalThis.__platformSaspayKey;
 });
 
 test('saveStorePaymentMethod impose les prérequis avant tout enregistrement', async () => {

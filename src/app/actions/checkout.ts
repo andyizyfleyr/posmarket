@@ -66,6 +66,7 @@ import {
   isOnlineStorePayment,
   listStorePaymentsForOrders,
   normalizeStorePaymentProvider,
+  requiresPrepaidProof,
   orderPaymentMethodLabel,
   verifyPrepaidStorePayment,
   STORE_PAYMENT_LABELS,
@@ -1615,8 +1616,18 @@ export async function submitCheckoutAction(
      * réclamer une preuve de paiement pour un montant nul, et la commande
      * serait refusée.
      */
+    /*
+     * SasPay est un guichet hébergé : la session naît APRÈS la commande, le
+     * client est redirigé puis revient. Il ne peut donc pas exister de preuve
+     * de paiement avant l'écriture, contrairement aux widgets Kkiapay /
+     * FedaPay / FeexPay. L'inclure ici ferait réclamer une preuve
+     * impossible et bloquerait tout panier contenant une boutique SasPay.
+     */
     const onlineCheckouts = storeCheckouts.filter(
-      (sc) => isOnlineStorePayment(sc.paymentProvider) && roundMoney(sc.total) > 0,
+      (sc) =>
+        requiresPrepaidProof(sc.paymentProvider) &&
+        isOnlineStorePayment(sc.paymentProvider) &&
+        roundMoney(sc.total) > 0,
     )
     if (Array.isArray(prepaidProofs) && prepaidProofs.length > 0) {
       const proofs = new Map<string, { provider: StorePaymentProvider; reference: string }>()
