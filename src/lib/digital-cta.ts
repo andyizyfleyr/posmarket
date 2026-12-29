@@ -747,6 +747,70 @@ export function digitalUsageLabel(kind: unknown, count: number): string {
 }
 
 /**
+ * Ce que le vendeur lit dans son propre dos, par nature.
+ *
+ * Le service après-vente d'un achat numérique parle au vendeur : « renvoyer le
+ * lien », « le fichier a été retiré ». Ces phrases étaient les mêmes pour un
+ * rendez-vous, une location ou une licence — le vendeur cherchait un lien
+ * là où il n'y en avait pas, ou un fichier qui n'existait pas. Ici, chaque
+ * nature donne son mot : ce qu'on renvoie, ce qui manque, et le geste.
+ */
+export interface DigitalSellerCopy {
+  /** Bouton d'action dans la commande (« Renvoyer le lien »…). */
+  resendCta: string;
+  /** Ce que le vendeur lit après un envoi réussi. */
+  resent: string;
+  /** Ce qui manque pour servir ce droit — fragment de phrase, minuscule. */
+  missing: string;
+  /** Le geste qui répare, à l'infinitif court (« ajoutez-le de nouveau »). */
+  addAction: string;
+}
+
+export const DIGITAL_SELLER: Record<DigitalKind, DigitalSellerCopy> = {
+  file: {
+    resendCta: 'Renvoyer le lien',
+    resent: 'Lien de téléchargement renvoyé par e-mail.',
+    missing: 'le fichier a été retiré du produit',
+    addAction: 'ajoutez-le de nouveau',
+  },
+  access: {
+    resendCta: "Renvoyer l'accès",
+    resent: "Lien d'accès renvoyé par e-mail.",
+    missing: 'le lien a été retiré du produit',
+    addAction: 'ajoutez-le de nouveau',
+  },
+  booking: {
+    resendCta: 'Renvoyer le rendez-vous',
+    resent: 'Rendez-vous renvoyé par e-mail.',
+    missing: 'le lien de session a été retiré',
+    addAction: 'ajoutez-le de nouveau',
+  },
+  preorder: {
+    resendCta: 'Renvoyer le lien',
+    resent: 'Lien de retrait renvoyé par e-mail.',
+    missing: 'le fichier a été retiré du produit',
+    addAction: 'ajoutez-le de nouveau',
+  },
+  rental: {
+    resendCta: "Renvoyer l'accès",
+    resent: 'Lien de location renvoyé par e-mail.',
+    missing: 'le lien a été retiré du produit',
+    addAction: 'ajoutez-le de nouveau',
+  },
+  license: {
+    resendCta: 'Renvoyer la clé',
+    resent: 'Clé renvoyée par e-mail.',
+    missing: 'aucune clé n’est disponible en stock',
+    addAction: 'ajoutez des clés au stock',
+  },
+};
+
+/** Les mots du vendeur pour une nature, sans se soucier des vieilles valeurs. */
+export function digitalSellerCopy(kind: unknown): DigitalSellerCopy {
+  return DIGITAL_SELLER[normalizeDigitalKind(kind)];
+}
+
+/**
  * Ce que la page de suivi publique annonce, par nature.
  *
  * Elle affichait « Téléchargement · Fichiers disponibles » à un acheteur de

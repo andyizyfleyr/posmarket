@@ -40,6 +40,8 @@ import { resolveOwnedDigital } from '@/lib/digital-ownership'
 import { DIGITAL_TOKEN_RE, resolveDigitalAccess } from '@/lib/digital-access'
 import { ensureVisitorId } from '@/lib/visitor'
 import {
+    digitalSellerCopy,
+    digitalUsageLabel,
     durationLabel,
     normalizeDigitalKind,
     resolveDigitalCta,
@@ -302,7 +304,7 @@ export async function clearDigitalFileAction(productId: string) {
 
 
 type EntitlementAccess =
-  | { ok: true; storeId: string; orderId: string }
+  | { ok: true; storeId: string; orderId: string; kind: DigitalKind }
   | { ok: false; error: string }
 
 /** Même garde que les autres actions vendeur : propriétaire, staff, super admin. */
@@ -320,6 +322,7 @@ async function requireEntitlementAccess(entitlementId: string): Promise<Entitlem
       .select({
         storeId: digitalEntitlements.storeId,
         orderId: digitalEntitlements.orderId,
+        kind: digitalEntitlements.kind,
         ownerId: stores.userId,
       })
       .from(digitalEntitlements)
@@ -328,21 +331,22 @@ async function requireEntitlementAccess(entitlementId: string): Promise<Entitlem
       .limit(1)
 
     if (!row) return { ok: false, error: 'Accès introuvable' }
-    if (row.ownerId === user.id) return { ok: true, storeId: row.storeId, orderId: row.orderId }
+    const kind = normalizeDigitalKind(row.kind)
+    if (row.ownerId === user.id) return { ok: true, storeId: row.storeId, orderId: row.orderId, kind }
 
     const [profile] = await db
       .select({ isSuperAdmin: profiles.isSuperAdmin })
       .from(profiles)
       .where(eq(profiles.id, user.id))
       .limit(1)
-    if (profile?.isSuperAdmin) return { ok: true, storeId: row.storeId, orderId: row.orderId }
+    if (profile?.isSuperAdmin) return { ok: true, storeId: row.storeId, orderId: row.orderId, kind }
 
     const [staff] = await db
       .select({ id: storeStaff.id })
       .from(storeStaff)
       .where(and(eq(storeStaff.storeId, row.storeId), eq(storeStaff.userId, user.id)))
       .limit(1)
-    if (staff) return { ok: true, storeId: row.storeId, orderId: row.orderId }
+    if (staff) return { ok: true, storeId: row.storeId, orderId: row.orderId, kind }
 
     return { ok: false, error: 'Accès non autorisé' }
   } catch (error) {
@@ -360,24 +364,31 @@ export async function resendDigitalAccessAction(entitlementId: string): Promise<
   const access = await requireEntitlementAccess(entitlementId)
   if (!access.ok) return { success: false, error: access.error }
 
+  const copy = digitalSellerCopy(access.kind)
   try {
     const result = await sendDigitalAccessEmail(access.orderId, { force: true })
     if (!result.ok) {
+      /*
+       * Ce que le vendeur doit aller ajouter dépend de ce qu'il vend : un
+       * fichier, un lien, une clé. Un seul message pour les six natures
+       * l'envoyait chercher un fichier sur une offre qui n'en a jamais eu.
+       */
+      const missing = copy.missing.charAt(0).toUpperCase() + copy.missing.slice(1)
       const messages: Record<string, string> = {
-        unpaid: "La commande n'est pas encore payée : le lien s'ouvrira au paiement, un e-mail partira à ce moment-là.",
+        unpaid: "La commande n'est pas encore payée : l'accès s'ouvrira au paiement, un e-mail partira à ce moment-là.",
         'no-email': "Aucune adresse e-mail n'est enregistrée sur cette commande.",
-        'no-file': "Le fichier a été retiré du produit : ajoutez-le de nouveau avant d'envoyer le lien.",
-        'no-entitlement': "Cette commande ne contient aucun accès de téléchargement actif.",
+        'no-file': `${missing} : ${copy.addAction} avant de renvoyer.`,
+        'no-entitlement': 'Cette commande ne contient aucun droit libre à renvoyer.',
         order: 'Commande introuvable.',
       }
       return { success: false, error: messages[result.reason] || "Envoi impossible pour le moment." }
     }
     return {
       success: true,
-      message: result.sent ? 'Lien renvoyé par e-mail.' : 'Aucun nouvel envoi nécessaire.',
+      message: result.sent ? copy.resent : 'Aucun nouvel envoi nécessaire.',
     }
   } catch (error) {
-    console.error('[digital] renvoi du lien impossible', error)
+    console.error('[digital] renvoi de l’accès impossible', error)
     return { success: false, error: "L'envoi a échoué. Réessayez dans un instant." }
   }
 }
@@ -516,7 +527,7 @@ export async function grantDigitalDownloadsAction(
 
     const current = Number(row.overrideMax ?? row.productMax ?? 0)
     if (!Number.isFinite(current) || current <= 0) {
-      return { success: false, error: 'Ce fichier est déjà en téléchargements illimités.' }
+      return { success: false, error: 'Ce droit est déjà sans limite de retraits.' }
     }
     const safeExtra = Math.min(200, Math.max(1, Math.trunc(Number(extra) || 5)))
     const next = Math.max(current, Number(row.downloadCount) || 0) + safeExtra
@@ -525,7 +536,15 @@ export async function grantDigitalDownloadsAction(
       .set({ maxDownloads: next })
       .where(eq(digitalEntitlements.id, entitlementId))
     refreshTag(`orders:${access.storeId}`)
-    return { success: true, message: `${safeExtra} téléchargement(s) accordé(s) à cet acheteur.` }
+    /*
+     * Le compteur suit la nature : un accès s'ouvre, une licence se consulte,
+     * un fichier se télécharge. « +5 téléchargements » sur un rendez-vous
+     * n'avait aucun sens.
+     */
+    return {
+      success: true,
+      message: `${safeExtra} de plus pour cet acheteur (${digitalUsageLabel(access.kind, next)} au total).`,
+    }
   } catch (error) {
     console.error('[digital] quota supplémentaire impossible', error)
     return { success: false, error: 'Opération impossible pour le moment.' }
@@ -588,30 +607,50 @@ export async function grantMissingDigitalAccessAction(
     }
 
     const lines = await db
-      .select({ productId: orderItems.productId })
+      .select({ productId: orderItems.productId, kind: products.digitalKind })
       .from(orderItems)
       .innerJoin(products, eq(products.id, orderItems.productId))
       .where(and(eq(orderItems.orderId, orderId), eq(products.businessType, 'digital')))
 
-    const productIds = Array.from(
-      new Set((lines || []).map((line) => line.productId).filter((id): id is string => !!id)),
-    )
+    /*
+     * La nature se lit sur la fiche, pas devinée : ces droits réparés étaient
+     * créés sans `kind`, donc en « fichier » par défaut. Un rendez-vous ou une
+     * licence réparé ici s'annonçait ensuite comme un téléchargement, et la
+     * page d'accès refusait un contenu qui n'en était pas un.
+     */
+    const kindByProduct = new Map<string, string>()
+    for (const line of lines || []) {
+      if (line.productId && !kindByProduct.has(line.productId)) {
+        kindByProduct.set(line.productId, String(line.kind || 'file'))
+      }
+    }
+    const productIds = Array.from(kindByProduct.keys())
     if (productIds.length === 0) {
-      return { success: false, error: 'Aucun fichier numérique dans cette commande.' }
+      return { success: false, error: 'Aucune offre numérique dans cette commande.' }
     }
 
     const expiryByStore = await digitalExpiryByStore([order.storeId])
     const expiry = expiryByStore[order.storeId] || null
+    const createdKinds = productIds.map((productId) =>
+      normalizeDigitalKind(kindByProduct.get(productId)),
+    )
     const inserted = await db
       .insert(digitalEntitlements)
       .values(
-        productIds.map((productId) => ({
-          token: randomBytes(32).toString('base64url'),
-          orderId,
-          productId,
-          storeId: order.storeId,
-          expiresAt: expiry || null,
-        })),
+        productIds.map((productId) => {
+          const kind = normalizeDigitalKind(kindByProduct.get(productId))
+          return {
+            token: randomBytes(32).toString('base64url'),
+            orderId,
+            productId,
+            storeId: order.storeId,
+            kind,
+            /* Une date de retrait ne concerne que ce qui se retire. */
+            expiresAt: kind === 'file' || kind === 'preorder' ? expiry || null : null,
+            /* Précommande et licence s'ouvrent plus tard : jamais « actif » ici. */
+            status: kind === 'preorder' || kind === 'license' ? 'pending' : 'active',
+          }
+        }),
       )
       .onConflictDoNothing()
       .returning({ id: digitalEntitlements.id })
@@ -620,9 +659,10 @@ export async function grantMissingDigitalAccessAction(
 
     const sent = await sendDigitalAccessEmail(orderId, { force: true }).catch(() => ({ ok: false as const, reason: 'network' }))
     if (!sent.ok) {
+      const copy = digitalSellerCopy(createdKinds[0])
       const messages: Record<string, string> = {
-        'no-email': "Droits créés, mais la commande n'a pas d'e-mail : envoyez le lien vous-même.",
-        'no-file': 'Droits créés, mais le produit n’a pas encore de fichier déposé.',
+        'no-email': "Droits créés, mais la commande n'a pas d'e-mail : envoyez l'accès vous-même.",
+        'no-file': `Droits créés, mais ${copy.missing} : ${copy.addAction} avant d'envoyer.`,
         'no-entitlement': 'Droits créés : aucun envoi possible pour le moment.',
       }
       return {
@@ -636,8 +676,8 @@ export async function grantMissingDigitalAccessAction(
       success: true,
       created: inserted.length,
       message: inserted.length
-        ? `Droits créés (${inserted.length}) et lien envoyé à l'acheteur.`
-        : 'Les droits existaient déjà : lien renvoyé.',
+        ? `Droits créés (${inserted.length}) et e-mail envoyé à l'acheteur.`
+        : 'Les droits existaient déjà : e-mail renvoyé.',
     }
   } catch (error) {
     console.error('[digital] création des droits impossible', error)

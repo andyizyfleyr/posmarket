@@ -14,7 +14,7 @@ import { useRouter } from '@/components/RouterPolyfill';
 import { Plus } from 'lucide-react';
 import ConfirmationModal from '@/components/ConfirmationModal';
 import { digitalDownloadPath } from '@/lib/digital-link';
-import { DIGITAL_KINDS, type DigitalKind } from '@/lib/digital-cta';
+import { DIGITAL_KINDS, digitalSellerCopy, type DigitalKind } from '@/lib/digital-cta';
 
 interface OrdersViewProps {
     orders: Order[];
@@ -385,7 +385,7 @@ const accessOf = (order: Order) => (order.digitalAccess || []).map(entry => ({
     const downloadUrlFor = (token: string) =>
         `${typeof window !== 'undefined' ? window.location.origin : ''}${digitalDownloadPath(token)}`;
 
-    /** Copie le lien de téléchargement : à envoyer à la main si besoin. */
+    /** Copie le lien d'accès (le même jeton pour les six natures). */
     const handleCopyLink = async (token: string) => {
         const url = downloadUrlFor(token);
         try {
@@ -401,7 +401,7 @@ const accessOf = (order: Order) => (order.digitalAccess || []).map(entry => ({
     const patchAccess = (id: string, patch: { revokedAt?: string | null; expiresAt?: string | null; accessUntil?: string | null; token?: string; downloadCount?: number }) =>
         setAccessPatches(prev => ({ ...prev, [id]: { ...(prev[id] || {}), ...patch } }));
 
-    /** Renvoie l'e-mail « vos fichiers sont prêts » à l'acheteur. */
+    /** Renvoie l'e-mail d'accès à l'acheteur, avec le mot de la nature. */
     const handleResendAccess = async (accessId: string) => {
         if (busyAccessId) return;
         setBusyAccessId(accessId);
@@ -411,7 +411,7 @@ const accessOf = (order: Order) => (order.digitalAccess || []).map(entry => ({
                 showToast(result.error, 'error');
                 return;
             }
-            showToast(result.message || 'Lien renvoyé.', 'success');
+            showToast(result.message || 'Envoi relancé.', 'success');
         } finally {
             setBusyAccessId(null);
         }
@@ -1252,7 +1252,8 @@ const accessOf = (order: Order) => (order.digitalAccess || []).map(entry => ({
                                     className="py-3 md:py-4 px-4 md:px-6 flex items-center justify-center gap-2 text-xs md:text-sm font-semibold rounded-xl md:rounded-2xl bg-brand text-white shadow-xl shadow-black/10 hover:bg-brand-hover transition-all whitespace-nowrap disabled:opacity-50"
                                 >
                                     {busyAccessId ? <Loader2 size={16} className="animate-spin spinner-always md:w-[18px] md:h-[18px]" /> : <Mail size={16} className="md:w-[18px] md:h-[18px]" />}
-                                    Renvoyer le lien
+                                    {/* Le bouton dit ce qu'il renvoie : un lien, un accès, une clé. */}
+                                    {digitalSellerCopy(accessOf(selectedOrder)[0].kind).resendCta}
                                 </button>
                             ) : (
                             <button
