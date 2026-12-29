@@ -54,7 +54,8 @@ toujours publiée en ligne, jamais encaissée en caisse.
 | Champ | Type | Détail |
 |---|---|---|
 | Prix de vente | nombre | **Obligatoire.** 0 accepté. Bouton « Rendre gratuit » qui bascule entre 0 et vide. |
-| Bouton affiché sur la boutique | chips | Seuls les verbes autorisés pour la nature (voir §4). La promesse du verbe s'affiche dessous. |
+| Prix libre | bascule | Uniquement pour **Fichier** : l'acheteur choisit son montant au-dessus d'un minimum. C'est un mode de prix, pas un second bouton. |
+| Verbe | fixé | Un seul par nature (voir §4). Aucun choix à faire : la nature le décide. |
 | Aperçu | colonne de droite | Photo, nom, catégorie, prix (« dès X » si une formule est moins chère), visibilité « Boutique en ligne », nature · verbe. |
 
 ### 3.2 Les champs propres à chaque nature
@@ -63,12 +64,12 @@ Légende : **●** = affiché, — = absent.
 
 | | Fichier | Accès | Location | Précommande | Rendez-vous | Session | Licence | Communauté |
 |---|---|---|---|---|---|---|---|---|
-| Verbes autorisés | Acheter, Obtenir, Payer ce que je veux | S’abonner, Acheter | Louer | Précommander | Réserver | S’inscrire | Acheter la licence | Rejoindre |
+| Verbe (imposé) | Acheter | Rejoindre | Louer | Précommander | Réserver | S’inscrire | Acheter la licence | Rejoindre |
 | Liens livrés (1 à 5) | — | **●** | **●** | **●** | — | — | — | — |
 | Dépôt de fichier | **●** | **●** | **●** | **●** | — | — | — | — |
 | Conditions du fichier | **●** | **●** | **●** | **●** | — | — | — | — |
 | Formules / durées | — | **●** | **●** | — | — | — | — | — |
-| Montant libre | ● (si « Payer ce que je veux ») | — | — | — | — | — | — | — |
+| Montant libre | ● (si « Prix libre ») | — | — | — | — | — | — | — |
 | Date de sortie / de session | — | — | — | **●** | — | **●** | — | — |
 | Acompte | — | — | — | **●** | — | — | — | — |
 | Jours + horaires | — | — | — | — | **●** | — | — | — |
@@ -110,8 +111,10 @@ solde est réclamé par le vendeur à la sortie, pas débité automatiquement.
 
 **Vos disponibilités** (Rendez-vous)
 Jours cochés (Lun → Dim), Ouverture, Fermeture, Durée d'un créneau (5 à 480
-min), Places par créneau. Créneaux calculés à l'heure de Cotonou, sur 21 jours
-côté vendeur (24 côté acheteur). Sans jour coché, aucune réservation possible.
+min), Places par créneau, Lien de la réunion (facultatif — Meet, Zoom, ou rien
+si vous appelez l'acheteur). Créneaux calculés à l'heure de Cotonou, sur 21
+jours côté vendeur (24 côté acheteur). Sans jour coché, aucune réservation
+possible.
 
 **Votre session** (Session)
 Date et heure de la session, Lien de la session, Places disponibles (vide =
@@ -133,18 +136,17 @@ Lien d’invitation, Places disponibles (vide = illimité).
 
 Le libellé dépend du verbe choisi et du prix affiché (`ctaLabel`) :
 
-| Verbe | Prix > 0 | Prix = 0 |
+| Nature | Bouton (prix > 0) | Bouton (prix = 0) |
 |---|---|---|
-| Acheter (`buy`) | Acheter | Obtenir |
-| Obtenir (`get_free`) | Obtenir | Obtenir |
-| Payer ce que je veux (`pay_want`) | Payer ce que je veux | Obtenir |
-| S’abonner (`subscribe`) | S’abonner | S’abonner |
-| Réserver (`book`) | Réserver | Réserver |
-| S’inscrire (`register`) | S’inscrire | S’inscrire |
-| Précommander (`preorder`) | Précommander | Précommander |
-| Louer (`rent`) | Louer | Louer |
-| Acheter la licence (`activate`) | Acheter la licence | Obtenir une clé |
-| Rejoindre (`join`) | Rejoindre | Rejoindre |
+| Fichier | Acheter | Obtenir |
+| Fichier + prix libre | Acheter | — (le montant est saisi) |
+| Accès | Rejoindre | Rejoindre |
+| Location | Louer | Louer |
+| Précommande | Précommander | Précommander |
+| Rendez-vous | Réserver | Réserver |
+| Session | S’inscrire | S’inscrire |
+| Licence | Acheter la licence | Obtenir une clé |
+| Communauté | Rejoindre | Rejoindre |
 
 Deux états écrasent le libellé :
 

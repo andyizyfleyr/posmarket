@@ -67,15 +67,19 @@ export const DIGITAL_KINDS: Record<DigitalKind, KindMeta> = {
     summary: 'Un ou plusieurs fichiers téléchargeables après paiement.',
     icon: 'file',
     defaultCta: 'buy',
-    allowed: ['buy', 'get_free', 'pay_want'],
+    /* Un verbe. « Gratuit » et « prix libre » sont des modes de prix, pas des
+       boutons : ils changent le libellé, jamais l'action. */
+    allowed: ['buy', 'pay_want'],
     requires: 'file',
   },
   access: {
     label: 'Accès',
     summary: 'Un accès à durée : 30 jours, 3 mois, 1 an.',
     icon: 'access',
-    defaultCta: 'subscribe',
-    allowed: ['subscribe', 'buy'],
+    defaultCta: 'join',
+    /* Podia, Patreon, Whop : on rejoint un accès, on ne « s'abonne » pas à un
+       paiement unique. Aucun prélèvement récurrent n'existe ici. */
+    allowed: ['join'],
     requires: 'plan',
   },
   booking: {
@@ -186,6 +190,7 @@ export const DIGITAL_CTAS: Record<DigitalCta, CtaMeta> = {
   get_free: { label: 'Obtenir', promise: 'Gratuit, le contenu reste accessible.' },
   pay_want: { label: 'Payer ce que je veux', promise: 'L’acheteur choisit son montant, au-dessus d’un minimum.' },
   subscribe: { label: 'S’abonner', promise: 'Une période payée d’avance, sans prélèvement automatique.' },
+
   book: { label: 'Réserver', promise: 'Un créneau choisi dans vos disponibilités.' },
   register: { label: 'S’inscrire', promise: 'Une place sur une session datée.' },
   preorder: { label: 'Précommander', promise: 'Un paiement maintenant, un accès à la sortie.' },
