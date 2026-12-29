@@ -89,6 +89,17 @@ export interface KindMeta {
    * était servi à tout le monde : faux pour un créneau, une sortie ou une clé.
    */
   reassurance: string;
+  /* ── Formulaire vendeur : les trois textes de l'étape 3 ──────────────── */
+  /** Ce que l'étape 3 demande de renseigner. */
+  stepTitle: string;
+  /** Une ligne, sous ce titre. */
+  stepHint: string;
+  /** Libellé court du fil d'étapes (« Prix et fichier »). */
+  stepDetail: string;
+  /** Titre du bloc d'options de la nature, dans l'étape 3. */
+  optionsTitle: string;
+  /** Phrase de ce bloc quand `requires` ne suffit pas à l'expliquer. */
+  optionsHint?: string;
 }
 
 export const DIGITAL_KINDS: Record<DigitalKind, KindMeta> = {
@@ -107,6 +118,10 @@ export const DIGITAL_KINDS: Record<DigitalKind, KindMeta> = {
     tabLabel: 'Téléchargement',
     receive: 'Vos fichiers se téléchargent dès le paiement.',
     reassurance: 'Téléchargement immédiat après paiement',
+    stepTitle: 'Le prix et le fichier',
+    stepHint: 'Le prix, puis le fichier que l’acheteur téléchargera après paiement.',
+    stepDetail: 'Prix et fichier',
+    optionsTitle: 'Montant libre',
   },
   access: {
     /*
@@ -128,6 +143,11 @@ export const DIGITAL_KINDS: Record<DigitalKind, KindMeta> = {
     tabLabel: 'Accès',
     receive: 'Le lien s’affiche dès le paiement.',
     reassurance: 'Lien d’accès dès le paiement',
+    stepTitle: 'Le prix et le contenu de l’accès',
+    stepHint: 'Le prix, le lien qui ouvre la porte, puis — si vous voulez — une date, des places et des durées.',
+    stepDetail: 'Lien et options',
+    optionsTitle: 'Options de l’accès',
+    optionsHint: 'Tout est facultatif : sans date, l’accès reste permanent.',
   },
   booking: {
     label: 'Rendez-vous',
@@ -142,6 +162,10 @@ export const DIGITAL_KINDS: Record<DigitalKind, KindMeta> = {
     tabLabel: 'Créneau',
     receive: 'Vous choisissez un créneau, puis vous recevez le lien de la rencontre.',
     reassurance: 'Créneau réservé au paiement',
+    stepTitle: 'Le prix et vos disponibilités',
+    stepHint: 'Le prix de la séance, puis vos jours et horaires de disponibilité.',
+    stepDetail: 'Horaires',
+    optionsTitle: 'Vos disponibilités',
   },
   preorder: {
     label: 'Précommande',
@@ -156,6 +180,10 @@ export const DIGITAL_KINDS: Record<DigitalKind, KindMeta> = {
     tabLabel: 'Sortie',
     receive: 'Le contenu s’ouvre à la date de sortie.',
     reassurance: 'Ouverture à la date de sortie',
+    stepTitle: 'Le prix et la sortie',
+    stepHint: 'Le prix, la date de sortie et le contenu livré à cette date.',
+    stepDetail: 'Date',
+    optionsTitle: 'Votre sortie',
   },
   rental: {
     label: 'Location',
@@ -170,6 +198,10 @@ export const DIGITAL_KINDS: Record<DigitalKind, KindMeta> = {
     tabLabel: 'Location',
     receive: 'Le contenu s’ouvre à la date choisie, pour la durée louée.',
     reassurance: 'Ouverture à la date choisie',
+    stepTitle: 'Le prix et le contenu de la location',
+    stepHint: 'Le prix par période, le contenu livré, puis les durées de location.',
+    stepDetail: 'Durées',
+    optionsTitle: 'Vos durées de location',
   },
   license: {
     label: 'Licence',
@@ -184,6 +216,10 @@ export const DIGITAL_KINDS: Record<DigitalKind, KindMeta> = {
     tabLabel: 'Clé',
     receive: 'Votre clé s’affiche dès le paiement.',
     reassurance: 'Clé de licence dès le paiement',
+    stepTitle: 'Le prix et les clés',
+    stepHint: 'Le prix de la clé, puis les clés à distribuer.',
+    stepDetail: 'Clés',
+    optionsTitle: 'Vos clés de licence',
   },
 };
 
@@ -224,6 +260,26 @@ export function digitalDeliveryTakesFile(kind: unknown): boolean {
 
 export function digitalDeliveryTakesLink(kind: unknown): boolean {
   return digitalDelivery(kind).includes('link');
+}
+
+/**
+ * Manque-t-il encore de quoi livrer ?
+ *
+ * `content` dit ce que la fiche contient déjà. Une nature sans livraison
+ * (rendez-vous, licence) répond toujours `false` : il n'y a rien à préparer.
+ *
+ * Les écrans recodaient cette règle à la main (`kind === 'file' || …`) et se
+ * trompaient : un accès sans lien restait achetable, alors que le serveur
+ * refusait la commande juste après.
+ */
+export function digitalDeliveryPending(
+  kind: unknown,
+  content: { file?: boolean | null; links?: boolean | null },
+): boolean {
+  const k = normalizeDigitalKind(kind);
+  const media = DIGITAL_DELIVERY[k];
+  if (media.length === 0) return false;
+  return media.every((mode) => (mode === 'file' ? !content.file : !content.links));
 }
 
 /** Message unique quand il manque la livraison, côté écran comme côté serveur. */

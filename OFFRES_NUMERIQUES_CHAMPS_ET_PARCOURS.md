@@ -190,3 +190,30 @@ L'export CSV des ventes numériques suit la même règle : colonne **Nature**,
 colonne **Échéance** (date de retrait, fin d'accès ou créneau), statut par
 nature (« Téléchargé » / « Ouvert » / « Créneau passé »), clé réellement
 attribuée.
+
+## 9. Le formulaire vendeur et la fiche, même source
+
+Chaque nature porte désormais ses quatre textes d'étape dans `DIGITAL_KINDS` —
+`stepTitle`, `stepHint`, `stepDetail` (fil d'étapes), `optionsTitle` (+
+`optionsHint`) pour le bloc d'options. Quatre `switch` séparés vivaient dans
+`InventoryView` ; ils sont supprimés. L'aperçu de l'offre annonce la
+`reassurance` de la nature, plus une promesse recopiée.
+
+La règle de livraison est unique elle aussi : `digitalDeliveryPending(kind,
+{ file, links })` répond « il manque de quoi livrer ». Elle remplace les listes
+de natures recopiées dans la fiche produit et dans la boutique — et corrige un
+vrai trou : **un accès sans lien restait achetable** côté boutique alors que le
+serveur refusait la commande.
+
+| Nature | Ce qui manque | Bloc d'options |
+|---|---|---|
+| Fichier | le fichier | Montant libre |
+| Accès | au moins un lien | Options de l'accès |
+| Location | un lien ou un fichier | Vos durées de location |
+| Précommande | un fichier ou un lien | Votre sortie |
+| Rendez-vous | rien | Vos disponibilités |
+| Licence | rien (le stock de clés est une autre alerte) | Vos clés de licence |
+
+Dupliquer une offre recopie toute la configuration (nature, liens, questions,
+variantes, date, places, clés d'activation) sauf l'état de publication ; les
+clés déjà générées ne sont pas dupliquées — le stock se remplit par offre.
