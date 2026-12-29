@@ -71,7 +71,11 @@ import {
   resolveDigitalCta,
   type DigitalCta,
 } from '@/lib/digital-cta';
-import { sanitizeDigitalLinks, type DigitalLink } from '@/lib/digital-links';
+import {
+  normalizeDigitalLinkUrl,
+  sanitizeDigitalLinks,
+  type DigitalLink,
+} from '@/lib/digital-links';
 import { DIGITAL_QUESTIONS_MAX, sanitizeDigitalQuestions, type DigitalQuestion } from '@/lib/digital-questions';
 import { sanitizeDigitalVariants } from '@/lib/digital-variants';
 
@@ -979,11 +983,33 @@ const InventoryView: React.FC<InventoryViewProps> = ({
             setIsSubmitting(false);
             return;
           }
-          const typed = digitalLinksDraft.filter((link) => link.url.trim() !== '');
-          if (typed.length !== links.length) {
-            setSubmitError('Un des liens saisis n’est pas une adresse valide (http:// ou https://).');
-            setIsSubmitting(false);
-            return;
+          /*
+           * On nomme le lien fautif. Comparer deux nombres — saisis contre
+           * retenus — accusait « une adresse invalide » alors que le lien
+           * pouvait être simplement en double, laissant le vendeur chercher
+           * lequel des cinq était en cause.
+           */
+          const seenUrls = new Map<string, number>();
+          for (let index = 0; index < digitalLinksDraft.length; index += 1) {
+            const raw = digitalLinksDraft[index].url.trim();
+            if (!raw) continue;
+            const normalized = normalizeDigitalLinkUrl(raw);
+            if (!normalized) {
+              setSubmitError(
+                `Le lien ${index + 1} n’est pas une adresse http ou https valide : ${raw}`,
+              );
+              setIsSubmitting(false);
+              return;
+            }
+            const first = seenUrls.get(normalized);
+            if (first !== undefined) {
+              setSubmitError(
+                `Le lien ${index + 1} reprend la même adresse que le lien ${first} : ${raw}`,
+              );
+              setIsSubmitting(false);
+              return;
+            }
+            seenUrls.set(normalized, index + 1);
           }
         }
         if (kind === 'file' && !pendingDigitalFile && !digitalFileMeta) {
@@ -2062,7 +2088,10 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                         const id = formPage?.product?.id || editingProduct?.id;
                         if (!id) return;
                         setLicenseBusy(true);
-                        const generated = await generateLicenseKeysAction(id, 10).catch(() => null);
+                        const generated = await generateLicenseKeysAction(id, 10, {
+                          kind: formData.digitalKind,
+                          maxActivations: formData.digitalMaxActivations,
+                        }).catch(() => null);
                         setLicenseBusy(false);
                         if (generated?.success) {
                           setLicenseStock(generated.available ?? null);

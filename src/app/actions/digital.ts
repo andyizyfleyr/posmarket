@@ -911,11 +911,36 @@ function licenseKeyBlock(size = 4): string {
 export async function generateLicenseKeysAction(
   productId: string,
   count: number,
+  draft?: { kind?: unknown; maxActivations?: unknown },
 ): Promise<{ success: boolean; error?: string; created?: number; available?: number }> {
   const access = await requireProductAccess(productId)
   if (!access.ok) return { success: false, error: access.error }
 
   const safeCount = Math.min(500, Math.max(1, Math.trunc(Number(count) || 10)))
+
+  /*
+   * Le vendeur vient de choisir la nature « Licence » à l'écran, mais la base
+   * ne la connaît qu'après « Enregistrer » : générer des clés échouait alors
+   * sur l'ancienne nature de la fiche. On écrit donc la nature et la limite
+   * d'appareils telles qu'elles sont affichées, avant de tirer le stock.
+   */
+  if (draft?.kind !== undefined) {
+    const draftKind = normalizeDigitalKind(draft.kind)
+    if (draftKind !== 'license') {
+      return {
+        success: false,
+        error: 'Choisissez la nature « Licence » avant de générer des clés.',
+      }
+    }
+    const draftMax = Math.min(
+      50,
+      Math.max(1, Math.trunc(Number(draft.maxActivations) || 1)),
+    )
+    await db
+      .update(products)
+      .set({ digitalKind: 'license', digitalMaxActivations: draftMax })
+      .where(and(eq(products.id, productId), eq(products.storeId, access.storeId)))
+  }
 
   try {
     const [product] = await db
