@@ -49,9 +49,7 @@ const { db } = await import('../src/db/index.ts')
 const { orders, products, stores, digitalBookings, digitalEntitlements } = await import(
   '../src/db/schema.ts'
 )
-const { auditDigitalRights, summarizeDigitalIssues, DIGITAL_RIGHT_ISSUE } = await import(
-  '../src/lib/digital-audit.ts'
-)
+const { buildDigitalAuditReport } = await import('../src/lib/digital-audit.ts')
 
 type Options = { store?: string; limit: number; json: boolean; strict: boolean }
 
@@ -101,22 +99,22 @@ try {
     .where(options.store ? eq(digitalEntitlements.storeId, options.store) : undefined)
     .limit(options.limit)
 
-  const issues = auditDigitalRights(rows)
+  /*
+   * Le même rapport que la carte du tableau de bord : un compte par cause,
+   * puis quelques cas nommés. Deux affichages, une seule vérité.
+   */
+  const report = buildDigitalAuditReport(rows, { sample: options.json ? rows.length : 10 })
   const byId = new Map(rows.map((row) => [row.id, row]))
-  const summary = summarizeDigitalIssues(issues)
+  const storeOf = (id: string) => byId.get(id)?.storeName ?? null
 
   if (options.json) {
     console.log(
       JSON.stringify(
         {
-          scanned: rows.length,
-          issues: issues.map((issue) => ({
-            ...issue,
-            fix: DIGITAL_RIGHT_ISSUE[issue.code].fix,
-            store: byId.get(issue.id)?.storeName ?? null,
-            product: byId.get(issue.id)?.productName ?? null,
-          })),
-          summary,
+          scanned: report.scanned,
+          total: report.total,
+          causes: report.causes,
+          issues: report.sample.map((item) => ({ ...item, store: storeOf(item.id) })),
         },
         null,
         2,
@@ -124,27 +122,29 @@ try {
     )
   } else {
     console.log(
-      `\n${rows.length} droit(s) numériques analysés — ${issues.length} incohérence(s).\n`,
+      `\n${report.scanned} droit(s) numériques analysés — ${report.total} incohérence(s).\n`,
     )
-    for (const { code, count } of summary) {
-      console.log(`  ${String(count).padStart(4)} × ${DIGITAL_RIGHT_ISSUE[code].label}`)
-      console.log(`         → ${DIGITAL_RIGHT_ISSUE[code].fix}`)
+    for (const cause of report.causes) {
+      console.log(`  ${String(cause.count).padStart(4)} × ${cause.label}`)
+      console.log(`         → ${cause.fix}`)
     }
-    if (issues.length) {
+    if (report.sample.length) {
       console.log('\nDétail :')
-      for (const issue of issues) {
-        const row = byId.get(issue.id)
-        const who = [row?.productName || 'produit supprimé', row?.storeName]
+      for (const item of report.sample) {
+        const row = byId.get(item.id)
+        const who = [item.productName || 'produit supprimé', storeOf(item.id), row?.kind]
           .filter(Boolean)
           .join(' · ')
-        console.log(`  ${issue.code}  ${issue.kind}  ${who}`)
-        console.log(`    droit ${issue.id}`)
+        console.log(`  ${item.code}  ${who}`)
+        console.log(`    droit ${item.id}`)
       }
+      const hidden = report.total - report.sample.length
+      if (hidden > 0) console.log(`  … et ${hidden} autre(s).`)
       console.log('')
     }
   }
 
-  process.exit(options.strict && issues.length > 0 ? 1 : 0)
+  process.exit(options.strict && report.total > 0 ? 1 : 0)
 } catch (error) {
   console.error('[audit] diagnostic impossible :', error instanceof Error ? error.message : error)
   process.exit(2)

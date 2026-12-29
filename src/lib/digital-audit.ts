@@ -29,6 +29,9 @@ export type DigitalRightRow = {
   revokedAt: Date | string | null
   paymentStatus: string | null
   orderStatus: string | null
+  /** Contexte d'affichage seulement : ce que le vendeur reconnaît. */
+  productName?: string | null
+  orderId?: string | null
 }
 
 export type DigitalRightIssueCode =
@@ -231,4 +234,56 @@ export function summarizeDigitalIssues(
   return Array.from(counts, ([code, count]) => ({ code, count })).sort(
     (a, b) => b.count - a.count,
   )
+}
+
+/** Ce que le tableau de bord affiche : les causes d'abord, quelques cas ensuite. */
+export type DigitalAuditReport = {
+  /** Droits lus pour ce diagnostic (borné par la requête). */
+  scanned: number
+  /** Incohérences trouvées, toutes causes confondues. */
+  total: number
+  causes: Array<{
+    code: DigitalRightIssueCode
+    label: string
+    fix: string
+    count: number
+  }>
+  sample: Array<{
+    id: string
+    kind: DigitalKind
+    code: DigitalRightIssueCode
+    message: string
+    fix: string
+    productName: string | null
+    orderId: string | null
+  }>
+}
+
+/**
+ * Le rapport du tableau de bord : un compte par cause, puis quelques cas
+ * nommés. Le vendeur voit d'abord combien, puis qui — jamais l'inverse.
+ */
+export function buildDigitalAuditReport(
+  rows: DigitalRightRow[],
+  options: { sample?: number; now?: Date | number } = {},
+): DigitalAuditReport {
+  const issues = auditDigitalRights(rows, options.now ?? new Date())
+  const byId = new Map(rows.map((row) => [row.id, row]))
+  const limit = Math.max(0, Math.trunc(options.sample ?? 5))
+  return {
+    scanned: rows.length,
+    total: issues.length,
+    causes: summarizeDigitalIssues(issues).map(({ code, count }) => ({
+      code,
+      count,
+      label: DIGITAL_RIGHT_ISSUE[code].label,
+      fix: DIGITAL_RIGHT_ISSUE[code].fix,
+    })),
+    sample: issues.slice(0, limit).map((issue) => ({
+      ...issue,
+      fix: DIGITAL_RIGHT_ISSUE[issue.code].fix,
+      productName: byId.get(issue.id)?.productName?.trim() || null,
+      orderId: byId.get(issue.id)?.orderId || null,
+    })),
+  }
 }

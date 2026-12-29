@@ -410,3 +410,37 @@ restait « Créneau confirmé ».
 Ce qui n'a **pas** changé et ne doit pas être promis : voir §6. Aucune de ces
 phases n'ajoute de fonctionnalité — elles changent les mots pour qu'ils
 disent la vérité de ce qui est vendu.
+
+## 14. Le diagnostic dans le tableau de bord
+
+Le script `db:audit:digital` disait la vérité, mais seulement à qui savait le
+lancer. La même logique alimente maintenant une carte **Cohérence des droits**,
+réservée aux boutiques numériques.
+
+| Ce que le vendeur voit | Ce qu'il fait |
+|---|---|
+| Un compte par cause, la plus fréquente d'abord (« 3 × Licence active sans clé ») | Il reconnaît la panne sans lire un journal |
+| Le geste qui répare, sous chaque cause (« Ajoutez des clés au stock ») | Il sait quoi faire, pas seulement ce qui casse |
+| Jusqu'à cinq cas nommés (produit + nature) | Il retrouve l'acheteur concerné |
+| Un bouton **Ouvrir la commande** | Il répare là où l'action existe déjà |
+| « N autres cas — npm run db:audit:digital » | Il sait que la carte est un échantillon, pas un total trompeur |
+
+Deux questions distinctes, deux cartes, aucun recouvrement de sens :
+
+- **« À traiter maintenant »** (les alertes, §8) : on ne *peut pas* servir —
+  e-mail jamais parti, contenu absent, paiement en attente.
+- **« Cohérence des droits »** (le diagnostic) : on a servi, mais le droit ne
+  correspond pas à ce qui a été vendu — licence active sans clé, créneau
+  annulé, révocation à moitié faite.
+
+Un diagnostic en panne ne casse pas le tableau de bord : la carte disparaît et
+l'erreur reste dans les journaux. La lecture est bornée à 500 droits par
+boutique, et le calcul se fait en mémoire sur ces lignes — aucun N+1.
+
+### Une seule vérité, trois affichages
+
+`buildDigitalAuditReport` produit le rapport (compte par cause + échantillon) ;
+la carte du tableau de bord et le script l'affichent chacun à leur manière, et
+`loadDigitalAudit` ne fait que lire les droits d'une boutique. Aucune règle
+n'est recopiée : ajouter une cause dans `DIGITAL_RIGHT_ISSUE` la fait
+apparaître partout.
