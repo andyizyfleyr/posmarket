@@ -11,7 +11,7 @@ import {
   sanitizeDigitalFileName,
 } from '@/lib/r2'
 import {
-  DIGITAL_ACCESS_MESSAGE,
+  digitalAccessMessage,
   digitalAccessStatus,
   resolveDigitalAccess,
 } from '@/lib/digital-access'
@@ -57,7 +57,10 @@ export async function GET(
   try {
     const info = await resolveDigitalAccess(token)
     if (info.reason !== 'ready') {
-      return message(digitalAccessStatus(info.reason), DIGITAL_ACCESS_MESSAGE[info.reason].body)
+      return message(
+        digitalAccessStatus(info.reason),
+        digitalAccessMessage(info.reason, info.kind).body,
+      )
     }
     return wantsStream ? await serveStream(info) : await serveRedirect(info)
   } catch (error) {
@@ -67,7 +70,7 @@ export async function GET(
 }
 
 async function serveRedirect(info: DigitalAccessInfo) {
-  if (!info.fileKey) return message(404, DIGITAL_ACCESS_MESSAGE['no-file'].body)
+  if (!info.fileKey) return message(404, digitalAccessMessage('no-file', info.kind).body)
   const busy = () => message(503, 'Téléchargement momentanément indisponible.')
 
   // Fichier découpé (bucket sans CORS, fichier lourd) : on recolle les morceaux.
@@ -97,7 +100,7 @@ async function serveRedirect(info: DigitalAccessInfo) {
  * casse pas la barre de progression.
  */
 async function serveStream(info: DigitalAccessInfo) {
-  if (!info.fileKey) return message(404, DIGITAL_ACCESS_MESSAGE['no-file'].body)
+  if (!info.fileKey) return message(404, digitalAccessMessage('no-file', info.kind).body)
 
   const fileName = sanitizeDigitalFileName(info.fileName || info.productName || 'fichier')
   const headers: Record<string, string> = {

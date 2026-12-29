@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, lte, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull, isNull, lte, sql } from 'drizzle-orm'
 
 import { db } from '@/db'
 import {
@@ -326,10 +326,15 @@ async function sendRenewalReminders(now: Date): Promise<number> {
   return sent
 }
 
-export async function runDigitalMaintenance(): Promise<{ opened: number; closed: number }> {
+export async function runDigitalMaintenance(): Promise<{
+  opened: number
+  closed: number
+  keyed: number
+}> {
   const now = new Date()
   let opened = 0
   let closed = 0
+  let keyed = 0
 
   try {
     /* Précommandes dont la date de sortie est passée → accès ouvert. */
@@ -363,6 +368,33 @@ export async function runDigitalMaintenance(): Promise<{ opened: number; closed:
       opened += 1
     }
 
+    /*
+     * Licences payées restées sans clé : le stock a pu se remplir depuis le
+     * paiement. Sans ce rattrapage, l'acheteur attendait une clé que le
+     * vendeur avait déjà ajoutée, et la page disait « en préparation ».
+     */
+    const waiting = await db
+      .select({ id: digitalEntitlements.id, productId: digitalEntitlements.productId })
+      .from(digitalEntitlements)
+      .innerJoin(orders, eq(orders.id, digitalEntitlements.orderId))
+      .where(
+        and(
+          eq(digitalEntitlements.kind, 'license'),
+          eq(digitalEntitlements.status, 'pending'),
+          isNull(digitalEntitlements.revokedAt),
+          eq(orders.paymentStatus, 'PAID'),
+          isNotNull(digitalEntitlements.productId),
+        ),
+      )
+      .limit(100)
+      .catch(() => [])
+
+    for (const row of waiting) {
+      const key = await assignLicenseKey(row.id, String(row.productId)).catch(() => null)
+      if (key) keyed += 1
+    }
+    if (keyed > 0) console.log(`[digital] ${keyed} clé(s) de licence attribuée(s)`)
+
     /* Accès et locations terminés : le statut suit la date, sans suppression. */
     const expired = await db
       .update(digitalEntitlements)
@@ -385,5 +417,5 @@ export async function runDigitalMaintenance(): Promise<{ opened: number; closed:
     console.error('[digital] entretien impossible', error)
   }
 
-  return { opened, closed }
+  return { opened, closed, keyed }
 }

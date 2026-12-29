@@ -38,6 +38,8 @@ export type DigitalAccessReason =
   | 'pending-key'
   /** Rendez-vous annulé par la boutique. */
   | 'cancelled-booking'
+  /** Rendez-vous dont le créneau est passé. */
+  | 'booking-passed'
   | 'ready';
 
 export type DigitalAccessInfo = {
@@ -91,7 +93,7 @@ const EMPTY: Omit<DigitalAccessInfo, 'reason' | 'token'> = {
   orderId: null,
   storeName: 'la boutique',
   storeSlug: null,
-  productName: 'Fichier numérique',
+  productName: 'Achat numérique',
   fileName: null,
   fileSize: null,
   fileKey: null,
@@ -131,26 +133,26 @@ export const DIGITAL_ACCESS_MESSAGE: Record<DigitalAccessReason, { title: string
   },
   cancelled: {
     title: 'Commande annulée',
-    body: 'Le téléchargement est fermé. Écrivez à la boutique si c’est une erreur.',
+    body: 'Cet achat est annulé : plus rien ne s’ouvre. Écrivez à la boutique si c’est une erreur.',
   },
   unpaid: {
     title: 'Paiement non confirmé',
-    body: 'Le téléchargement s’ouvrira dès la confirmation du paiement. Un e-mail partira à ce moment-là.',
+    body: 'Votre achat s’ouvrira dès la confirmation du paiement. Un e-mail partira à ce moment-là.',
   },
   revoked: {
     title: 'Accès fermé',
     body: 'La boutique a fermé cet accès. Elle peut le rouvrir : écrivez-lui.',
   },
   expired: {
-    title: 'Lien expiré',
-    body: 'Votre achat reste valable : la boutique peut vous renvoyer un lien.',
+    title: 'Échéance dépassée',
+    body: 'Votre achat reste valable : la boutique peut vous en renvoyer un.',
   },
   quota: {
     title: 'Téléchargements épuisés',
     body: 'Le quota de cet achat est atteint. La boutique peut vous en accorder d’autres.',
   },
   'no-file': {
-    title: 'Fichier pas encore déposé',
+    title: 'Contenu pas encore en ligne',
     body: 'Vous recevrez un e-mail dès que la boutique l’aura mis en ligne.',
   },
   'access-ended': {
@@ -169,15 +171,62 @@ export const DIGITAL_ACCESS_MESSAGE: Record<DigitalAccessReason, { title: string
     title: 'Clé en préparation',
     body: 'Votre paiement est enregistré. La boutique vous envoie votre clé dès qu’elle en a une.',
   },
+  'booking-passed': {
+    title: 'Rendez-vous passé',
+    body: 'Ce créneau a déjà eu lieu. Écrivez à la boutique pour en choisir un autre.',
+  },
   'cancelled-booking': {
     title: 'Rendez-vous annulé',
     body: 'La boutique a annulé ce créneau. Écrivez-lui pour en choisir un autre.',
   },
   ready: {
-    title: 'Votre accès est prêt',
+    title: 'Votre achat est prêt',
     body: 'Tout est ouvert ci-dessous.',
   },
 };
+
+/**
+ * Ce que dit la page quand le mot générique est faux.
+ *
+ * Un accès n'annonce pas « Téléchargements épuisés », un rendez-vous passé
+ * n'annonce pas un « lien expiré ». Même cause, même état, mot différent.
+ */
+const MESSAGE_BY_KIND: Partial<Record<DigitalAccessReason, Partial<Record<DigitalKind, { title: string; body: string }>>>> = {
+  unpaid: {
+    file: { title: 'Paiement non confirmé', body: 'Le fichier s’ouvrira dès la confirmation du paiement. Un e-mail partira à ce moment-là.' },
+    access: { title: 'Paiement non confirmé', body: 'Votre accès s’ouvrira dès la confirmation du paiement. Un e-mail partira à ce moment-là.' },
+    booking: { title: 'Paiement non confirmé', body: 'Votre créneau sera réservé dès la confirmation du paiement. Un e-mail partira à ce moment-là.' },
+    preorder: { title: 'Paiement non confirmé', body: 'Votre précommande s’ouvrira à la date de sortie, une fois le paiement confirmé.' },
+    rental: { title: 'Paiement non confirmé', body: 'Votre location s’ouvrira dès la confirmation du paiement. Un e-mail partira à ce moment-là.' },
+    license: { title: 'Paiement non confirmé', body: 'Votre clé s’affichera dès la confirmation du paiement.' },
+  },
+  expired: {
+    file: { title: 'Lien expiré', body: 'Votre fichier reste à vous : la boutique peut vous renvoyer un lien.' },
+    preorder: { title: 'Lien de retrait expiré', body: 'Votre précommande reste valable : la boutique peut vous renvoyer un lien.' },
+    license: { title: 'Licence expirée', body: 'La boutique peut vous délivrer une nouvelle clé.' },
+  },
+  'no-file': {
+    file: { title: 'Fichier pas encore déposé', body: 'Vous recevrez un e-mail dès que la boutique l’aura mis en ligne.' },
+    preorder: { title: 'Fichier pas encore déposé', body: 'Vous recevrez un e-mail dès que la boutique l’aura mis en ligne.' },
+    access: { title: 'Lien pas encore ajouté', body: 'Votre accès est payé : la boutique ajoute le lien, et vous recevez un e-mail à ce moment-là.' },
+    rental: { title: 'Contenu pas encore ajouté', body: 'Votre location est payée : la boutique ajoute le contenu, et vous recevez un e-mail à ce moment-là.' },
+  },
+  upcoming: {
+    access: {
+      title: 'Accès pas encore ouvert',
+      body: 'Votre accès est payé : il s’ouvre à la date annoncée, et vous recevez un e-mail ce jour-là.',
+    },
+  },
+  'booking-passed': {
+    booking: { title: 'Rendez-vous passé', body: 'Ce créneau a déjà eu lieu. Écrivez à la boutique pour en choisir un autre.' },
+  },
+};
+
+/** Le message affiché pour un état, avec le mot de la nature vendue. */
+export function digitalAccessMessage(reason: DigitalAccessReason, kind: unknown): { title: string; body: string } {
+  const k = normalizeDigitalKind(kind);
+  return MESSAGE_BY_KIND[reason]?.[k] ?? DIGITAL_ACCESS_MESSAGE[reason];
+}
 
 /** Le tarif attendu : la surcharge du droit, sinon celle du produit. */
 function effectiveMax(override: number | null, productMax: number | null): number {
@@ -332,14 +381,41 @@ export const resolveDigitalAccess = cache(async function resolveDigitalAccess(
   if (base.booking && ['cancelled', 'no_show'].includes(base.booking.status)) {
     return { ...base, reason: 'cancelled-booking' }
   }
-  if (base.expiresAt && base.expiresAt.getTime() < now) {
+  /*
+   * L'échéance qui compte dépend de la nature : `expires_at` est la fenêtre
+   * de retrait d'un fichier (ou d'une précommande, d'une licence), `access_until`
+   * la durée vendue d'un accès ou d'une location, et un rendez-vous n'a que
+   * son créneau. Croiser les dates faisait dire « lien expiré » à un accès
+   * encore valable dont une vieille ligne portait un `expires_at`.
+   */
+  const fileKind = kind === 'file' || kind === 'preorder'
+  const timedKind = kind === 'access' || kind === 'rental'
+  if (!timedKind && !base.booking && base.expiresAt && base.expiresAt.getTime() < now) {
     return { ...base, reason: 'expired' }
   }
-  /* Accès à durée : abonnement, location. */
-  if (base.accessUntil && base.accessUntil.getTime() < now) {
+  if (timedKind && base.accessUntil && base.accessUntil.getTime() < now) {
     return { ...base, reason: 'access-ended' }
   }
-  if (base.maxDownloads > 0 && base.downloadCount >= base.maxDownloads) {
+  /*
+   * Le créneau est passé : plus rien à rejoindre, mais l'achat reste lisible.
+   * La fin du créneau fait foi ; sans fin annoncée, le début suffit.
+   */
+  const slotEnd = base.booking
+    ? (base.booking.endsAt ?? base.booking.startsAt).getTime()
+    : null
+  if (
+    slotEnd !== null &&
+    slotEnd < now &&
+    !['cancelled', 'no_show'].includes(base.booking?.status || '')
+  ) {
+    return { ...base, reason: 'booking-passed' }
+  }
+  /* Un quota n'existe que pour ce qui se retire : fichier et précommande. */
+  if (
+    fileKind &&
+    base.maxDownloads > 0 &&
+    base.downloadCount >= base.maxDownloads
+  ) {
     return { ...base, reason: 'quota' }
   }
   /* Licence : pas de clé = pas de livraison possible, mais l'achat reste bon. */
@@ -352,8 +428,9 @@ export const resolveDigitalAccess = cache(async function resolveDigitalAccess(
    * suffit donc, et une réservation, une clé ou une invitation n'ont ni l'un
    * ni l'autre.
    */
-  const needsFile = kind === 'file'
-  if (needsFile && !base.fileKey) return { ...base, reason: 'no-file' }
+  if ((kind === 'file' || kind === 'preorder') && !base.fileKey) {
+    return { ...base, reason: 'no-file' }
+  }
   if (
     ['access', 'rental', 'preorder'].includes(kind) &&
     !base.fileKey &&
@@ -380,6 +457,7 @@ export function digitalAccessStatus(reason: DigitalAccessReason): number {
       return 403
     case 'expired':
     case 'access-ended':
+    case 'booking-passed':
       return 410
     case 'quota':
       return 429

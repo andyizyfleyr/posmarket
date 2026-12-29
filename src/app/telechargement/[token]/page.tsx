@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AlertTriangle, ArrowUpRight, CalendarClock, Check, KeyRound, Lock } from 'lucide-react';
-import { DIGITAL_ACCESS_MESSAGE, resolveDigitalAccess } from '@/lib/digital-access';
+import { digitalAccessMessage, resolveDigitalAccess } from '@/lib/digital-access';
 import { digitalDownloadPath } from '@/lib/digital-link';
 import { storeUrl } from '@/lib/store-url';
 import DownloadPanel from '@/components/digital/DownloadPanel';
@@ -74,7 +74,7 @@ export default async function DigitalDownloadPage({ params, searchParams }: Page
   }
 
   if (info.reason !== 'ready') {
-    const message = DIGITAL_ACCESS_MESSAGE[info.reason];
+    const message = digitalAccessMessage(info.reason, info.kind);
     return (
       <Shell>
         <Notice

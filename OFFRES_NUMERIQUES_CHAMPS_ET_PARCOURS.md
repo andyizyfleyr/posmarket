@@ -231,3 +231,106 @@ Le rappel J-7 ne part plus avant **la moitié de la durée vendue** : une locati
 de 48 h recevait « renouvelez maintenant » quelques heures après l'achat. La
 fenêtre est `min(7 jours, durée / 2)`, et un échec d'envoi ne marque plus le
 droit comme rappelé (il repasse le lendemain).
+
+## 11. La couche qui décide
+
+Une seule fonction dit ce qu'un acheteur a le droit d'ouvrir, et pourquoi pas :
+`resolveDigitalAccess(token)`. Elle rend un état (`DigitalAccessReason`) et la
+nature lue en base ; l'écran n'a plus le droit d'inventer le mot.
+
+### L'ordre des états
+
+L'ordre n'est pas décoratif : le premier état vrai gagne, donc le plus grave
+passe devant le plus anodin, et le plus spécifique devant le plus général.
+
+| # | État | Ce qu'il regarde |
+|---|---|---|
+| 1 | `invalid` / `not-found` | le jeton |
+| 2 | `cancelled` | commande annulée ou remboursée |
+| 3 | `unpaid` | paiement non `PAID` |
+| 4 | `revoked` | `revoked_at`, ou `status = revoked` |
+| 5 | `upcoming` | précommande ou accès daté encore `pending` |
+| 6 | `rental-upcoming` | location réservée pour plus tard |
+| 7 | `cancelled-booking` | créneau annulé ou acheteur absent |
+| 8 | `expired` | `expires_at` dépassé — **hors accès, location et rendez-vous** |
+| 9 | `access-ended` | `access_until` dépassé |
+| 10 | `booking-passed` | fin du créneau dépassée (ou son début si pas de fin) |
+| 11 | `quota` | retraits épuisés — **fichier et précommande seulement** |
+| 12 | `pending-key` | licence sans clé |
+| 13 | `no-file` | contenu attendu, absent |
+| 14 | `ready` | tout est ouvert |
+
+Trois corrections de fond sont sorties de cet ordre :
+
+- **Une date ne se lit plus n'importe où.** `expires_at` borne un lien de
+  fichier ; l'appliquer à un accès tuait au bout de 30 jours un accès vendu
+  comme permanent. Désormais `access_until` ferme accès et location,
+  `expires_at` ferme fichier, précommande et licence, un rendez-vous n'a que
+  son créneau.
+- **Un rendez-vous passé n'est pas un « lien expiré ».** Nouvel état
+  `booking-passed` (HTTP 410) : le créneau a eu lieu, l'achat reste lisible.
+- **Les quotas ne concernent que ce qui se retire.** Un accès ou une licence
+  ne s'épuise pas en ouvertures.
+
+### Le mot suit la nature, pas seulement la cause
+
+`digitalAccessMessage(reason, kind)` remplace la lecture directe de la table :
+même cause, phrase différente. Les six natures reçoivent leur propre phrase
+pour `unpaid`, et `expired`, `no-file`, `upcoming`, `booking-passed` changent de
+mot selon ce qui a été vendu.
+
+| État | Fichier | Accès | Location | Précommande | Rendez-vous | Licence |
+|---|---|---|---|---|---|---|
+| `unpaid` | « le fichier s'ouvrira » | « votre accès s'ouvrira » | « votre location s'ouvrira » | « votre précommande s'ouvrira » | « votre créneau sera réservé » | « votre clé s'affichera » |
+| `expired` | « Lien expiré » | — (voir `access-ended`) | — | « Lien de retrait expiré » | — | « Licence expirée » |
+| `no-file` | « Fichier pas encore déposé » | « Lien pas encore ajouté » | « Contenu pas encore ajouté » | « Fichier pas encore déposé » | — | — |
+
+La page `/telechargement/<jeton>` et le flux `/api/digital/<jeton>` lisent la
+même fonction : les deux ne peuvent plus se contredire. Un acheteur d'accès ne
+lit jamais « téléchargement » ; c'est vérifié par un test pour chaque paire
+état × nature réellement atteignable.
+
+### Ce que le paiement écrit
+
+Deux natures naissent `pending`, pour deux raisons distinctes :
+
+| Nature | Statut à la création | Qui le passe à `active` |
+|---|---|---|
+| Précommande | `pending` | la sortie atteinte (entretien quotidien) ou le paiement si déjà sortie |
+| Licence | `pending` | une clé attribuée au paiement (`fulfilDigitalOrder`), ou l'entretien quotidien si le stock s'est rempli après coup |
+| Fichier, Accès, Location, Rendez-vous | `active` | — (le contenu, lui, peut manquer : c'est `no-file`) |
+
+Une licence née `active` sans clé annonçait « votre licence » à un acheteur qui
+n'en avait pas encore : c'est exactement l'écart que le diagnostic ci-dessous
+signale. `seats` reste à 1 : une place par achat, aucun multi-siège vendu.
+
+### Le diagnostic des droits
+
+`npm run db:audit:digital` parcourt les droits et nomme les incohérences, avec
+le geste qui répare.
+
+```
+npm run db:audit:digital
+npm run db:audit:digital -- --store <uuid> --limit 500
+npm run db:audit:digital -- --json          # lisible par un outil
+```
+
+Code de sortie : `0` cohérent, `1` incohérence trouvée, `2` base injoignable.
+Un cron ou une CI peut donc l'appeler tel quel. Neuf causes sont couvertes :
+
+| Code | Ce qu'il voit |
+|---|---|
+| `active-without-content` | droit actif sans le contenu attendu par sa nature |
+| `license-active-without-key` | licence active sans clé |
+| `license-key-pending` | clé attribuée, droit resté `pending` |
+| `booking-without-slot` | rendez-vous sans réservation |
+| `booking-slot-passed` | créneau annulé, droit encore actif |
+| `revoked-flag-without-status` | `revoked_at` posé, `status` non aligné |
+| `active-past-date` | date de fermeture dépassée, droit encore actif |
+| `active-unpaid` | droit actif sur commande non payée |
+| `cancelled-order-active` | droit actif sur commande annulée ou remboursée |
+
+La logique vit dans `src/lib/digital-audit.ts` (fonction pure, testée sans
+base) ; le script ne fait que lire et afficher. Un droit légitimement en
+attente — précommande non sortie, licence sans clé, rendez-vous honoré — ne
+produit aucun bruit.
