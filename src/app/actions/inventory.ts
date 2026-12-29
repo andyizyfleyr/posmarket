@@ -14,6 +14,7 @@ import { products, profiles, stores, storeStaff, categories, productCategories }
 import { lightweightProductFields } from '@/db/lightweight-product'
 import { sanitizeDigitalLinks } from '@/lib/digital-links'
 import { sanitizeDigitalQuestions } from '@/lib/digital-questions'
+import { sanitizeDigitalVariants } from '@/lib/digital-variants'
 import { eq, and, sql, inArray, desc } from 'drizzle-orm'
 import { createClient } from '@/utils/supabase/server'
 import { normalizeOptions, normalizeVariants, buildVariantMatrix, sanitizeOptions, sanitizeVariants, sanitizeStringArray, sanitizeWholesaleTiers, MAX_VARIANT_OPTIONS, MAX_VALUES_PER_OPTION, MAX_VARIANTS, type ProductVariantDef } from '@/utils/variants'

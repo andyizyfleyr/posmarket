@@ -171,6 +171,8 @@ export type CheckoutStoreOrderDraft = {
       rentalStartAt?: string;
       /** Réponses aux questions du vendeur. */
       answers?: Array<{ label: string; answer: string }>;
+      /** Version choisie parmi les variantes de contenu. */
+      variantId?: string | null;
     } | null;
   }>;
   subtotal: number;
@@ -227,6 +229,8 @@ interface CartItem {
     rentalStartAt?: string;
     /** Réponses aux questions du vendeur. */
     answers?: Array<{ label: string; answer: string }>;
+    /** Version choisie parmi les variantes de contenu. */
+    variantId?: string | null;
   } | null;
 }
 
@@ -1504,6 +1508,8 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const [digitalRentStart, setDigitalRentStart] = useState<string>("");
   /* Réponses aux questions du vendeur, par libellé. */
   const [digitalAnswers, setDigitalAnswers] = useState<Record<string, string>>({});
+  /* Version choisie parmi les variantes de contenu. */
+  const [digitalVariantId, setDigitalVariantId] = useState<string>("");
   const [digitalSlot, setDigitalSlot] = useState<string>("");
   const [digitalAmount, setDigitalAmount] = useState<string>("");
 
@@ -2692,6 +2698,7 @@ const WHOLESALE_FILTER = "wholesale";
     setDigitalAmount("");
     setDigitalRentStart("");
     setDigitalAnswers({});
+    setDigitalVariantId("");
     loadDigitalOfferOptionsAction(product.id)
       .then((res) => {
         if (!res?.success || !res.options) return;
@@ -2751,13 +2758,17 @@ const WHOLESALE_FILTER = "wholesale";
     const selectedPlan = digitalOffer?.plans.find((plan) => plan.id === digitalPlanId) || null;
     const freeWanted = digitalOffer?.cta === "pay_want";
     const amountValue = Number(digitalAmount);
+    const chosenVariant =
+      digitalOffer?.variants.find((variant) => variant.id === digitalVariantId) || null;
     const price = freeWanted
       ? Number.isFinite(amountValue)
         ? amountValue
         : 0
       : selectedPlan
         ? selectedPlan.price
-        : Number(target.price) || 0;
+        : chosenVariant
+          ? chosenVariant.price
+          : Number(target.price) || 0;
 
     if (freeWanted) {
       const minimum = digitalOffer?.minPrice || 0;
@@ -2771,6 +2782,10 @@ const WHOLESALE_FILTER = "wholesale";
         );
         return;
       }
+    }
+    if (digitalOffer?.variants.length && !digitalVariantId) {
+      setDigitalBuyError("Choisissez une version pour continuer.");
+      return;
     }
     if (kind === "booking" && digitalOffer?.slots.length && !digitalSlot) {
       setDigitalBuyError("Choisissez un créneau pour continuer.");
@@ -2838,6 +2853,7 @@ const WHOLESALE_FILTER = "wholesale";
             slotAt: digitalSlot || null,
             amount: freeWanted ? amountValue : undefined,
             rentalStartAt: kind === "rental" && digitalRentStart ? digitalRentStart : undefined,
+            variantId: digitalVariantId || null,
             answers: Object.entries(digitalAnswers)
               .filter(([, answer]) => answer.trim() !== "")
               .map(([label, answer]) => ({ label, answer: answer.trim() })),
@@ -6163,18 +6179,23 @@ const WHOLESALE_FILTER = "wholesale";
           digitalOffer?.plans.find((plan) => plan.id === digitalPlanId) || null;
         const wantsAmount = digitalOffer?.cta === "pay_want";
         const typedAmount = Number(digitalAmount);
+        const chosenVariant =
+          digitalOffer?.variants.find((variant) => variant.id === digitalVariantId) || null;
         const price = wantsAmount
           ? Number.isFinite(typedAmount)
             ? typedAmount
             : 0
           : chosenPlan
             ? chosenPlan.price
-            : Number(digitalBuyTarget.price) || 0;
+            : chosenVariant
+              ? chosenVariant.price
+              : Number(digitalBuyTarget.price) || 0;
         const free = price <= 0 && !wantsAmount;
         const paying = digitalBuyPhase === "paying";
         const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(digitalBuyEmail.trim());
         const needsSlot = offerKind === "booking" && !!digitalOffer?.slots.length && !digitalSlot;
         const needsRentStart = offerKind === "rental" && !digitalRentStart;
+        const needsVariant = !!digitalOffer?.variants.length && !digitalVariantId;
         /*
          * Une phrase, jamais un paragraphe : ce que l'acheteur doit savoir
          * avant de payer, selon la nature de l'offre. Les promesses creuses
@@ -6215,6 +6236,7 @@ const WHOLESALE_FILTER = "wholesale";
           emailOk &&
           !needsSlot &&
           !needsRentStart &&
+          !needsVariant &&
           (free || (digitalBuyMethods.length > 0 && !!digitalBuySelection));
         return (
         <div
@@ -6317,6 +6339,53 @@ const WHOLESALE_FILTER = "wholesale";
             ) : (
               <>
                 {/* ── Ce que la nature de l'offre exige en plus ─────────── */}
+                {/*
+                  Variantes de contenu : « PDF seul », « PDF + vidéo ». Chacune
+                  son prix ; celle qui a son propre fichier le mentionne.
+                */}
+                {digitalOffer && digitalOffer.variants.length > 0 && (
+                  <div className="mb-3">
+                    <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-widest text-gray-400">
+                      Version
+                    </p>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {digitalOffer.variants.map((variant) => {
+                        const active = variant.id === digitalVariantId;
+                        return (
+                          <button
+                            key={variant.id}
+                            type="button"
+                            onClick={() => {
+                              setDigitalVariantId(variant.id);
+                              if (digitalBuyError) setDigitalBuyError(null);
+                            }}
+                            aria-pressed={active}
+                            className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition-colors ${
+                              active
+                                ? "border-brand bg-brand/5"
+                                : "border-gray-200 active:bg-gray-50"
+                            }`}
+                          >
+                            <span className="min-w-0">
+                              <span className="block truncate text-[12.5px] font-semibold text-gray-900">
+                                {variant.label}
+                              </span>
+                              {variant.hasFile && (
+                                <span className="block text-[10px] font-semibold text-gray-500">
+                                  Contenu dédié
+                                </span>
+                              )}
+                            </span>
+                            <span className="shrink-0 text-[12.5px] font-bold text-gray-900">
+                              {formatPriceLabel(variant.price)}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 {digitalOffer && (offerKind === "access" || offerKind === "rental") &&
                   digitalOffer.plans.length > 0 && (
                     <div className="mb-3">

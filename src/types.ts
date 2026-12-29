@@ -96,6 +96,15 @@ export interface Product {
   digitalQuestions?: Array<{ label: string; required: boolean }> | null;
   /** Appareils autorisés par clé de licence. */
   digitalMaxActivations?: number | null;
+  /** Variantes de contenu (libellé, prix, fichier propres). */
+  digitalVariants?: Array<{
+    id: string;
+    label: string;
+    price: number | null;
+    fileKey: string | null;
+    fileName: string | null;
+    fileSize: number | null;
+  }> | null;
   preparationTime?: string;
   /** Date de publication ISO — sert au classement « Nouveautés ». */
   createdAt?: string;
@@ -142,6 +151,8 @@ export interface CartItem {
     rentalStartAt?: string;
     /** Réponses aux questions du vendeur. */
     answers?: Array<{ label: string; answer: string }>;
+    /** Version choisie parmi les variantes de contenu. */
+    variantId?: string | null;
   } | null;
 }
 

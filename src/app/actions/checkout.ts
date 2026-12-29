@@ -35,6 +35,7 @@ import {
 } from '@/lib/digital-cta'
 import { validateBookingSlot } from '@/lib/digital-booking'
 import { readDigitalQuestions, sanitizeDigitalAnswers } from '@/lib/digital-questions'
+import { readDigitalVariants } from '@/lib/digital-variants'
 import { detectClientCountry, isCountryAllowed, getSupportedCountriesLabel } from '@/lib/geo'
 import { generateProductSlug } from '@/utils/slug'
 import { getEffectiveWholesaleUnitPrice } from '@/utils/wholesale'
@@ -98,6 +99,8 @@ type CheckoutItemInput = {
     rentalStartAt?: string | null
     /** Réponses aux questions du vendeur. */
     answers?: Array<{ label?: string; answer?: string }>
+    /** Version choisie parmi les variantes de contenu. */
+    variantId?: string | null
   } | null
 }
 
@@ -174,6 +177,14 @@ type PricedLine = {
     rentalEndAt?: string
     /** Réponses aux questions du vendeur. */
     answers?: Array<{ label: string; answer: string }>
+    /** Variante livrée : son fichier prime sur le fichier principal. */
+    variant?: {
+      id: string
+      label: string
+      fileKey: string | null
+      fileName: string | null
+      fileSize: number | null
+    }
     amount?: number
     depositPct?: number
   }
@@ -521,6 +532,7 @@ const productRows = await db
     digitalJoinUrl: products.digitalJoinUrl,
     digitalLinks: products.digitalLinks,
     digitalQuestions: products.digitalQuestions,
+    digitalVariants: products.digitalVariants,
     options: products.options,
     variants: products.variants,
     wholesalePrice: products.wholesalePrice,
@@ -804,6 +816,7 @@ for (const [storeId, storeOrder] of storeEntries) {
         durationDays?: number
         rentalStartAt?: string | null
         answers?: Array<{ label?: string; answer?: string }>
+        variantId?: string | null
       } | null
     })?.digital ?? {}
     const digitalContext: PricedLine['digitalContext'] = {}
@@ -819,13 +832,39 @@ for (const [storeId, storeOrder] of storeEntries) {
     }
 
     if (isDigitalLine) {
+      /*
+       * 0. Variante de contenu : le choix de l'acheteur doit exister sur le
+       * produit, et c'est la base qui fixe son prix comme son fichier.
+       */
+      const variants = readDigitalVariants(row.digitalVariants)
+      const chosenVariant =
+        variants.length > 0
+          ? variants.find((variant) => variant.id === String(digitalChoice.variantId || '')) || null
+          : null
+      if (variants.length > 0 && !chosenVariant) {
+        reject(`Choisissez une version de « ${row.name} ».`)
+      }
+      if (chosenVariant) {
+        digitalContext.variant = {
+          id: chosenVariant.id,
+          label: chosenVariant.label,
+          fileKey: chosenVariant.fileKey,
+          fileName: chosenVariant.fileName,
+          fileSize: chosenVariant.fileSize,
+        }
+        if (chosenVariant.price != null && chosenVariant.price >= 0) {
+          basePrice = chosenVariant.price
+        }
+      }
+
       /* 1. Le contenu livrable existe-t-il vraiment ? */
       /*
        * Le contenu livrable existe-t-il vraiment ? Un fichier pour la nature
        * `file` ; un fichier **ou** un lien pour un accès, une location et une
        * précommande — c'est le vendeur qui choisit son moyen de livraison.
        */
-      const hasFile = assetProducts.has(productId) || !!row.digitalFileKey
+      const hasFile =
+        assetProducts.has(productId) || !!row.digitalFileKey || !!chosenVariant?.fileKey
       const hasLink = Array.isArray(row.digitalLinks) && row.digitalLinks.length > 0
       if (digitalKind === 'file' && !hasFile) {
         reject(

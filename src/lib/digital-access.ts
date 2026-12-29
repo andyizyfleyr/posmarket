@@ -274,6 +274,19 @@ export const resolveDigitalAccess = cache(async function resolveDigitalAccess(
     releaseAt: row.releaseAt ? new Date(row.releaseAt) : null,
   }
 
+  /*
+   * Variante livrée : son fichier prime sur le fichier principal du produit.
+   * Le nom affiché suit, sinon l'acheteur croirait avoir reçu l'autre version.
+   */
+  const variant = (row.context as {
+    variant?: { fileKey?: string | null; fileName?: string | null; fileSize?: number | null }
+  } | null)?.variant
+  if (variant?.fileKey) {
+    base.fileKey = variant.fileKey
+    if (variant.fileName) base.fileName = variant.fileName
+    if (variant.fileSize) base.fileSize = Number(variant.fileSize)
+  }
+
   /* Location : l'ouverture est la date de début réservée, pas une sortie. */
   if (kind === 'rental') {
     const start = (row.context as { rentalStartAt?: string } | null)?.rentalStartAt

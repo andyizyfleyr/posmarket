@@ -176,6 +176,8 @@ export const products = pgTable('products', {
   digitalLinks: jsonb('digital_links').default([]).notNull(),
   /** Questions posées à l'acheteur au moment de l'achat : `{ label, required }[]`. */
   digitalQuestions: jsonb('digital_questions').default([]).notNull(),
+  /** Variantes de contenu : libellé, prix et fichier propres (jsonb). */
+  digitalVariants: jsonb('digital_variants').default([]).notNull(),
   /** Nombre d'appareils sur lesquels une clé de licence peut être activée. */
   digitalMaxActivations: integer('digital_max_activations').default(1).notNull(),
   options: jsonb('options').default([]),

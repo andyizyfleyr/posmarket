@@ -49,6 +49,8 @@ import {
   DigitalKindPicker,
   DigitalLinksEditor,
   DigitalQuestionsEditor,
+  DigitalVariantsEditor,
+  type DigitalVariantDraft,
   type DigitalAvailabilityDraft,
   type DigitalOfferValue,
   type DigitalPlanDraft,
@@ -70,6 +72,7 @@ import {
 } from '@/lib/digital-cta';
 import { sanitizeDigitalLinks, type DigitalLink } from '@/lib/digital-links';
 import { DIGITAL_QUESTIONS_MAX, sanitizeDigitalQuestions, type DigitalQuestion } from '@/lib/digital-questions';
+import { sanitizeDigitalVariants } from '@/lib/digital-variants';
 
 /** Titre de l'étape 2 : le contenu attendu dépend de la nature vendue. */
 function digitalKindStepTitle(kind: unknown): string {
@@ -346,6 +349,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
      il faut son identifiant pour construire la clé R2. */
   const [pendingDigitalFile, setPendingDigitalFile] = useState<File | null>(null);
   const [digitalUploadProgress, setDigitalUploadProgress] = useState(0);
+  const [variantUploadingId, setVariantUploadingId] = useState<string | null>(null);
   const [digitalFileBusy, setDigitalFileBusy] = useState(false);
   const [digitalFileMeta, setDigitalFileMeta] = useState<{ name: string; size?: number | null } | null>(
     formPage?.product?.digitalFileName
@@ -395,6 +399,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
         digitalLinks: Array.isArray(product.digitalLinks) ? product.digitalLinks : [],
         digitalQuestions: Array.isArray(product.digitalQuestions) ? product.digitalQuestions : [],
         digitalMaxActivations: product.digitalMaxActivations ?? 1,
+        digitalVariants: Array.isArray(product.digitalVariants) ? product.digitalVariants : [],
       };
     }
     return {
@@ -407,7 +412,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
       digitalLicense: digitalDefaults?.license || '', digitalVersion: '',
       digitalMaxDownloads: digitalDefaults?.maxDownloads,
       digitalKind: 'file', digitalCta: 'buy', digitalLinks: [], digitalQuestions: [],
-      digitalMaxActivations: 1,
+      digitalMaxActivations: 1, digitalVariants: [],
     };
   });
 
@@ -431,6 +436,46 @@ const InventoryView: React.FC<InventoryViewProps> = ({
     label: String(q?.label ?? ''),
     required: Boolean(q?.required),
   }));
+
+  /* Versions du contenu, telles qu'elles sont saisies. */
+  const digitalVariantsDraft: DigitalVariantDraft[] = (formData.digitalVariants ?? []).map((variant) => ({
+    id: String(variant?.id ?? ''),
+    label: String(variant?.label ?? ''),
+    price: variant?.price == null ? '' : String(variant.price),
+    fileKey: variant?.fileKey ?? null,
+    fileName: variant?.fileName ?? null,
+    fileSize: variant?.fileSize ?? null,
+  }));
+
+  /* Envoi d'un fichier de version : la clé revient du serveur, jamais du client. */
+  const uploadVariantFile = async (variantId: string, file: File) => {
+    const productId = editingProduct?.id;
+    if (!productId) {
+      setSubmitError('Enregistrez le produit avant de déposer les fichiers des versions.');
+      return;
+    }
+    setVariantUploadingId(variantId);
+    const uploaded = await uploadDigitalFile(productId, file, undefined, variantId);
+    setVariantUploadingId(null);
+    if (!uploaded.success) {
+      setSubmitError(uploaded.error);
+      return;
+    }
+    const saved = uploaded.file;
+    setFormData((previous) => ({
+      ...previous,
+      digitalVariants: (previous.digitalVariants ?? []).map((variant) =>
+        variant.id === variantId
+          ? {
+              ...variant,
+              fileKey: saved?.fileKey ?? variant.fileKey,
+              fileName: saved?.fileName ?? file.name,
+              fileSize: saved?.fileSize ?? file.size,
+            }
+          : variant,
+      ),
+    }));
+  };
 
   /* Les liens tels qu'ils sont saisis (URL non encore validée comprise). */
   const digitalLinksDraft: DigitalLink[] = (formData.digitalLinks ?? []).map((link) => ({
@@ -836,9 +881,14 @@ const InventoryView: React.FC<InventoryViewProps> = ({
       if (!digitalForm) {
         payload.digitalLinks = [];
         payload.digitalQuestions = [];
+        payload.digitalVariants = [];
       } else {
         payload.digitalLinks = sanitizeDigitalLinks(formData.digitalLinks);
         payload.digitalQuestions = sanitizeDigitalQuestions(formData.digitalQuestions);
+        payload.digitalVariants =
+          normalizeDigitalKind(formData.digitalKind) === 'file'
+            ? sanitizeDigitalVariants(formData.digitalVariants)
+            : [];
       }
 
       if (digitalForm) {
@@ -1818,6 +1868,27 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                       onChange={(next) =>
                         setFormData((previous) => ({ ...previous, digitalQuestions: next }))
                       }
+                    />
+                  )}
+
+                  {/* Versions du contenu : libellé, prix, fichier propre. */}
+                  {digitalForm && normalizeDigitalKind(formData.digitalKind) === 'file' && (
+                    <DigitalVariantsEditor
+                      variants={digitalVariantsDraft}
+                      price={formData.price}
+                      canUpload={!!editingProduct?.id}
+                      uploadingId={variantUploadingId}
+                      onChange={(next) =>
+                        setFormData((previous) => ({
+                          ...previous,
+                          /* Le brouillon garde le prix en texte ; le serveur
+                             le convertit au moment d'enregistrer. */
+                          digitalVariants: next as unknown as NonNullable<
+                            typeof previous.digitalVariants
+                          >,
+                        }))
+                      }
+                      onUpload={uploadVariantFile}
                     />
                   )}
 

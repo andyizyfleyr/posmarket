@@ -27,6 +27,8 @@ export async function POST(request: Request) {
 
     type Body = {
       productId?: string;
+      /** Variante de contenu : le fichier s'accroche à elle, pas au produit. */
+      variantId?: string;
       key?: string;
       fileName?: string;
       size?: number;
@@ -49,6 +51,7 @@ export async function POST(request: Request) {
     // morceau dans le bucket avant d'écrire quoi que ce soit.
     const confirmed = await confirmDigitalFileAction(productId, {
       key: `${keyBase}/part-0001`,
+      variantId: body?.variantId ? String(body.variantId) : undefined,
       fileName: body?.fileName,
       size: body?.size,
       contentType: body?.contentType,

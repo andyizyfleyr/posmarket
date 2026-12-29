@@ -398,6 +398,13 @@
       "when": 1799700000000,
       "tag": "0079_digital_plan_recurring",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1799800000000,
+      "tag": "0080_digital_variants",
+      "breakpoints": true
     }
   ]
 }

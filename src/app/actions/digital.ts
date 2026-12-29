@@ -40,6 +40,7 @@ import { DIGITAL_TOKEN_RE, resolveDigitalAccess } from '@/lib/digital-access'
 import { ensureVisitorId } from '@/lib/visitor'
 import { durationLabel, normalizeDigitalKind, resolveDigitalCta } from '@/lib/digital-cta'
 import { readDigitalQuestions } from '@/lib/digital-questions'
+import { readDigitalVariants, sanitizeDigitalVariants } from '@/lib/digital-variants'
 import { listBookableSlots } from '@/lib/digital-booking'
 
 /**
@@ -184,7 +185,7 @@ export async function requestDigitalUploadAction(
 /** Enregistre le fichier après l'envoi (la clé doit appartenir au produit). */
 export async function confirmDigitalFileAction(
   productId: string,
-  input: { key?: string; fileName?: string; size?: number; contentType?: string },
+  input: { key?: string; fileName?: string; size?: number; contentType?: string; variantId?: string },
 ) {
   const access = await requireProductAccess(productId)
   if (!access.ok) return { success: false as const, error: access.error }
@@ -198,6 +199,47 @@ export async function confirmDigitalFileAction(
     const exists = await digitalObjectExists(key)
     if (!exists) {
       return { success: false as const, error: "Le fichier n'a pas été reçu. Réessayez." }
+    }
+
+    /*
+     * Fichier d'une variante : il ne remplace pas le fichier principal, il
+     * s'accroche à SA variante. La variante doit exister sur le produit —
+     * sinon le fichier atterrirait dans le vide.
+     */
+    const variantId = String(input?.variantId || '').trim()
+    if (variantId) {
+      const [current] = await db
+        .select({ variants: products.digitalVariants })
+        .from(products)
+        .where(and(eq(products.id, productId), eq(products.storeId, access.storeId)))
+        .limit(1)
+      const variants = sanitizeDigitalVariants(current?.variants)
+      const index = variants.findIndex((variant) => variant.id === variantId)
+      if (index === -1) {
+        return { success: false as const, error: 'Variante introuvable. Enregistrez le produit puis réessayez.' }
+      }
+      const next = [...variants]
+      next[index] = {
+        ...next[index],
+        fileKey: key,
+        fileName: String(input?.fileName || '').slice(0, 180) || null,
+        fileSize: Number(input?.size) || null,
+      }
+      await db
+        .update(products)
+        .set({ digitalVariants: next })
+        .where(and(eq(products.id, productId), eq(products.storeId, access.storeId)))
+
+      refreshTag('products')
+      return {
+        success: true as const,
+        file: {
+          variantId,
+          fileKey: key,
+          fileName: next[index].fileName,
+          fileSize: next[index].fileSize,
+        },
+      }
     }
 
     await db
@@ -935,6 +977,14 @@ export type DigitalOfferOptions = {
     /** Abonnement : la période se repaie d'avance. */
     recurring: boolean
   }>
+  /** Variantes de contenu : chacune son libellé, son prix, son fichier. */
+  variants: Array<{
+    id: string
+    label: string
+    price: number
+    /** `true` si la variante livre son propre fichier. */
+    hasFile: boolean
+  }>
   slots: Array<{ startsAt: string; endsAt: string; label: string; remaining: number }>
   licenseStock: number
   /** Questions posées à l'acheteur avant le paiement (0 à 3). */
@@ -977,6 +1027,7 @@ export async function loadDigitalOfferOptionsAction(
         joinUrl: products.digitalJoinUrl,
         questions: products.digitalQuestions,
         maxActivations: products.digitalMaxActivations,
+        variants: products.digitalVariants,
         businessType: products.businessType,
       })
       .from(products)
@@ -1071,6 +1122,12 @@ export async function loadDigitalOfferOptionsAction(
         slots: slotRows,
         licenseStock: Number(keyRows?.[0]?.total) || 0,
         questions: readDigitalQuestions(product.questions),
+        variants: readDigitalVariants(product.variants).map((variant) => ({
+          id: variant.id,
+          label: variant.label,
+          price: variant.price != null ? Number(variant.price) : basePrice,
+          hasFile: !!variant.fileKey,
+        })),
         maxActivations: Math.min(50, Math.max(1, Number(product.maxActivations) || 1)),
         availability,
       },
