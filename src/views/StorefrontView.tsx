@@ -60,7 +60,11 @@ import {
   durationLabel,
   normalizeDigitalKind,
 } from '@/lib/digital-cta';
-import { fetchStorePaymentMethodsAction } from "@/app/actions/storePayments";
+import {
+  canEmbedSaspayCheckoutAction,
+  fetchStorePaymentMethodsAction,
+  refreshStorePaymentAction,
+} from "@/app/actions/storePayments";
 import { type StoreCheckoutPaymentView } from "@/components/storefront/StorePaymentPanel";
 import { unsettledStorePayments } from "@/lib/store-payment-status";
 import { quoteCartTotalsAction, quoteCheckoutAction } from "@/app/actions/checkout";
@@ -1499,9 +1503,18 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
    * lieu de créer une seconde commande pour la même chose.
    */
   const pendingDigitalGatewaysRef = useRef<
-    Record<string, { url: string; amount: number }>
+    Record<string, { url: string; amount: number; orderId: string; token: string }>
   >({});
   const [digitalBuyGatewayAmount, setDigitalBuyGatewayAmount] = useState<number | null>(null);
+  /**
+   * Guichet affiché **dans** la feuille (iframe). Tant qu'il est là, la
+   * feuille se met à jour toute seule : l'acheteur ne perd ni sa fiche ni
+   * son achat en changeant d'onglet.
+   */
+  const [digitalBuyEmbedUrl, setDigitalBuyEmbedUrl] = useState<string | null>(null);
+  const [digitalBuyGatewayLoading, setDigitalBuyGatewayLoading] = useState(false);
+  /** Raison du repli en fenêtre dédiée (en-têtes du guichet, réseau…). */
+  const [digitalBuyFrameBlocked, setDigitalBuyFrameBlocked] = useState<string | null>(null);
   const [digitalBuyError, setDigitalBuyError] = useState<string | null>(null);
   const [digitalBuyDownloads, setDigitalBuyDownloads] = useState<
     Array<{
@@ -2692,6 +2705,9 @@ const WHOLESALE_FILTER = "wholesale";
     const pendingGateway = pendingDigitalGatewaysRef.current[product.id];
     setDigitalBuyGatewayUrl(pendingGateway?.url || null);
     setDigitalBuyGatewayAmount(pendingGateway?.amount ?? null);
+    setDigitalBuyEmbedUrl(null);
+    setDigitalBuyFrameBlocked(null);
+    setDigitalBuyGatewayLoading(false);
     if (pendingGateway) {
       // Guichet déjà ouvert : on propose de reprendre, pas de racheter.
       setDigitalBuyPhase("gateway");
@@ -2754,6 +2770,95 @@ const WHOLESALE_FILTER = "wholesale";
       .catch(() => setDigitalBuyMethods([]))
       .finally(() => setDigitalBuyLoading(false));
   };
+
+  /**
+   * Ouvre le guichet SasPay **dans** la feuille quand le fournisseur
+   * l'autorise, sinon dans une fenêtre dédiée (jamais en quittant la page :
+   * un acheteur qui revient en arrière perdait le fil de son achat).
+   */
+  const openDigitalGateway = async () => {
+    const target = digitalBuyTarget;
+    if (!target) return;
+    const gateway = pendingDigitalGatewaysRef.current[target.id];
+    const url = digitalBuyGatewayUrl || gateway?.url || "";
+    if (!url) return;
+    setDigitalBuyGatewayLoading(true);
+    setDigitalBuyFrameBlocked(null);
+    try {
+      const policy = await canEmbedSaspayCheckoutAction(url);
+      if (policy.success && policy.frameable) {
+        setDigitalBuyEmbedUrl(url);
+        return;
+      }
+      setDigitalBuyFrameBlocked(policy.reason || "encadrement refusé par le guichet");
+      // Fenêtre dédiée : la feuille reste ouverte derrière.
+      const popup = window.open(url, "saspay-checkout", "popup=yes,width=480,height=780");
+      if (!popup) window.location.assign(url);
+    } catch {
+      setDigitalBuyFrameBlocked("vérification impossible");
+      window.open(url, "saspay-checkout", "popup=yes,width=480,height=780");
+    } finally {
+      setDigitalBuyGatewayLoading(false);
+    }
+  };
+
+  /*
+   * Pendant que le guichet est ouvert (dans la feuille ou dans sa fenêtre),
+   * on demande au serveur si le paiement est arrivé. Dès qu'il est confirmé,
+   * la feuille passe au succès et affiche le fichier — sans que l'acheteur
+   * ait à chercher son e-mail.
+   */
+  useEffect(() => {
+    if (digitalBuyPhase !== "gateway") return;
+    const target = digitalBuyTarget;
+    const gateway = target ? pendingDigitalGatewaysRef.current[target.id] : undefined;
+    if (!target || !gateway?.orderId || !gateway?.token) return;
+    let cancelled = false;
+    let attempts = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const tick = async () => {
+      if (cancelled) return;
+      attempts += 1;
+      try {
+        const res = await refreshStorePaymentAction(gateway.orderId, gateway.token);
+        if (cancelled) return;
+        if (res.success && String(res.status || "").toUpperCase() === "PAID") {
+          const owned = await loadOwnedDigitalAction([target.id]).catch(() => null);
+          if (cancelled) return;
+          const token = owned?.owned?.[target.id];
+          if (token) {
+            setOwnedDigital((previous) => ({ ...previous, [target.id]: token }));
+            setDigitalBuyDownloads([
+              {
+                token,
+                orderId: gateway.orderId,
+                storeId: target.storeId,
+                fileName: null,
+                productName: target.name,
+              },
+            ]);
+          }
+          delete pendingDigitalGatewaysRef.current[target.id];
+          setDigitalBuyEmbedUrl(null);
+          setDigitalBuyGatewayUrl(null);
+          setDigitalBuyGatewayAmount(null);
+          setDigitalBuyPhase("success");
+          playSuccessSound();
+          return;
+        }
+      } catch {
+        // Un échec ponctuel (réseau, guichet lent) ne doit pas arrêter le suivi.
+      }
+      if (!cancelled && attempts < 150) timer = setTimeout(tick, 4000);
+    };
+
+    timer = setTimeout(tick, 2500);
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [digitalBuyPhase, digitalBuyTarget]);
 
   const confirmDigitalBuy = async () => {
     const target = digitalBuyTarget;
@@ -2931,6 +3036,9 @@ const WHOLESALE_FILTER = "wholesale";
         pendingDigitalGatewaysRef.current[target.id] = {
           url: unpaidPayment.checkoutUrl,
           amount: Number(unpaidPayment.amount) || price,
+          // Nécessaires pour interroger le guichet pendant le paiement.
+          orderId: unpaidPayment.orderId,
+          token: unpaidPayment.token,
         };
         setDigitalBuyGatewayAmount(Number(unpaidPayment.amount) || price);
       }
@@ -6315,7 +6423,11 @@ const WHOLESALE_FILTER = "wholesale";
             className="absolute inset-0 bg-black/50"
           />
           <div
-            className="relative max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-4 shadow-2xl md:rounded-3xl md:p-5"
+            className={`relative w-full max-w-md rounded-t-3xl bg-white p-4 shadow-2xl md:rounded-3xl md:p-5 ${
+              digitalBuyEmbedUrl
+                ? "flex h-[96vh] max-h-[96vh] flex-col overflow-hidden md:h-[92vh]"
+                : "max-h-[92vh] overflow-y-auto"
+            }`}
             style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom, 0px))" }}
           >
             <div className="mb-3 flex items-start justify-between gap-3">
@@ -6349,6 +6461,48 @@ const WHOLESALE_FILTER = "wholesale";
             </div>
 
             {digitalBuyPhase === "gateway" ? (
+              digitalBuyEmbedUrl ? (
+                /*
+                 * Guichet encadré : le paiement SasPay se déroule ici, la
+                 * feuille reste ouverte derrière et se met à jour dès que le
+                 * serveur confirme. Aucun onglet à retrouver.
+                 */
+                <div className="flex min-h-0 flex-1 flex-col">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <p className="text-[11px] font-semibold uppercase tracking-widest text-gray-400">
+                      Paiement sécurisé SasPay
+                    </p>
+                    <a
+                      href={digitalBuyEmbedUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[10px] font-semibold text-gray-500 underline decoration-gray-300 underline-offset-2"
+                    >
+                      Ouvrir en grand
+                    </a>
+                  </div>
+                  <iframe
+                    src={digitalBuyEmbedUrl}
+                    title="Paiement SasPay"
+                    className="min-h-0 w-full flex-1 rounded-2xl border border-gray-100 bg-white"
+                    allow="payment; clipboard-write"
+                    referrerPolicy="strict-origin-when-cross-origin"
+                  />
+                  <p className="mt-2 text-center text-[10px] font-semibold leading-relaxed text-gray-400">
+                    Validez sur votre téléphone : cette feuille se met à jour
+                    dès que le paiement est confirmé.
+                  </p>
+                  <Button
+                    onClick={() => setDigitalBuyEmbedUrl(null)}
+                    variant="ghost"
+                    size="sm"
+                    fullWidth
+                    className="mt-1"
+                  >
+                    Revenir au résumé
+                  </Button>
+                </div>
+              ) : (
               <div className="text-center">
                 <div className="mx-auto mb-2 grid h-12 w-12 place-items-center rounded-full bg-amber-50 text-amber-600">
                   <CreditCard size={24} />
@@ -6358,14 +6512,14 @@ const WHOLESALE_FILTER = "wholesale";
                 </p>
                 <p className="mt-1 text-[11px] font-semibold leading-relaxed text-gray-500">
                   Votre commande est enregistrée, mais rien n’a encore été
-                  débité. Terminez le paiement sur le guichet SasPay (mobile
-                  money) : votre accès s’ouvre tout seul dès la confirmation.
+                  débité. Le paiement SasPay s’ouvre ici même : votre accès
+                  s’ouvre tout seul dès la confirmation.
                 </p>
                 {digitalBuyGatewayUrl && (
                   <Button
-                    onClick={() => {
-                      if (digitalBuyGatewayUrl) window.location.assign(digitalBuyGatewayUrl);
-                    }}
+                    onClick={() => void openDigitalGateway()}
+                    loading={digitalBuyGatewayLoading}
+                    loadingText="Ouverture du guichet..."
                     fullWidth
                     size="lg"
                     className="mt-3"
@@ -6375,6 +6529,12 @@ const WHOLESALE_FILTER = "wholesale";
                     Payer{" "}
                     {formatPriceLabel(digitalBuyGatewayAmount ?? price)}
                   </Button>
+                )}
+                {digitalBuyFrameBlocked && (
+                  <p className="mt-2 text-[10px] font-semibold leading-relaxed text-amber-700">
+                    Le guichet s’ouvre dans une fenêtre dédiée ({digitalBuyFrameBlocked})
+                    : la feuille se met à jour dès la confirmation.
+                  </p>
                 )}
                 <Button
                   onClick={() => setDigitalBuyTarget(null)}
@@ -6412,6 +6572,7 @@ const WHOLESALE_FILTER = "wholesale";
                   la commande.
                 </p>
               </div>
+              )
             ) : digitalBuyPhase === "success" ? (
               <div className="text-center">
                 <div className="mx-auto mb-2 grid h-12 w-12 place-items-center rounded-full bg-emerald-50 text-emerald-600">

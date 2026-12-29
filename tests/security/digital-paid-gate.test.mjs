@@ -68,10 +68,14 @@ test('l’écran d’achat direct ne bascule plus en succès sans encaissement',
   const view = readFileSync(path.join(process.cwd(), 'src/views/StorefrontView.tsx'), 'utf8');
   assert.match(view, /unsettledStorePayments\(payments\)/);
   assert.match(view, /"gateway"/);
-  // Le succès est atteint seulement après la garde sur les paiements non réglés.
+  // Le succès de la création est atteint seulement APRÈS la garde sur les
+  // paiements non réglés (le suivi du guichet, lui, ne passe au succès que
+  // lorsque le serveur répond PAID).
   const guard = view.indexOf('unsettledStorePayments(payments)[0]');
-  const success = view.indexOf('setDigitalBuyPhase("success")');
+  const success = view.indexOf('setDigitalBuyPhase("success")', guard);
   assert.ok(guard > 0 && success > guard, 'la garde de paiement doit précéder le succès');
+  const polled = view.indexOf('String(res.status || "").toUpperCase() === "PAID"');
+  assert.ok(polled > 0, 'le succès par suivi exige un statut PAID explicite');
 });
 
 test('rejouer une commande rouvre un guichet SasPay resté sans adresse', () => {
@@ -83,6 +87,17 @@ test('rejouer une commande rouvre un guichet SasPay resté sans adresse', () => 
   const retry = action.indexOf('needsGateway');
   assert.ok(replay > 0 && retry > replay, 'la reprise doit vivre dans le chemin de rejeu');
   assert.match(action, /provider: 'saspay'/);
+});
+
+test('le guichet SasPay se paie dans la feuille, pas en quittant la page', () => {
+  const view = readFileSync(path.join(process.cwd(), 'src/views/StorefrontView.tsx'), 'utf8');
+  // Si le guichet accepte l'encadrement, il s'affiche dans la feuille.
+  assert.match(view, /canEmbedSaspayCheckoutAction/);
+  assert.match(view, /src=\{digitalBuyEmbedUrl\}/);
+  // Sinon, fenêtre dédiée : jamais une navigation qui perd l'achat en cours.
+  assert.doesNotMatch(view, /window\.location\.assign\(digitalBuyGatewayUrl\)/);
+  // Le suivi du paiement tourne pendant que le guichet est ouvert.
+  assert.match(view, /refreshStorePaymentAction\(gateway\.orderId, gateway\.token\)/);
 });
 
 test('le serveur ne renvoie un jeton de téléchargement que pour une commande payée', () => {
