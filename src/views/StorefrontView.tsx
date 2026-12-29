@@ -167,6 +167,10 @@ export type CheckoutStoreOrderDraft = {
       slotAt?: string | null;
       amount?: number;
       durationDays?: number;
+      /** Location : date de début choisie par l'acheteur. */
+      rentalStartAt?: string;
+      /** Réponses aux questions du vendeur. */
+      answers?: Array<{ label: string; answer: string }>;
     } | null;
   }>;
   subtotal: number;
@@ -219,6 +223,10 @@ interface CartItem {
     slotAt?: string | null;
     amount?: number;
     durationDays?: number;
+    /** Location : date de début choisie par l'acheteur. */
+    rentalStartAt?: string;
+    /** Réponses aux questions du vendeur. */
+    answers?: Array<{ label: string; answer: string }>;
   } | null;
 }
 
@@ -1492,6 +1500,10 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
    */
   const [digitalOffer, setDigitalOffer] = useState<DigitalOfferOptions | null>(null);
   const [digitalPlanId, setDigitalPlanId] = useState<string>("");
+  /* Début de location choisi par l'acheteur (location à durée fixe). */
+  const [digitalRentStart, setDigitalRentStart] = useState<string>("");
+  /* Réponses aux questions du vendeur, par libellé. */
+  const [digitalAnswers, setDigitalAnswers] = useState<Record<string, string>>({});
   const [digitalSlot, setDigitalSlot] = useState<string>("");
   const [digitalAmount, setDigitalAmount] = useState<string>("");
 
@@ -2678,6 +2690,8 @@ const WHOLESALE_FILTER = "wholesale";
     setDigitalPlanId("");
     setDigitalSlot("");
     setDigitalAmount("");
+    setDigitalRentStart("");
+    setDigitalAnswers({});
     loadDigitalOfferOptionsAction(product.id)
       .then((res) => {
         if (!res?.success || !res.options) return;
@@ -2770,6 +2784,21 @@ const WHOLESALE_FILTER = "wholesale";
       setDigitalBuyError("Choisissez une formule pour continuer.");
       return;
     }
+    if (kind === "rental" && !digitalRentStart) {
+      setDigitalBuyError("Choisissez la date de début de la location.");
+      return;
+    }
+    if (kind === "rental" && digitalRentStart < new Date().toISOString().slice(0, 10)) {
+      setDigitalBuyError("La location ne peut pas commencer dans le passé.");
+      return;
+    }
+    const missingQuestion = (digitalOffer?.questions || []).find(
+      (question) => question.required && !(digitalAnswers[question.label] || "").trim(),
+    );
+    if (missingQuestion) {
+      setDigitalBuyError(`Répondez à « ${missingQuestion.label} ».`);
+      return;
+    }
     if (kind === "license" && digitalOffer && digitalOffer.licenseStock <= 0) {
       setDigitalBuyError(
         "Aucune clé n’est disponible pour le moment. Écrivez à la boutique.",
@@ -2808,6 +2837,10 @@ const WHOLESALE_FILTER = "wholesale";
             planId: digitalPlanId || null,
             slotAt: digitalSlot || null,
             amount: freeWanted ? amountValue : undefined,
+            rentalStartAt: kind === "rental" && digitalRentStart ? digitalRentStart : undefined,
+            answers: Object.entries(digitalAnswers)
+              .filter(([, answer]) => answer.trim() !== "")
+              .map(([label, answer]) => ({ label, answer: answer.trim() })),
           },
         },
       ],
@@ -6141,6 +6174,7 @@ const WHOLESALE_FILTER = "wholesale";
         const paying = digitalBuyPhase === "paying";
         const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(digitalBuyEmail.trim());
         const needsSlot = offerKind === "booking" && !!digitalOffer?.slots.length && !digitalSlot;
+        const needsRentStart = offerKind === "rental" && !digitalRentStart;
         /*
          * Une phrase, jamais un paragraphe : ce que l'acheteur doit savoir
          * avant de payer, selon la nature de l'offre. Les promesses creuses
@@ -6180,6 +6214,7 @@ const WHOLESALE_FILTER = "wholesale";
         const canPay =
           emailOk &&
           !needsSlot &&
+          !needsRentStart &&
           (free || (digitalBuyMethods.length > 0 && !!digitalBuySelection));
         return (
         <div
@@ -6312,6 +6347,11 @@ const WHOLESALE_FILTER = "wholesale";
                                     {durationLabel(plan.durationDays)}
                                   </span>
                                 )}
+                                {plan.recurring && (
+                                  <span className="block text-[10px] font-semibold text-brand">
+                                    Abonnement · se renouvelle
+                                  </span>
+                                )}
                               </span>
                               <span className="shrink-0 text-[12.5px] font-bold text-gray-900">
                                 {formatPriceLabel(plan.price)}
@@ -6386,6 +6426,69 @@ const WHOLESALE_FILTER = "wholesale";
                         Minimum {formatPriceLabel(digitalOffer.minPrice)}
                       </p>
                     )}
+                  </div>
+                )}
+
+                {/*
+                  Location : l'acheteur choisit la date de début, comme chez
+                  les apps de location Shopify. La durée vient de la formule.
+                */}
+                {digitalOffer && offerKind === "rental" && (
+                  <div className="mb-3">
+                    <label
+                      htmlFor="digital-rent-start"
+                      className="mb-1.5 block text-[10px] font-semibold uppercase tracking-widest text-gray-400"
+                    >
+                      Début de la location
+                    </label>
+                    <input
+                      id="digital-rent-start"
+                      type="date"
+                      value={digitalRentStart}
+                      min={new Date().toISOString().slice(0, 10)}
+                      onChange={(event) => {
+                        setDigitalRentStart(event.target.value);
+                        if (digitalBuyError) setDigitalBuyError(null);
+                      }}
+                      className="h-11 w-full rounded-xl border border-gray-200 bg-gray-50/60 px-3 text-[13px] font-semibold text-gray-800 outline-none transition-colors focus:border-brand focus:bg-white"
+                    />
+                    {!digitalRentStart && (
+                      <p className="mt-1 text-[10px] font-medium text-gray-400">
+                        L’accès s’ouvre à cette date, pour la durée choisie.
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {/*
+                  Questions du vendeur (Calendly, Gumroad) : 0 à 3, affichées
+                  juste avant l'e-mail. Une réponse obligatoire bloque l'achat.
+                */}
+                {digitalOffer && digitalOffer.questions.length > 0 && (
+                  <div className="mb-3 space-y-2">
+                    {digitalOffer.questions.map((question) => (
+                      <div key={question.label}>
+                        <label
+                          htmlFor={`digital-q-${question.label}`}
+                          className="mb-1 block text-[10px] font-semibold uppercase tracking-widest text-gray-400"
+                        >
+                          {question.label}
+                          {question.required ? " *" : ""}
+                        </label>
+                        <input
+                          id={`digital-q-${question.label}`}
+                          type="text"
+                          value={digitalAnswers[question.label] || ""}
+                          onChange={(event) => {
+                            const next = { ...digitalAnswers, [question.label]: event.target.value };
+                            setDigitalAnswers(next);
+                            if (digitalBuyError) setDigitalBuyError(null);
+                          }}
+                          maxLength={300}
+                          className="h-11 w-full rounded-xl border border-gray-200 bg-gray-50/60 px-3 text-[13px] font-semibold text-gray-800 outline-none transition-colors focus:border-brand focus:bg-white"
+                        />
+                      </div>
+                    ))}
                   </div>
                 )}
 

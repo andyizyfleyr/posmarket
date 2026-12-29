@@ -1,8 +1,9 @@
 'use client';
 
-import { CalendarDays, KeyRound, Link2, Plus, Trash2 } from 'lucide-react';
+import { CalendarDays, KeyRound, Link2, MessageCircle, Plus, Trash2 } from 'lucide-react';
 
 import { DIGITAL_LINKS_MAX, normalizeDigitalLinkUrl, type DigitalLink } from '@/lib/digital-links';
+import { DIGITAL_QUESTIONS_MAX, type DigitalQuestion } from '@/lib/digital-questions';
 import {
   DIGITAL_CTAS,
   DIGITAL_KINDS,
@@ -34,6 +35,8 @@ export type DigitalPlanDraft = {
   durationDays: number;
   /** Vide = le prix du produit. */
   price: string;
+  /** Access seulement : abonnement, période payée d'avance. */
+  recurring?: boolean;
 };
 
 export type DigitalAvailabilityDraft = {
@@ -52,6 +55,8 @@ export type DigitalOfferValue = {
   depositPct?: number;
   capacity?: number;
   joinUrl: string;
+  /** Appareils autorisés par clé de licence (1 à 50). */
+  maxActivations?: number;
 };
 
 const WEEKDAYS: Array<{ value: number; label: string }> = [
@@ -284,6 +289,85 @@ export function DigitalLinksEditor({
 }
 
 /**
+ * Questions posées à l'acheteur avant le paiement (0 à 3).
+ *
+ * Calendly et Gumroad les limitent volontairement : chaque champ ajouté fait
+ * perdre des acheteurs. Les réponses arrivent dans la commande, pas sur la
+ * fiche publique.
+ */
+export function DigitalQuestionsEditor({
+  questions,
+  onChange,
+}: {
+  questions: DigitalQuestion[];
+  onChange: (questions: DigitalQuestion[]) => void;
+}) {
+  const rows = questions ?? [];
+  return (
+    <div className="space-y-3 rounded-2xl border border-stone-200 bg-white p-4">
+      <div className="flex items-start gap-2">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#f5f5f5] text-brand">
+          <MessageCircle size={16} />
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-gray-800">Questions à l’acheteur</p>
+          <p className="text-[11px] font-medium leading-relaxed text-stone-500">
+            Facultatif, trois au maximum. La réponse arrive avec la commande.
+          </p>
+        </div>
+      </div>
+
+      {rows.map((question, index) => (
+        <div key={index} className="flex items-center gap-2">
+          <input
+            type="text"
+            value={question.label}
+            onChange={(event) =>
+              onChange(rows.map((row, i) => (i === index ? { ...row, label: event.target.value } : row)))
+            }
+            placeholder="Ex : votre identifiant Discord"
+            maxLength={80}
+            aria-label={`Question ${index + 1}`}
+            className="min-w-0 flex-1 rounded-lg border border-stone-200 bg-stone-50/60 px-2.5 py-2 text-[12.5px] font-semibold text-gray-900 outline-none focus:border-brand focus:bg-white"
+          />
+          <label className="flex shrink-0 items-center gap-1 text-[10.5px] font-semibold text-stone-600">
+            <input
+              type="checkbox"
+              checked={question.required}
+              onChange={(event) =>
+                onChange(
+                  rows.map((row, i) => (i === index ? { ...row, required: event.target.checked } : row)),
+                )
+              }
+              className="h-3.5 w-3.5 rounded border-stone-300 accent-[#2e3236]"
+            />
+            Obligatoire
+          </label>
+          <button
+            type="button"
+            onClick={() => onChange(rows.filter((_, i) => i !== index))}
+            className="p-1.5 text-stone-400 transition-colors hover:text-rose-600"
+            aria-label={`Retirer la question ${index + 1}`}
+          >
+            <Trash2 size={14} />
+          </button>
+        </div>
+      ))}
+
+      {rows.length < DIGITAL_QUESTIONS_MAX ? (
+        <button
+          type="button"
+          onClick={() => onChange([...rows, { label: '', required: false }])}
+          className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-stone-300 bg-stone-50 px-3 py-2.5 text-[12px] font-semibold text-[#2e3236] transition-colors hover:border-brand hover:bg-stone-100"
+        >
+          <Plus size={14} /> Ajouter une question
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/**
  * Les champs propres à la nature choisie. Rien d'autre.
  *
  * Renvoie `null` quand la nature n'a rien à configurer (un simple fichier
@@ -420,6 +504,21 @@ export function DigitalKindDetails({
           )}
           {plans.map((plan, index) => (
             <div key={index} className="grid grid-cols-[1fr_auto] items-center gap-2">
+              {kind === 'access' && (
+                <label className="col-span-2 flex items-center gap-2 text-[11px] font-semibold text-stone-600">
+                  <input
+                    type="checkbox"
+                    checked={plan.recurring === true}
+                    onChange={(event) => {
+                      const next = [...plans];
+                      next[index] = { ...plan, recurring: event.target.checked };
+                      onPlansChange(next);
+                    }}
+                    className="size-3.5 accent-brand"
+                  />
+                  Abonnement : se renouvelle par période (sans prélèvement automatique)
+                </label>
+              )}
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="sr-only" htmlFor={`plan-days-${index}`}>
@@ -718,6 +817,29 @@ export function DigitalKindDetails({
           >
             <Plus size={13} /> {keysBusy ? 'Génération…' : 'Générer 10 clés'}
           </button>
+          <div>
+            <label htmlFor="digital-activations" className={labelClass}>
+              Appareils par clé
+            </label>
+            <input
+              id="digital-activations"
+              type="number"
+              min={1}
+              max={50}
+              inputMode="numeric"
+              value={value.maxActivations ?? 1}
+              onChange={(event) =>
+                onChange({
+                  maxActivations: Math.min(50, Math.max(1, Math.trunc(Number(event.target.value)) || 1)),
+                })
+              }
+              className={inputClass}
+            />
+            <p className="mt-1 text-[11px] font-medium text-stone-500">
+              Lemon Squeezy appelle ça la « limite d’activations » : 1 = un seul poste.
+              Chaque clé générée garde la valeur du moment.
+            </p>
+          </div>
           <p className="text-[11px] font-medium leading-relaxed text-stone-500">
             {productId
               ? 'Une clé est attribuée automatiquement au paiement. Sans clé libre, la vente est bloquée avant encaissement.'

@@ -34,6 +34,7 @@ import {
   normalizeDigitalKind,
 } from '@/lib/digital-cta'
 import { validateBookingSlot } from '@/lib/digital-booking'
+import { readDigitalQuestions, sanitizeDigitalAnswers } from '@/lib/digital-questions'
 import { detectClientCountry, isCountryAllowed, getSupportedCountriesLabel } from '@/lib/geo'
 import { generateProductSlug } from '@/utils/slug'
 import { getEffectiveWholesaleUnitPrice } from '@/utils/wholesale'
@@ -93,6 +94,10 @@ type CheckoutItemInput = {
     slotAt?: string | null
     amount?: number | string
     durationDays?: number
+    /** Location : date de début choisie par l'acheteur (AAAA-MM-JJ). */
+    rentalStartAt?: string | null
+    /** Réponses aux questions du vendeur. */
+    answers?: Array<{ label?: string; answer?: string }>
   } | null
 }
 
@@ -164,6 +169,11 @@ type PricedLine = {
     slotEnd?: string
     /** Lien de visio d'un rendez-vous, recopié sur la réservation. */
     joinUrl?: string
+    /** Location : début et fin réservés. */
+    rentalStartAt?: string
+    rentalEndAt?: string
+    /** Réponses aux questions du vendeur. */
+    answers?: Array<{ label: string; answer: string }>
     amount?: number
     depositPct?: number
   }
@@ -510,6 +520,7 @@ const productRows = await db
     digitalCapacity: products.digitalCapacity,
     digitalJoinUrl: products.digitalJoinUrl,
     digitalLinks: products.digitalLinks,
+    digitalQuestions: products.digitalQuestions,
     options: products.options,
     variants: products.variants,
     wholesalePrice: products.wholesalePrice,
@@ -791,6 +802,8 @@ for (const [storeId, storeOrder] of storeEntries) {
         slotAt?: string | null
         amount?: number | string
         durationDays?: number
+        rentalStartAt?: string | null
+        answers?: Array<{ label?: string; answer?: string }>
       } | null
     })?.digital ?? {}
     const digitalContext: PricedLine['digitalContext'] = {}
@@ -884,6 +897,64 @@ for (const [storeId, storeOrder] of storeEntries) {
           basePrice = plan.priceOverride
         }
       }
+
+      /*
+       * 3 bis. Location : l'acheteur choisit le début, la durée vient de la
+       * formule. Deux locations du même bien ne peuvent pas se chevaucher.
+       */
+      if (digitalKind === 'rental') {
+        const raw = String(digitalChoice.rentalStartAt || '').slice(0, 10)
+        const start = raw ? new Date(`${raw}T00:00:00.000Z`) : null
+        if (!start || Number.isNaN(start.getTime())) {
+          reject(`Choisissez la date de début de la location (« ${row.name} »).`)
+        }
+        const today = new Date()
+        today.setUTCHours(0, 0, 0, 0)
+        if (start.getTime() < today.getTime()) {
+          reject('La location ne peut pas commencer dans le passé.')
+        }
+        if (start.getTime() > today.getTime() + 180 * 86_400_000) {
+          reject('La location ne peut pas être réservée plus de six mois à l’avance.')
+        }
+        const days = Math.max(1, Number(digitalContext.durationDays) || 1)
+        const end = new Date(start.getTime() + days * 86_400_000)
+
+        const rentals = await db
+          .select({ context: digitalEntitlements.context, revokedAt: digitalEntitlements.revokedAt })
+          .from(digitalEntitlements)
+          .where(
+            and(
+              eq(digitalEntitlements.productId, productId),
+              eq(digitalEntitlements.kind, 'rental'),
+            ),
+          )
+          .limit(200)
+          .catch(() => [] as Array<{ context: unknown; revokedAt: Date | null }>)
+        const clash = rentals.some((rental) => {
+          if (rental.revokedAt) return false
+          const context = (rental.context || {}) as { rentalStartAt?: string; rentalEndAt?: string }
+          if (!context.rentalStartAt || !context.rentalEndAt) return false
+          const from = new Date(context.rentalStartAt).getTime()
+          const to = new Date(context.rentalEndAt).getTime()
+          return start.getTime() < to && end.getTime() > from
+        })
+        if (clash) {
+          reject(`« ${row.name} » est déjà loué sur ces dates. Choisissez un autre jour.`)
+        }
+
+        digitalContext.rentalStartAt = start.toISOString()
+        digitalContext.rentalEndAt = end.toISOString()
+        digitalContext.slotAt = start.toISOString()
+        digitalContext.slotEnd = end.toISOString()
+      }
+
+      /* 3 ter. Questions du vendeur : réponse obligatoire = réponse. */
+      const questionCheck = sanitizeDigitalAnswers(
+        digitalChoice.answers,
+        readDigitalQuestions(row.digitalQuestions),
+      )
+      if (!questionCheck.ok) reject(`${questionCheck.error} (« ${row.name} »)`)
+      if (questionCheck.answers.length > 0) digitalContext.answers = questionCheck.answers
 
       /* 4. Stock de clés : on ne vend pas une clé qu'on n'a pas. */
       if (digitalKind === 'license' && (licenseStock.get(productId) || 0) <= 0) {

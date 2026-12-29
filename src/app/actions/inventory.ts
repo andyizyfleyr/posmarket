@@ -13,6 +13,7 @@ import { db } from '@/db'
 import { products, profiles, stores, storeStaff, categories, productCategories } from '@/db/schema'
 import { lightweightProductFields } from '@/db/lightweight-product'
 import { sanitizeDigitalLinks } from '@/lib/digital-links'
+import { sanitizeDigitalQuestions } from '@/lib/digital-questions'
 import { eq, and, sql, inArray, desc } from 'drizzle-orm'
 import { createClient } from '@/utils/supabase/server'
 import { normalizeOptions, normalizeVariants, buildVariantMatrix, sanitizeOptions, sanitizeVariants, sanitizeStringArray, sanitizeWholesaleTiers, MAX_VARIANT_OPTIONS, MAX_VALUES_PER_OPTION, MAX_VARIANTS, type ProductVariantDef } from '@/utils/variants'
@@ -69,6 +70,10 @@ type ProductInput = {
   digitalJoinUrl?: string | null;
   /** Contenu payant livré en liens : `{ label, url }[]`. */
   digitalLinks?: unknown;
+  /** Questions posées à l'acheteur : `{ label, required }[]` (0 à 3). */
+  digitalQuestions?: unknown;
+  /** Appareils autorisés par clé de licence. */
+  digitalMaxActivations?: number | string | null;
 };
 
 /**
@@ -518,6 +523,16 @@ export async function saveProductAction(product: ProductInput, storeId: string) 
         : isDigitalStore
           ? sanitizeDigitalLinks(product.digitalLinks)
           : [],
+      digitalQuestions: product.digitalQuestions === undefined
+        ? undefined
+        : isDigitalStore
+          ? sanitizeDigitalQuestions(product.digitalQuestions)
+          : [],
+      digitalMaxActivations: product.digitalMaxActivations === undefined
+        ? undefined
+        : isDigitalStore
+          ? Math.min(50, Math.max(1, Math.trunc(Number(product.digitalMaxActivations)) || 1))
+          : 1,
     };
 
     let savedProduct;
