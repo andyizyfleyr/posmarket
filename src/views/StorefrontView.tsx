@@ -53,6 +53,7 @@ import {
 } from '@/app/actions/digital';
 import {
   DIGITAL_KINDS,
+  digitalSheetCopy,
   accessHeadline,
   ctaLabel,
   durationLabel,
@@ -2876,6 +2877,19 @@ const WHOLESALE_FILTER = "wholesale";
     if (!result.success) {
       setDigitalBuyPhase("error");
       setDigitalBuyError(result.error);
+      /*
+       * « Répondez à… » alors que la réponse est là : la feuille travaille sur
+       * une liste de questions plus ancienne que celle enregistrée. On recharge
+       * les options pour afficher les questions réelles, au lieu de laisser
+       * l'acheteur devant un refus qu'il ne peut pas corriger.
+       */
+      if (result.error?.includes("Répondez à")) {
+        loadDigitalOfferOptionsAction(target.id)
+          .then((res) => {
+            if (res?.success && res.options) setDigitalOffer(res.options);
+          })
+          .catch(() => undefined);
+      }
       return;
     }
 
@@ -6171,11 +6185,13 @@ const WHOLESALE_FILTER = "wholesale";
          * Aucune page intermédiaire (ni coordonnées, ni récapitulatif).
          */
         /*
-         * Une seule feuille pour les huit natures d'offre : la ligne d'en-tête,
+         * Une seule feuille pour les six natures d'offre : la ligne d'en-tête,
          * le prix affiché et les champs au-dessus de l'e-mail changent, le
          * reste (e-mail, moyen de paiement, succès) est commun.
          */
         const offerKind = normalizeDigitalKind(digitalOffer?.kind);
+        /* Textes de la feuille : une offre de créneau ne parle pas de fichier. */
+        const sheetCopy = digitalSheetCopy(offerKind);
         const chosenPlan =
           digitalOffer?.plans.find((plan) => plan.id === digitalPlanId) || null;
         const wantsAmount = digitalOffer?.cta === "pay_want";
@@ -6571,7 +6587,7 @@ const WHOLESALE_FILTER = "wholesale";
                   htmlFor="digital-buy-email"
                   className="mb-1.5 block text-[10px] font-semibold uppercase tracking-widest text-gray-400"
                 >
-                  E-mail pour recevoir le fichier
+                  {sheetCopy.emailLabel}
                 </label>
                 <div className="relative">
                   <Mail
@@ -6593,7 +6609,7 @@ const WHOLESALE_FILTER = "wholesale";
                   />
                 </div>
                 <p className="mt-1 text-[10px] font-medium leading-relaxed text-gray-400">
-                  Votre lien d’accès y sera envoyé dès{" "}
+                  {sheetCopy.emailLead}{" "}
                   {free ? "la commande validée" : "le paiement confirmé"}.
                 </p>
 
@@ -6608,8 +6624,8 @@ const WHOLESALE_FILTER = "wholesale";
                       </div>
                     ) : digitalBuyMethods.length === 0 ? (
                       <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-3 text-[11px] font-semibold leading-relaxed text-amber-800">
-                        Cette boutique n’a pas encore activé de paiement en ligne : ce fichier ne
-                        peut pas être acheté pour le moment.
+                        Cette boutique n’a pas encore activé de paiement en ligne :{" "}
+                        {sheetCopy.unavailable}
                       </p>
                     ) : (
                       <div className="grid gap-2">
@@ -6663,12 +6679,12 @@ const WHOLESALE_FILTER = "wholesale";
                   size="lg"
                   className="mt-3"
                 >
-                  {free ? "Obtenir le fichier" : `Payer ${formatPriceLabel(price)}`}
+                  {free ? sheetCopy.freeCta : `Payer ${formatPriceLabel(price)}`}
                 </Button>
                 <p className="mt-2 text-center text-[10px] font-medium text-gray-400">
                   {free
                     ? "Aucun paiement ne vous sera demandé."
-                    : "Le fichier se télécharge dès la confirmation du paiement."}
+                    : sheetCopy.payNote}
                 </p>
               </>
             )}

@@ -980,7 +980,9 @@ for (const [storeId, storeOrder] of storeEntries) {
         digitalChoice.answers,
         readDigitalQuestions(row.digitalQuestions),
       )
-      if (!questionCheck.ok) reject(`${questionCheck.error} (« ${row.name} »)`)
+      /* Le message nomme déjà la question : y accoler le produit donnait
+         « Répondez à « X ». (« Produit ») », guillemets dans guillemets. */
+      if (!questionCheck.ok) reject(questionCheck.error)
       if (questionCheck.answers.length > 0) digitalContext.answers = questionCheck.answers
 
       /* 4. Stock de clés : on ne vend pas une clé qu'on n'a pas. */

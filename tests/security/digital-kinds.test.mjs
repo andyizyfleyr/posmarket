@@ -8,6 +8,7 @@ import {
   ctaLabel,
   digitalFields,
   digitalQuestionsAllowed,
+  digitalSheetCopy,
   normalizeDigitalKind,
 } from '../../src/lib/digital-cta.ts';
 import { sanitizeDigitalAnswers } from '../../src/lib/digital-questions.ts';
@@ -92,4 +93,35 @@ test('les pastilles d’option d’accès gardent leur propre état', () => {
   assert.match(source, /useState\(\(\) => value\.capacity != null\)/, 'état des places absent');
   assert.match(source, /aria-pressed=\{sessionOpen\}/, 'pastille session non pilotée par son état');
   assert.match(source, /\{sessionOpen && \(/, 'champ date non conditionné à l’état local');
+});
+
+/**
+ * La feuille d'achat parlait de « fichier » à toutes les natures : un
+ * rendez-vous annonçait « E-mail pour recevoir le fichier » et « Le fichier se
+ * télécharge dès la confirmation du paiement ».
+ */
+test('la feuille d’achat ne parle de fichier qu’à un fichier', () => {
+  for (const kind of ['access', 'booking', 'rental', 'license']) {
+    const copy = digitalSheetCopy(kind);
+    const text = [copy.emailLabel, copy.emailLead, copy.payNote, copy.freeCta, copy.unavailable]
+      .join(' ')
+      .toLowerCase();
+    assert.equal(
+      /fichier|télécharg/.test(text),
+      false,
+      `${kind} parle encore de fichier : ${text}`,
+    );
+  }
+  assert.match(digitalSheetCopy('file').payNote, /télécharge/);
+  assert.equal(digitalSheetCopy('booking').freeCta, 'Réserver ma place');
+});
+
+test('un refus de question ne double pas les guillemets', () => {
+  const source = readFileSync('src/app/actions/checkout.ts', 'utf8');
+  assert.match(source, /reject\(questionCheck\.error\)/);
+  assert.equal(
+    /questionCheck\.error} \(« /.test(source),
+    false,
+    'le nom du produit est encore accolé au refus',
+  );
 });
