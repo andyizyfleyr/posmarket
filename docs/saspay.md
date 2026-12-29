@@ -27,6 +27,23 @@ Cette commande ne lit pas les secrets enregistrés dans l'admin. Les anciens cli
 - **Erreurs métier traduites.** SasPay renvoie `{ message, code }` ; le code est stable, le message ne l'est pas. `SaspayApiError.code` le conserve et `saspayBusinessMessage()` traduit les cas documentés : `merchant_suspended` (compte suspendu — plus jamais présenté comme une panne), `invalid_api_key`, `insufficient_balance`, `prepayment_otp_missing` (code USSD à demander au client), `idempotency_conflict`, `rate_limited`, `checkout_expired`. Le statut HTTP ne sert que de repli (401/403/422/429). Les erreurs de validation (objet champ → messages) restent génériques et ne sont jamais renvoyées telles quelles au client.
 - **Montants.** `saspayPaymentAmounts()` expose ensemble `requested_amount` (prix demandé), `charged`/`debited_amount` (ce que le client a payé) et `net_amount` (ce que le marchand reçoit), avec `fee_charge_mode` (`ADD_ON`/`DEDUCTED`). La vérification continue de porter sur le montant **demandé** ; un reversement se calcule sur le **net**.
 
+## Quand un appel échoue
+
+Chaque échec dit sa cause, et les journaux serveur portent désormais une ligne `[saspay]` exploitable (`[saspay] POST sandbox-api.saspay.me/checkout-sessions/ → HTTP 401 code=invalid_api_key`). L'identifiant de session y est masqué (`{id}`) et la clé n'y figure jamais.
+
+| Symptôme affiché | Cause réelle | Ce qu'on fait |
+|---|---|---|
+| « Le guichet SasPay est injoignable… » | Notre serveur n'atteint pas `api.saspay.me` / `sandbox-api.saspay.me` (DNS, egress, délai) | Vérifier la connectivité sortante du serveur, puis relancer. Aucun débit. |
+| « SasPay rencontre un incident de son côté (erreur serveur) » | 5xx renvoyé par SasPay | Attendre quelques minutes. Aucun débit. |
+| « SasPay a redirigé la requête » | L'API répond 30x (adresse changée, slash final, http→https) | Corriger la base d'URL ; on ne suit pas la redirection, sinon la clé partirait vers l'hôte d'arrivée. |
+| « SasPay a renvoyé une réponse inattendue » | Corps non JSON ou enveloppe invalide (souvent une page de maintenance proxifiée) | Réessayer ; si cela persiste, vérifier que rien ne réécrit la réponse (proxy, WAF). |
+| « La clé API SasPay est invalide ou expirée » | 401 / `invalid_api_key` | Vérifier la clé **et son environnement** (une `sk_test_` sur l'API live renvoie 401). |
+| « Le compte SasPay est suspendu » | `merchant_suspended` | Contacter SasPay ; rien à corriger côté code. |
+| « Cette session de paiement n'existe plus » | 404/410 sur une session ancienne | Relancer le paiement ; ne pas changer de clé tant que des paiements sont en attente. |
+| « Ce réseau mobile money exige un code USSD… » | `prepayment_otp_missing` | Demander le code au client (`GET /pricing/my-rates/` expose `otp_required`). |
+
+Délais : 15 s pour une création de session ou une vérification (`/payments/{id}/verify/`), 8 s pour une lecture. Un délai trop court transformait une réponse lente de SasPay en « service indisponible ».
+
 ## Encaissement des boutiques
 
 Les boutiques peuvent activer SasPay. Deux porteurs, choisis par la boutique dans **Paramètres → Moyens de paiement → SasPay → « Qui encaisse ? »** :

@@ -9,6 +9,7 @@ import {
   publicSaspayError,
   saspayApiBase,
   saspayBusinessMessage,
+  saspayErrorDiagnostic,
   saspayMode,
   saspayPaymentAmounts,
   saspayPaymentMatches,
@@ -244,6 +245,86 @@ test('checkout serveur, statuts API enveloppés, URL autorisée et erreurs sans 
     });
     assert.equal(publicSaspayError(new Error(KEY)).includes(KEY), false);
   });
+});
+
+test('chaque échec SasPay dit sa cause, jamais « service indisponible »', async t => {
+  const originalFetch = globalThis.fetch;
+  const originalError = console.error;
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+    console.error = originalError;
+  });
+  // Les journaux serveur ne doivent jamais contenir la clé.
+  const logged = [];
+  console.error = (...args) => { logged.push(args.join(' ')); };
+  const input = {
+    amount: 12000, transactionId: INVOICE, tier: 'STARTER', duration: 'monthly',
+    customerEmail: 'client@example.test', customerName: 'Client Test',
+    returnUrl: 'https://shop.example.test/subscription?saspay=return',
+  };
+  const failure = async (fetchImpl) => {
+    globalThis.fetch = fetchImpl;
+    try {
+      await createSaspayCheckout(KEY, input);
+      throw new Error('la création aurait dû échouer');
+    } catch (error) {
+      return error;
+    }
+  };
+
+  // 1. Notre serveur n'atteint pas SasPay (DNS, egress, délai dépassé).
+  const network = await failure(async () => { throw new TypeError('fetch failed'); });
+  assert.equal(network.reason, 'transport');
+  assert.match(network.message, /injoignable/i);
+  assert.match(network.message, /aucun montant n’a été débité/i);
+  assert.equal(network.endpoint, 'sandbox-api.saspay.me');
+
+  const timeout = await failure(async () => {
+    const error = new Error('timeout');
+    error.name = 'TimeoutError';
+    throw error;
+  });
+  assert.equal(timeout.reason, 'transport');
+  assert.match(logged.join('\n'), /délai dépassé/);
+
+  // 2. SasPay est en incident (5xx).
+  const incident = await failure(async () =>
+    new Response(JSON.stringify({ success: false, error: { message: 'boom', code: 'internal_error' } }), { status: 503 }),
+  );
+  assert.equal(incident.status, 503);
+  assert.match(incident.message, /incident/i);
+  assert.match(incident.message, /aucun montant n’a été débité/i);
+
+  // 3. Réponse illisible : 200 mais pas de JSON.
+  const garbage = await failure(async () => new Response('<html>maintenance</html>', { status: 200 }));
+  assert.equal(garbage.reason, 'invalid_response');
+  assert.match(garbage.message, /réponse inattendue/i);
+
+  // 4. Redirection : l'adresse d'API n'est pas la bonne (pas une panne réseau).
+  const redirected = await failure(async () =>
+    new Response(null, { status: 302, headers: { location: 'https://api.saspay.me/api/v2/' } }),
+  );
+  assert.equal(redirected.reason, 'redirected');
+  assert.match(redirected.message, /redirigé/i);
+  assert.match(logged.join('\n'), /redirection 302 vers api\.saspay\.me/);
+
+  // 5. Session disparue.
+  const gone = await failure(async () =>
+    new Response(JSON.stringify({ success: false, error: { message: 'gone' } }), { status: 410 }),
+  );
+  assert.match(gone.message, /n’existe plus|expirée/i);
+
+  // Aucun message ne retombe sur l'ancienne phrase fourre-tout.
+  for (const error of [network, incident, garbage, gone]) {
+    assert.doesNotMatch(error.message, /momentanément indisponible/i);
+  }
+  // Diagnostics exploitables, sans secret.
+  assert.match(saspayErrorDiagnostic(network), /reason=transport status=0 host=sandbox-api\.saspay\.me/);
+  assert.match(saspayErrorDiagnostic(incident), /status=503 code=internal_error/);
+  assert.equal(saspayErrorDiagnostic(new Error(KEY)), 'erreur inconnue');
+  for (const line of logged) assert.equal(line.includes(KEY), false);
+  // L'identifiant de session est masqué dans les journaux.
+  assert.match(logged.join('\n'), /\{id\}|checkout-sessions/);
 });
 
 test('URL de retour : uniquement origine HTTPS configurée côté serveur', t => {

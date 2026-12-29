@@ -46,7 +46,14 @@ if (!valid) {
         signal: AbortSignal.timeout(8000),
       });
       if (!response.ok) {
-        console.error(`${path} : HTTP ${response.status}. Vérifiez la configuration ou patientez en cas de 429.`);
+        // Le code métier de l'enveloppe dit la vraie cause (compte suspendu,
+        // clé invalide…) : sans lui, on ne voit qu'un numéro de statut.
+        const body = await response.json().catch(() => null);
+        const code = body && body.error && typeof body.error.code === 'string' ? ` code=${body.error.code}` : '';
+        console.error(
+          `${path} : HTTP ${response.status}${code} sur ${new URL(apiBase).hostname}. ` +
+            'Vérifiez la configuration ou patientez en cas de 429.',
+        );
         return false;
       }
       console.log(`${path} : accessible.`);

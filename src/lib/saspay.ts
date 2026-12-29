@@ -43,7 +43,15 @@ export function publicSaspayError(error: unknown): string {
   return error instanceof SaspayPublicError ? error.message : 'Le paiement SasPay est momentanément indisponible. Veuillez réessayer plus tard.';
 }
 
-export type SaspayApiErrorReason = 'http' | 'transport' | 'invalid_response' | 'invalid_checkout_id' | 'invalid_checkout_url' | 'checkout_url_not_allowed';
+export type SaspayApiErrorReason =
+  | 'http'
+  | 'transport'
+  | 'invalid_response'
+  /** L'API a répondu par une redirection : l'appel n'a pas atteint la bonne route. */
+  | 'redirected'
+  | 'invalid_checkout_id'
+  | 'invalid_checkout_url'
+  | 'checkout_url_not_allowed';
 
 /**
  * Les erreurs métier que la documentation nomme explicitement.
@@ -74,22 +82,74 @@ export function saspayBusinessMessage(code: string | null, status: number): stri
   return null;
 }
 
+/**
+ * Messages de repli, par **cause réelle**.
+ *
+ * La phrase unique « Le service SasPay est momentanément indisponible »
+ * couvrait tout : un hôte injoignable, un 500 de SasPay, une session expirée
+ * et une réponse illisible. Personne — ni l'acheteur, ni le vendeur, ni
+ * l'administrateur — ne pouvait savoir s'il fallait réessayer, corriger sa
+ * configuration ou attendre. Le texte dit maintenant quoi faire, et rappelle
+ * qu'aucun montant n'est débité quand la demande n'a pas abouti.
+ */
+function saspayReasonMessage(reason: SaspayApiErrorReason, status: number): string {
+  if (reason === 'transport') {
+    return 'Le guichet SasPay est injoignable pour le moment (notre serveur n’a pas pu le contacter). Réessayez dans quelques instants : aucun montant n’a été débité.';
+  }
+  if (reason === 'redirected') {
+    return 'SasPay a redirigé la requête : l’adresse de l’API n’est pas celle attendue. Aucun montant n’a été débité ; prévenez l’administrateur.';
+  }
+  if (reason === 'invalid_response') {
+    return 'SasPay a renvoyé une réponse inattendue. Réessayez dans un instant ; si cela persiste, prévenez l’administrateur. Aucun montant n’a été débité.';
+  }
+  if (reason === 'invalid_checkout_url' || reason === 'checkout_url_not_allowed' || reason === 'invalid_checkout_id') {
+    return 'La réponse du guichet SasPay n’est pas celle attendue. Le paiement n’a pas été ouvert ; réessayez ou choisissez un autre moyen.';
+  }
+  if (status === 404 || status === 410) {
+    return 'Cette session de paiement SasPay n’existe plus (expirée ou annulée). Relancez le paiement.';
+  }
+  if (status >= 500) {
+    return 'SasPay rencontre un incident de son côté (erreur serveur). Réessayez dans quelques minutes. Aucun montant n’a été débité.';
+  }
+  return 'SasPay n’a pas pu traiter cette demande. Réessayez dans un instant ; si cela persiste, prévenez l’administrateur. Aucun montant n’a été débité.';
+}
+
 export class SaspayApiError extends SaspayPublicError {
   readonly status: number;
   readonly reason: SaspayApiErrorReason;
   /** Code d'erreur stable de SasPay (`merchant_suspended`…), s'il est fourni. */
   readonly code: string | null;
+  /** Hôte contacté (`api.saspay.me` / `sandbox-api.saspay.me`), pour l'admin. */
+  readonly endpoint: string | null;
 
-  constructor(status: number, reason: SaspayApiErrorReason = 'invalid_response', code: string | null = null) {
-    super(
-      saspayBusinessMessage(code, status)
-        || 'Le service SasPay est momentanément indisponible. Veuillez réessayer plus tard.',
-    );
+  constructor(
+    status: number,
+    reason: SaspayApiErrorReason = 'invalid_response',
+    code: string | null = null,
+    endpoint: string | null = null,
+  ) {
+    super(saspayBusinessMessage(code, status) || saspayReasonMessage(reason, status));
     this.name = 'SaspayApiError';
     this.status = status;
     this.reason = reason;
     this.code = code;
+    this.endpoint = endpoint;
   }
+}
+
+/**
+ * Résumé technique d'un échec, pour les journaux serveur et l'écran
+ * d'administration : statut HTTP, cause, code métier, hôte. Jamais la clé,
+ * jamais le corps de la réponse.
+ */
+export function saspayErrorDiagnostic(error: unknown): string {
+  if (!(error instanceof SaspayApiError)) {
+    return error instanceof SaspayPublicError ? 'erreur de configuration' : 'erreur inconnue';
+  }
+  const parts = [`reason=${error.reason}`, `status=${error.status}`];
+  if (error.code) parts.push(`code=${error.code}`);
+  if (error.endpoint) parts.push(`host=${error.endpoint}`);
+  return parts.join(' ');
 }
 
 /** Lit `{ success:false, error:{ message, code } }` sans jamais faire confiance au texte. */
@@ -103,8 +163,15 @@ function saspayErrorCode(envelope: unknown): string | null {
 
 type JsonObject = Record<string, unknown>;
 
+/** Chemin journalisable : les identifiants sont masqués, la clé n'y figure jamais. */
+function saspayLogPath(path: string): string {
+  return path.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '{id}');
+}
+
 async function saspayRequest(apiKey: string, path: string, body?: JsonObject): Promise<JsonObject> {
-  if (!saspayConfigured(apiKey)) throw new SaspayApiError(401);
+  const endpoint = new URL(saspayApiBase(apiKey)).hostname;
+  if (!saspayConfigured(apiKey)) throw new SaspayApiError(401, 'invalid_response', null, endpoint);
+  const method = body ? 'POST' : 'GET';
   let response: Response;
   try {
     response = await fetch(`${saspayApiBase(apiKey)}${path}`, {
@@ -116,22 +183,71 @@ async function saspayRequest(apiKey: string, path: string, body?: JsonObject): P
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
       cache: 'no-store',
-      redirect: 'error',
-      // La vérification peut attendre le réseau mobile-money en amont.
-      signal: AbortSignal.timeout(body || path.includes('/verify/') ? 10_000 : 5_000),
+      /*
+       * `error` transformait une simple redirection (http→https, slash final)
+       * en « service indisponible ». On la laisse passer pour la nommer :
+       * suivre automatiquement une 30x enverrait la clé sur l'hôte d'arrivée.
+       */
+      redirect: 'manual',
+      /*
+       * Délais : un guichet mobile-money est lent par nature. Une lecture
+       * coupée à 5 s produisait un « service indisponible » alors que SasPay
+       * répondait simplement en 6 s — l'acheteur croyait à une panne.
+       */
+      signal: AbortSignal.timeout(
+        path.includes('/verify/') ? 15_000 : body ? 15_000 : 8_000,
+      ),
     });
-  } catch {
-    // Ne jamais journaliser la requête, ses en-têtes ou la clé. Le checkout
-    // n'est pas idempotent : ne pas réessayer automatiquement un POST.
-    throw new SaspayApiError(0, 'transport');
+  } catch (error) {
+    /*
+     * Jamais la requête, ses en-têtes ni la clé dans les journaux. Le checkout
+     * n'est pas idempotent : aucun POST n'est réessayé automatiquement.
+     */
+    const timedOut =
+      error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
+    console.error(
+      `[saspay] ${method} ${endpoint}${saspayLogPath(path)} → ${timedOut ? 'délai dépassé' : 'réseau injoignable'}`,
+    );
+    throw new SaspayApiError(0, 'transport', null, endpoint);
+  }
+
+  if (response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400)) {
+    const location = response.headers.get('location');
+    let target = 'hôte inconnu';
+    try {
+      if (location) target = new URL(location, saspayApiBase(apiKey)).hostname;
+    } catch {
+      // Location illisible : le message public ne dépend pas d'elle.
+    }
+    console.error(
+      `[saspay] ${method} ${endpoint}${saspayLogPath(path)} → redirection ${response.status} vers ${target}`,
+    );
+    throw new SaspayApiError(0, 'redirected', null, endpoint);
   }
 
   const envelope: unknown = await response.json().catch(() => null);
-  if (!response.ok) throw new SaspayApiError(response.status, 'http', saspayErrorCode(envelope));
-  if (!envelope || typeof envelope !== 'object') throw new SaspayApiError(0);
+  if (!response.ok) {
+    const code = saspayErrorCode(envelope);
+    console.error(
+      `[saspay] ${method} ${endpoint}${saspayLogPath(path)} → HTTP ${response.status}${code ? ` code=${code}` : ''}`,
+    );
+    throw new SaspayApiError(response.status, 'http', code, endpoint);
+  }
+  if (!envelope || typeof envelope !== 'object') {
+    console.error(`[saspay] ${method} ${endpoint}${saspayLogPath(path)} → corps illisible (HTTP ${response.status})`);
+    throw new SaspayApiError(0, 'invalid_response', null, endpoint);
+  }
   const result = envelope as JsonObject;
   if (result.success !== true || !result.data || typeof result.data !== 'object' || Array.isArray(result.data)) {
-    throw new SaspayApiError(typeof result.code === 'number' ? result.code : 0);
+    console.error(
+      `[saspay] ${method} ${endpoint}${saspayLogPath(path)} → enveloppe inattendue (success=${String(result.success)}, code=${String(result.code)})`,
+    );
+    throw new SaspayApiError(
+      typeof result.code === 'number' && result.code >= 400 ? result.code : 0,
+      'invalid_response',
+      saspayErrorCode(result),
+      endpoint,
+    );
   }
   return result.data as JsonObject;
 }
@@ -455,11 +571,17 @@ export function verifySaspayWebhookSignature(
  */
 export async function saspayConnectionCheck(apiKey: string): Promise<
   | { ok: true; mode: SaspayMode }
-  | { ok: false; mode: SaspayMode; message: string; code: string | null }
+  | { ok: false; mode: SaspayMode; message: string; code: string | null; diagnostic: string }
 > {
   const mode = saspayMode(apiKey);
   if (!saspayConfigured(apiKey)) {
-    return { ok: false, mode, message: 'Clé API SasPay absente ou mal formée (sk_live_… ou sk_test_…).', code: null };
+    return {
+      ok: false,
+      mode,
+      message: 'Clé API SasPay absente ou mal formée (sk_live_… ou sk_test_…).',
+      code: null,
+      diagnostic: 'clé absente ou mal formée',
+    };
   }
   try {
     // Route de lecture bon marché, déjà utilisée par le rapprochement : elle
@@ -472,6 +594,7 @@ export async function saspayConnectionCheck(apiKey: string): Promise<
       mode,
       message: publicSaspayError(error),
       code: error instanceof SaspayApiError ? error.code : null,
+      diagnostic: saspayErrorDiagnostic(error),
     };
   }
 }
