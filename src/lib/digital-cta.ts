@@ -332,28 +332,6 @@ export function ctaLabel(input: {
   return DIGITAL_CTAS[input.cta].label;
 }
 
-/** Action secondaire (bouton discret à côté du principal). */
-export function secondaryCtaLabel(cta: DigitalCta): string {
-  switch (cta) {
-    case 'subscribe':
-      return 'Voir les formules';
-    case 'book':
-      return 'Voir les créneaux';
-    case 'register':
-      return 'Voir la session';
-    case 'preorder':
-      return 'Voir la date de sortie';
-    case 'rent':
-      return 'Voir les durées';
-    case 'activate':
-      return 'Voir la licence';
-    case 'join':
-      return 'Voir l’accès';
-    default:
-      return 'Acheter';
-  }
-}
-
 /** Titre de la page d'accès, par type. */
 export function accessHeadline(kind: unknown): string {
   return DIGITAL_KINDS[normalizeDigitalKind(kind)].headline;

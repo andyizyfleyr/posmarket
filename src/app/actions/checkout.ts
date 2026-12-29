@@ -17,7 +17,6 @@ import {
   digitalBookings,
   digitalEntitlements,
   digitalLicenseKeys,
-  digitalMemberships,
   digitalPlans,
 } from '@/db/schema'
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
@@ -559,10 +558,9 @@ const planById = new Map<
   { id: string; productId: string; label: string; durationDays: number; priceOverride: number | null; active: boolean }
 >()
 const licenseStock = new Map<string, number>()
-const membershipCount = new Map<string, number>()
 
 if (digitalProductIds.length > 0) {
-  const [assetRows, planRows, keyRows, memberRows] = await Promise.all([
+  const [assetRows, planRows, keyRows] = await Promise.all([
     db
       .select({ productId: digitalAssets.productId })
       .from(digitalAssets)
@@ -591,17 +589,6 @@ if (digitalProductIds.length > 0) {
       )
       .groupBy(digitalLicenseKeys.productId)
       .catch(() => [] as Array<{ productId: string; total: number }>),
-    db
-      .select({ productId: digitalMemberships.productId, total: sql<number>`COUNT(*)` })
-      .from(digitalMemberships)
-      .where(
-        and(
-          inArray(digitalMemberships.productId, digitalProductIds),
-          inArray(digitalMemberships.status, ['invited', 'active']),
-        ),
-      )
-      .groupBy(digitalMemberships.productId)
-      .catch(() => [] as Array<{ productId: string; total: number }>),
   ])
 
   for (const row of assetRows) assetProducts.add(row.productId)
@@ -616,7 +603,6 @@ if (digitalProductIds.length > 0) {
     })
   }
   for (const row of keyRows) licenseStock.set(row.productId, Number(row.total) || 0)
-  for (const row of memberRows) membershipCount.set(row.productId, Number(row.total) || 0)
 }
 
 const customerName = toText(
@@ -1015,6 +1001,9 @@ for (const [storeId, storeOrder] of storeEntries) {
             and(
               eq(digitalEntitlements.productId, productId),
               isNull(digitalEntitlements.revokedAt),
+              /* Une place rendue à l'expiration du droit : un accès terminé
+                 ne doit pas bloquer une nouvelle place. */
+              sql`(${digitalEntitlements.accessUntil} IS NULL OR ${digitalEntitlements.accessUntil} > now())`,
             ),
           )
           .catch(() => [{ total: 0 }])
