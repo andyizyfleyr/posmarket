@@ -444,3 +444,62 @@ la carte du tableau de bord et le script l'affichent chacun à leur manière, et
 `loadDigitalAudit` ne fait que lire les droits d'une boutique. Aucune règle
 n'est recopiée : ajouter une cause dans `DIGITAL_RIGHT_ISSUE` la fait
 apparaître partout.
+
+## 15. La page « Santé numérique »
+
+Adresse : `/sante-numerique` (boutiques numériques uniquement). Elle déplie ce
+que les cartes du tableau de bord montraient en échantillon, et **ne réinvente
+aucune action** : chaque ligne mène à l'écran où l'action existe depuis P5–P6.
+
+| Section | La question à laquelle elle répond |
+|---|---|
+| Trois chiffres | Combien de droits lus, combien de livraisons bloquées, combien de droits incohérents |
+| Livraisons bloquées | L'acheteur a payé et ne peut rien ouvrir — groupé par cause (`DIGITAL_ALERT_LABEL`) |
+| Droits incohérents | Servi, mais pas comme annoncé — compte par cause et cas nommés |
+| Acheteurs à relancer | Envoi reçu, jamais ouvert après 48 h |
+
+Chaque ligne mène à `/orders?order=<id>`, ou à `/inventory/<id>/edit` quand il
+manque le contenu de l'offre. Les libellés de cause et de bouton viennent de
+`DIGITAL_ALERT_LABEL` et `DIGITAL_ALERT_ACTION_LABEL` (une seule table, utilisée
+aussi par le tableau de bord).
+
+La carte du tableau de bord s'affiche maintenant **même quand tout est
+cohérent** (« Aucune incohérence ») : c'est le seul chemin permanent vers la
+page, et un diagnostic qui disparaît quand il va bien est un diagnostic qu'on
+oublie.
+
+## 16. Trente rayons de plus
+
+`CATEGORY_MAPPING` (`src/constants.ts`) gagne **30 sous-catégories**, chacune
+rattachée à une catégorie parente déjà existante :
+
+| Rayon | Ajouts |
+|---|---|
+| Cosmétique & Emballage | Flacons & Pots · Étiquettes & Stickers · Sacs Kraft & Emballage |
+| Électronique & High-Tech | Accessoires Téléphone · Informatique · Énergie & Solaire |
+| Mode & Accessoires | Bijoux & Fantaisie · Pagnes & Tissus · Lunettes |
+| Épicerie & Supermarché | Produits Locaux · Épices & Condiments · Céréales & Légumineuses · Huiles & Corps Gras · Hygiène & Entretien · Bébé & Couches |
+| Restauration & Livraison Rapide | Grillades & Braisés · Poisson & Fruits de Mer · Jus & Cocktails · Pâtisserie |
+| Mobilier & Décoration | Cuisine & Vaisselle · Linge de Maison |
+| Beauté, Santé & Bien-être | Soins Capillaires · Parfums · Compléments Alimentaires |
+| Auto & Moto | Pièces Détachées · Lubrifiants & Huiles Moteur |
+| Sport & Loisirs | Équipement Sportif · Vélos & Trottinettes |
+| Bricolage & Jardin | Peinture & Revêtement |
+| Livres & Papeterie | Fournitures Scolaires |
+
+La migration **0082_product_categories_more.sql** pose les mêmes lignes en base
+(mêmes libellés, mêmes slugs, mêmes parents), de façon idempotente
+(`ON CONFLICT (name) DO NOTHING`). Le formulaire lit la taxonomie live quand
+elle existe et retombe sur le code sinon : les deux sources doivent rester
+identiques, et un test le vérifie ligne à ligne.
+
+## 17. Le formulaire produit sans filigrane
+
+Sur `/inventory/new?type=store`, les trois étapes de champs ne portent plus
+**aucun `placeholder`** : ni les exemples de nom, de description, de prix, de
+code-barres ou de conditionnement, ni les classes `placeholder:text-…`
+devenues inutiles. Le champ de recherche de la liste garde le sien — il
+n'appartient pas au formulaire.
+
+Les libellés de champ restent en place : retirer une suggestion ne doit jamais
+retirer le nom du champ pour un lecteur d'écran.

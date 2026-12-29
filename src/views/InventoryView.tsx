@@ -1433,8 +1433,7 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                         setFormData({ ...formData, name: e.target.value });
                         if (submitError) setSubmitError(null);
                       }}
-                      placeholder="Ex : T-shirt Oversize Bio, Burger Double Fromage, Robe d'été…"
-                      className="w-full px-4 md:px-5 py-3 md:py-3.5 bg-stone-50/60 border border-stone-200 rounded-xl text-sm md:text-base font-semibold text-gray-900 focus:bg-white focus:ring-4 focus:ring-black/10 focus:border-brand transition-all outline-none placeholder:text-gray-400"
+                      className="w-full px-4 md:px-5 py-3 md:py-3.5 bg-stone-50/60 border border-stone-200 rounded-xl text-sm md:text-base font-semibold text-gray-900 focus:bg-white focus:ring-4 focus:ring-black/10 focus:border-brand transition-all outline-none"
                     />
                   </div>
 
@@ -1483,9 +1482,8 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                       <textarea
                         value={decodeDescription(formData.description || '').plain}
                         onChange={e => setFormData({ ...formData, description: e.target.value })}
-                        placeholder="Décrivez votre produit : matière, caractéristiques, ingrédients, conseils d'utilisation…"
                         rows={3}
-                        className="w-full px-4 md:px-5 py-3 bg-stone-50/60 border border-stone-200 rounded-xl text-sm text-gray-800 focus:bg-white focus:ring-4 focus:ring-black/10 focus:border-brand transition-all outline-none resize-none placeholder:text-gray-400 leading-relaxed"
+                        className="w-full px-4 md:px-5 py-3 bg-stone-50/60 border border-stone-200 rounded-xl text-sm text-gray-800 focus:bg-white focus:ring-4 focus:ring-black/10 focus:border-brand transition-all outline-none resize-none leading-relaxed"
                       />
                       <button type="button" className="mt-3 inline-flex items-center gap-2 rounded-xl bg-[#2e3236] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#454b52]" onClick={() => {
                         const legacy = parseDescription(formData.description || '');
@@ -1670,7 +1668,6 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                             if (submitError) setSubmitError(null);
                           }}
                           min={0}
-                          placeholder="0"
                           className="w-full pl-4 md:pl-5 pr-14 py-3 md:py-3.5 bg-stone-50/60 border border-stone-200 rounded-xl text-base md:text-lg font-semibold text-brand focus:bg-white focus:ring-4 focus:ring-black/10 focus:border-brand transition-all outline-none"
                         />
                         <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 font-semibold text-xs md:text-sm">XOF</span>
@@ -1726,7 +1723,6 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                         type="number"
                         value={formData.stock ?? ''}
                         onChange={e => setFormData({ ...formData, stock: e.target.value ? parseInt(e.target.value) || 0 : undefined })}
-                        placeholder="0"
                         className="w-full px-4 md:px-5 py-3 md:py-3.5 bg-stone-50/60 border border-stone-200 rounded-xl text-base md:text-lg font-semibold text-gray-800 focus:bg-white focus:ring-4 focus:ring-black/10 focus:border-brand transition-all outline-none"
                       />
                       <p className="text-xs text-gray-500 mt-1.5 font-medium">
@@ -1751,7 +1747,6 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                         autoComplete="off"
                         value={formData.barcode ?? ''}
                         onChange={e => setFormData({ ...formData, barcode: e.target.value })}
-                        placeholder="Ex : 6001234567890"
                         className="w-full px-4 md:px-5 py-3 bg-stone-50/60 border border-stone-200 rounded-xl text-sm md:text-base font-semibold text-gray-800 focus:bg-white focus:ring-4 focus:ring-black/10 focus:border-brand transition-all outline-none"
                       />
                       <p className="text-[10px] text-gray-400 mt-1 font-medium">Scannez avec une douchette sur ce champ. Facultatif.</p>
@@ -1765,7 +1760,6 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                         min={0}
                         value={formData.lowStockThreshold ?? ''}
                         onChange={e => setFormData({ ...formData, lowStockThreshold: e.target.value === '' ? undefined : Math.max(0, Math.floor(Number(e.target.value) || 0)) })}
-                        placeholder="Défaut boutique"
                         className="w-full px-4 md:px-5 py-3 bg-stone-50/60 border border-stone-200 rounded-xl text-sm md:text-base font-semibold text-gray-800 focus:bg-white focus:ring-4 focus:ring-black/10 focus:border-brand transition-all outline-none"
                       />
                       <p className="text-[10px] text-gray-400 mt-1 font-medium">Sous ce nombre d’unités, le produit est signalé « stock bas ». Vide = seuil de la boutique.</p>
@@ -1822,7 +1816,6 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                           <div className="animate-in slide-in-from-top-2 duration-300">
                             <input
                               type="text"
-                              placeholder="Ex: Pack de 100, Fagot, Palette, Flacon..."
                               value={formData.unit}
                               onChange={e => setFormData({ ...formData, unit: e.target.value })}
                               className="w-full px-4 md:px-5 py-3 bg-white border-2 border-[#e5e5e5] rounded-2xl text-sm font-semibold focus:border-brand outline-none shadow-xs"
@@ -2058,7 +2051,6 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                             type="text"
                             value={formData.digitalVersion || ''}
                             onChange={e => setFormData({ ...formData, digitalVersion: e.target.value })}
-                            placeholder="Ex : 1.0, édition 2026"
                             maxLength={40}
                             className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition focus:border-brand focus:ring-4 focus:ring-black/10"
                           />
@@ -2076,7 +2068,6 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                               const raw = e.target.value;
                               setFormData({ ...formData, digitalMaxDownloads: raw === '' ? undefined : Number(raw) });
                             }}
-                            placeholder="Illimité"
                             className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition focus:border-brand focus:ring-4 focus:ring-black/10"
                           />
                           <p className="mt-1 text-[11px] text-stone-500">Vide ou 0 = sans limite.</p>
@@ -2091,7 +2082,6 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                           onChange={e => setFormData({ ...formData, digitalLicense: e.target.value })}
                           rows={2}
                           maxLength={400}
-                          placeholder="Ex : usage personnel et professionnel, modification autorisée, revente interdite."
                           className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm font-medium text-gray-900 outline-none transition focus:border-brand focus:ring-4 focus:ring-black/10"
                         />
                         <p className="mt-1 text-[11px] text-stone-500">Affichée sur la fiche produit et rappelée à l’acheteur.</p>
@@ -2255,7 +2245,6 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                                           });
                                         }}
                                         className="w-full px-2.5 py-1.5 bg-gray-50 border border-gray-200 rounded-lg text-xs md:text-sm font-semibold text-gray-800 focus:bg-white outline-none"
-                                        placeholder="50"
                                       />
                                     </div>
 
@@ -2283,7 +2272,6 @@ const InventoryView: React.FC<InventoryViewProps> = ({
                                             });
                                           }}
                                           className="w-full pl-2.5 pr-8 py-1.5 bg-gray-50 border border-gray-200 rounded-lg text-xs md:text-sm font-semibold text-brand focus:bg-white outline-none"
-                                          placeholder="100000"
                                         />
                                         <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-gray-400">XOF</span>
                                       </div>

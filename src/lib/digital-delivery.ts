@@ -260,6 +260,7 @@ export type DigitalAlertKind =
 
 export type DigitalAlertAction = 'resend' | 'grant' | 'upload' | 'extend' | 'quota' | 'order'
 
+
 export type DigitalAlert = {
     kind: DigitalAlertKind
     /** Clé stable pour React (catégorie + identifiant). */
