@@ -4,12 +4,11 @@ import { db } from '@/db'
 import {
   digitalBookings,
   digitalEntitlements,
-  digitalLicenseKeys,
   orders,
   products,
   stores,
 } from '@/db/schema'
-import { normalizeDigitalKind } from '@/lib/digital-cta'
+import { digitalEndCopy, normalizeDigitalKind } from '@/lib/digital-cta'
 import { digitalDownloadUrl } from '@/lib/digital-link'
 import { sendEmail } from '@/lib/email'
 
@@ -249,6 +248,8 @@ async function sendRenewalReminders(now: Date): Promise<number> {
       id: digitalEntitlements.id,
       token: digitalEntitlements.token,
       accessUntil: digitalEntitlements.accessUntil,
+      kind: digitalEntitlements.kind,
+      orderedAt: orders.date,
       email: orders.buyerEmail,
       productName: products.name,
       storeName: stores.name,
@@ -279,18 +280,34 @@ async function sendRenewalReminders(now: Date): Promise<number> {
       ? until.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
       : ''
 
+    /*
+     * Le rappel part à mi-parcours au plus tard : sept jours avant la fin,
+     * mais jamais avant la moitié de la durée vendue. Une location de 48 h
+     * recevait sinon « renouvelez maintenant » quelques heures après l'achat,
+     * avant même d'avoir servi.
+     */
+    if (until) {
+      const total = until.getTime() - new Date(row.orderedAt).getTime()
+      const remaining = until.getTime() - now.getTime()
+      const window = total > 0 ? Math.min(7 * 86_400_000, total / 2) : 7 * 86_400_000
+      if (remaining > window) continue
+    }
+
     if (email.includes('@') && until) {
       const url = digitalDownloadUrl(row.token)
+      /* Le mot de la fin dépend de la nature : une location de 48 h n'est pas
+         un abonnement, et un accès n'est pas un fichier. */
+      const end = digitalEndCopy(row.kind, row.productName || '')
       const result = await sendEmail({
         to: email,
-        subject: `Votre accès à « ${row.productName || 'votre achat'} » se termine bientôt`,
+        subject: end.subject,
         html: `
           <p>Bonjour,</p>
-          <p>Votre accès à <strong>${row.productName || 'votre achat'}</strong>
+          <p>${end.holder} <strong>${row.productName || 'votre achat'}</strong>
              chez ${row.storeName || 'la boutique'} se termine le <strong>${when}</strong>.</p>
           <p>Pour continuer sans interruption, renouvelez depuis la boutique :</p>
-          <p><a href="${url}">Voir mon accès</a></p>
-          <p>Si vous ne renouvelez pas, rien n'est prélevé : l'accès s'arrête
+          <p><a href="${url}">${end.cta}</a></p>
+          <p>Si vous ne renouvelez pas, rien n'est prélevé : ${end.stop} s'arrête
              simplement à la date indiquée.</p>
         `.trim(),
       }).catch(() => ({ error: 'envoi impossible' }))

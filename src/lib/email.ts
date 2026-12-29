@@ -7,7 +7,7 @@ import { generateProductSlug } from '@/utils/slug'
 import { digitalDownloadUrl } from '@/lib/digital-link';
 import { storeUrl } from '@/lib/store-url';
 import { copyFor, normalizeVertical, type Vertical } from '@/lib/vertical-copy';
-import { digitalMailCopy } from '@/lib/digital-cta';
+import { DIGITAL_KINDS, digitalMailCopy, normalizeDigitalKind } from '@/lib/digital-cta';
 
 // ---------------------------------------------------------------------------
 // Configuration (paramètres admin /pam/settings -> system_settings, repli env)
@@ -206,8 +206,14 @@ export interface ProductEmailItem {
    * appliqué. Le catalogue du produit ne doit jamais apparaître dans un e-mail.
    */
   detail?: string;
-  /** Produit digital : adresse de la page de téléchargement (jeton d'achat). */
+  /** Produit digital : adresse de la page de livraison (jeton d'achat). */
   downloadUrl?: string;
+  /**
+   * Verbe du bouton, tiré de la nature (« Télécharger », « Ouvrir mon accès »,
+   * « Voir ma clé »…). Sans lui, le reçu promettait un téléchargement à un
+   * acheteur de rendez-vous.
+   */
+  downloadLabel?: string;
 }
 
 export interface RenderInput {
@@ -389,7 +395,7 @@ const productRow = (it: ProductEmailItem, last: boolean): string => {
               }
               ${
                 it.downloadUrl
-                  ? `<div style="margin:8px 0 0;"><a href="${esc(it.downloadUrl)}" target="_blank" rel="noopener" class="pm-dl" style="display:inline-block;border:1px solid ${C.btnBg};color:${C.btnBg};background:#ffffff;font-family:${FONT};font-size:12px;font-weight:700;text-decoration:none;padding:6px 14px;border-radius:999px;line-height:1.4;">Télécharger</a></div>`
+                  ? `<div style="margin:8px 0 0;"><a href="${esc(it.downloadUrl)}" target="_blank" rel="noopener" class="pm-dl" style="display:inline-block;border:1px solid ${C.btnBg};color:${C.btnBg};background:#ffffff;font-family:${FONT};font-size:12px;font-weight:700;text-decoration:none;padding:6px 14px;border-radius:999px;line-height:1.4;">${esc(it.downloadLabel || 'Télécharger')}</a></div>`
                   : ''
               }
             </td>
@@ -632,7 +638,7 @@ const docToText = (doc: EmailDoc, footer: string): string => {
     for (const it of list) {
       out.push(`${it.qty || 1} × ${it.name} — ${it.price ? `${it.price} FCFA` : '—'}`);
       if (it.detail) out.push(`   ${it.detail}`);
-      if (it.downloadUrl) out.push(`   Télécharger : ${it.downloadUrl}`);
+      if (it.downloadUrl) out.push(`   ${it.downloadLabel || 'Télécharger'} : ${it.downloadUrl}`);
     }
   }
 
@@ -689,7 +695,7 @@ export async function orderEmailProducts(orderId: string): Promise<ProductEmailI
     // Produits digitaux : le lien de téléchargement est le jeton d'achat.
     // Une table absente (déploiement antérieur) ne doit pas priver l'acheteur
     // du reçu : on retombe simplement sur une commande sans fichier.
-    const downloads = new Map<string, string>();
+    const downloads = new Map<string, { token: string; kind: string | null }>();
     try {
       /*
        * Le bouton « Télécharger » n'apparaît que si la commande est réglée :
@@ -705,11 +711,15 @@ export async function orderEmailProducts(orderId: string): Promise<ProductEmailI
         .limit(1);
       if (String(order?.paymentStatus || '').toUpperCase() === 'PAID') {
         const granted = await db
-          .select({ productId: digitalEntitlements.productId, token: digitalEntitlements.token })
+          .select({
+            productId: digitalEntitlements.productId,
+            token: digitalEntitlements.token,
+            kind: digitalEntitlements.kind,
+          })
           .from(digitalEntitlements)
           .where(eq(digitalEntitlements.orderId, orderId));
         for (const g of granted) {
-          if (g.productId && g.token) downloads.set(g.productId, g.token);
+          if (g.productId && g.token) downloads.set(g.productId, { token: g.token, kind: g.kind });
         }
       }
     } catch {
@@ -741,9 +751,12 @@ export async function orderEmailProducts(orderId: string): Promise<ProductEmailI
         unit: r.snapUnit || r.unit || undefined,
         detail: detailBits.join(' · ') || undefined,
         // Adresse de la page, et non le flux : un clic ouvre le navigateur,
-        // affiche le fichier et sa progression (cf. /telechargement/<jeton>).
+        // affiche le contenu et sa progression (cf. /telechargement/<jeton>).
         downloadUrl: r.productId && downloads.has(r.productId)
-          ? digitalDownloadUrl(String(downloads.get(r.productId)))
+          ? digitalDownloadUrl(downloads.get(r.productId)!.token)
+          : undefined,
+        downloadLabel: r.productId && downloads.has(r.productId)
+          ? DIGITAL_KINDS[normalizeDigitalKind(downloads.get(r.productId)!.kind)].ownedVerb
           : undefined,
         // Non renvoyé au rendu : sert uniquement à distinguer les lignes fusionnables.
         mergeKey: `${r.productId || name}::${variantLabel}::${isWholesale ? 'gros' : ''}`,
