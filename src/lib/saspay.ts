@@ -1,9 +1,31 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-const API_BASE = 'https://api.saspay.me/api/v1';
+/**
+ * Deux environnements, deux URL — et jamais l'un pour l'autre.
+ *
+ * La documentation est explicite : une clé `sk_test_…` n'existe que sur
+ * `sandbox-api.saspay.me`. Envoyer une clé de test sur l'API de production
+ * renvoie 401, ce qui ressemblait à « clé invalide » alors que la clé était
+ * simplement au mauvais guichet. L'environnement se déduit donc de la clé,
+ * exactement comme l'affiche déjà l'écran d'administration.
+ */
+export const SASPAY_API_BASES = {
+  live: 'https://api.saspay.me/api/v1',
+  sandbox: 'https://sandbox-api.saspay.me/api/v1',
+} as const;
+
+export type SaspayMode = keyof typeof SASPAY_API_BASES;
+
+export function saspayMode(apiKey: string): SaspayMode {
+  return apiKey.trim().startsWith('sk_test_') ? 'sandbox' : 'live';
+}
+
+export function saspayApiBase(apiKey: string): string {
+  return SASPAY_API_BASES[saspayMode(apiKey)];
+}
 // La documentation montre pay.saspay.me, mais les liens réels peuvent aussi
 // être servis depuis checkout.saspay.me. Ne pas autoriser tous les sous-domaines.
-const CHECKOUT_HOSTS = new Set(['checkout.saspay.me', 'pay.saspay.me']);
+export const CHECKOUT_HOSTS = new Set(['checkout.saspay.me', 'pay.saspay.me']);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function isSaspayId(value: unknown): value is string {
@@ -23,25 +45,60 @@ export function publicSaspayError(error: unknown): string {
 
 export type SaspayApiErrorReason = 'http' | 'transport' | 'invalid_response' | 'invalid_checkout_id' | 'invalid_checkout_url' | 'checkout_url_not_allowed';
 
+/**
+ * Les erreurs métier que la documentation nomme explicitement.
+ *
+ * L'API renvoie `{message, code}` : le code est stable, le message ne l'est
+ * pas. Traduire le statut HTTP seul affichait « service indisponible » à un
+ * vendeur dont le compte était simplement suspendu.
+ */
+const SASPAY_BUSINESS_MESSAGES: Record<string, string> = {
+  merchant_suspended: 'Le compte SasPay est suspendu : aucun encaissement ne peut aboutir. Contactez le support SasPay.',
+  invalid_api_key: 'La clé API SasPay est invalide ou expirée. Contactez l’administrateur.',
+  insufficient_balance: 'Le solde SasPay est insuffisant pour cette opération.',
+  prepayment_otp_missing: 'Ce réseau mobile money exige un code USSD avant le paiement. Demandez-le au client.',
+  idempotency_conflict: 'Cette demande a déjà été traitée avec un contenu différent. Reprenez le paiement depuis le début.',
+  rate_limited: 'SasPay reçoit trop de demandes. Patientez un instant avant de réessayer.',
+  checkout_expired: 'La page de paiement a expiré. Relancez le paiement.',
+};
+
+export function saspayBusinessMessage(code: string | null, status: number): string | null {
+  if (code) {
+    const known = SASPAY_BUSINESS_MESSAGES[code];
+    if (known) return known;
+  }
+  if (status === 401) return 'La clé API SasPay est invalide ou expirée. Contactez l’administrateur.';
+  if (status === 403) return 'Le compte SasPay ne peut pas effectuer cet encaissement. Contactez l’administrateur.';
+  if (status === 400 || status === 422) return 'SasPay ne peut pas traiter cette demande. Vérifiez vos informations ou contactez le support.';
+  if (status === 429) return 'SasPay reçoit trop de demandes. Veuillez patienter avant de réessayer.';
+  return null;
+}
+
 export class SaspayApiError extends SaspayPublicError {
   readonly status: number;
   readonly reason: SaspayApiErrorReason;
+  /** Code d'erreur stable de SasPay (`merchant_suspended`…), s'il est fourni. */
+  readonly code: string | null;
 
-  constructor(status: number, reason: SaspayApiErrorReason = 'invalid_response') {
-    const message = status === 401
-      ? 'La clé API SasPay est invalide ou expirée. Contactez l’administrateur.'
-      : status === 403
-        ? 'Le compte SasPay ne peut pas effectuer cet encaissement. Contactez l’administrateur.'
-        : status === 400 || status === 422
-          ? 'SasPay ne peut pas traiter cette demande. Vérifiez vos informations ou contactez le support.'
-          : status === 429
-            ? 'SasPay reçoit trop de demandes. Veuillez patienter avant de réessayer.'
-            : 'Le service SasPay est momentanément indisponible. Veuillez réessayer plus tard.';
-    super(message);
+  constructor(status: number, reason: SaspayApiErrorReason = 'invalid_response', code: string | null = null) {
+    super(
+      saspayBusinessMessage(code, status)
+        || 'Le service SasPay est momentanément indisponible. Veuillez réessayer plus tard.',
+    );
     this.name = 'SaspayApiError';
     this.status = status;
     this.reason = reason;
+    this.code = code;
   }
+}
+
+/** Lit `{ success:false, error:{ message, code } }` sans jamais faire confiance au texte. */
+function saspayErrorCode(envelope: unknown): string | null {
+  if (!envelope || typeof envelope !== 'object') return null;
+  const error = (envelope as JsonObject).error;
+  if (!error || typeof error !== 'object' || Array.isArray(error)) return null;
+  const code = (error as JsonObject).code;
+  return typeof code === 'string' && /^[a-z0-9_]{3,64}$/.test(code) ? code : null;
 }
 
 type JsonObject = Record<string, unknown>;
@@ -50,7 +107,7 @@ async function saspayRequest(apiKey: string, path: string, body?: JsonObject): P
   if (!saspayConfigured(apiKey)) throw new SaspayApiError(401);
   let response: Response;
   try {
-    response = await fetch(`${API_BASE}${path}`, {
+    response = await fetch(`${saspayApiBase(apiKey)}${path}`, {
       method: body ? 'POST' : 'GET',
       headers: {
         Authorization: `Bearer ${apiKey.trim()}`,
@@ -70,7 +127,7 @@ async function saspayRequest(apiKey: string, path: string, body?: JsonObject): P
   }
 
   const envelope: unknown = await response.json().catch(() => null);
-  if (!response.ok) throw new SaspayApiError(response.status, 'http');
+  if (!response.ok) throw new SaspayApiError(response.status, 'http', saspayErrorCode(envelope));
   if (!envelope || typeof envelope !== 'object') throw new SaspayApiError(0);
   const result = envelope as JsonObject;
   if (result.success !== true || !result.data || typeof result.data !== 'object' || Array.isArray(result.data)) {
@@ -244,6 +301,9 @@ export interface SaspayPayment {
   flow_direction?: string;
   transaction_type?: string;
   debited_amount?: string;
+  /** Ce que le client a réellement payé (frais inclus) — nommé `charged` par les webhooks. */
+  charged?: string;
+  /** Ce que le marchand reçoit après frais. */
   net_amount?: string;
   fee_charge_mode?: string;
 }
@@ -264,6 +324,29 @@ export function normalizeSaspayAmount(value: unknown): string | null {
   return `${whole}.${(match[2] || '').padEnd(2, '0')}`;
 }
 
+/**
+ * Les trois montants d'un paiement SasPay.
+ *
+ * `amount` (ou `requested_amount`) est le prix demandé ; il ne dit ni ce que
+ * le client a débité (`charged` / `debited_amount`) ni ce que le marchand
+ * touche (`net_amount`). Un reversement au vendeur se calcule sur `net`, pas
+ * sur `amount` : on les expose ensemble pour ne plus confondre les trois.
+ */
+export function saspayPaymentAmounts(payment: SaspayPayment): {
+  requested: string | null;
+  charged: string | null;
+  net: string | null;
+  feeChargeMode: 'ADD_ON' | 'DEDUCTED' | null;
+} {
+  const mode = payment.fee_charge_mode;
+  return {
+    requested: normalizeSaspayAmount(payment.requested_amount),
+    charged: normalizeSaspayAmount(payment.charged ?? payment.debited_amount),
+    net: normalizeSaspayAmount(payment.net_amount),
+    feeChargeMode: mode === 'ADD_ON' || mode === 'DEDUCTED' ? mode : null,
+  };
+}
+
 /** L'URL de retour et l'événement seul ne constituent jamais une preuve. */
 export function saspayPaymentMatches(
   session: SaspayCheckoutStatus,
@@ -282,21 +365,66 @@ export function saspayPaymentMatches(
 }
 
 /** Les webhooks ne contiennent pas l'identifiant du checkout ; on cherche dans les sessions payées. */
+/**
+ * La liste des sessions payées est la seule jointure possible entre un
+ * événement SasPay (qui ne porte pas l'identifiant de session) et une facture
+ * locale. Une rafale de webhooks déclenchait donc autant d'appels de liste,
+ * dans une limite de 300 requêtes/minute.
+ *
+ * Parade en deux temps, sans jamais servir une liste périmée :
+ * - les appels simultanés partagent une seule requête ;
+ * - une session déjà retrouvée est mémorisée pour son paiement (une
+ *   re-livraison du même événement ne rappelle pas l'API).
+ * Un paiement inconnu repart toujours de la liste fraîche : le webhook peut
+ * précéder la mise à jour côté SasPay, et cette réponse-là doit rester
+ * retentable.
+ */
+const SESSION_MEMORY_TTL_MS = 10 * 60_000;
+const sessionMemory = new Map<string, { at: number; id: string; localTransactionId?: string }>();
+const sessionInFlight = new Map<string, Promise<JsonObject[]>>();
+
+async function saspayPaidSessions(apiKey: string): Promise<JsonObject[]> {
+  const cacheKey = `${saspayMode(apiKey)}:${apiKey.slice(-6)}`;
+  const pending = sessionInFlight.get(cacheKey);
+  if (pending) return pending;
+  const request = saspayRequest(apiKey, '/checkout-sessions/?status=PAID&page=1&page_size=100')
+    .then((data) => {
+      if (!Array.isArray(data.results)) throw new SaspayApiError(0);
+      return data.results.filter(
+        (item): item is JsonObject => Boolean(item) && typeof item === 'object',
+      );
+    })
+    .finally(() => {
+      sessionInFlight.delete(cacheKey);
+    });
+  sessionInFlight.set(cacheKey, request);
+  return request;
+}
+
 export async function findSaspayCheckoutForPayment(apiKey: string, paymentId: string): Promise<{ id: string; localTransactionId?: string } | null> {
   if (!isSaspayId(paymentId)) return null;
+  const remembered = sessionMemory.get(`${saspayMode(apiKey)}:${paymentId}`);
+  if (remembered && Date.now() - remembered.at < SESSION_MEMORY_TTL_MS) {
+    return { id: remembered.id, localTransactionId: remembered.localTransactionId };
+  }
   // Recherche rapide sur les sessions récentes. Le cron et le retour client
   // revérifient toutes les factures locales si la session n'est pas ici.
-  const data = await saspayRequest(apiKey, '/checkout-sessions/?status=PAID&page=1&page_size=100');
-  if (!Array.isArray(data.results)) throw new SaspayApiError(0);
-  for (const item of data.results) {
+  const results = await saspayPaidSessions(apiKey);
+  for (const item of results) {
     if (!item || typeof item !== 'object') continue;
     const session = item as JsonObject;
     if (session.transaction === paymentId && isSaspayId(session.id)) {
       const metadata = session.metadata;
       const localTransactionId = metadata && typeof metadata === 'object'
         ? (metadata as JsonObject).posmarket_payment_id : undefined;
+      const found = {
+        id: session.id,
+        localTransactionId: isSaspayId(localTransactionId) ? localTransactionId : undefined,
+      };
       // Retrouve la facture même si la sauvegarde de l'id de session a échoué.
-      return { id: session.id, localTransactionId: isSaspayId(localTransactionId) ? localTransactionId : undefined };
+      if (sessionMemory.size > 500) sessionMemory.clear();
+      sessionMemory.set(`${saspayMode(apiKey)}:${paymentId}`, { at: Date.now(), ...found });
+      return found;
     }
   }
   return null;
@@ -316,4 +444,34 @@ export function verifySaspayWebhookSignature(
   const expected = createHmac('sha256', secret).update(`${timestamp}.`).update(rawBody).digest();
   const received = Buffer.from(signature, 'hex');
   return received.length === expected.length && timingSafeEqual(received, expected);
+}
+
+/**
+ * Vérifie qu'une clé répond, et sur quel environnement.
+ *
+ * Appelé par l'écran d'administration : c'est le seul moyen de distinguer une
+ * clé de test d'une clé de production autrement qu'en lisant son préfixe, et
+ * le seul endroit où l'on voit `merchant_suspended` avant le premier client.
+ */
+export async function saspayConnectionCheck(apiKey: string): Promise<
+  | { ok: true; mode: SaspayMode }
+  | { ok: false; mode: SaspayMode; message: string; code: string | null }
+> {
+  const mode = saspayMode(apiKey);
+  if (!saspayConfigured(apiKey)) {
+    return { ok: false, mode, message: 'Clé API SasPay absente ou mal formée (sk_live_… ou sk_test_…).', code: null };
+  }
+  try {
+    // Route de lecture bon marché, déjà utilisée par le rapprochement : elle
+    // prouve la clé, l'environnement et l'état du compte sans déplacer d'argent.
+    await saspayRequest(apiKey, '/checkout-sessions/?page=1&page_size=1');
+    return { ok: true, mode };
+  } catch (error) {
+    return {
+      ok: false,
+      mode,
+      message: publicSaspayError(error),
+      code: error instanceof SaspayApiError ? error.code : null,
+    };
+  }
 }

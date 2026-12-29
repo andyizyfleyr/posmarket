@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // Vérification en lecture seule des variables d'environnement SasPay.
 // Les clés saisies uniquement dans l'admin ne sont pas lues par cette commande.
+// Même règle que le code applicatif : sk_test_ interroge sandbox-api.saspay.me,
+// sk_live_ interroge api.saspay.me. Les deux environnements sont disjoints.
 import nextEnv from '@next/env';
 
 nextEnv.loadEnvConfig(process.cwd());
@@ -9,12 +11,14 @@ const key = (process.env.SASPAY_API_KEY || '').trim();
 const secret = (process.env.SASPAY_WEBHOOK_SECRET || '').trim();
 const appUrl = (process.env.APP_URL || process.env.NEXT_PUBLIC_SITE_URL || '').trim();
 let valid = true;
+const sandbox = key.startsWith('sk_test_');
+const apiBase = sandbox ? 'https://sandbox-api.saspay.me/api/v1' : 'https://api.saspay.me/api/v1';
 
 if (!/^sk_(test|live)_\S+$/.test(key)) {
   console.error('SASPAY_API_KEY : absente ou invalide (sk_test_... / sk_live_...).');
   valid = false;
 } else {
-  console.log(`Clé API : format valide (${key.startsWith('sk_test_') ? 'test' : 'production'}).`);
+  console.log(`Clé API : format valide (${sandbox ? 'test' : 'production'}) — base ${apiBase}.`);
 }
 if (!secret) {
   console.error('SASPAY_WEBHOOK_SECRET : absent.');
@@ -36,7 +40,7 @@ if (!valid) {
 } else {
   async function check(path, authenticated) {
     try {
-      const response = await fetch(`https://api.saspay.me/api/v1${path}`, {
+      const response = await fetch(`${apiBase}${path}`, {
         headers: authenticated ? { Authorization: `Bearer ${key}`, Accept: 'application/json' } : { Accept: 'application/json' },
         redirect: 'error',
         signal: AbortSignal.timeout(8000),

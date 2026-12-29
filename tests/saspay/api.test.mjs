@@ -7,6 +7,10 @@ import {
   getSaspayCheckoutStatus,
   normalizeSaspayAmount,
   publicSaspayError,
+  saspayApiBase,
+  saspayBusinessMessage,
+  saspayMode,
+  saspayPaymentAmounts,
   saspayPaymentMatches,
   saspayReturnUrl,
   SaspayApiError,
@@ -76,6 +80,49 @@ test('le retour et le webhook ne suffisent pas à approuver un paiement', () => 
   for (const invalid of [12000, '-1.00', '1.001', '1e3', '', null]) assert.equal(normalizeSaspayAmount(invalid), null);
 });
 
+test('l’environnement se déduit de la clé : sk_test_ ne touche jamais l’API de production', () => {
+  assert.equal(saspayMode(KEY), 'sandbox');
+  assert.equal(saspayApiBase(KEY), 'https://sandbox-api.saspay.me/api/v1');
+  const liveKey = 'sk_live_fake_for_unit_tests';
+  assert.equal(saspayMode(liveKey), 'live');
+  assert.equal(saspayApiBase(liveKey), 'https://api.saspay.me/api/v1');
+  assert.equal(saspayApiBase('  sk_test_abc  '), 'https://sandbox-api.saspay.me/api/v1');
+  // Une clé inconnue reste traitée comme production : refusée par saspayConfigured.
+  assert.equal(saspayMode(''), 'live');
+});
+
+test('les codes métier SasPay sont traduits, pas écrasés par le statut HTTP', () => {
+  assert.match(saspayBusinessMessage('merchant_suspended', 403) || '', /suspendu/i);
+  assert.match(saspayBusinessMessage('insufficient_balance', 400) || '', /solde/i);
+  assert.match(saspayBusinessMessage('prepayment_otp_missing', 422) || '', /USSD/i);
+  assert.match(saspayBusinessMessage(null, 401) || '', /invalide/i);
+  assert.match(saspayBusinessMessage(null, 429) || '', /trop de demandes/i);
+  assert.equal(saspayBusinessMessage(null, 500), null);
+
+  const suspended = new SaspayApiError(403, 'http', 'merchant_suspended');
+  assert.equal(suspended.code, 'merchant_suspended');
+  assert.match(suspended.message, /suspendu/i);
+  // Le message public d'un compte suspendu ne parle plus de panne de service.
+  assert.doesNotMatch(publicSaspayError(suspended), /indisponible/i);
+});
+
+test('les montants SasPay distinguent demandé, débité et net', () => {
+  const amounts = saspayPaymentAmounts({
+    id: PAYMENT, status: 'SUCCESS', requested_amount: '12000.00', currency: 'XOF',
+    debited_amount: '12300.00', net_amount: '12000.00', fee_charge_mode: 'ADD_ON',
+  });
+  assert.deepEqual(amounts, { requested: '12000.00', charged: '12300.00', net: '12000.00', feeChargeMode: 'ADD_ON' });
+  const charged = saspayPaymentAmounts({
+    id: PAYMENT, status: 'SUCCESS', requested_amount: '12000', currency: 'XOF',
+    charged: '12000.00', net_amount: '11500.00', fee_charge_mode: 'DEDUCTED',
+  });
+  assert.equal(charged.charged, '12000.00');
+  assert.equal(charged.net, '11500.00');
+  assert.equal(charged.feeChargeMode, 'DEDUCTED');
+  const unknown = saspayPaymentAmounts({ id: PAYMENT, status: 'PENDING', requested_amount: 'x', currency: 'XOF' });
+  assert.deepEqual(unknown, { requested: null, charged: null, net: null, feeChargeMode: null });
+});
+
 test('checkout serveur, statuts API enveloppés, URL autorisée et erreurs sans fuite', async t => {
   const originalFetch = globalThis.fetch;
   t.after(() => { globalThis.fetch = originalFetch; });
@@ -89,7 +136,8 @@ test('checkout serveur, statuts API enveloppés, URL autorisée et erreurs sans 
     let calls = 0;
     globalThis.fetch = async (url, options) => {
       calls++;
-      assert.equal(url, 'https://api.saspay.me/api/v1/checkout-sessions/');
+      // Clé sk_test_ : l'appel doit partir sur le bac à sable, sinon 401.
+      assert.equal(url, 'https://sandbox-api.saspay.me/api/v1/checkout-sessions/');
       assert.equal(options.method, 'POST');
       assert.equal(options.headers.Authorization, `Bearer ${KEY}`);
       assert.equal(options.headers['Idempotency-Key'], undefined);
@@ -144,18 +192,33 @@ test('checkout serveur, statuts API enveloppés, URL autorisée et erreurs sans 
     const payment = await verifySaspayPayment(KEY, session.transaction_id);
     assert.equal(saspayPaymentMatches(session, payment, { sessionId: SESSION, amount: 12000, currency: 'XOF' }), true);
     assert.deepEqual(urls, [
-      `https://api.saspay.me/api/v1/checkout-sessions/${SESSION}/status/`,
-      `https://api.saspay.me/api/v1/payments/${PAYMENT}/verify/`,
+      `https://sandbox-api.saspay.me/api/v1/checkout-sessions/${SESSION}/status/`,
+      `https://sandbox-api.saspay.me/api/v1/payments/${PAYMENT}/verify/`,
     ]);
   });
 
   await t.test('recherche la transaction du webhook uniquement dans les sessions payées', async () => {
+    let calls = 0;
     globalThis.fetch = async url => {
-      assert.equal(url, 'https://api.saspay.me/api/v1/checkout-sessions/?status=PAID&page=1&page_size=100');
+      calls++;
+      assert.equal(url, 'https://sandbox-api.saspay.me/api/v1/checkout-sessions/?status=PAID&page=1&page_size=100');
       return envelope({ results: [{ id: SESSION, transaction: PAYMENT, metadata: { posmarket_payment_id: INVOICE } }] });
     };
-    assert.deepEqual(await findSaspayCheckoutForPayment(KEY, PAYMENT), { id: SESSION, localTransactionId: INVOICE });
+    // Deux événements simultanés pour le même paiement : une seule requête.
+    const [first, second] = await Promise.all([
+      findSaspayCheckoutForPayment(KEY, PAYMENT),
+      findSaspayCheckoutForPayment(KEY, PAYMENT),
+    ]);
+    assert.deepEqual(first, { id: SESSION, localTransactionId: INVOICE });
+    assert.deepEqual(second, { id: SESSION, localTransactionId: INVOICE });
+    assert.equal(calls, 1);
+    // Un paiement inconnu repart toujours de la liste fraîche (retry possible).
     assert.equal(await findSaspayCheckoutForPayment(KEY, INVOICE), null);
+    assert.equal(calls, 2);
+    // Une re-livraison du même événement ne rappelle plus l'API (300 req/min).
+    globalThis.fetch = async () => { throw new Error('appel réseau inattendu'); };
+    assert.deepEqual(await findSaspayCheckoutForPayment(KEY, PAYMENT), { id: SESSION, localTransactionId: INVOICE });
+    assert.equal(calls, 2);
   });
 
   await t.test('erreurs 401, 403, 422 et 429 : messages publics sans secret', async () => {
