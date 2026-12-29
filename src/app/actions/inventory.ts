@@ -12,6 +12,7 @@ import type { BusinessVertical } from '@/types'
 import { db } from '@/db'
 import { products, profiles, stores, storeStaff, categories, productCategories } from '@/db/schema'
 import { lightweightProductFields } from '@/db/lightweight-product'
+import { sanitizeDigitalLinks } from '@/lib/digital-links'
 import { eq, and, sql, inArray, desc } from 'drizzle-orm'
 import { createClient } from '@/utils/supabase/server'
 import { normalizeOptions, normalizeVariants, buildVariantMatrix, sanitizeOptions, sanitizeVariants, sanitizeStringArray, sanitizeWholesaleTiers, MAX_VARIANT_OPTIONS, MAX_VALUES_PER_OPTION, MAX_VARIANTS, type ProductVariantDef } from '@/utils/variants'
@@ -66,6 +67,8 @@ type ProductInput = {
   digitalDepositPct?: number | string | null;
   digitalCapacity?: number | string | null;
   digitalJoinUrl?: string | null;
+  /** Contenu payant livré en liens : `{ label, url }[]`. */
+  digitalLinks?: unknown;
 };
 
 /**
@@ -506,6 +509,15 @@ export async function saveProductAction(product: ProductInput, storeId: string) 
               return url || null;
             })()
           : null,
+      /*
+       * Les liens sont le contenu payant : assainis ici, jamais dans l'écran
+       * seul. Une URL `javascript:` envoyée à la main est écartée.
+       */
+      digitalLinks: product.digitalLinks === undefined
+        ? undefined
+        : isDigitalStore
+          ? sanitizeDigitalLinks(product.digitalLinks)
+          : [],
     };
 
     let savedProduct;

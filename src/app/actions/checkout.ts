@@ -507,6 +507,7 @@ const productRows = await db
     digitalDepositPct: products.digitalDepositPct,
     digitalCapacity: products.digitalCapacity,
     digitalJoinUrl: products.digitalJoinUrl,
+    digitalLinks: products.digitalLinks,
     options: products.options,
     variants: products.variants,
     wholesalePrice: products.wholesalePrice,
@@ -804,10 +805,25 @@ for (const [storeId, storeOrder] of storeEntries) {
 
     if (isDigitalLine) {
       /* 1. Le contenu livrable existe-t-il vraiment ? */
-      const needsAsset = ['file', 'access', 'rental', 'preorder'].includes(digitalKind)
-      if (needsAsset && !assetProducts.has(productId) && !row.digitalFileKey) {
+      /*
+       * Le contenu livrable existe-t-il vraiment ? Un fichier pour la nature
+       * `file` ; un fichier **ou** un lien pour un accès, une location et une
+       * précommande — c'est le vendeur qui choisit son moyen de livraison.
+       */
+      const hasFile = assetProducts.has(productId) || !!row.digitalFileKey
+      const hasLink = Array.isArray(row.digitalLinks) && row.digitalLinks.length > 0
+      if (digitalKind === 'file' && !hasFile) {
         reject(
           `« ${row.name} » n'est pas encore téléchargeable : le vendeur doit déposer le fichier.`,
+        )
+      }
+      if (
+        ['access', 'rental', 'preorder'].includes(digitalKind) &&
+        !hasFile &&
+        !hasLink
+      ) {
+        reject(
+          `« ${row.name} » n'a encore ni lien ni fichier : le vendeur doit ajouter le contenu livré.`,
         )
       }
 

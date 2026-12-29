@@ -169,8 +169,16 @@ type ProductsBundle = {
 };
 
 async function fetchProductsBundle(storeId: string, withStats: boolean, limit: number): Promise<ProductsBundle> {
+  /*
+   * `digitalHasLinks` : un booléen, jamais les URL. La boutique publique a
+   * besoin de savoir si le contenu existe pour fermer la vente d'une offre
+   * vide ; les liens, eux, ne sortent qu'après paiement.
+   */
   const productsSel = db
-    .select(lightweightProductFields)
+    .select({
+      ...lightweightProductFields,
+      digitalHasLinks: sql<boolean>`coalesce(jsonb_array_length(${products.digitalLinks}), 0) > 0`.as('digital_has_links'),
+    })
     .from(products)
     .where(eq(products.storeId, storeId))
     .limit(limit) as unknown as Promise<ProductRow[]>;

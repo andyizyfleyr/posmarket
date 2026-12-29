@@ -1,7 +1,8 @@
 'use client';
 
-import { CalendarDays, KeyRound, Plus, Trash2 } from 'lucide-react';
+import { CalendarDays, KeyRound, Link2, Plus, Trash2 } from 'lucide-react';
 
+import { DIGITAL_LINKS_MAX, normalizeDigitalLinkUrl, type DigitalLink } from '@/lib/digital-links';
 import {
   DIGITAL_CTAS,
   DIGITAL_KINDS,
@@ -82,10 +83,9 @@ export function DigitalKindPicker({
 }) {
   const kind = normalizeDigitalKind(value.kind);
   const meta = DIGITAL_KINDS[kind];
-  const cta = ctaAllowed(kind, value.cta) ? value.cta : meta.defaultCta;
 
   return (
-    <div className="space-y-4 rounded-2xl border border-stone-200 bg-stone-50/60 p-4">
+    <div className="space-y-3 rounded-2xl border border-stone-200 bg-stone-50/60 p-4">
       <div className="flex items-center gap-2">
         <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-stone-600 shadow-sm">
           <CalendarDays size={16} />
@@ -98,6 +98,11 @@ export function DigitalKindPicker({
         </div>
       </div>
 
+      {/*
+        Huit tuiles avec leur résumé faisaient une page entière de texte sur
+        téléphone. Ici : huit mots, et la phrase qui explique seulement celle
+        qui est choisie. Le reste est du bruit tant que le choix n'est pas fait.
+      */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {DIGITAL_KIND_ORDER.map((option) => {
           const active = option === kind;
@@ -112,50 +117,168 @@ export function DigitalKindPicker({
                 onChange({ kind: option, cta: nextCta });
               }}
               aria-pressed={active}
-              className={`rounded-xl border p-2.5 text-left transition-colors ${
+              className={`rounded-xl border px-3 py-2.5 text-left transition-colors ${
                 active
                   ? 'border-brand bg-white shadow-sm'
                   : 'border-stone-200 bg-white/60 hover:border-stone-300'
               }`}
             >
-              <span className="block text-[12px] font-semibold text-gray-900">
+              <span className="block text-[12.5px] font-semibold text-gray-900">
                 {DIGITAL_KINDS[option].label}
-              </span>
-              <span className="mt-0.5 block text-[10.5px] font-medium leading-snug text-stone-500">
-                {DIGITAL_KINDS[option].summary}
               </span>
             </button>
           );
         })}
       </div>
+      <p className="-mt-1 text-[11.5px] font-medium leading-relaxed text-stone-500">
+        <span className="font-semibold text-stone-700">{meta.label}</span> — {meta.summary}
+      </p>
 
-      {/* Le verbe est une conséquence de la nature, jamais l'inverse. */}
-      <div>
-        <span className={labelClass}>Bouton affiché sur la boutique</span>
-        <div className="flex flex-wrap gap-2">
-          {meta.allowed.map((option) => {
-            const active = option === cta;
+    </div>
+  );
+}
+
+/**
+ * Le verbe affiché sur la boutique — posé à côté du prix, pas au-dessus de la
+ * nature : c'est une conséquence, et son effet se voit sur le prix.
+ */
+export function DigitalCtaPicker({
+  value,
+  onChange,
+}: {
+  value: DigitalOfferValue;
+  onChange: (patch: Partial<DigitalOfferValue>) => void;
+}) {
+  const kind = normalizeDigitalKind(value.kind);
+  const meta = DIGITAL_KINDS[kind];
+  const cta = ctaAllowed(kind, value.cta) ? value.cta : meta.defaultCta;
+
+  return (
+    <div className="rounded-2xl border border-stone-200 bg-white p-4">
+      <span className={labelClass}>Bouton affiché sur la boutique</span>
+      <div className="flex flex-wrap gap-2">
+        {meta.allowed.map((option) => {
+          const active = option === cta;
+          return (
+            <button
+              key={option}
+              type="button"
+              onClick={() => onChange({ cta: option })}
+              aria-pressed={active}
+              className={`rounded-xl border px-3 py-2 text-[12px] font-semibold transition-colors ${
+                active
+                  ? 'border-brand bg-brand text-[color:var(--store-on-accent,#fff)]'
+                  : 'border-stone-200 bg-white text-gray-700 hover:border-stone-300'
+              }`}
+            >
+              {DIGITAL_CTAS[option].label}
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-1.5 text-[11px] font-medium leading-relaxed text-stone-500">
+        {DIGITAL_CTAS[cta].promise}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * Les liens livrés après paiement (accès, location, précommande).
+ *
+ * C'est du contenu payant : il n'apparaît que sur la page d'accès de
+ * l'acheteur. Le vendeur peut en mettre jusqu'à cinq — espace membre, vidéo,
+ * dossier, groupe — et chacun porte le libellé que l'acheteur lira.
+ */
+export function DigitalLinksEditor({
+  links,
+  onChange,
+}: {
+  links: DigitalLink[];
+  onChange: (links: DigitalLink[]) => void;
+}) {
+  const rows = links.length > 0 ? links : [];
+  const update = (index: number, patch: Partial<DigitalLink>) => {
+    onChange(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+  };
+
+  return (
+    <div className="space-y-3 rounded-2xl border border-stone-200 bg-white p-4">
+      <div className="flex items-start gap-2">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#f5f5f5] text-brand">
+          <Link2 size={16} />
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-gray-800">Liens livrés après paiement</p>
+          <p className="text-[11px] font-medium leading-relaxed text-stone-500">
+            Espace membre, vidéo privée, dossier partagé… L’acheteur les ouvre depuis son lien
+            d’accès, jamais avant d’avoir payé.
+          </p>
+        </div>
+      </div>
+
+      {rows.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-stone-300 bg-stone-50 px-3 py-2 text-[11.5px] font-medium text-stone-500">
+          Aucun lien pour l’instant.
+        </p>
+      ) : (
+        <div className="space-y-2">
+          {rows.map((row, index) => {
+            const valid = !row.url || normalizeDigitalLinkUrl(row.url) !== null;
             return (
-              <button
-                key={option}
-                type="button"
-                onClick={() => onChange({ cta: option })}
-                aria-pressed={active}
-                className={`rounded-xl border px-3 py-2 text-[12px] font-semibold transition-colors ${
-                  active
-                    ? 'border-brand bg-brand text-[color:var(--store-on-accent,#fff)]'
-                    : 'border-stone-200 bg-white text-gray-700 hover:border-stone-300'
-                }`}
-              >
-                {DIGITAL_CTAS[option].label}
-              </button>
+              <div key={index} className="rounded-xl border border-stone-200 bg-stone-50/60 p-2.5">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={row.label}
+                    onChange={(event) => update(index, { label: event.target.value })}
+                    placeholder="Libellé (ex : Espace membre)"
+                    maxLength={48}
+                    aria-label={`Libellé du lien ${index + 1}`}
+                    className="min-w-0 flex-1 rounded-lg border border-stone-200 bg-white px-2.5 py-2 text-[12.5px] font-semibold text-gray-900 outline-none focus:border-brand focus:ring-2 focus:ring-black/10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => onChange(rows.filter((_, i) => i !== index))}
+                    className="p-1.5 text-stone-400 transition-colors hover:text-rose-600"
+                    aria-label={`Retirer le lien ${index + 1}`}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+                <input
+                  type="url"
+                  value={row.url}
+                  onChange={(event) => update(index, { url: event.target.value })}
+                  placeholder="https://…"
+                  inputMode="url"
+                  aria-label={`Adresse du lien ${index + 1}`}
+                  className={`mt-2 w-full rounded-lg border bg-white px-2.5 py-2 text-[12.5px] font-medium outline-none focus:ring-2 focus:ring-black/10 ${
+                    valid
+                      ? 'border-stone-200 text-stone-700 focus:border-brand'
+                      : 'border-rose-300 text-rose-700 focus:border-rose-400'
+                  }`}
+                />
+                {!valid ? (
+                  <p className="mt-1 text-[10.5px] font-semibold text-rose-600">
+                    Adresse invalide : elle commence par http:// ou https://.
+                  </p>
+                ) : null}
+              </div>
             );
           })}
         </div>
-        <p className="mt-1.5 text-[11px] font-medium leading-relaxed text-stone-500">
-          {DIGITAL_CTAS[cta].promise}
-        </p>
-      </div>
+      )}
+
+      {rows.length < DIGITAL_LINKS_MAX ? (
+        <button
+          type="button"
+          onClick={() => onChange([...rows, { label: '', url: '' }])}
+          className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-stone-300 bg-stone-50 px-3 py-2.5 text-[12px] font-semibold text-[#2e3236] transition-colors hover:border-brand hover:bg-stone-100"
+        >
+          <Plus size={14} /> Ajouter un lien
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -522,7 +645,7 @@ export function DigitalKindDetails({
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label htmlFor="digital-join" className={labelClass}>
-              Lien d’invitation
+              {kind === 'event' ? 'Lien de la session' : 'Lien d’invitation'}
             </label>
             <input
               id="digital-join"

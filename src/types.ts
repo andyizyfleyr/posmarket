@@ -85,6 +85,8 @@ export interface Product {
   digitalCapacity?: number | null;
   /** Lien de session ou d'invitation. */
   digitalJoinUrl?: string | null;
+  /** Contenu payant livré en liens (`{ label, url }[]`), jamais public. */
+  digitalLinks?: Array<{ label: string; url: string }> | null;
   preparationTime?: string;
   /** Date de publication ISO — sert au classement « Nouveautés ». */
   createdAt?: string;
