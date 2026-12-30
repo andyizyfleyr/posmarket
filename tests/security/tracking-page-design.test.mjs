@@ -17,6 +17,11 @@ import path from 'node:path';
  *    page se désaccorde de la marque au premier changement de palette ;
  * 3. **aucune carte vide** — une section sans contenu ne se rend pas ; c'est
  *    exactement le défaut qui laissait une pilule blanche sous le titre.
+ *
+ * Le 16/12, la page a encore été raccourcie à la demande du produit : plus de
+ * wordmark de la plateforme en tête, plus de chronologie de jalons, plus de
+ * phrase de mode d'emploi sous le titre. Ce fichier vérifie que ces trois
+ * retraits tiennent, pour qu'une refonte ne les ramène pas par habitude.
  */
 
 const page = readFileSync(path.join(process.cwd(), 'src/app/suivi/[token]/page.tsx'), 'utf8');
@@ -24,11 +29,7 @@ const page = readFileSync(path.join(process.cwd(), 'src/app/suivi/[token]/page.t
 test('le suivi n’a qu’un seul bouton plein, et il vit dans le bloc de tête', () => {
   // Deux actions principales possibles, jamais simultanées : télécharger ou payer.
   const filled = page.match(/bg-ink/g) ?? [];
-  assert.equal(
-    filled.length,
-    3,
-    'attendu : 2 actions pleines (payer, télécharger) + le jalon plein de la timeline',
-  );
+  assert.equal(filled.length, 2, 'attendu : 2 actions pleines (payer, télécharger)');
   assert.match(page, /className="[^"]*bg-ink[^"]*"[^>]*>\s*<Download/);
   assert.match(page, /className="[^"]*bg-ink[^"]*"[^>]*>\s*Payer \{formatMoney\(total\)\}/);
   // Les actions de pied de page restent bordées : elles ne concurrencent pas.
@@ -42,13 +43,49 @@ test('la page de suivi ne code aucune couleur en dur', () => {
   assert.match(page, /toneStyles/);
 });
 
-test('la chronologie est un relevé de faits, pas un jeu de boutons', () => {
-  assert.match(page, /<ol role="list"/);
-  // Points et rail décoratifs : la phrase datée porte tout le sens.
-  assert.match(page, /aria-hidden="true"[\s\S]{0,200}rounded-full/);
-  // Un jalon n'invente pas d'heure : le tiret reste possible.
-  assert.match(page, /step\.at \? formatMoment\(step\.at\) : '—'/);
-  assert.doesNotMatch(page, /<li[^>]*onClick=/, 'un jalon ne doit pas être cliquable');
+test('la page n’a plus de chronologie : le bloc de tête dit où en est la commande', () => {
+  assert.equal(
+    /label="Suivi"/.test(page),
+    false,
+    'la section « Suivi » est revenue',
+  );
+  assert.equal(/<ol role="list"/.test(page), false, 'une liste de jalons est revenue');
+  assert.equal(
+    /buildTimeline|deliveryEvents/.test(page),
+    false,
+    'la page relit encore les jalons de livraison',
+  );
+});
+
+test('aucune phrase de mode d’emploi sous le titre', () => {
+  assert.equal(
+    /aucun envoi à attendre|s’ouvre dès que le paiement est confirmé/.test(page),
+    false,
+    'la note « le fichier s’ouvre dès que le paiement est confirmé » est revenue',
+  );
+  assert.equal(
+    /digitalCopy\.note/.test(page),
+    false,
+    'la page rend encore la note de paiement numérique',
+  );
+});
+
+test('la page publique ne porte pas le wordmark de la plateforme', () => {
+  const shell = page.slice(page.indexOf('function Shell'));
+  assert.equal(
+    /Pos<span|PosMarket, accueil/.test(shell),
+    false,
+    'le logo PosMarket est revenu en tête du suivi',
+  );
+  const telechargement = readFileSync(
+    path.join(process.cwd(), 'src/app/telechargement/[token]/page.tsx'),
+    'utf8',
+  );
+  assert.equal(
+    /Pos<span|PosMarket, accueil/.test(telechargement),
+    false,
+    'le logo PosMarket est revenu sur la page de téléchargement',
+  );
 });
 
 test('aucune section vide : chaque carte est conditionnée à son contenu', () => {
@@ -58,7 +95,6 @@ test('aucune section vide : chaque carte est conditionnée à son contenu', () =
    */
   assert.match(page, /\(addressLine \|\|/);
   assert.match(page, /\{row\.items\.length > 0 && \(/);
-  assert.match(page, /\{timeline\.length > 0 && \(/);
   assert.match(page, /\{!unpaid && isDigital && row\.downloads\.length > 1 && \(/);
   // Et le téléphone masqué ne peut pas, seul, vider la carte : il la remplit.
   assert.match(page, /order\.buyerPhone\) && \(/);

@@ -310,11 +310,8 @@ function formatMoment(date: Date): string {
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <main className="min-h-dvh bg-white">
-      <div className="mx-auto flex min-h-dvh w-full max-w-[440px] flex-col px-5 pb-10 pt-6 sm:pt-10">
-        <span className="text-[15px] font-semibold tracking-tight text-ink">
-          Pos<span className="text-market">Market</span>
-        </span>
-        <div className="flex-1 pt-7">{children}</div>
+      <div className="mx-auto flex min-h-dvh w-full max-w-[440px] flex-col px-5 pb-10 pt-7 sm:pt-10">
+        <div className="flex-1">{children}</div>
       </div>
     </main>
   );

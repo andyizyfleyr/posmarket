@@ -155,7 +155,7 @@ un fichier.
 |---|---|
 | Commandes (tiroir) | Nature lue dans `DIGITAL_KINDS` ; compteurs de retrait réservés aux fichiers et précommandes ; créneau pour un rendez-vous ; clé et postes pour une licence ; « Prolonger 90 j » agit sur `access_until` |
 | Pastille de liste | Le ou les libellés de nature, plus « N fichiers » |
-| `/suivi/<jeton>` | Titre et note tirés de `DIGITAL_TRACKING` (nature lue en base) |
+| `/suivi/<jeton>` | Titre tiré de `DIGITAL_TRACKING` (nature lue en base), sans phrase d'explication |
 | Tunnel panier | « Vos achats », réassurance de la nature, jamais « Téléchargement » |
 | Menu, Réglages, tableau de bord | « Catalogue », « Contenus », « Offres vendues », « Ouvertures » |
 
@@ -171,12 +171,13 @@ La mise en page suit donc trois règles, verrouillées par
 | **Un seul bouton plein**, dans le bloc de tête : payer ou ouvrir le fichier | deux boutons noirs de même poids obligent à choisir, donc à hésiter |
 | **Aucune couleur en dur** : les tons d'état viennent du thème (`paid`, `wait`, `moving`, `failed`) | la page reste accordée à la marque au premier changement de palette |
 | **Aucune carte vide** : une section sans contenu ne se rend pas | c'est ce défaut qui laissait une pilule blanche sous le titre |
+| **Rien à lire en plus du verdict** | la page a été allégée le 16/12 : ni wordmark de la plateforme, ni chronologie de jalons, ni phrase de mode d'emploi — le bloc de tête dit déjà où en est la commande, et une chronologie de trois lignes ne faisait que répéter l'heure du paiement |
 
 L'ordre est fixe : contexte (boutique · commande), **verdict** (état + action),
-chronologie des faits horodatés, récapitulatif (montants, moyen, référence
-copiable), adresse/livreur, articles, puis deux actions discrètes (appeler,
-voir la boutique). Un jalon de chronologie n'invente jamais d'heure : un tiret
-reste possible.
+récapitulatif (montants, moyen, référence copiable), adresse/livreur, articles,
+puis deux actions discrètes (appeler, voir la boutique). Le même allègement
+s'applique à la page de téléchargement (`/telechargement/<jeton>`), qui ne
+porte plus le wordmark en tête.
 
 Le compteur d'un droit change aussi de mot (`digitalUsageLabel`) :
 téléchargements pour un fichier, ouvertures pour un accès ou un rendez-vous,
