@@ -22,16 +22,25 @@ test('le suivi public a un titre par nature, jamais « fichiers »', () => {
     const copy = digitalTrackingCopy(kind);
     assert.ok(copy.ready.length > 0, `${kind} sans titre payé`);
     assert.ok(copy.waiting.length > 0, `${kind} sans titre en attente`);
-    assert.ok(copy.note.length > 0, `${kind} sans note de paiement`);
     if (kind !== 'file') {
       assert.equal(
-        /fichiers?\b|télécharg/i.test(`${copy.ready} ${copy.waiting} ${copy.note}`),
+        /fichiers?\b|télécharg/i.test(`${copy.ready} ${copy.waiting}`),
         false,
         `${kind} parle encore de fichier : ${copy.ready}`,
       );
     }
   }
   assert.equal(DIGITAL_TRACKING.file.ready, 'Fichier disponible');
+  /*
+   * La page a été allégée : plus de phrase de mode d'emploi sous le titre
+   * (« le fichier s'ouvre dès que le paiement est confirmé »). Un seul titre,
+   * rien à lire en plus.
+   */
+  assert.equal(
+    Object.values(DIGITAL_TRACKING).some((copy) => 'note' in copy),
+    false,
+    'une note de paiement est revenue sous le titre du suivi',
+  );
 });
 
 test('le compteur d’un droit change de mot selon la nature', () => {

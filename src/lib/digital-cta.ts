@@ -869,46 +869,42 @@ export function digitalSellerCopy(kind: unknown): DigitalSellerCopy {
  *
  * Elle affichait « Téléchargement · Fichiers disponibles » à un acheteur de
  * rendez-vous, de licence ou d'accès. Le titre dépend de ce qui a été vendu.
+ *
+ * Le titre seul, sans phrase d'explication : la page a été allégée le 16/12 —
+ * « le fichier s'ouvre dès que le paiement est confirmé » répétait ce que
+ * l'écran montrait déjà (un fichier présent, un paiement daté).
  */
 export interface DigitalTrackingCopy {
   /** Titre quand le paiement est confirmé. */
   ready: string;
   /** Titre quand le paiement n'est pas encore confirmé. */
   waiting: string;
-  /** Phrase sous le total tant que le paiement manque. */
-  note: string;
 }
 
 export const DIGITAL_TRACKING: Record<DigitalKind, DigitalTrackingCopy> = {
   file: {
     ready: 'Fichier disponible',
     waiting: 'Fichier en attente de paiement',
-    note: 'Le fichier s’ouvre dès que le paiement est confirmé : aucun envoi à attendre.',
   },
   access: {
     ready: 'Accès ouvert',
     waiting: 'Accès en attente de paiement',
-    note: 'Votre accès s’ouvre dès que le paiement est confirmé.',
   },
   booking: {
     ready: 'Rendez-vous réservé',
     waiting: 'Rendez-vous en attente de paiement',
-    note: 'Votre créneau est réservé dès que le paiement est confirmé.',
   },
   preorder: {
     ready: 'Précommande confirmée',
     waiting: 'Précommande en attente de paiement',
-    note: 'Le contenu s’ouvre à la date de sortie, une fois le paiement confirmé.',
   },
   rental: {
     ready: 'Location ouverte',
     waiting: 'Location en attente de paiement',
-    note: 'Votre location s’ouvre dès que le paiement est confirmé.',
   },
   license: {
     ready: 'Licence délivrée',
     waiting: 'Licence en attente de paiement',
-    note: 'Votre clé s’affiche dès que le paiement est confirmé.',
   },
 };
 

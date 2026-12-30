@@ -14,7 +14,6 @@ import {
 import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import {
-  deliveryEvents,
   digitalEntitlements,
   orderItems,
   orderPayments,
@@ -44,10 +43,15 @@ import CopyReference from '@/components/storefront/CopyReference';
  * « où en est ma commande ? », « quand arrive-t-elle ? », « combien je dois
  * régler ? ».
  *
- * Mise en page : **une seule colonne, un seul verdict**. En haut, un bloc teinté
- * qui donne l'état et l'unique action utile ; en dessous, les faits horodatés,
- * le récapitulatif de paiement, puis les articles. Aucune carte ne s'affiche
- * vide : une section sans ligne n'existe pas.
+ * Mise en page : **une seule colonne, un seul verdict**. En haut, le contexte et
+ * un bloc teinté qui donne l'état et l'unique action utile ; en dessous, le
+ * récapitulatif de paiement, puis les articles. Aucune carte ne s'affiche vide :
+ * une section sans ligne n'existe pas.
+ *
+ * Ce que la page ne porte pas : ni wordmark de la plateforme, ni chronologie de
+ * jalons, ni phrase de mode d'emploi. Le bloc de tête dit déjà où en est la
+ * commande ; le reste ne fait qu'ajouter du bruit à une page qu'on ouvre d'une
+ * main, souvent juste après avoir payé.
  *
  * Ce qu'elle ne montre **jamais** : le numéro de rue, le téléphone de
  * l'acheteur, ni aucune autre commande. Le jeton n'ouvre que cette commande.
@@ -75,7 +79,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 const formatMoney = (value: unknown) =>
   `${new Intl.NumberFormat('fr-FR').format(Math.round(Number(value) || 0))} F`;
 
-/** Heure seule dans la journée, date + heure au-delà : la timeline reste dense. */
+/** Heure seule dans la journée, date + heure au-delà : la preuve de paiement reste courte. */
 function formatMoment(value: Date | null | undefined): string | null {
   if (!value) return null;
   const date = new Date(value);
@@ -93,79 +97,6 @@ function maskPhone(phone: string): string {
   const digits = phone.replace(/\D/g, '');
   if (digits.length < 6) return '•••';
   return `••• •• ${digits.slice(-2)} ${digits.slice(-4, -2)} ${digits.slice(-6, -4)}`;
-}
-
-/* ------------------------------------------------------------------ *
- * Chronologie
- * ------------------------------------------------------------------ */
-
-type Step = { key: string; label: string; at: Date | null; state: 'done' | 'current' | 'todo' };
-
-/** Ramène les dix statuts de livraison à quatre jalons lisibles. */
-function deliveryStepKey(status: string): string {
-  if (['PREPARING', 'READY'].includes(status)) return 'prepared';
-  if (['ASSIGNED', 'PICKED_UP', 'IN_TRANSIT'].includes(status)) return 'route';
-  if (status === 'DELIVERED') return 'delivered';
-  return 'received';
-}
-
-/**
- * Un jalon n'invente jamais d'heure.
- *
- * Le vendeur ne date pas toujours ses étapes : on préfère un tiret à une heure
- * fausse. Les faits viennent de la commande quand elle en porte (création,
- * paiement) et des événements de livraison sinon.
- */
-function buildTimeline(input: {
-  isDigital: boolean;
-  isPickup: boolean;
-  status: DeliveryStatus;
-  orderCreatedAt: Date | null;
-  paidAt: Date | null;
-  deliveredAt: Date | null;
-  downloadsCount: number;
-  events: Array<{ status: string; createdAt: Date }>;
-}): Step[] {
-  const firstEvent = (key: string) =>
-    input.events.find((event) => deliveryStepKey(event.status) === key)?.createdAt ?? null;
-
-  const raw: Array<{ key: string; label: string; at: Date | null }> = input.isDigital
-    ? [
-        { key: 'received', label: 'Commande reçue', at: input.orderCreatedAt },
-        { key: 'paid', label: 'Paiement reçu', at: input.paidAt },
-        {
-          key: 'ready',
-          label: input.downloadsCount > 1 ? 'Fichiers ouverts' : 'Fichier ouvert',
-          at: input.paidAt,
-        },
-      ]
-    : input.isPickup
-      ? [
-          { key: 'received', label: 'Commande reçue', at: input.orderCreatedAt },
-          { key: 'paid', label: 'Paiement reçu', at: input.paidAt },
-          { key: 'prepared', label: 'Prête en boutique', at: firstEvent('prepared') },
-          { key: 'delivered', label: 'Retirée', at: input.deliveredAt },
-        ]
-      : [
-          { key: 'received', label: 'Commande reçue', at: input.orderCreatedAt },
-          { key: 'paid', label: 'Paiement reçu', at: input.paidAt },
-          { key: 'prepared', label: 'Préparée', at: firstEvent('prepared') },
-          { key: 'route', label: 'En route', at: firstEvent('route') },
-          { key: 'delivered', label: 'Livrée', at: input.deliveredAt },
-        ];
-
-  const reached = raw.map((step) => Boolean(step.at));
-  const nextIndex = reached.findIndex((done) => !done);
-
-  return raw.map((step, index) => ({
-    ...step,
-    state:
-      reached[index]
-        ? 'done'
-        : index === nextIndex
-          ? 'current'
-          : 'todo',
-  }));
 }
 
 /* ------------------------------------------------------------------ *
@@ -192,7 +123,6 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
     storeSlug: string;
     storePhone: string | null;
     items: Array<{ id: string; name: string | null; quantity: number; total: string | null }>;
-    events: Array<{ id: string; status: string; createdAt: Date }>;
     /** Natures vendues : elles décident du vocabulaire affiché. */
     kinds: Array<{ kind: string | null }>;
     /** Fichiers, accès, clés : de quoi ouvrir ce qui a été acheté. */
@@ -227,7 +157,7 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
       .limit(1);
     if (!order) return null;
 
-    const [items, events, kinds, payments, downloads] = await Promise.all([
+    const [items, kinds, payments, downloads] = await Promise.all([
       db
         .select({
           id: orderItems.id,
@@ -237,14 +167,6 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
         })
         .from(orderItems)
         .where(eq(orderItems.orderId, order.order.id)),
-      db
-        .select({
-          id: deliveryEvents.id,
-          status: deliveryEvents.status,
-          createdAt: deliveryEvents.createdAt,
-        })
-        .from(deliveryEvents)
-        .where(eq(deliveryEvents.orderId, order.order.id)),
       db
         .select({ kind: digitalEntitlements.kind })
         .from(digitalEntitlements)
@@ -322,7 +244,6 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
     return {
       ...order,
       items,
-      events,
       kinds,
       downloads: usable,
       payUrl,
@@ -452,7 +373,7 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
             icon: <Clock size={20} aria-hidden="true" />,
             // Le montant est répété par le bouton : ici, on nomme la situation.
             title: digitalCopy.waiting,
-            facts: [digitalCopy.note],
+            facts: [],
           }
         : {
             tone: 'paid' as const,
@@ -463,7 +384,8 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
                 <Check size={20} strokeWidth={3} aria-hidden="true" />
               ),
             title: digitalCopy.ready,
-            facts: row.downloads.length > 0 ? [digitalCopy.note] : ['Votre accès arrive dans un instant.'],
+            facts:
+              row.downloads.length > 0 ? [] : ['Votre accès arrive dans un instant.'],
           };
     }
     return unpaid
@@ -487,19 +409,6 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
           ].filter((fact): fact is string => Boolean(fact)),
         };
   })();
-
-  const timeline = failed
-    ? []
-    : buildTimeline({
-        isDigital,
-        isPickup,
-        status,
-        orderCreatedAt: order.createdAt ?? null,
-        paidAt: row.payment?.paidAt ?? null,
-        deliveredAt: order.deliveredAt ?? null,
-        downloadsCount: row.downloads.length,
-        events: row.events,
-      });
 
   /* Faits de paiement : on n'affiche que ce qui est vrai. */
   const paidFacts = [
@@ -575,46 +484,6 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
         )}
       </section>
 
-      {/* Les faits, horodatés. Aucun jalon futur cliquable : c'est un relevé. */}
-      {timeline.length > 0 && (
-        <Section label="Suivi">
-          <ol role="list" className="mt-1">
-            {timeline.map((step, index) => (
-              <li key={step.key} className="relative flex gap-3 pb-3.5 last:pb-0">
-                {index < timeline.length - 1 && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute left-[5px] top-2.5 -bottom-1 w-px bg-line-strong"
-                  />
-                )}
-                <span
-                  aria-hidden="true"
-                  className={`relative mt-1 h-2.5 w-2.5 shrink-0 rounded-full ${
-                    step.state === 'done'
-                      ? 'bg-ink'
-                      : step.state === 'current'
-                        ? 'bg-white ring-2 ring-ink'
-                        : 'bg-white ring-1 ring-line-strong'
-                  }`}
-                />
-                <div className="flex min-w-0 flex-1 items-baseline justify-between gap-3">
-                  <span
-                    className={`min-w-0 truncate text-[13px] ${
-                      step.state === 'todo' ? 'text-market-muted-soft' : 'font-semibold text-ink'
-                    }`}
-                  >
-                    {step.label}
-                  </span>
-                  <span className="shrink-0 text-[11px] tabular-nums text-market-muted-soft">
-                    {step.at ? formatMoment(step.at) : '—'}
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </Section>
-      )}
-
       {/* Récapitulatif : les chiffres et la preuve de paiement, au même endroit. */}
       <Section label="Récapitulatif">
         <ReceiptRow label="Articles" value={formatMoney(order.subtotal)} />
@@ -653,11 +522,9 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
             Le guichet reste ouvert : le paiement se confirme tout seul dès qu’il aboutit.
           </p>
         )}
-        {unpaid && !row.payUrl && (
+        {unpaid && !row.payUrl && !isDigital && (
           <p className="mt-2 text-[11px] leading-4 text-market-muted">
-            {isDigital
-              ? digitalCopy.note
-              : 'Le paiement se fait en espèces ou par mobile money, directement au vendeur.'}
+            Le paiement se fait en espèces ou par mobile money, directement au vendeur.
           </p>
         )}
       </Section>
@@ -826,16 +693,7 @@ function FactRow({
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <main className="min-h-dvh bg-background">
-      <div className="mx-auto w-full max-w-[430px] px-4 pb-10 pt-5 sm:px-5">
-        <Link
-          href="/"
-          className="inline-block text-[15px] font-semibold tracking-tight text-ink"
-          aria-label="PosMarket, accueil"
-        >
-          Pos<span className="text-market">Market</span>
-        </Link>
-        <div className="pt-5">{children}</div>
-      </div>
+      <div className="mx-auto w-full max-w-[430px] px-4 pb-10 pt-6 sm:px-5">{children}</div>
     </main>
   );
 }
