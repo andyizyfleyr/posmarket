@@ -14,7 +14,7 @@ import { useRouter } from '@/components/RouterPolyfill';
 import { Plus } from 'lucide-react';
 import ConfirmationModal from '@/components/ConfirmationModal';
 import { digitalDownloadPath } from '@/lib/digital-link';
-import { DIGITAL_DEADLINE_REACHED, DIGITAL_KINDS, digitalSellerCopy, type DigitalKind } from '@/lib/digital-cta';
+import { DIGITAL_DEADLINE_REACHED, DIGITAL_KINDS, digitalSellerCopy, displayedOpens, type DigitalKind } from '@/lib/digital-cta';
 
 interface OrdersViewProps {
     orders: Order[];
@@ -1082,7 +1082,7 @@ const accessOf = (order: Order) => (order.digitalAccess || []).map(entry => ({
                                                             {/* Accès et location : la durée vendue, pas un quota. */}
                                                             {timed && (
                                                                 <>
-                                                                    <p>Ouvertures : <span className="font-semibold text-stone-900">{entry.openCount ?? 0}</span></p>
+                                                                    <p>Ouvertures : <span className="font-semibold text-stone-900">{displayedOpens(entry)}</span></p>
                                                                     <p>Dernier accès : <span className="font-semibold text-stone-900">{lastOpened || lastSeen || 'jamais'}</span></p>
                                                                     <p className="col-span-2">Accès jusqu’au : <span className="font-semibold text-stone-900">{untilMoment || 'sans échéance'}</span></p>
                                                                 </>

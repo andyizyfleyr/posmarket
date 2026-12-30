@@ -17,7 +17,7 @@ import { and, desc, eq, inArray } from 'drizzle-orm'
 import { readDigitalOpenStats } from '@/lib/digital-opens'
 import { toCsv } from '@/lib/csv'
 import { digitalDownloadUrl } from '@/lib/digital-link'
-import { DIGITAL_KINDS, normalizeDigitalKind } from '@/lib/digital-cta'
+import { DIGITAL_KINDS, displayedOpens, normalizeDigitalKind } from '@/lib/digital-cta'
 
 type Guard =
   | { ok: true; userId: string; isSuperAdmin?: boolean }
@@ -278,7 +278,10 @@ export async function exportDigitalAccessCsvAction(storeId: string): Promise<Csv
         row.version || '',
         row.license || '',
         row.licenseKey || '',
-        readDigitalOpenStats(row.context).opens,
+        displayedOpens({
+          openCount: readDigitalOpenStats(row.context).opens,
+          downloadCount: Number(row.downloadCount) || 0,
+        }),
         (() => {
           const lastOpen = readDigitalOpenStats(row.context).lastOpenAt;
           const moment = lastOpen || (row.lastDownloadAt ? new Date(row.lastDownloadAt) : null);

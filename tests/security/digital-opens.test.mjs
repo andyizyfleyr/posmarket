@@ -4,6 +4,7 @@ import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 
 import { readDigitalOpenStats } from '../../src/lib/digital-opens.ts';
+import { displayedOpens } from '../../src/lib/digital-cta.ts';
 
 /**
  * Ouvertures d'un achat numérique.
@@ -92,7 +93,7 @@ test('le tableau de bord lit les ouvertures, pas seulement les retraits', () => 
 });
 
 test('la fiche de commande du vendeur affiche le compteur d’ouvertures', () => {
-  assert.match(ordersView, /Ouvertures : <span[^>]*>\{entry\.openCount \?\? 0\}/);
+  assert.match(ordersView, /Ouvertures : <span[^>]*>\{displayedOpens\(entry\)\}/);
   assert.match(ordersView, /lastOpenAt/, 'la date du dernier accès ignore l’ouverture');
 });
 
@@ -107,6 +108,26 @@ test('un fichier reste « récupéré » au retrait, un accès à l’ouverture'
     /COALESCE\(\$\{digitalEntitlements\.context\} ->> 'opens', '0'\)/,
     'la relance se fie encore au seul compteur de retraits',
   );
+});
+
+test('la carte ne peut pas annoncer moins d’ouvertures que d’acheteurs récupérés', () => {
+  // Le compteur est né le 30/12 : les visites d'avant n'existent pas en base,
+  // mais un retrait prouve au moins une ouverture.
+  assert.equal(displayedOpens({ openCount: 0, downloadCount: 2 }), 1);
+  assert.equal(displayedOpens({ openCount: 5, downloadCount: 2 }), 5);
+  assert.equal(displayedOpens({ openCount: 0, downloadCount: 0 }), 0);
+  assert.equal(displayedOpens({}), 0);
+  assert.equal(displayedOpens(null), 0);
+  for (const entry of [
+    { openCount: 0, downloadCount: 1 },
+    { openCount: 0, downloadCount: 9 },
+    { openCount: 2, downloadCount: 0 },
+  ]) {
+    assert.ok(displayedOpens(entry) > 0, 'un acheteur récupéré afficherait zéro ouverture');
+  }
+  // Les deux cartes du tableau de bord lisent la même règle.
+  assert.match(dashboard, /displayedOpens\(entry\)/);
+  assert.match(read('src/app/actions/export.ts'), /displayedOpens\(\{/);
 });
 
 test('un retrait rafraîchit le cache des commandes du vendeur', () => {

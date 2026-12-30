@@ -15,6 +15,7 @@ import {
 import { DIGITAL_ALERT_ACTION_LABEL } from '@/lib/digital-alert-copy';
 import type { DigitalAlert, DigitalAlertKind, DigitalAlerts } from '@/lib/digital-delivery';
 import { awaitsOnlinePayment, countsAsSale } from '@/lib/sale-truth';
+import { displayedOpens } from '@/lib/digital-cta';
 
 /*
  * Une icône et un libellé par cause : le vendeur doit reconnaître d'un coup
@@ -292,8 +293,14 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
      */
     const opened = (entry: { openCount?: number | null; downloadCount?: number | null }) =>
       Number(entry.openCount) > 0 || Number(entry.downloadCount) > 0;
+    /*
+     * `displayedOpens` et non le seul compteur d'ouvertures : les visites
+     * d'avant le 30/12 n'ont jamais été enregistrées, mais un retrait prouve
+     * au moins une ouverture. Sans cela, la carte affichait « 0 » à côté d'un
+     * taux de récupération à 67 % — les deux se contredisaient.
+     */
     const sumOpens = (list: ReturnType<typeof accessOf>) =>
-      list.reduce((total, entry) => total + (Number(entry.openCount) || 0), 0);
+      list.reduce((total, entry) => total + displayedOpens(entry), 0);
     const rateOf = (list: ReturnType<typeof accessOf>) => list.length === 0
       ? 0
       : Math.round(list.filter(opened).length / list.length * 100);

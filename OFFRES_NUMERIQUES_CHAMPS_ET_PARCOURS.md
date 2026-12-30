@@ -460,6 +460,10 @@ Ce que ça change à l'écran :
 - **« Ouvertures »** somme les ouvertures sur la période ; **« Taux de
   récupération »** compte un acheteur récupéré s'il a ouvert son lien **ou**
   retiré son fichier (les achats antérieurs au compteur restent comptés).
+- **La couture est assumée** (`displayedOpens`) : les visites d'avant le 30/12
+  ne sont pas en base, mais un retrait prouve au moins une ouverture. Sans
+  cette règle, la carte affichait « Ouvertures 0 » à côté d'un taux de
+  récupération à 67 % — deux chiffres vrais, une impression de panne.
 - **La fiche de commande** affiche « Ouvertures » et « Dernier accès » sur le
   compteur d'ouvertures ; le badge reste précis par nature — un fichier est
   « Téléchargé » seulement s'il a été retiré.
