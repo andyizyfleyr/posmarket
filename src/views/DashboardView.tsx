@@ -340,32 +340,6 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
       .sort((a, b) => (b.views || 0) - (a.views || 0) || b.sold - a.sold)
       .slice(0, 5);
 
-    /*
-     * « Fichiers dormants » : publiés, en ligne, aucune vente payée depuis 30
-     * jours, et sortis du four depuis plus d'une semaine (un fichier publié hier
-     * n'est pas en sommeil, il démarre). La vente compte ici **payée** : une
-     * commande abandonnée ne doit pas blanchir un fichier.
-     */
-    const monthAgo = Date.now() - 30 * 86400000;
-    const weekAgo = Date.now() - 7 * 86400000;
-    const soldRecently = new Set<string>();
-    for (const order of orders) {
-      const date = new Date(order.date).getTime();
-      if (Number.isNaN(date) || date < monthAgo || !isPaid(order)) continue;
-      for (const item of order.items || []) {
-        if (item.product?.id) soldRecently.add(item.product.id);
-      }
-    }
-    const dormant = digitalProducts
-      .filter(product => product.isOnline !== false)
-      .filter(product => !soldRecently.has(product.id))
-      .filter(product => {
-        const created = product.createdAt ? new Date(product.createdAt).getTime() : 0;
-        return !created || created < weekAgo;
-      })
-      .sort((a, b) => (b.views || 0) - (a.views || 0))
-      .slice(0, 5);
-
     return {
       revenue,
       deliveryCollected,
@@ -394,7 +368,6 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
         customers: new Set(digitalCurrent.map(order => (order.buyerEmail || order.customer?.email || order.id))).size,
         topEarning,
         mostSeen,
-        dormant,
       },
     };
   }, [orders, products, startDate, endDate, selectedVertical, store]);
@@ -672,30 +645,6 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
       ))}
     </div>
   ) : <p className="py-8 text-center text-sm text-[#65676b]">Aucune vue ni vente pour l’instant.</p>}
-</section>
-<section className={panelClass}>
-  <div className="flex items-center justify-between gap-2 border-b border-[#e4e6eb] pb-3">
-    <h2 className="text-base font-semibold text-[#2b2f33] sm:text-lg">Offres dormantes</h2>
-    <Package size={20} className="shrink-0 text-[#2e3236]" />
-  </div>
-  {data.digital.dormant.length ? (
-    <div className="mt-2">
-      {data.digital.dormant.map(product => (
-        <button key={product.id} onClick={() => router.push(`/product/${product.id}`)} className={listButton}>
-          <span className="h-11 w-11 shrink-0"><ProductImage src={product.image} alt={product.name} sizes="44px" containerClassName="rounded-md" /></span>
-          <span className="min-w-0 flex-1 break-words text-xs font-semibold text-[#2b2f33] sm:truncate sm:text-sm">{product.name}</span>
-          {(product.views || 0) > 0 && (
-            <span className="shrink-0 text-xs font-semibold text-blue-600"><Eye size={13} className="mr-1 inline" aria-hidden="true" />{formatNumber(product.views || 0)}</span>
-          )}
-        </button>
-      ))}
-    </div>
-  ) : (
-    <div className="flex flex-col items-center py-7 text-center text-[#65676b]">
-      <Package size={23} aria-hidden="true" />
-      <p className="mt-2 text-sm">Aucune offre en sommeil.</p>
-    </div>
-  )}
 </section>
 
 </>)}

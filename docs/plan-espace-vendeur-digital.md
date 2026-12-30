@@ -235,17 +235,20 @@ Ordre recommandé, du plus actionnable au plus contemplatif :
    qu'un fichier alors que la boutique en vendait trois. Chaque ligne porte ses ventes de la période et ses
    vues cumulées. Les cartes n'ont pas de sous-titre : le titre dit déjà la métrique.
 
-5. **Fichiers dormants** (remplace « Catalogue numérique ») : publiés, **aucune vente payée depuis 30 j**, et
-   sortis du four depuis plus d'une semaine (un fichier publié hier n'est pas en sommeil, il démarre). La
-   vente doit être *payée* : une commande abandonnée ne blanchit pas un fichier.
+5. ~~**Fichiers dormants**~~ — **retiré le 30/12 à la demande du produit.** Le panneau occupait une
+   troisième colonne pour un classement que le vendeur ne pouvait pas actionner : il montrait ce qui ne se
+   vend pas, sans geste au bout. Le calcul (`dormant`, filtre « aucune vente payée depuis 30 j ») est partis
+   avec lui, pas seulement l'affichage : le tableau de bord n'a plus à parcourir toutes les commandes pour
+   une carte que personne ne lisait.
 
 ## Compteurs de vues : écriture immédiate
 
 Les incréments de vues étaient accumulés dans une `Map` de module puis écrits par un flush « fire and
 forget ». Sur Vercel, l'instance est gelée dès la réponse rendue : le tampon disparaissait avec elle et les
-compteurs restaient à zéro — d'où un panneau « Les plus vus » presque vide et « Fichiers dormants »
-toujours vide. Chaque vue unique par session déclenche désormais un `UPDATE` sur une ligne (clé primaire),
-attendu avant la réponse : une requête par vue, et la donnée survit à l'instance.
+compteurs restaient à zéro — d'où un panneau « Les plus vus » presque vide (et, à l'époque, un panneau
+« Fichiers dormants » toujours vide, depuis retiré). Chaque vue unique par session déclenche désormais un
+`UPDATE` sur une ligne (clé primaire), attendu avant la réponse : une requête par vue, et la donnée survit
+à l'instance.
 
 ## B3. Fiche produit / inventaire : les colonnes utiles
 
