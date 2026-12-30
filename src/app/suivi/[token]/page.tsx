@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { eq } from 'drizzle-orm';
 import {
   AlertTriangle,
   Check,
@@ -13,8 +12,9 @@ import {
   Phone,
   Truck,
 } from 'lucide-react';
+import { eq } from 'drizzle-orm';
 import { db } from '@/db';
-import { deliveryEvents, digitalEntitlements, orderItems, orderPayments, orders, stores } from '@/db/schema';
+import { deliveryEvents, digitalEntitlements, orderItems, orderPayments, orders, products, stores } from '@/db/schema';
 import {
   DELIVERY_BUYER_LABELS,
   formatEtaRange,
@@ -23,6 +23,9 @@ import {
 } from '@/constants/delivery';
 import { storeUrl } from '@/lib/store-url';
 import { saspayCheckoutHostAllowed } from '@/lib/saspay';
+import { confirmStorePaymentByTrackingToken } from '@/lib/store-payments';
+import { digitalDownloadPath } from '@/lib/digital-link';
+import PaymentConfirmationWatcher from '@/components/storefront/PaymentConfirmationWatcher';
 import { DIGITAL_KINDS, digitalTrackingCopy, normalizeDigitalKind, type DigitalKind } from '@/lib/digital-cta';
 
 /**
@@ -101,25 +104,35 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
     return <Shell><Notice title="Lien incomplet" body="Ce lien de suivi est incomplet. Demandez-le à nouveau à la boutique." /></Shell>;
   }
 
-  let row:
-    | {
-        order: typeof orders.$inferSelect;
-        storeName: string;
-        storeSlug: string;
-        storePhone: string | null;
-        items: Array<{ id: string; name: string | null; quantity: number; total: string | null }>;
-        events: Array<{ id: string; status: string; createdAt: Date }>;
-        /** Natures vendues : elles décident du vocabulaire affiché. */
-        kinds: Array<{ kind: string | null }>;
-        /**
-         * Guichet en attente. SasPay n'a pas de widget : sans ce lien, un
-         * acheteur qui ferme l'onglet n'a plus aucun moyen de payer.
-         */
-        payUrl: string | null;
-      }
-    | null = null;
+  type TrackingRow = {
+    order: typeof orders.$inferSelect;
+    storeName: string;
+    storeSlug: string;
+    storePhone: string | null;
+    items: Array<{ id: string; name: string | null; quantity: number; total: string | null }>;
+    events: Array<{ id: string; status: string; createdAt: Date }>;
+    /** Natures vendues : elles décident du vocabulaire affiché. */
+    kinds: Array<{ kind: string | null }>;
+    /** Fichiers, accès, clés : de quoi ouvrir ce qui a été acheté. */
+    downloads: Array<{ token: string; name: string; kind: string }>;
+    /**
+     * Guichet en attente. SasPay n'a pas de widget : sans ce lien, un
+     * acheteur qui ferme l'onglet n'a plus aucun moyen de payer.
+     */
+    payUrl: string | null;
+    /** Paiement en ligne encore ouvert, à revérifier auprès du fournisseur. */
+    pendingOnline: { provider: string; updatedAt: Date | null; checkoutId: string | null } | null;
+  };
 
-  try {
+  /**
+   * Une lecture unique de la commande.
+   *
+   * Extraite en fonction parce que la page la rejoue : un paiement mobile money
+   * peut avoir abouti sans que le webhook soit arrivé, et il faut alors relire
+   * la commande **après** l'avoir fait confirmer. Sans cette seconde lecture,
+   * l'acheteur qui venait de payer relisait « Payer maintenant ».
+   */
+  const load = async (): Promise<TrackingRow | null> => {
     const [order] = await db
       .select({
         order: orders,
@@ -131,56 +144,139 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
       .innerJoin(stores, eq(orders.storeId, stores.id))
       .where(eq(orders.trackingToken, token))
       .limit(1);
+    if (!order) return null;
 
-    if (order) {
-      const [items, events, kinds, payments] = await Promise.all([
-        db
-          .select({
-            id: orderItems.id,
-            name: orderItems.productName,
-            quantity: orderItems.quantity,
-            total: orderItems.total,
-          })
-          .from(orderItems)
-          .where(eq(orderItems.orderId, order.order.id)),
-        db
-          .select({
-            id: deliveryEvents.id,
-            status: deliveryEvents.status,
-            createdAt: deliveryEvents.createdAt,
-          })
-          .from(deliveryEvents)
-          .where(eq(deliveryEvents.orderId, order.order.id)),
-        db
-          .select({ kind: digitalEntitlements.kind })
-          .from(digitalEntitlements)
-          .where(eq(digitalEntitlements.orderId, order.order.id)),
-        db
-          .select({
-            provider: orderPayments.provider,
-            status: orderPayments.status,
-            checkoutUrl: orderPayments.checkoutUrl,
-          })
-          .from(orderPayments)
-          .where(eq(orderPayments.orderId, order.order.id))
-          .limit(1),
-      ]);
-      /*
-       * Le lien de guichet vient de la base : on le rend uniquement pour
-       * SasPay, en attente, et sur un hôte de confiance — jamais une URL
-       * arbitraire qui transformerait la page publique en redirection ouverte.
-       */
-      const pending = payments[0];
-      let payUrl: string | null = null;
-      if (pending?.provider === 'saspay' && pending.status === 'PENDING' && pending.checkoutUrl) {
-        try {
-          const url = new URL(pending.checkoutUrl);
-          if (url.protocol === 'https:' && saspayCheckoutHostAllowed(url.hostname)) payUrl = url.toString();
-        } catch {
-          payUrl = null;
-        }
+    const [items, events, kinds, payments, downloads] = await Promise.all([
+      db
+        .select({
+          id: orderItems.id,
+          name: orderItems.productName,
+          quantity: orderItems.quantity,
+          total: orderItems.total,
+        })
+        .from(orderItems)
+        .where(eq(orderItems.orderId, order.order.id)),
+      db
+        .select({
+          id: deliveryEvents.id,
+          status: deliveryEvents.status,
+          createdAt: deliveryEvents.createdAt,
+        })
+        .from(deliveryEvents)
+        .where(eq(deliveryEvents.orderId, order.order.id)),
+      db
+        .select({ kind: digitalEntitlements.kind })
+        .from(digitalEntitlements)
+        .where(eq(digitalEntitlements.orderId, order.order.id)),
+      db
+        .select({
+          provider: orderPayments.provider,
+          status: orderPayments.status,
+          checkoutUrl: orderPayments.checkoutUrl,
+          providerCheckoutId: orderPayments.providerCheckoutId,
+          updatedAt: orderPayments.updatedAt,
+        })
+        .from(orderPayments)
+        .where(eq(orderPayments.orderId, order.order.id))
+        .limit(1),
+      db
+        .select({
+          token: digitalEntitlements.token,
+          status: digitalEntitlements.status,
+          expiresAt: digitalEntitlements.expiresAt,
+          revokedAt: digitalEntitlements.revokedAt,
+          kind: digitalEntitlements.kind,
+          productName: products.name,
+        })
+        .from(digitalEntitlements)
+        .leftJoin(products, eq(products.id, digitalEntitlements.productId))
+        .where(eq(digitalEntitlements.orderId, order.order.id)),
+    ]);
+
+    /*
+     * Un lien n'est proposé que s'il peut réellement ouvrir quelque chose :
+     * révoqué, expiré ou en précommande, il mènerait à une page d'excuse. La
+     * page de téléchargement reste seule juge du quota — on ne fait ici que
+     * filtrer ce qui ne peut déjà plus servir.
+     */
+    const now = Date.now();
+    const usable = downloads
+      .filter(
+        (item) =>
+          item.status === 'active' &&
+          !item.revokedAt &&
+          (!item.expiresAt || new Date(item.expiresAt).getTime() > now),
+      )
+      .map((item) => ({
+        token: item.token,
+        name: item.productName || 'Votre achat',
+        kind: item.kind,
+      }));
+
+    /*
+     * Le lien de guichet vient de la base : on le rend uniquement pour
+     * SasPay, en attente, et sur un hôte de confiance — jamais une URL
+     * arbitraire qui transformerait la page publique en redirection ouverte.
+     */
+    const pending = payments[0];
+    let payUrl: string | null = null;
+    if (pending?.provider === 'saspay' && pending.status === 'PENDING' && pending.checkoutUrl) {
+      try {
+        const url = new URL(pending.checkoutUrl);
+        if (url.protocol === 'https:' && saspayCheckoutHostAllowed(url.hostname)) payUrl = url.toString();
+      } catch {
+        payUrl = null;
       }
-      row = { ...order, items, events, kinds, payUrl };
+    }
+
+    return {
+      ...order,
+      items,
+      events,
+      kinds,
+      downloads: usable,
+      payUrl,
+      pendingOnline:
+        pending && pending.status === 'PENDING' && pending.provider !== 'cod' && pending.provider !== 'ussd'
+          ? {
+              provider: pending.provider,
+              updatedAt: pending.updatedAt ?? null,
+              checkoutId: pending.providerCheckoutId ?? null,
+            }
+          : null,
+    };
+  };
+
+  let row: TrackingRow | null = null;
+
+  try {
+    row = await load();
+    /*
+     * Le webhook d'un fournisseur ne vient pas toujours (URL non déclarée chez
+     * lui, panne réseau, redéploiement) et le retour du guichet n'est pas
+     * garanti : on redemande donc l'état réel à la source, une fois, à
+     * l'ouverture de la page. Un paiement mobile money s'encaisse sur le
+     * téléphone de l'acheteur ; c'est ici qu'il vient lire le résultat.
+     *
+     * Borné dans le temps : un guichet lent ne doit pas retarder l'affichage,
+     * le navigateur réessaiera tout seul (`PaymentConfirmationWatcher`).
+     */
+    const recent =
+      row?.pendingOnline?.updatedAt != null &&
+      Date.now() - new Date(row.pendingOnline.updatedAt).getTime() < 5_000;
+    if (row && row.pendingOnline && !recent && String(row.order.paymentStatus).toUpperCase() !== 'PAID') {
+      const confirmed = await Promise.race([
+        confirmStorePaymentByTrackingToken({ orderId: row.order.id, trackingToken: token }).catch(
+          (error) => {
+            console.error('[suivi] confirmation du paiement impossible:', error);
+            return { success: false as const };
+          },
+        ),
+        new Promise<{ success: false }>((resolve) => setTimeout(() => resolve({ success: false }), 4_000)),
+      ]);
+      if (confirmed.success && String((confirmed as { status?: string }).status || '').toUpperCase() === 'PAID') {
+        row = await load();
+      }
     }
   } catch (error) {
     console.error('[suivi] lecture impossible:', error);
@@ -387,13 +483,25 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
         )}
         <div className="mt-2 flex items-baseline justify-between gap-3 border-t border-line-soft pt-2">
           <span className="text-[12px] font-semibold text-ink">
-            {unpaid ? 'À régler à la remise' : 'Total payé'}
+            {unpaid
+              ? isDigital
+                ? 'Montant à payer'
+                : 'À régler à la remise'
+              : 'Total payé'}
           </span>
           <span className="text-[15px] font-semibold tabular-nums text-ink">
             {formatMoney(order.total)}
           </span>
         </div>
-        {unpaid && row.payUrl && (
+        {/*
+         * Paiement mobile money déjà lancé : on le dit et on le vérifie, plutôt
+         * que de redemander « Payer » à quelqu'un qui vient de payer. Le
+         * guichet reste accessible pour qui n'a pas terminé.
+         */}
+        {unpaid && row.pendingOnline && (
+          <PaymentConfirmationWatcher orderId={order.id} trackingToken={token} />
+        )}
+        {unpaid && row.payUrl && !row.pendingOnline && (
           <a
             href={row.payUrl}
             rel="noopener noreferrer"
@@ -404,14 +512,54 @@ export default async function DeliveryTrackingPage({ params }: PageProps) {
         )}
         {unpaid && (
           <p className="mt-1.5 text-[11px] leading-4 text-market-muted">
-            {row.payUrl
-              ? 'Le guichet SasPay est encore ouvert : le paiement se confirme automatiquement dès qu’il aboutit.'
-              : isDigital
-                ? digitalCopy.note
-                : 'Le paiement se fait en espèces ou par mobile money, directement au vendeur.'}
+            {row.pendingOnline
+              ? 'Dès que l’opérateur confirme le paiement, cette page passe au vert toute seule. Le guichet reste ouvert si vous ne l’avez pas terminé.'
+              : row.payUrl
+                ? 'Le guichet SasPay est encore ouvert : le paiement se confirme automatiquement dès qu’il aboutit.'
+                : isDigital
+                  ? digitalCopy.note
+                  : 'Le paiement se fait en espèces ou par mobile money, directement au vendeur.'}
           </p>
         )}
+        {unpaid && row.payUrl && row.pendingOnline && (
+          <a
+            href={row.payUrl}
+            rel="noopener noreferrer"
+            className="mt-2 block text-center text-[11px] font-semibold text-market-muted underline decoration-line-strong underline-offset-2"
+          >
+            Reprendre le paiement sur SasPay
+          </a>
+        )}
       </div>
+
+      {/*
+       * Ce que l'acheteur vient chercher : son fichier. La page de suivi le
+       * laissait sans lien alors qu'elle annonçait « Fichier disponible » — il
+       * fallait retrouver l'e-mail. Le jeton d'accès est celui de la commande,
+       * il n'ouvre rien d'autre.
+       */}
+      {!unpaid && isDigital && row.downloads.length > 0 && (
+        <div className="mt-3 rounded-2xl border border-line-soft bg-white p-3.5">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-market-muted-soft">
+            {row.downloads.length > 1 ? 'Vos achats' : 'Votre achat'}
+          </p>
+          <ul className="mt-2 space-y-2">
+            {row.downloads.map((item) => (
+              <li key={item.token}>
+                <Link
+                  href={digitalDownloadPath(item.token)}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-line-soft px-3 py-2.5 text-[12px] font-semibold text-ink transition-colors hover:bg-[#fafafa]"
+                >
+                  <span className="min-w-0 truncate">{item.name}</span>
+                  <span className="shrink-0 text-market-muted">
+                    {item.kind === 'booking' ? 'Voir le rendez-vous' : item.kind === 'license' ? 'Voir la clé' : 'Ouvrir'}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* Articles : la quantité suffit, le prix unitaire n'apporte rien ici. */}
       {row.items.length > 0 && (

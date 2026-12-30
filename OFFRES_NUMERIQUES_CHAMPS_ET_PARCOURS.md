@@ -319,6 +319,17 @@ redirige maintenant vers le suivi de la commande plutôt que vers l'accueil.
 Rouvrir la feuille pour un produit dont le guichet est encore ouvert propose
 de reprendre ce paiement au lieu de créer une seconde commande.
 
+### « J'ai payé, la page dit encore de payer »
+
+Constaté le 30/12 : SasPay affiche « Ce paiement a déjà été réglé » et la page
+de suivi annonce toujours « Fichier en attente de paiement / Payer maintenant ».
+La page lisait la base, jamais le fournisseur, et le webhook n'était pas arrivé.
+Désormais : la page de suivi fait confirmer le paiement par SasPay à
+l'ouverture, un veilleur léger la rafraîchit toutes les 5 secondes tant que
+rien n'est confirmé, et le cron quotidien rattrape les commandes que personne
+ne rouvre. Le fichier acheté y gagne aussi son lien direct
+(`/telechargement/<jeton>`) : la page annonçait « disponible » sans l'ouvrir.
+
 ### Ce que le paiement écrit
 
 Deux natures naissent `pending`, pour deux raisons distinctes :
