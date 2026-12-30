@@ -156,6 +156,28 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
   }, []);
   React.useEffect(() => { setSelectedVertical(store?.business_type || 'all'); }, [store?.business_type]);
 
+  /*
+   * Les compteurs d'usage (ouvertures, récupération) bougent côté acheteur,
+   * pas ici : le vendeur qui laisse l'onglet ouvert lisait un chiffre figé
+   * jusqu'au prochain rechargement complet. On redemande les données du serveur
+   * au retour sur l'onglet, au plus une fois toutes les 30 secondes.
+   */
+  React.useEffect(() => {
+    let last = Date.now();
+    const refreshIfStale = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - last < 30_000) return;
+      last = Date.now();
+      router.refresh();
+    };
+    document.addEventListener('visibilitychange', refreshIfStale);
+    window.addEventListener('focus', refreshIfStale);
+    return () => {
+      document.removeEventListener('visibilitychange', refreshIfStale);
+      window.removeEventListener('focus', refreshIfStale);
+    };
+  }, [router]);
+
   const applyPreset = (days: number) => {
     const end = new Date();
     const start = new Date(end);
@@ -260,13 +282,24 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
     const accessOf = (list: Order[]) => list.flatMap(order => order.digitalAccess || []);
     const accessCurrent = accessOf(paidDigital);
     const accessPrevious = accessOf(paidDigitalPrevious);
-    const sumDownloads = (list: ReturnType<typeof accessOf>) => list.reduce((total, entry) => total + (Number(entry.downloadCount) || 0), 0);
+    /*
+     * « Ouvertures » comptait `downloadCount`, qui n'augmente qu'à la fin d'un
+     * transfert de fichier. Un acheteur d'accès, de licence ou de rendez-vous
+     * n'a aucun octet à transférer : sa visite ne comptait jamais, la carte
+     * restait à zéro et le taux de récupération figé. On lit maintenant
+     * `openCount` (ouvertures du lien d'achat), et le retrait reste compté
+     * comme une récupération pour les achats antérieurs au nouveau compteur.
+     */
+    const opened = (entry: { openCount?: number | null; downloadCount?: number | null }) =>
+      Number(entry.openCount) > 0 || Number(entry.downloadCount) > 0;
+    const sumOpens = (list: ReturnType<typeof accessOf>) =>
+      list.reduce((total, entry) => total + (Number(entry.openCount) || 0), 0);
     const rateOf = (list: ReturnType<typeof accessOf>) => list.length === 0
       ? 0
-      : Math.round(list.filter(entry => (Number(entry.downloadCount) || 0) > 0).length / list.length * 100);
+      : Math.round(list.filter(opened).length / list.length * 100);
 
-    const downloads = sumDownloads(accessCurrent);
-    const downloadsPrevious = sumDownloads(accessPrevious);
+    const downloads = sumOpens(accessCurrent);
+    const downloadsPrevious = sumOpens(accessPrevious);
     const recoveryRate = rateOf(accessCurrent);
     const recoveryRatePrevious = rateOf(accessPrevious);
 

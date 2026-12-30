@@ -3,6 +3,7 @@ import { db } from './index';
 import { products, customers, orders, orderItems, stores, profiles, productStats, invoices, digitalEntitlements, digitalBookings } from './schema';
 import { lightweightProductFields } from './lightweight-product';
 import { eq, desc, inArray, sql, and } from 'drizzle-orm';
+import { readDigitalOpenStats } from '@/lib/digital-opens';
 import { resyncVariantsFromJson } from './variants';
 import { Product, Customer } from '@/types';
 
@@ -67,6 +68,9 @@ type DigitalAccessRes = {
   token: string;
   downloadCount: number;
   lastDownloadAt: Date | null;
+  /** Ouvertures du lien d'achat : la mesure des offres sans fichier. */
+  openCount: number;
+  lastOpenAt: Date | null;
   expiresAt: Date | null;
   revokedAt: Date | null;
   accessEmailSentAt: Date | null;
@@ -592,6 +596,7 @@ async function getOrdersForStore(storeId: string, limit: number | null = 100) {
           token: digitalEntitlements.token,
           downloadCount: digitalEntitlements.downloadCount,
           lastDownloadAt: digitalEntitlements.lastDownloadAt,
+          context: digitalEntitlements.context,
           expiresAt: digitalEntitlements.expiresAt,
           revokedAt: digitalEntitlements.revokedAt,
           accessEmailSentAt: digitalEntitlements.accessEmailSentAt,
@@ -624,6 +629,8 @@ async function getOrdersForStore(storeId: string, limit: number | null = 100) {
           token: row.token,
           downloadCount: Number(row.downloadCount) || 0,
           lastDownloadAt: row.lastDownloadAt,
+          openCount: readDigitalOpenStats(row.context).opens,
+          lastOpenAt: readDigitalOpenStats(row.context).lastOpenAt,
           expiresAt: row.expiresAt,
           revokedAt: row.revokedAt,
           accessEmailSentAt: row.accessEmailSentAt,

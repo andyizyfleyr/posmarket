@@ -2,6 +2,8 @@ import { cache } from 'react'
 import { db } from '@/db'
 import { digitalBookings, digitalEntitlements, orders, products, stores } from '@/db/schema'
 import { eq } from 'drizzle-orm'
+import { refreshTag } from '@/lib/revalidate'
+import { bumpDigitalOpen } from '@/lib/digital-opens'
 import { accessHeadline, normalizeDigitalKind, type DigitalKind } from '@/lib/digital-cta'
 import { sanitizeDigitalLinks, type DigitalLink } from '@/lib/digital-links'
 
@@ -47,6 +49,8 @@ export type DigitalAccessInfo = {
   token: string;
   entitlementId: string | null;
   orderId: string | null;
+  /** Boutique du droit : sert à invalider le cache de ses commandes. */
+  storeId: string | null;
   storeName: string;
   storeSlug: string | null;
   productName: string;
@@ -91,6 +95,7 @@ export type DigitalAccessInfo = {
 const EMPTY: Omit<DigitalAccessInfo, 'reason' | 'token'> = {
   entitlementId: null,
   orderId: null,
+  storeId: null,
   storeName: 'la boutique',
   storeSlug: null,
   productName: 'Achat numérique',
@@ -250,6 +255,7 @@ export const resolveDigitalAccess = cache(async function resolveDigitalAccess(
     .select({
       entitlementId: digitalEntitlements.id,
       orderId: orders.id,
+      storeId: digitalEntitlements.storeId,
       purchasedAt: orders.date,
       total: orders.total,
       paymentStatus: orders.paymentStatus,
@@ -298,6 +304,7 @@ export const resolveDigitalAccess = cache(async function resolveDigitalAccess(
     token,
     entitlementId: row.entitlementId,
     orderId: row.orderId,
+    storeId: row.storeId || null,
     storeName: row.storeName || 'la boutique',
     storeSlug: row.storeSlug || null,
     productName: row.productName || 'Fichier numérique',
@@ -468,5 +475,34 @@ export function digitalAccessStatus(reason: DigitalAccessReason): number {
       return 409
     default:
       return 200
+  }
+}
+
+/**
+ * Enregistre une ouverture du lien d'achat.
+ *
+ * Séparée du compteur de retraits : ouvrir sa page ne doit pas consommer un
+ * téléchargement de son quota. C'est cette mesure que lit le tableau de bord
+ * (« Ouvertures », taux de récupération) — sans elle, un acheteur d'accès, de
+ * licence ou de rendez-vous restait invisible : il n'a aucun fichier à
+ * transférer, donc `download_count` ne bougeait jamais.
+ *
+ * L'écriture est **attendue** par l'appelant : lancée sans attente au moment
+ * d'une réponse en flux, elle pouvait être coupée avant d'atteindre la base
+ * (constaté sur le compteur de téléchargements). Une erreur ne casse jamais la
+ * page : le compteur est une mesure, pas une permission.
+ */
+export async function recordDigitalOpen(info: {
+  entitlementId: string | null;
+  storeId: string | null;
+}): Promise<void> {
+  if (!info.entitlementId) return;
+  try {
+    await bumpDigitalOpen(info.entitlementId);
+    // Le tableau de bord lit les commandes via `unstable_cache` : sans cette
+    // invalidation, la nouvelle ouverture n'apparaissait qu'au bout d'une minute.
+    if (info.storeId) refreshTag(`orders:${info.storeId}`);
+  } catch (error) {
+    console.error('[digital] ouverture non comptée', error);
   }
 }

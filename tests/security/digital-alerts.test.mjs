@@ -116,6 +116,11 @@ test('l’export CSV nomme la nature et la bonne échéance', () => {
   assert.match(source, /'Échéance'/, 'colonne Échéance absente');
   assert.match(source, /digitalBookings, eq\(digitalBookings\.id/, 'le créneau n’est pas joint');
   assert.match(source, /kind === 'booking'\) return row\.bookingStartsAt/, 'le créneau n’est pas l’échéance');
-  // « Jamais téléchargé » ne concerne qu'un fichier.
-  assert.match(source, /return kind === 'file' \? 'Jamais téléchargé' : 'Jamais ouvert'/);
+  /*
+   * « Jamais téléchargé » ne concerne qu'un fichier : un accès se juge sur ses
+   * ouvertures (le compteur de retraits ne bouge jamais pour lui), un fichier
+   * sur ses retraits (le quota le prouve).
+   */
+  assert.match(source, /return Number\(row\.downloadCount\) > 0 \? 'Téléchargé' : 'Jamais téléchargé'/);
+  assert.match(source, /opened\.opens > 0 \|\| Number\(row\.downloadCount\) > 0 \? 'Ouvert' : 'Jamais ouvert'/);
 });

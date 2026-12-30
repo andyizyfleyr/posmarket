@@ -16,6 +16,7 @@ import {
   resolveDigitalAccess,
 } from '@/lib/digital-access'
 import type { DigitalAccessInfo } from '@/lib/digital-access'
+import { refreshTag } from '@/lib/revalidate'
 
 /**
  * Flux de téléchargement d'un produit digital.
@@ -77,7 +78,7 @@ async function serveRedirect(info: DigitalAccessInfo) {
   if (DIGITAL_PART_KEY_RE.test(info.fileKey)) {
     const download = await streamParts(info)
     if (!download) return busy()
-    await countDownload(info.entitlementId)
+    await countDownload(info)
     return download
   }
 
@@ -87,7 +88,7 @@ async function serveRedirect(info: DigitalAccessInfo) {
   )
   if (!url) return busy()
 
-  await countDownload(info.entitlementId)
+  await countDownload(info)
 
   return NextResponse.redirect(url, { status: 302, headers: { 'cache-control': 'no-store' } })
 }
@@ -116,7 +117,7 @@ async function serveStream(info: DigitalAccessInfo) {
    * téléchargement sur le quota de l'acheteur.
    */
   const onDone = () => {
-    void countDownload(info.entitlementId)
+    void countDownload(info)
   }
 
   let stream: ReadableStream<Uint8Array>
@@ -194,11 +195,14 @@ async function streamParts(info: DigitalAccessInfo): Promise<Response | null> {
 }
 
 /** Compteur d'usage : sert au vendeur et au support, jamais bloquant. */
-async function countDownload(entitlementId: string | null) {
-  if (!entitlementId) return
+async function countDownload(info: DigitalAccessInfo) {
+  if (!info.entitlementId) return
   await db
     .update(digitalEntitlements)
     .set({ downloadCount: sql`${digitalEntitlements.downloadCount} + 1`, lastDownloadAt: new Date() })
-    .where(eq(digitalEntitlements.id, entitlementId))
+    .where(eq(digitalEntitlements.id, info.entitlementId))
     .catch(() => undefined)
+  // Le tableau de bord lit les commandes en cache : sans cela, le retrait
+  // n'apparaissait qu'au bout d'une minute.
+  if (info.storeId) refreshTag(`orders:${info.storeId}`)
 }

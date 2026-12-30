@@ -14,6 +14,7 @@ import {
   digitalEntitlements,
 } from '@/db/schema'
 import { and, desc, eq, inArray } from 'drizzle-orm'
+import { readDigitalOpenStats } from '@/lib/digital-opens'
 import { toCsv } from '@/lib/csv'
 import { digitalDownloadUrl } from '@/lib/digital-link'
 import { DIGITAL_KINDS, normalizeDigitalKind } from '@/lib/digital-cta'
@@ -202,6 +203,7 @@ export async function exportDigitalAccessCsvAction(storeId: string): Promise<Csv
         token: digitalEntitlements.token,
         downloadCount: digitalEntitlements.downloadCount,
         lastDownloadAt: digitalEntitlements.lastDownloadAt,
+        context: digitalEntitlements.context,
         expiresAt: digitalEntitlements.expiresAt,
         accessUntil: digitalEntitlements.accessUntil,
         licenseKey: digitalEntitlements.licenseKey,
@@ -245,8 +247,13 @@ export async function exportDigitalAccessCsvAction(storeId: string): Promise<Csv
       } else if (row.expiresAt && new Date(row.expiresAt).getTime() < now) {
         return 'Expiré'
       }
-      if (Number(row.downloadCount) > 0) return kind === 'file' ? 'Téléchargé' : 'Ouvert'
-      return kind === 'file' ? 'Jamais téléchargé' : 'Jamais ouvert'
+      // Un accès s'ouvre, un fichier se retire : deux compteurs, deux mots.
+      // Un fichier est récupéré quand il est retiré ; un accès quand il est ouvert.
+      const opened = readDigitalOpenStats(row.context);
+      if (kind === 'file' || kind === 'preorder') {
+        return Number(row.downloadCount) > 0 ? 'Téléchargé' : 'Jamais téléchargé'
+      }
+      return opened.opens > 0 || Number(row.downloadCount) > 0 ? 'Ouvert' : 'Jamais ouvert'
     }
 
     /** La date qui compte pour l'acheteur, selon la nature. */
@@ -271,8 +278,12 @@ export async function exportDigitalAccessCsvAction(storeId: string): Promise<Csv
         row.version || '',
         row.license || '',
         row.licenseKey || '',
-        Number(row.downloadCount) || 0,
-        row.lastDownloadAt ? new Date(row.lastDownloadAt).toLocaleString('fr-FR') : '',
+        readDigitalOpenStats(row.context).opens,
+        (() => {
+          const lastOpen = readDigitalOpenStats(row.context).lastOpenAt;
+          const moment = lastOpen || (row.lastDownloadAt ? new Date(row.lastDownloadAt) : null);
+          return moment ? moment.toLocaleString('fr-FR') : '';
+        })(),
         deadline(row),
         state(row),
         digitalDownloadUrl(row.token),
