@@ -159,6 +159,25 @@ un fichier.
 | Tunnel panier | « Vos achats », réassurance de la nature, jamais « Téléchargement » |
 | Menu, Réglages, tableau de bord | « Catalogue », « Contenus », « Offres vendues », « Ouvertures » |
 
+### La page de suivi : une seule colonne, un seul verdict
+
+`/suivi/<jeton>` est lue dans de mauvaises conditions — écran de 360 px, une
+main, forfait lent — et le plus souvent juste après un paiement mobile money.
+La mise en page suit donc trois règles, verrouillées par
+`tests/security/tracking-page-design.test.mjs` :
+
+| Règle | Pourquoi |
+|---|---|
+| **Un seul bouton plein**, dans le bloc de tête : payer ou ouvrir le fichier | deux boutons noirs de même poids obligent à choisir, donc à hésiter |
+| **Aucune couleur en dur** : les tons d'état viennent du thème (`paid`, `wait`, `moving`, `failed`) | la page reste accordée à la marque au premier changement de palette |
+| **Aucune carte vide** : une section sans contenu ne se rend pas | c'est ce défaut qui laissait une pilule blanche sous le titre |
+
+L'ordre est fixe : contexte (boutique · commande), **verdict** (état + action),
+chronologie des faits horodatés, récapitulatif (montants, moyen, référence
+copiable), adresse/livreur, articles, puis deux actions discrètes (appeler,
+voir la boutique). Un jalon de chronologie n'invente jamais d'heure : un tiret
+reste possible.
+
 Le compteur d'un droit change aussi de mot (`digitalUsageLabel`) :
 téléchargements pour un fichier, ouvertures pour un accès ou un rendez-vous,
 consultations pour une licence.
