@@ -835,102 +835,13 @@ export async function saspayCheckoutProbe(
 }
 
 /**
- * Le guichet SasPay accepte-t-il d'être affiché dans une iframe ?
+ * SasPay interdit d'être encadré : `X-Frame-Options: DENY` est servi par nginx
+ * sur `checkout.saspay.me` comme sur `sandbox-checkout.saspay.me`. Aucune
+ * iframe ne peut donc afficher son guichet, quel que soit le réglage de notre
+ * côté : la page de paiement s'ouvre dans l'onglet de l'acheteur, au clic sur
+ * « Payer », et son retour nous ramène sur le suivi de la commande.
  *
- * Le paiement doit se dérouler dans la feuille de PosMarket, pas dans un
- * onglet qui fait perdre l'achat en cours. Mais un fournisseur peut interdire
- * l'encadrement (`X-Frame-Options`, `frame-ancestors`) : dans ce cas la page
- * resterait blanche, ce qui est pire qu'un onglet. On demande donc la réponse
- * au serveur, qui lit les en-têtes avant que le navigateur n'affiche quoi que
- * ce soit.
- *
- * `headers` est volontairement une simple liste de couples pour que la
- * décision reste testable sans réseau.
+ * (La lecture des en-têtes `frame-ancestors` a existé ici le temps de vérifier
+ * ce point — la réponse du fournisseur est constante, la vérification n'a plus
+ * d'objet.)
  */
-export function saspayFrameAllowed(
-  headers: { get(name: string): string | null },
-  ourOrigin: string,
-): boolean {
-  const xfo = (headers.get('x-frame-options') || '').trim().toLowerCase();
-  if (xfo) {
-    // `ALLOW-FROM` n'est plus appliqué par les navigateurs : refus par défaut.
-    if (xfo.includes('deny') || xfo.includes('sameorigin') || xfo.includes('allow-from')) return false;
-  }
-  const csp = headers.get('content-security-policy') || '';
-  const directive = csp
-    .split(';')
-    .map((part) => part.trim())
-    .find((part) => part.toLowerCase().startsWith('frame-ancestors'));
-  if (!directive) return true;
-  const sources = directive.split(/\s+/).slice(1).map((value) => value.toLowerCase());
-  if (sources.length === 0) return true;
-  if (sources.includes("'none'")) return false;
-  let origin = '';
-  try {
-    origin = new URL(ourOrigin).origin.toLowerCase();
-  } catch {
-    origin = '';
-  }
-  if (sources.includes('*')) return true;
-  return Boolean(origin) && sources.some((source) => source === origin || source === `${origin}/`);
-}
-
-export type SaspayFramePolicy = {
-  frameable: boolean;
-  host: string;
-  /** Explication courte, pour les journaux et l'écran (jamais un secret). */
-  reason: string;
-};
-
-const framePolicyCache = new Map<string, { at: number; policy: SaspayFramePolicy }>();
-const FRAME_POLICY_TTL_MS = 10 * 60_000;
-
-/** Lit les en-têtes du guichet (jamais suivie hors de saspay.me). */
-export async function saspayCheckoutFramePolicy(checkoutUrl: string): Promise<SaspayFramePolicy> {
-  let url: URL;
-  try {
-    url = new URL(checkoutUrl);
-  } catch {
-    return { frameable: false, host: '', reason: 'adresse invalide' };
-  }
-  if (url.protocol !== 'https:' || !saspayCheckoutHostAllowed(url.hostname)) {
-    return { frameable: false, host: url.hostname, reason: 'hôte non autorisé' };
-  }
-  const cached = framePolicyCache.get(url.origin);
-  if (cached && Date.now() - cached.at < FRAME_POLICY_TTL_MS) return cached.policy;
-
-  let ourOrigin = '';
-  try {
-    ourOrigin = saspayAppOrigin();
-  } catch {
-    // Sans origine connue, on refuse l'encadrement plutôt que de risquer une
-    // page blanche : l'onglet reste disponible.
-    return { frameable: false, host: url.hostname, reason: 'APP_URL non configurée' };
-  }
-
-  let policy: SaspayFramePolicy;
-  try {
-    const response = await fetch(url.toString(), {
-      method: 'GET',
-      headers: { Accept: 'text/html' },
-      redirect: 'follow',
-      cache: 'no-store',
-      signal: AbortSignal.timeout(6_000),
-    });
-    // Le corps ne sert à rien : on le libère sans le lire.
-    await response.body?.cancel().catch(() => undefined);
-    const finalHost = new URL(response.url || url.toString()).hostname;
-    if (!saspayCheckoutHostAllowed(finalHost)) {
-      policy = { frameable: false, host: finalHost, reason: `redirige vers ${finalHost}` };
-    } else if (saspayFrameAllowed(response.headers, ourOrigin)) {
-      policy = { frameable: true, host: finalHost, reason: 'en-têtes autorisent l’encadrement' };
-    } else {
-      policy = { frameable: false, host: finalHost, reason: 'en-têtes interdisent l’encadrement' };
-    }
-  } catch {
-    policy = { frameable: false, host: url.hostname, reason: 'guichet injoignable' };
-  }
-  if (framePolicyCache.size > 50) framePolicyCache.clear();
-  framePolicyCache.set(url.origin, { at: Date.now(), policy });
-  return policy;
-}

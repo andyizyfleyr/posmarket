@@ -59,29 +59,33 @@ En mode « compte PosMarket », la plateforme encaisse et reverse au vendeur ; l
 
 Un paiement boutique confirmé après vérification (`statut PAID`, transaction `SUCCESS`, montant demandé exact, devise XOF) met la commande à `PAID`. Si `net_amount` est inférieur au montant demandé (frais `DEDUCTED`), l'écart est tracé dans les journaux ; `order_payments` ne stocke pas encore ces colonnes (migration à prévoir pour un rapprochement comptable ligne à ligne).
 
-## Paiement dans la feuille (iframe)
+## Paiement dans l'onglet, au premier clic
 
-Le guichet SasPay s'affiche dans la feuille d'achat direct quand il accepte
-l'encadrement, et non plus en quittant la page :
+**SasPay interdit l'encadrement.** Ses deux guichets servent
+`X-Frame-Options: DENY` (nginx) :
+
+| Hôte | En-tête constaté |
+|---|---|
+| `checkout.saspay.me` | `X-Frame-Options: DENY` |
+| `sandbox-checkout.saspay.me` | `X-Frame-Options: DENY` |
+
+Aucune iframe ne peut donc afficher son guichet, quel que soit le réglage de
+notre côté. Le parcours d'achat direct en tient compte :
 
 1. **le premier « Payer » suffit** : il crée la commande et la session SasPay,
-   puis la feuille enchaîne d'elle-même sur le guichet. Il n'y a plus d'écran
-   « Paiement à finaliser » avec un second bouton à presser ;
-2. le serveur lit les en-têtes du guichet (`saspayCheckoutFramePolicy`) :
-   `X-Frame-Options` (`DENY`/`SAMEORIGIN` → refus) et `frame-ancestors`
-   (`'none'` → refus, origine PosMarket → accord, `*` → accord). La réponse est
-   mémorisée 10 minutes par origine. Pendant cette lecture, la feuille affiche
-   « Ouverture du paiement sécurisé… » ;
-3. autorisé → iframe dans la feuille, pleine hauteur, avec « Ouvrir en grand » ;
-4. refusé (ou `APP_URL` absente) → la feuille dit pourquoi et propose
-   « Ouvrir le paiement » : la fenêtre dédiée s'ouvre sur ce clic, car un
-   `window.open` lancé après deux appels réseau serait bloqué par le
-   navigateur.
+   puis ouvre la page de paiement dans **le même onglet**. Il n'y a ni écran
+   « Paiement à finaliser », ni second bouton, ni écran « Le guichet ne
+   s'affiche pas ici » ;
+2. le guichet ramène l'acheteur sur `/api/store-payments/saspay/return?payment=…`,
+   qui revérifie le paiement puis redirige vers `/suivi/<jeton>` — le fichier y
+   apparaît dès que `PAID` est confirmé ;
+3. si l'acheteur revient en arrière, la feuille affiche « Paiement en cours » et
+   « Rouvrir le paiement » : la même session, pas une seconde commande.
 
-Dans tous les cas, la feuille interroge `refreshStorePaymentAction` toutes les
-4 secondes (jusqu'à 10 minutes) : dès que le serveur confirme `PAID`, elle
-passe au succès et récupère le jeton du fichier. Le webhook et la vérification
-serveur restent seuls juges — l'iframe ne fait qu'afficher.
+Le suivi `refreshStorePaymentAction` (toutes les 4 s) reste actif au retour en
+arrière : dès que le serveur confirme `PAID`, la feuille passe au succès et
+récupère le jeton du fichier. Le webhook et la vérification serveur restent
+seuls juges — l'affichage ne fait qu'informer.
 
 ## Rapprochement des webhooks
 
