@@ -14,8 +14,6 @@ import {
 } from '@/app/actions/digital';
 import { DIGITAL_ALERT_ACTION_LABEL } from '@/lib/digital-alert-copy';
 import type { DigitalAlert, DigitalAlertKind, DigitalAlerts } from '@/lib/digital-delivery';
-import type { DigitalAuditReport } from '@/lib/digital-audit';
-import { DIGITAL_KINDS } from '@/lib/digital-cta';
 import { awaitsOnlinePayment, countsAsSale } from '@/lib/sale-truth';
 
 /*
@@ -44,12 +42,6 @@ interface DashboardViewProps {
   store?: { id: string; name?: string; business_type?: 'shopping' | 'food' | 'digital'; views?: number; [key: string]: unknown };
   /** État de livraison calculé côté serveur (boutique de fichiers). */
   digitalAlerts?: DigitalAlerts | null;
-  /**
-   * Cohérence des droits vendus : un droit peut être payé et pourtant promettre
-   * autre chose que ce qu'il contient (licence sans clé, créneau annulé,
-   * contenu retiré). Calculé côté serveur, par nature.
-   */
-  digitalAudit?: DigitalAuditReport | null;
 }
 
 const localDate = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -144,7 +136,7 @@ function SalesChart({ points, total }: SalesChartProps) {
   );
 }
 
-const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permissions, store, digitalAlerts, digitalAudit }) => {
+const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permissions, store, digitalAlerts }) => {
   const router = useRouter();
   const [startDate, setStartDate] = useState(() => { const date = new Date(); date.setDate(date.getDate() - 89); return localDate(date); });
   const [endDate, setEndDate] = useState(() => localDate(new Date()));
@@ -462,7 +454,6 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
     : null;
 
   const alerts = digitalAlerts || null;
-  const audit = digitalAudit || null;
   const attentionCount = isDigitalStore ? alerts?.total || 0 : 0;
   const relance = alerts?.relance || [];
   const panelClass = 'min-w-0 rounded-xl border border-[#e4e6eb] bg-white p-3 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.06)] sm:p-6';
@@ -556,81 +547,6 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
           <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs font-semibold text-emerald-800">
             {notice}
           </p>
-        )}
-
-        {/*
-          La cohérence ne double pas les alertes : celles-ci disent « on ne
-          peut pas servir », celle-ci dit « on a servi autre chose que ce qui a
-          été vendu ». Elle n'apparaît que s'il reste un cas.
-        */}
-        {isDigitalStore && audit && (
-          <section aria-label="Cohérence des droits" className="rounded-2xl border border-[#e4e6eb] bg-white p-3 sm:p-5">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div className="min-w-0">
-                <h2 className="flex items-center gap-2 text-base font-semibold text-[#2b2f33] sm:text-lg">
-                  <ShieldAlert size={18} className="text-[#2e3236]" aria-hidden="true" />
-                  Cohérence des droits
-                  <span className="rounded-full bg-[#2e3236] px-2 py-0.5 text-[11px] font-semibold text-white">{audit.total}</span>
-                </h2>
-                <p className="text-sm text-[#65676b]">
-                  Ce que le droit promet ne correspond pas à ce qu’il contient — sur {audit.scanned} droit{audit.scanned > 1 ? 's' : ''} lu{audit.scanned > 1 ? 's' : ''}.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => router.push('/sante-numerique')}
-                className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-[#d8dadf] bg-white px-3 text-xs font-semibold text-[#2b2f33] hover:bg-[#f7f8fa]"
-              >
-                Santé numérique <ChevronRight size={14} aria-hidden="true" />
-              </button>
-            </div>
-            {audit.total === 0 && (
-              <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
-                Aucune incohérence : ce qui a été vendu est ce qui est servi.
-              </p>
-            )}
-            <ul className="mt-3 space-y-2">
-              {audit.causes.map((cause) => (
-                <li key={cause.code} className="flex flex-wrap items-start justify-between gap-2 rounded-lg bg-[#f8f7f5] px-3 py-2">
-                  <div className="min-w-0">
-                    <p className="break-words text-xs font-semibold text-[#2b2f33]">
-                      <span className="font-mono text-[11px] text-[#65676b]">{cause.count} ×</span> {cause.label}
-                    </p>
-                    <p className="break-words text-[11px] text-[#65676b]">{cause.fix}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-            {audit.total > 0 && audit.sample.length > 0 && (
-              <ul className="mt-2 space-y-1.5">
-                {audit.sample.map((item) => (
-                  <li key={`${item.code}-${item.id}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#e4e6eb] px-3 py-2">
-                    <div className="min-w-0">
-                      <p className="break-words text-xs font-semibold text-[#2b2f33]">{item.productName || 'Produit supprimé'}</p>
-                      <p className="break-words text-[11px] text-[#65676b]">
-                        {DIGITAL_KINDS[item.kind].label} · {item.message}
-                      </p>
-                    </div>
-                    {item.orderId && (
-                      <button
-                        type="button"
-                        onClick={() => router.push(`/orders?order=${encodeURIComponent(String(item.orderId))}`)}
-                        className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-[#d8dadf] bg-white px-3 text-xs font-semibold text-[#2b2f33] hover:bg-[#f7f8fa]"
-                      >
-                        Ouvrir la commande <ChevronRight size={14} aria-hidden="true" />
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {audit.total > audit.sample.length && (
-              <p className="mt-2 text-[11px] font-semibold text-[#65676b]">
-                {audit.total - audit.sample.length} autre{audit.total - audit.sample.length > 1 ? 's' : ''} cas — le diagnostic complet passe par{' '}
-                <code className="rounded bg-[#f2f2f2] px-1 py-0.5 font-mono text-[10px]">npm run db:audit:digital</code>.
-              </p>
-            )}
-          </section>
         )}
 
         {isDigitalStore && relance.length > 0 && (

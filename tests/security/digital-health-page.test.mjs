@@ -56,16 +56,17 @@ test('les libellés d’alerte sont partagés, pas dupliqués', () => {
     false,
     'le tableau de bord garde sa propre copie',
   );
-  assert.match(dashboard, /router\.push\('\/sante-numerique'\)/, 'aucun accès à la page');
 });
 
-test('la carte du tableau de bord survit à une base saine', () => {
+test('le diagnostic a quitté le tableau de bord', () => {
   const dashboard = read('src/views/DashboardView.tsx');
-  /* Elle s'affichait seulement s'il y avait des cas : la page devenait introuvable. */
-  assert.equal(
-    /const audit = digitalAudit && digitalAudit\.total > 0/.test(dashboard),
-    false,
-    'la carte disparaît quand tout va bien',
-  );
-  assert.match(dashboard, /Aucune incohérence/, 'pas d’état « tout est cohérent »');
+  /*
+   * Décision produit : la carte « Cohérence des droits » occupait la première
+   * place pour annoncer « aucune incohérence », sur une base saine. Le
+   * diagnostic reste disponible (`npm run db:audit:digital`, et la page
+   * `/sante-numerique`), mais il ne s'affiche plus dans le tableau de bord.
+   */
+  assert.equal(/Cohérence des droits/.test(dashboard), false, 'carte encore affichée');
+  assert.equal(/digitalAudit/.test(dashboard), false, 'rapport encore transmis à la vue');
+  assert.equal(/loadDigitalAudit/.test(read('src/app/(app)/dashboard/page.tsx')), false, 'requête encore payée par le tableau de bord');
 });

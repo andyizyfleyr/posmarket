@@ -98,25 +98,19 @@ test('un produit supprimé ou une commande absente ne casse pas l’affichage', 
   assert.equal(report.sample[0].orderId, null);
 });
 
-test('le tableau de bord reçoit le rapport, et rien de plus', () => {
+test('le diagnostic ne remonte plus dans le tableau de bord', () => {
+  /*
+   * Le diagnostic a été retiré du tableau de bord à la demande du produit : une
+   * carte permanente qui annonce « aucune incohérence » n'apprend rien et
+   * occupe la première place. Le calcul reste disponible en ligne de commande
+   * (`npm run db:audit:digital`) et la page `/sante-numerique` continue de le
+   * lire — c'est `digital-health-page.test.mjs` qui le vérifie.
+   */
   const page = read('src/app/(app)/dashboard/page.tsx');
-  assert.match(page, /loadDigitalAudit\(storeId\)/, 'diagnostic non chargé');
-  assert.match(page, /digitalAudit=\{digitalAudit\}/, 'rapport non transmis');
-  /* Boutique non numérique : aucun diagnostic, donc aucune requête. */
-  assert.match(
-    page,
-    /store\?\.business_type === 'digital'[\s\S]{0,200}?Promise\.all/,
-    'le diagnostic n’est pas réservé aux boutiques numériques',
-  );
+  assert.equal(/loadDigitalAudit/.test(page), false, 'requête encore payée');
+  assert.equal(/digitalAudit/.test(page), false, 'rapport encore transmis');
 
   const view = read('src/views/DashboardView.tsx');
-  assert.match(view, /import type \{ DigitalAuditReport \}/, 'module serveur importé côté client');
-  assert.match(view, /audit && \(/, 'carte non conditionnée au diagnostic');
-  assert.match(view, /audit\.causes\.map/, 'aucune cause affichée');
-  assert.match(view, /item\.message/, 'le libellé de cause est recopié dans la vue');
-  assert.equal(
-    /loadDigitalAudit/.test(view),
-    false,
-    'la vue appelle la requête elle-même',
-  );
+  assert.equal(/DigitalAuditReport/.test(view), false, 'type serveur encore dans la vue');
+  assert.equal(/Cohérence des droits/.test(view), false, 'carte encore rendue');
 });
