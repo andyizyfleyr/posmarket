@@ -51,11 +51,13 @@ test('la page de suivi ne dit plus « Téléchargement »', () => {
     false,
     'le suivi public annonce encore un téléchargement',
   );
-  assert.match(
-    source,
-    /isDigital \? \(unpaid \? digitalCopy\.waiting : digitalCopy\.ready\)/,
-    'le titre reste figé',
-  );
+  /*
+   * La refonte du 30/12 a découpé le titre en un bloc de tête (`hero`) : ce
+   * n'est plus une expression ternaire sur place, mais les deux libellés de la
+   * table doivent toujours piloter l'état affiché — jamais un mot figé.
+   */
+  assert.match(source, /title: digitalCopy\.ready/, 'le libellé payé reste figé');
+  assert.match(source, /title: digitalCopy\.waiting/, 'le libellé en attente reste figé');
   assert.match(source, /digitalEntitlements/, 'les natures vendues ne sont pas lues');
 });
 

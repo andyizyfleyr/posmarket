@@ -105,30 +105,26 @@ export default function PaymentConfirmationWatcher({
   }, [orderId, trackingToken]);
 
   return (
-    <div
-      className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-[#f8f7ff] px-3 py-2"
-      role="status"
-      aria-live="polite"
-    >
-      <p className="flex min-w-0 items-center gap-1.5 text-[11px] font-semibold leading-4 text-[#4b3b8f]">
+    <div className="mt-3 flex items-center justify-between gap-3 border-t border-amber-100 pt-2.5">
+      <p className="flex min-w-0 items-center gap-1.5 text-[11px] font-semibold text-amber-800">
         {paid ? (
-          <CheckCircle2 size={13} className="shrink-0 text-emerald-600" aria-hidden="true" />
+          <CheckCircle2 size={12} className="shrink-0 text-emerald-600" aria-hidden="true" />
         ) : (
-          <Loader2 size={13} className="shrink-0 animate-spin spinner-always" aria-hidden="true" />
+          <Loader2 size={12} className="shrink-0 animate-spin spinner-always" aria-hidden="true" />
         )}
         <span className="truncate">
           {paid
             ? 'Paiement confirmé'
             : paused
               ? 'Vérification en pause'
-              : 'Vérification du paiement en cours…'}
+              : 'Déjà payé ? Vérification automatique…'}
         </span>
       </p>
       <button
         type="button"
         onClick={() => void check(true)}
         disabled={checking || paid}
-        className="shrink-0 text-[11px] font-semibold text-[#4b3b8f] underline decoration-[#c9c2ea] underline-offset-2 disabled:opacity-50"
+        className="shrink-0 text-[11px] font-semibold text-amber-900 underline decoration-amber-300 underline-offset-2 disabled:opacity-50"
       >
         {checking ? 'Vérification…' : 'Vérifier'}
       </button>
