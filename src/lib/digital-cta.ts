@@ -908,6 +908,25 @@ export const DIGITAL_TRACKING: Record<DigitalKind, DigitalTrackingCopy> = {
   },
 };
 
+/**
+ * Ouvertures affichables d'un droit.
+ *
+ * Le compteur d'ouvertures est né le 30/12 : les visites d'avant n'ont jamais
+ * été enregistrées. Un acheteur qui a déjà retiré son fichier prouve pourtant
+ * qu'il est venu — le tableau de bord ne peut pas afficher « 0 ouverture » à
+ * côté d'un taux de récupération à 67 %. On ne compte donc jamais moins que ce
+ * que le retrait établit (une ouverture), sans inventer les visites qui l'ont
+ * précédé.
+ */
+export function displayedOpens(entry: {
+  openCount?: number | null;
+  downloadCount?: number | null;
+}): number {
+  const opens = Number(entry?.openCount) || 0;
+  const downloaded = Number(entry?.downloadCount) > 0;
+  return Math.max(opens, downloaded ? 1 : 0);
+}
+
 export function digitalTrackingCopy(kind: unknown): DigitalTrackingCopy {
   return DIGITAL_TRACKING[normalizeDigitalKind(kind)];
 }
