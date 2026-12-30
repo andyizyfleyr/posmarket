@@ -100,6 +100,22 @@ test('le guichet SasPay se paie dans la feuille, pas en quittant la page', () =>
   assert.match(view, /refreshStorePaymentAction\(gateway\.orderId, gateway\.token\)/);
 });
 
+test('le premier « Payer » ouvre le guichet, sans second bouton à presser', () => {
+  const view = readFileSync(path.join(process.cwd(), 'src/views/StorefrontView.tsx'), 'utf8');
+  /*
+   * La commande et la session naissent au même clic : le guichet prend la place
+   * du formulaire dans la même feuille. Un écran « Paiement à finaliser » avec
+   * un second bouton obligeait l'acheteur à payer deux fois le même geste.
+   */
+  assert.match(view, /void embedDigitalGateway\(unpaidPayment\.checkoutUrl\)/);
+  // La branche guichet ne rend plus de bouton « Payer <montant> ».
+  assert.doesNotMatch(view, /Payer\{" "\}\s*\{formatPriceLabel\(digitalBuyGatewayAmount/);
+  // Le repli (en-têtes qui interdisent l'encadrement) reste un clic explicite,
+  // jamais une navigation automatique.
+  assert.match(view, /openDigitalGatewayExternally/);
+  assert.doesNotMatch(view, /window\.location\.assign\(digitalBuyGatewayUrl\)/);
+});
+
 test('le serveur ne renvoie un jeton de téléchargement que pour une commande payée', () => {
   const action = readFileSync(path.join(process.cwd(), 'src/app/actions/checkout.ts'), 'utf8');
   assert.match(action, /eq\(orders\.paymentStatus, 'PAID'\)/);

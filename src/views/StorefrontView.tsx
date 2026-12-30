@@ -2709,8 +2709,12 @@ const WHOLESALE_FILTER = "wholesale";
     setDigitalBuyFrameBlocked(null);
     setDigitalBuyGatewayLoading(false);
     if (pendingGateway) {
-      // Guichet déjà ouvert : on propose de reprendre, pas de racheter.
+      /*
+       * Guichet déjà ouvert : on reprend le paiement au lieu de racheter — et
+       * on le réaffiche dans la feuille, sans redemander de clic.
+       */
       setDigitalBuyPhase("gateway");
+      void embedDigitalGateway(pendingGateway.url);
     }
     directBuyKeyRef.current = newIdempotencyKey();
     /* L'e-mail déjà utilisé est proposé : il ne se ressaisit pas à chaque achat. */
@@ -2772,15 +2776,19 @@ const WHOLESALE_FILTER = "wholesale";
   };
 
   /**
-   * Ouvre le guichet SasPay **dans** la feuille quand le fournisseur
-   * l'autorise, sinon dans une fenêtre dédiée (jamais en quittant la page :
-   * un acheteur qui revient en arrière perdait le fil de son achat).
+   * Affiche le guichet SasPay **dans** la feuille.
+   *
+   * Appelée automatiquement dans la foulée du premier « Payer » : la commande
+   * et la session naissent au même clic, le guichet prend la place du
+   * formulaire. Il n'y a donc plus d'écran « Paiement à finaliser » avec un
+   * second bouton à presser — un clic, un paiement.
+   *
+   * Le seul repli est une fenêtre dédiée, et elle s'ouvre **sur un geste** :
+   * après deux appels réseau (commande, puis lecture des en-têtes du guichet),
+   * un `window.open` automatique serait bloqué par le navigateur. D'où le
+   * bouton, qui n'apparaît que si le fournisseur interdit l'encadrement.
    */
-  const openDigitalGateway = async () => {
-    const target = digitalBuyTarget;
-    if (!target) return;
-    const gateway = pendingDigitalGatewaysRef.current[target.id];
-    const url = digitalBuyGatewayUrl || gateway?.url || "";
+  const embedDigitalGateway = async (url: string) => {
     if (!url) return;
     setDigitalBuyGatewayLoading(true);
     setDigitalBuyFrameBlocked(null);
@@ -2791,15 +2799,25 @@ const WHOLESALE_FILTER = "wholesale";
         return;
       }
       setDigitalBuyFrameBlocked(policy.reason || "encadrement refusé par le guichet");
-      // Fenêtre dédiée : la feuille reste ouverte derrière.
-      const popup = window.open(url, "saspay-checkout", "popup=yes,width=480,height=780");
-      if (!popup) window.location.assign(url);
     } catch {
       setDigitalBuyFrameBlocked("vérification impossible");
-      window.open(url, "saspay-checkout", "popup=yes,width=480,height=780");
     } finally {
       setDigitalBuyGatewayLoading(false);
     }
+  };
+
+  /** Repli : fenêtre dédiée ouverte depuis un vrai clic (donc non bloquée). */
+  const openDigitalGatewayExternally = () => {
+    const target = digitalBuyTarget;
+    const url =
+      digitalBuyGatewayUrl || (target ? pendingDigitalGatewaysRef.current[target.id]?.url : "") || "";
+    if (!url) return;
+    const popup = window.open(url, "saspay-checkout", "popup=yes,width=480,height=780");
+    if (popup) {
+      popup.focus();
+      return;
+    }
+    window.location.assign(url);
   };
 
   /*
@@ -2809,7 +2827,12 @@ const WHOLESALE_FILTER = "wholesale";
    * ait à chercher son e-mail.
    */
   useEffect(() => {
-    if (digitalBuyPhase !== "gateway") return;
+    /*
+     * Le suivi continue même si l'acheteur revient au résumé : le paiement peut
+     * aboutir pendant qu'il relit sa commande, et la feuille doit basculer sur
+     * le fichier sans qu'il ait à rouvrir le guichet.
+     */
+    if (digitalBuyPhase === "success" || digitalBuyPhase === "paying" || digitalBuyPhase === "error") return;
     const target = digitalBuyTarget;
     const gateway = target ? pendingDigitalGatewaysRef.current[target.id] : undefined;
     if (!target || !gateway?.orderId || !gateway?.token) return;
@@ -3041,6 +3064,12 @@ const WHOLESALE_FILTER = "wholesale";
           token: unpaidPayment.token,
         };
         setDigitalBuyGatewayAmount(Number(unpaidPayment.amount) || price);
+        /*
+         * Le clic sur « Payer » vaut ouverture du guichet : la feuille bascule
+         * directement sur le paiement, sans étape intermédiaire.
+         */
+        setDigitalBuyEmbedUrl(null);
+        void embedDigitalGateway(unpaidPayment.checkoutUrl);
       }
       setDigitalBuyError(
         unpaidPayment.checkoutUrl
@@ -6493,7 +6522,11 @@ const WHOLESALE_FILTER = "wholesale";
                     dès que le paiement est confirmé.
                   </p>
                   <Button
-                    onClick={() => setDigitalBuyEmbedUrl(null)}
+                    onClick={() => {
+                      setDigitalBuyEmbedUrl(null);
+                      setDigitalBuyFrameBlocked(null);
+                      setDigitalBuyPhase("form");
+                    }}
                     variant="ghost"
                     size="sm"
                     fullWidth
@@ -6502,39 +6535,49 @@ const WHOLESALE_FILTER = "wholesale";
                     Revenir au résumé
                   </Button>
                 </div>
+              ) : digitalBuyGatewayLoading ? (
+              /*
+               * Le guichet s'ouvre : un instant de lecture des en-têtes du
+               * fournisseur, puis l'iframe (ou son repli). Rien à cliquer.
+               */
+              <div className="py-6 text-center" role="status" aria-live="polite">
+                <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-full bg-gray-50 text-gray-500">
+                  <Loader2 size={22} className="animate-spin spinner-always" />
+                </div>
+                <p className="text-[15px] font-semibold text-gray-900">
+                  Ouverture du paiement sécurisé…
+                </p>
+                <p className="mt-1 text-[11px] font-semibold leading-relaxed text-gray-500">
+                  {formatPriceLabel(digitalBuyGatewayAmount ?? price)} · SasPay.
+                  Ne fermez pas cette fenêtre.
+                </p>
+              </div>
               ) : (
               <div className="text-center">
                 <div className="mx-auto mb-2 grid h-12 w-12 place-items-center rounded-full bg-amber-50 text-amber-600">
                   <CreditCard size={24} />
                 </div>
                 <p className="text-[15px] font-semibold text-gray-900">
-                  Paiement à finaliser
+                  Le guichet ne s’affiche pas ici
                 </p>
                 <p className="mt-1 text-[11px] font-semibold leading-relaxed text-gray-500">
                   Votre commande est enregistrée, mais rien n’a encore été
-                  débité. Le paiement SasPay s’ouvre ici même : votre accès
-                  s’ouvre tout seul dès la confirmation.
+                  débité. SasPay refuse d’être affiché dans cette fenêtre
+                  {digitalBuyFrameBlocked ? ` (${digitalBuyFrameBlocked})` : ""} :
+                  ouvrez-le pour payer{" "}
+                  {formatPriceLabel(digitalBuyGatewayAmount ?? price)}.
                 </p>
                 {digitalBuyGatewayUrl && (
                   <Button
-                    onClick={() => void openDigitalGateway()}
-                    loading={digitalBuyGatewayLoading}
-                    loadingText="Ouverture du guichet..."
+                    onClick={openDigitalGatewayExternally}
                     fullWidth
                     size="lg"
                     className="mt-3"
                     icon={<ArrowRight size={14} />}
                     iconPosition="right"
                   >
-                    Payer{" "}
-                    {formatPriceLabel(digitalBuyGatewayAmount ?? price)}
+                    Ouvrir le paiement
                   </Button>
-                )}
-                {digitalBuyFrameBlocked && (
-                  <p className="mt-2 text-[10px] font-semibold leading-relaxed text-amber-700">
-                    Le guichet s’ouvre dans une fenêtre dédiée ({digitalBuyFrameBlocked})
-                    : la feuille se met à jour dès la confirmation.
-                  </p>
                 )}
                 <Button
                   onClick={() => setDigitalBuyTarget(null)}
@@ -6559,6 +6602,9 @@ const WHOLESALE_FILTER = "wholesale";
                     ];
                     setDigitalBuyGatewayUrl(null);
                     setDigitalBuyGatewayAmount(null);
+                    setDigitalBuyEmbedUrl(null);
+                    setDigitalBuyFrameBlocked(null);
+                    setDigitalBuyGatewayLoading(false);
                     directBuyKeyRef.current = newIdempotencyKey();
                     setDigitalBuyPhase("form");
                   }}

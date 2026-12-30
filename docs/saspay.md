@@ -64,15 +64,19 @@ Un paiement boutique confirmé après vérification (`statut PAID`, transaction 
 Le guichet SasPay s'affiche dans la feuille d'achat direct quand il accepte
 l'encadrement, et non plus en quittant la page :
 
-1. le serveur lit les en-têtes du guichet (`saspayCheckoutFramePolicy`) :
+1. **le premier « Payer » suffit** : il crée la commande et la session SasPay,
+   puis la feuille enchaîne d'elle-même sur le guichet. Il n'y a plus d'écran
+   « Paiement à finaliser » avec un second bouton à presser ;
+2. le serveur lit les en-têtes du guichet (`saspayCheckoutFramePolicy`) :
    `X-Frame-Options` (`DENY`/`SAMEORIGIN` → refus) et `frame-ancestors`
    (`'none'` → refus, origine PosMarket → accord, `*` → accord). La réponse est
-   mémorisée 10 minutes par origine ;
-2. autorisé → iframe dans la feuille, pleine hauteur, avec « Ouvrir en grand »
-   en repli ;
-3. refusé (ou `APP_URL` absente) → fenêtre dédiée 480×780, avec la raison
-   affichée ; si le navigateur bloque les fenêtres, on retombe sur la
-   navigation.
+   mémorisée 10 minutes par origine. Pendant cette lecture, la feuille affiche
+   « Ouverture du paiement sécurisé… » ;
+3. autorisé → iframe dans la feuille, pleine hauteur, avec « Ouvrir en grand » ;
+4. refusé (ou `APP_URL` absente) → la feuille dit pourquoi et propose
+   « Ouvrir le paiement » : la fenêtre dédiée s'ouvre sur ce clic, car un
+   `window.open` lancé après deux appels réseau serait bloqué par le
+   navigateur.
 
 Dans tous les cas, la feuille interroge `refreshStorePaymentAction` toutes les
 4 secondes (jusqu'à 10 minutes) : dès que le serveur confirme `PAID`, elle

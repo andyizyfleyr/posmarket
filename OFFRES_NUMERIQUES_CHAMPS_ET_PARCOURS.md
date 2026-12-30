@@ -300,16 +300,18 @@ téléchargement — sans qu'un franc soit débité. Trois verrous désormais :
 | Endroit | Règle |
 |---|---|
 | `src/lib/store-payment-status.ts` | `unsettledStorePayments` / `isPaymentSettled` / `canRevealDigitalDownloads` : une seule vérité, partagée par les écrans |
-| Feuille d'achat direct | phase `gateway` (« Paiement à finaliser » + bouton vers le guichet) dès qu'un paiement n'est pas `PAID` ; le succès, le son et le jeton « acheté » n'arrivent qu'après |
+| Feuille d'achat direct | le premier « Payer » crée la commande **et** ouvre le guichet dans la foulée (phase `gateway`, aucun second bouton) ; le succès, le son et le jeton « acheté » n'arrivent qu'après un `PAID` confirmé par le serveur |
 | `submitCheckoutAction` | `downloads` ne contient que les droits de commandes déjà `PAID` — le serveur ne donne plus de jeton d'avance |
 
-**Le paiement se fait dans la feuille.** Un achat direct ne doit pas faire
-perdre la fiche du produit : le guichet SasPay s'affiche en **iframe dans la
-feuille** quand ses en-têtes l'autorisent. La décision est prise par le
-serveur (`saspayCheckoutFramePolicy`), seul à pouvoir lire `X-Frame-Options`
-et `Content-Security-Policy: frame-ancestors` en cross-origin. Si le guichet
-interdit l'encadrement (ou si `APP_URL` manque), la feuille ouvre une
-**fenêtre dédiée** — jamais une navigation qui remplacerait la page.
+**Le paiement se fait dans la feuille, en un seul geste.** Un achat direct ne
+doit pas faire perdre la fiche du produit : le clic sur « Payer » crée la
+commande et la session, puis la feuille affiche le guichet SasPay en **iframe**
+d'elle-même. La décision est prise par le serveur
+(`saspayCheckoutFramePolicy`), seul à pouvoir lire `X-Frame-Options` et
+`Content-Security-Policy: frame-ancestors` en cross-origin. Si le guichet
+interdit l'encadrement (ou si `APP_URL` manque), la feuille dit pourquoi et
+propose « Ouvrir le paiement » — la fenêtre dédiée s'ouvre sur ce clic, jamais
+une navigation automatique qui remplacerait la page.
 
 Pendant que le guichet est ouvert, la feuille interroge le serveur toutes les
 4 secondes (`refreshStorePaymentAction`) ; dès qu'il répond `PAID`, elle passe
@@ -444,11 +446,16 @@ Ce qui n'a **pas** changé et ne doit pas être promis : voir §6. Aucune de ces
 phases n'ajoute de fonctionnalité — elles changent les mots pour qu'ils
 disent la vérité de ce qui est vendu.
 
-## 14. Le diagnostic dans le tableau de bord
+## 14. Le diagnostic, hors du tableau de bord
 
 Le script `db:audit:digital` disait la vérité, mais seulement à qui savait le
-lancer. La même logique alimente maintenant une carte **Cohérence des droits**,
-réservée aux boutiques numériques.
+lancer. Une carte **Cohérence des droits** l'a un temps porté dans le tableau
+de bord ; elle a été **retirée** : sur une base saine elle affichait « aucune
+incohérence » à la première place, sans rien apprendre. Le diagnostic reste
+disponible en ligne de commande et sur la page `/sante-numerique`.
+
+Ce qui suit décrit ce que la carte offrait, et reste la cible de la page de
+santé numérique.
 
 | Ce que le vendeur voit | Ce qu'il fait |
 |---|---|
@@ -462,9 +469,9 @@ Deux questions distinctes, deux cartes, aucun recouvrement de sens :
 
 - **« À traiter maintenant »** (les alertes, §8) : on ne *peut pas* servir —
   e-mail jamais parti, contenu absent, paiement en attente.
-- **« Cohérence des droits »** (le diagnostic) : on a servi, mais le droit ne
-  correspond pas à ce qui a été vendu — licence active sans clé, créneau
-  annulé, révocation à moitié faite.
+- **le diagnostic** (désormais sur `/sante-numerique`) : on a servi, mais le
+  droit ne correspond pas à ce qui a été vendu — licence active sans clé,
+  créneau annulé, révocation à moitié faite.
 
 Un diagnostic en panne ne casse pas le tableau de bord : la carte disparaît et
 l'erreur reste dans les journaux. La lecture est bornée à 500 droits par
@@ -473,7 +480,7 @@ boutique, et le calcul se fait en mémoire sur ces lignes — aucun N+1.
 ### Une seule vérité, trois affichages
 
 `buildDigitalAuditReport` produit le rapport (compte par cause + échantillon) ;
-la carte du tableau de bord et le script l'affichent chacun à leur manière, et
+la page de santé numérique et le script l'affichent chacun à leur manière, et
 `loadDigitalAudit` ne fait que lire les droits d'une boutique. Aucune règle
 n'est recopiée : ajouter une cause dans `DIGITAL_RIGHT_ISSUE` la fait
 apparaître partout.
