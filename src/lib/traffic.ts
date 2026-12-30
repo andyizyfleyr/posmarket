@@ -7,12 +7,17 @@ import type { TrafficDay } from '@/lib/traffic-summary';
 /**
  * D'où viennent les visiteurs et les acheteurs, pays par pays.
  *
- * Le pays arrive dans l'en-tête `x-vercel-ip-country`, posé par le proxy à
- * partir de l'IP : il n'est pas falsifiable depuis le navigateur et ne coûte
- * aucun appel externe. On l'enregistre au moment de la visite d'une boutique et
- * au moment de la commande, dans le journal d'événements déjà présent
- * (`marketing_events`), sous un système réservé — `traffic` — que les
- * statistiques marketing ignorent (`isMarketingSystem`).
+ * Le pays vient du proxy (`x-vercel-ip-country`) et, à défaut, d'une lecture
+ * de l'IP (`detectClientCountry`) : une seule des deux sources ne suffit pas,
+ * on l'a constaté — les commandes trouvaient un pays, les visites non. Il est
+ * enregistré au moment de la visite d'une boutique et au moment de la
+ * commande, dans le journal d'événements déjà présent (`marketing_events`),
+ * sous un système réservé — `traffic` — que les statistiques marketing
+ * ignorent (`isMarketingSystem`).
+ *
+ * Deux invariants, pour que le panneau ne montre jamais « 1 achat, 0 visite » :
+ * une commande garantit une visite (celle du client est ajoutée si elle n'a pas
+ * été comptée), et l'affichage ne descend jamais sous le nombre d'achats.
  *
  * Aucune migration : la table et son index `(store_id, system, created_at)`
  * existent déjà, et un déploiement de code seul suffit.
@@ -56,15 +61,44 @@ export async function recordStoreVisit(storeId: string, country: string | null):
   await record({ storeId, kind: 'visit', country });
 }
 
-/** Une commande passée depuis un pays, avec son montant. */
+/**
+ * Une commande passée depuis un pays, avec son montant.
+ *
+ * Une commande suppose un visiteur : si sa visite n'a pas été comptée (arrivée
+ * directe sur une fiche produit, session déjà créditée, panier rouvert le
+ * lendemain), on l'ajoute ici. Sans ça, le panneau affichait « 0 visite,
+ * 1 achat » — un chiffre que le vendeur ne peut pas croire.
+ */
 export async function recordStoreOrder(input: {
   storeId: string;
   country: string | null;
   orderId?: string | null;
   amount?: number;
 }): Promise<void> {
-  if (!input.storeId) return;
+  const country = normalizeCountryCode(input.country);
+  if (!input.storeId || !country) return;
   await record({ ...input, kind: 'order' });
+
+  try {
+    const since = new Date(Date.now() - 60 * 60 * 1000);
+    const [recent] = await db
+      .select({ total: sql<string>`count(*)` })
+      .from(marketingEvents)
+      .where(
+        and(
+          eq(marketingEvents.storeId, input.storeId),
+          eq(marketingEvents.system, TRAFFIC_SYSTEM),
+          eq(marketingEvents.kind, 'visit'),
+          eq(marketingEvents.ref, country),
+          gte(marketingEvents.createdAt, since),
+        ),
+      );
+    if (Number(recent?.total) === 0) {
+      await record({ storeId: input.storeId, kind: 'visit', country });
+    }
+  } catch (error) {
+    console.error('[traffic] visite d’achat non comptée', error);
+  }
 }
 
 /**

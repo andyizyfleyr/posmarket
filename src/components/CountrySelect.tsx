@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ChevronDown, Search, Check } from 'lucide-react';
 import { Country, COUNTRIES, getCountryByName, getCountryByCode } from '@/constants/countries';
+import { CountryFlag } from '@/components/CountryFlag';
 
 export interface CountrySelectProps {
   value?: string;
@@ -80,7 +81,7 @@ export const CountrySelect: React.FC<CountrySelectProps> = ({
         <div className="flex items-center gap-2.5 truncate">
           {selectedCountry ? (
             <>
-              <span className="text-base shrink-0">{selectedCountry.flag}</span>
+              <CountryFlag code={selectedCountry.code} size={20} />
               <span className="truncate text-gray-800">{selectedCountry.name}</span>
             </>
           ) : (
@@ -132,7 +133,7 @@ export const CountrySelect: React.FC<CountrySelectProps> = ({
                     }`}
                   >
                     <div className="flex items-center gap-2.5 truncate mr-2">
-                      <span className="text-base shrink-0">{c.flag}</span>
+                      <CountryFlag code={c.code} size={20} />
                       <span className="truncate">{c.name}</span>
                     </div>
                     {isSelected && <Check size={14} className="text-brand shrink-0" />}

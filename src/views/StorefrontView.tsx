@@ -2041,6 +2041,16 @@ const [selectedDetailImage, setSelectedDetailImage] = useState<string | null>(
     if (trackOnceForSession(VIEWED_PRODUCTS_KEY, selectedProductId)) {
       incrementProductViews(selectedProductId);
     }
+    /*
+     * Une fiche produit ouverte directement (lien partagé, résultat de
+     * recherche) est aussi une visite de la boutique. Sans ce compteur, ce
+     * visiteur n'apparaissait nulle part dans « D'où viennent vos clients » —
+     * seul son achat, éventuellement, remontait.
+     */
+    const productStoreId = selectedProductDetails.storeId;
+    if (productStoreId && trackOnceForSession(VIEWED_STORES_KEY, productStoreId)) {
+      incrementStoreViews(productStoreId);
+    }
   }, [selectedProductId, selectedProductDetails]);
 
   // Update selectedOptions when selectedProductDetails changes
