@@ -8,6 +8,7 @@ import { Product, Order, StaffRole, StaffPermissions } from '@/types';
 import { resolveCurrentStoreId, resolveStorePermissions } from '@/lib/current-store';
 import { toClientOrders, toClientProducts } from '@/lib/product-image-url';
 import { digitalDeliveryAlerts } from '@/lib/digital-delivery';
+import { loadTrafficByCountry } from '@/lib/traffic';
 
 export default async function DashboardPage() {
   // La boutique courante est dédupliquée par requête : le layout a déjà
@@ -19,9 +20,15 @@ export default async function DashboardPage() {
 
   if (!storeId) return <NoStoreFound />;
 
-  const [orders, storeData] = await Promise.all([
+  const [orders, storeData, trafficByCountry] = await Promise.all([
     loadOrdersForStore(storeId, null),
-    fetchStoreData(storeId, undefined, { orders: false, customers: false, invoices: false })
+    fetchStoreData(storeId, undefined, { orders: false, customers: false, invoices: false }),
+    /*
+     * Trafic par pays : agrégé en base, une ligne par jour et par pays. La
+     * période affichée (90 j par défaut) est choisie dans le navigateur, on
+     * charge donc un an pour qu'elle puisse s'allonger sans nouvelle requête.
+     */
+    loadTrafficByCountry(storeId).catch(() => []),
   ]);
   const { products, store } = storeData;
   const { permissions, role } = await resolveStorePermissions(storeId, FULL_PERMISSIONS);
@@ -56,6 +63,7 @@ export default async function DashboardPage() {
       userRole={role as unknown as StaffRole}
       permissions={permissions as unknown as StaffPermissions}
       digitalAlerts={digitalAlerts}
+      trafficByCountry={trafficByCountry}
     />
   );
 }

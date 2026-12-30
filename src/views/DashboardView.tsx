@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { useRouter } from '@/components/RouterPolyfill';
-import { ArrowDownRight, ArrowUpRight, CalendarDays, ChevronRight, Clock, CreditCard, Download, Eye, FileText, Flame, Loader2, Mail, Package, Percent, ShieldAlert, ShoppingBag, TriangleAlert, Wallet, Zap } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, CalendarDays, ChevronRight, Clock, CreditCard, Download, Eye, FileText, Flame, Globe, Loader2, Mail, Package, Percent, ShieldAlert, ShoppingBag, TriangleAlert, Wallet, Zap } from 'lucide-react';
 import ProductImage from '@/components/ProductImage';
 import { Order, Product, StaffRole, StaffPermissions } from '@/types';
 import { formatCurrency, formatNumber } from '@/utils';
@@ -16,6 +16,8 @@ import { DIGITAL_ALERT_ACTION_LABEL } from '@/lib/digital-alert-copy';
 import type { DigitalAlert, DigitalAlertKind, DigitalAlerts } from '@/lib/digital-delivery';
 import { awaitsOnlinePayment, countsAsSale } from '@/lib/sale-truth';
 import { displayedOpens } from '@/lib/digital-cta';
+import { countryFlag, countryName } from '@/lib/country-flags';
+import { summarizeTraffic, type TrafficDay } from '@/lib/traffic-summary';
 
 /*
  * Une icône et un libellé par cause : le vendeur doit reconnaître d'un coup
@@ -43,6 +45,12 @@ interface DashboardViewProps {
   store?: { id: string; name?: string; business_type?: 'shopping' | 'food' | 'digital'; views?: number; [key: string]: unknown };
   /** État de livraison calculé côté serveur (boutique de fichiers). */
   digitalAlerts?: DigitalAlerts | null;
+  /**
+   * Visites et commandes quotidiennes par pays, agrégées côté serveur. Le
+   * filtrage par la période affichée se fait ici : changer de dates ne doit
+   * pas déclencher d'aller-retour en base.
+   */
+  trafficByCountry?: TrafficDay[];
 }
 
 const localDate = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -137,7 +145,7 @@ function SalesChart({ points, total }: SalesChartProps) {
   );
 }
 
-const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permissions, store, digitalAlerts }) => {
+const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permissions, store, digitalAlerts, trafficByCountry = [] }) => {
   const router = useRouter();
   const [startDate, setStartDate] = useState(() => { const date = new Date(); date.setDate(date.getDate() - 89); return localDate(date); });
   const [endDate, setEndDate] = useState(() => localDate(new Date()));
@@ -371,6 +379,16 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
       },
     };
   }, [orders, products, startDate, endDate, selectedVertical, store]);
+
+  /*
+   * D'où viennent les visiteurs : les événements arrivent agrégés par jour et
+   * par pays, on les additionne sur la période choisie. Aucun aller-retour en
+   * base quand le vendeur change de dates.
+   */
+  const traffic = useMemo(
+    () => summarizeTraffic(trafficByCountry, startDate, endDate, 8),
+    [trafficByCountry, startDate, endDate],
+  );
 
   const isDigitalStore = store?.business_type === 'digital';
   const [busyAccess, setBusyAccess] = useState<string | null>(null);
@@ -655,6 +673,44 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
 
 </>)}
         </div></div>
+
+        {/* D'où viennent les clients : une ligne par pays, drapeau en tête. */}
+        <section className={`${panelClass} mt-4`} aria-labelledby="traffic-title">
+          <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#e4e6eb] pb-3">
+            <div className="min-w-0">
+              <h2 id="traffic-title" className="text-base font-semibold text-[#2b2f33] sm:text-lg">D’où viennent vos clients</h2>
+              <p className="text-sm text-[#65676b]">Visites de la boutique et commandes passées, par pays, sur la période.</p>
+            </div>
+            <Globe size={20} className="shrink-0 text-[#2e3236]" aria-hidden="true" />
+          </div>
+          {traffic.length ? (
+            <div className="mt-3">
+              <div className="grid grid-cols-[1fr_auto_auto] items-center gap-x-4 border-b border-[#eef0f2] pb-2 text-[11px] font-semibold uppercase tracking-wider text-[#7d8288]">
+                <span>Pays</span>
+                <span className="w-16 text-right">Visites</span>
+                <span className="w-16 text-right">Achats</span>
+              </div>
+              <ul className="divide-y divide-[#eef0f2]">
+                {traffic.map((row) => (
+                  <li key={row.country} className="grid grid-cols-[1fr_auto_auto] items-center gap-x-4 py-2.5">
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <span className="text-lg leading-none" aria-hidden="true">{countryFlag(row.country)}</span>
+                      <span className="min-w-0 break-words text-sm font-semibold text-[#2b2f33]">{countryName(row.country)}</span>
+                    </span>
+                    <span className="w-16 text-right text-sm tabular-nums text-[#2b2f33]">{formatNumber(row.visits)}</span>
+                    <span className="w-16 text-right text-sm tabular-nums text-[#2b2f33]">{formatNumber(row.orders)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center py-7 text-center text-[#65676b]">
+              <Globe size={23} aria-hidden="true" />
+              <p className="mt-2 text-sm">Aucune visite géolocalisée sur cette période.</p>
+              <p className="mt-1 max-w-md text-xs">Le pays est lu sur la connexion du visiteur&nbsp;: rien à installer, rien à cocher.</p>
+            </div>
+          )}
+        </section>
       </main>
     </div>
   </div>;
