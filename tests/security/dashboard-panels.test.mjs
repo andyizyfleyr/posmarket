@@ -31,3 +31,21 @@ test('les panneaux utiles de la boutique numérique restent en place', () => {
   assert.match(source, /data\.digital\.topEarning/);
   assert.match(source, /data\.digital\.mostSeen/);
 });
+
+test('deux cartes remplissent la largeur, aucune colonne vide', () => {
+  /*
+   * Après le retrait de « Offres dormantes », la grille gardait trois colonnes
+   * et les deux cartes se tassaient à gauche : un tiers de la largeur restait
+   * vide sous la courbe. Une boutique numérique n'a que deux cartes ici.
+   */
+  assert.match(
+    source,
+    /md:grid-cols-2 \$\{isDigitalStore \? '' : 'xl:grid-cols-3'\}/,
+    'la grille garde trois colonnes pour deux cartes',
+  );
+  assert.equal(
+    /grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3/.test(source),
+    false,
+    'la grille inconditionnelle à trois colonnes est revenue',
+  );
+});
