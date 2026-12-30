@@ -31,6 +31,7 @@ import { eq } from 'drizzle-orm'
 import { orderEmailProducts } from '@/lib/email'
 import { getStorePhone, notify, resolveVertical } from '@/lib/notifications'
 import { countsAsSale, isPaidPayment } from '@/lib/sale-truth'
+import { humanPaymentMethod } from '@/lib/payment-labels'
 
 export type OrderNoticeResult = {
   ok: boolean
@@ -108,7 +109,12 @@ export async function notifyOrderPlaced(orderId: string): Promise<OrderNoticeRes
   const storeName = storeInfo?.name || ''
   const orderShort = shortId(order.id)
   const totalStr = new Intl.NumberFormat('fr-FR').format(total)
-  const paymentLabel = total <= 0 ? 'Gratuit' : order.paymentMethod || 'Paiement en ligne'
+  /*
+   * `orders.payment_method` porte un jeton machine (`MOBILE_MONEY`, `ESPECES`)
+   * écrit à la commande. Il s'affichait tel quel dans les e-mails — majuscules
+   * et souligné compris. On le traduit une fois, ici, pour toutes les surfaces.
+   */
+  const paymentLabel = total <= 0 ? 'Gratuit' : humanPaymentMethod(order.paymentMethod, provider)
   const payment = paymentTone(provider)
   const buyerName = String(order.customerName || '').trim()
   const marker = `order:${order.id}`
@@ -134,11 +140,20 @@ export async function notifyOrderPlaced(orderId: string): Promise<OrderNoticeRes
         total: totalStr,
         payment,
         paymentLabel,
+        // Le vendeur n'a rien à télécharger : le jeton d'achat est celui de
+        // l'acheteur, et un bouton « Télécharger » dans SON mail n'a pas de
+        // sens. Il en va de même du « × 1 pièce » d'un fichier.
+        paid: paid ? 1 : 0,
         items: emailProducts.length || undefined,
         store: storeName,
         storeSlug: storeInfo.slug || '',
         vertical,
-        products: emailProducts,
+        products: emailProducts.map((item) => ({
+          ...item,
+          downloadUrl: undefined,
+          downloadLabel: undefined,
+          unit: vertical === 'digital' ? undefined : item.unit,
+        })),
       },
     }).catch((error) => {
       console.error('[commande] annonce vendeur impossible', error)
@@ -171,8 +186,12 @@ export async function notifyOrderPlaced(orderId: string): Promise<OrderNoticeRes
       total: totalStr,
       payment,
       paymentLabel,
+      paid: paid ? 1 : 0,
       items: emailProducts.length || undefined,
-      products: emailProducts,
+      products: emailProducts.map((item) => ({
+        ...item,
+        unit: vertical === 'digital' ? undefined : item.unit,
+      })),
       /*
        * Commande à encaisser à la livraison contenant un fichier : le lien du
        * mail ne s'ouvrira qu'au paiement, et un second e-mail partira à ce

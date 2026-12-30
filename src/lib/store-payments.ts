@@ -8,6 +8,7 @@ import {
   storePaymentMethods,
 } from '@/db/schema';
 import { decryptPaymentSecret, encryptPaymentSecret } from '@/lib/payment-secrets';
+import { PAYMENT_PROVIDER_LABELS } from '@/lib/payment-labels';
 import { publicSaspayError } from '@/lib/saspay';
 import { refreshTag } from '@/lib/revalidate'
 import { afterOrderPaidByOrderId } from '@/lib/marketing-server';
@@ -44,14 +45,13 @@ export const STORE_PAYMENT_PROVIDERS: StorePaymentProvider[] = [
   'ussd',
 ];
 
-export const STORE_PAYMENT_LABELS: Record<StorePaymentProvider, string> = {
-  cod: 'Paiement à la livraison',
-  kkiapay: 'Kkiapay',
-  fedapay: 'FedaPay',
-  feexpay: 'FeexPay',
-  saspay: 'SasPay (Mobile Money)',
-  ussd: 'Paiement USSD',
-};
+/*
+ * La table vit dans `payment-labels.ts` (sans dépendance) : les e-mails
+ * l'importent sans traîner la couche base de données, et il n'existe qu'un seul
+ * endroit où renommer un moyen de paiement.
+ */
+export const STORE_PAYMENT_LABELS: Record<StorePaymentProvider, string> =
+  PAYMENT_PROVIDER_LABELS;
 
 const ONLINE_PROVIDERS = new Set<StorePaymentProvider>(['kkiapay', 'fedapay', 'feexpay', 'saspay']);
 
@@ -209,6 +209,9 @@ export function paymentMethodDisplayLabel(provider: string): string {
   if (isStorePaymentProvider(provider)) return STORE_PAYMENT_LABELS[provider];
   return provider || 'Paiement';
 }
+
+/** « MOBILE_MONEY » → « Mobile money » (ou le fournisseur, s'il est connu). */
+export { humanPaymentMethod } from '@/lib/payment-labels';
 
 /**
  * Assainit la configuration publique d'un moyen de paiement. `env` est
