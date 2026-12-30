@@ -853,6 +853,18 @@ const ids = (values: Val[]): string =>
 const hasDownloads = (items?: Val): boolean =>
   Array.isArray(items) && (items as ProductEmailItem[]).some((it) => !!it && !!it.downloadUrl);
 
+/**
+ * Phrase du vendeur quand l'argent est déjà encaissé.
+ *
+ * Elle dit ce qu'il reste à faire — ou qu'il n'y a rien à faire : un contenu
+ * numérique se débloque tout seul, une commande physique se prépare.
+ */
+function paidSellerIntro(vertical: Vertical): string {
+  if (vertical === 'digital') return 'Paiement reçu. Le contenu de l’acheteur est débloqué : rien à préparer.';
+  if (vertical === 'food') return 'Paiement reçu. Il ne reste qu’à préparer la commande.';
+  return 'Paiement reçu. Il ne reste qu’à préparer et livrer.';
+}
+
 const paymentLabel = (d: EmailData): string => String(d.paymentLabel || '').trim();
 
 const paymentTone = (d: EmailData): Tone => {
@@ -1037,17 +1049,42 @@ const renderers: Record<string, EmailRenderer> = {
   },
 
   NOUVELLE_COMMANDE: {
-    subject: (d) => (d.order ? `Nouvelle commande ${d.order}` : 'Nouvelle commande reçue'),
-    build: (d) => ({
-      title: copyFor(d.vertical).sellerTitle,
-      status: { text: 'À traiter', tone: 'warning' },
-      meta: [ref(d), d.buyer, d.phone],
-      intro: copyFor(d.vertical).sellerIntro,
-      preheader: ids([d.buyer ? `${d.buyer} a commandé` : 'Nouvelle commande', money(d.total), paymentLabel(d)]),
-      products: d.products,
-      total: { label: copyFor(d.vertical).sellerTotalLabel, value: money(d.total), note: paymentLabel(d) || null },
-      cta: { href: `${siteUrl()}/orders`, label: copyFor(d.vertical).sellerCta },
-    }),
+    subject: (d) =>
+      d.order
+        ? `${d.paid === 1 ? 'Commande payée' : 'Nouvelle commande'} ${d.order}`
+        : 'Nouvelle commande reçue',
+    build: (d) => {
+      /*
+       * Le vendeur recevait « À traiter » et « le contenu se débloque dès le
+       * paiement » sur une commande DÉJÀ payée : il rouvrait sa boutique pour
+       * chercher quoi traiter, alors qu'il n'y avait rien à faire. L'état
+       * affiché suit donc le paiement, comme le reste du produit.
+       */
+      const paid = d.paid === 1;
+      const copy = copyFor(d.vertical);
+      return {
+        title: copy.sellerTitle,
+        status: paid
+          ? { text: 'Payée', tone: 'success' as Tone }
+          : { text: 'À traiter', tone: 'warning' as Tone },
+        meta: [ref(d), d.buyer, d.phone],
+        intro: paid ? paidSellerIntro(verticalOf(d)) : copy.sellerIntro,
+        preheader: ids([
+          d.buyer ? `${d.buyer} a commandé` : 'Nouvelle commande',
+          money(d.total),
+          paid ? 'payée' : '',
+          paymentLabel(d),
+        ]),
+        products: d.products,
+        total: {
+          label: copy.sellerTotalLabel,
+          value: money(d.total),
+          note: ids([paymentLabel(d), paid ? 'encaissé' : '']) || null,
+        },
+        cta: { href: `${siteUrl()}/orders`, label: copy.sellerCta },
+        note: paid ? 'Paiement encaissé : rien à relancer de ce côté.' : null,
+      };
+    },
   },
 
   /**
