@@ -47,6 +47,13 @@ export function summarizeTraffic(
     totals.set(code, entry);
   }
   return [...totals.values()]
+    /*
+     * Un achat est une visite : quelqu'un qui commande est forcément venu.
+     * Tant que l'historique d'une visite n'est pas enregistré (visite antérieure
+     * au relevé), le compteur de visites ne peut pas passer sous celui des
+     * achats — « 0 visite, 1 achat » n'aurait aucun sens à l'écran.
+     */
+    .map((entry) => ({ ...entry, visits: Math.max(entry.visits, entry.orders) }))
     .sort((a, b) => b.visits - a.visits || b.orders - a.orders || a.country.localeCompare(b.country))
     .slice(0, limit);
 }

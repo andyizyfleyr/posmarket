@@ -16,7 +16,8 @@ import { DIGITAL_ALERT_ACTION_LABEL } from '@/lib/digital-alert-copy';
 import type { DigitalAlert, DigitalAlertKind, DigitalAlerts } from '@/lib/digital-delivery';
 import { awaitsOnlinePayment, countsAsSale } from '@/lib/sale-truth';
 import { displayedOpens } from '@/lib/digital-cta';
-import { countryFlag, countryName } from '@/lib/country-flags';
+import { countryName } from '@/lib/country-flags';
+import { CountryFlag } from '@/components/CountryFlag';
 import { summarizeTraffic, type TrafficDay } from '@/lib/traffic-summary';
 
 /*
@@ -694,7 +695,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({ orders, products, permiss
                 {traffic.map((row) => (
                   <li key={row.country} className="grid grid-cols-[1fr_auto_auto] items-center gap-x-4 py-2.5">
                     <span className="flex min-w-0 items-center gap-2.5">
-                      <span className="text-lg leading-none" aria-hidden="true">{countryFlag(row.country)}</span>
+                      <CountryFlag code={row.country} size={22} />
                       <span className="min-w-0 break-words text-sm font-semibold text-[#2b2f33]">{countryName(row.country)}</span>
                     </span>
                     <span className="w-16 text-right text-sm tabular-nums text-[#2b2f33]">{formatNumber(row.visits)}</span>

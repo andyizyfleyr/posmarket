@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { ChevronDown, Search, Check, Globe } from 'lucide-react';
 import { Modal } from '@/components/buyer/Modal';
 import { Country, COUNTRIES, DEFAULT_COUNTRY, getCountryByCode, parsePhoneNumber } from '@/constants/countries';
+import { CountryFlag } from '@/components/CountryFlag';
 
 export interface PhoneInputProps {
   value: string;
@@ -146,7 +147,7 @@ export const PhoneInput: React.FC<PhoneInputProps> = ({
           aria-label="Choisir le pays"
           title={`${selectedCountry.name} (${selectedCountry.dialCode})`}
         >
-          <span className="text-base leading-none">{selectedCountry.flag}</span>
+          <CountryFlag code={selectedCountry.code} size={19} />
           <ChevronDown
             size={14}
             className={`text-gray-400 transition-transform duration-200 ${
@@ -214,7 +215,7 @@ export const PhoneInput: React.FC<PhoneInputProps> = ({
                     }`}
                   >
                     <div className="flex items-center gap-3 truncate mr-2">
-                      <span className="text-base shrink-0">{c.flag}</span>
+                      <CountryFlag code={c.code} size={20} />
                       <span className="truncate">{c.name}</span>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">

@@ -3,7 +3,7 @@
 import { runQuery, type QueryScope } from '@/db/query';
 import { QuerySpec } from '@/db/builder';
 import { authorizeSeller, getAuthUserId, getPamAdmin } from '@/lib/authorization';
-import { countryFromHeaders } from '@/lib/geo';
+import { detectClientCountry } from '@/lib/geo';
 import { recordStoreVisit } from '@/lib/traffic';
 
 /**
@@ -112,14 +112,18 @@ export async function execRpc(name: string, args?: unknown) {
      * arriver : on y relève son pays, pour le classement « d'où viennent vos
      * clients ». Le compteur de vues est déjà limité à une fois par session
      * côté navigateur, donc une ligne d'événement par visite, pas par page.
-     * Le pays vient de l'en-tête du proxy (aucun appel externe). L'écriture est
+     * Le pays vient de l'en-tête du proxy, avec repli par IP : une seule
+     * lecture d'en-tête ne suffit pas, on l'a vu — les visites restaient sans
+     * pays alors que les commandes, elles, en trouvaient un. L'écriture est
      * attendue : lancée après la réponse, elle peut être coupée avant d'arriver
-     * (constaté sur le compteur de téléchargements) — un aller-retour vaut
-     * mieux qu'une statistique qui n'arrive jamais.
+     * (constaté sur le compteur de téléchargements).
      */
     if (rpc === 'increment_store_views') {
       const storeId = String((args as { p_id?: unknown } | undefined)?.p_id ?? '');
-      if (storeId) await recordStoreVisit(storeId, await countryFromHeaders());
+      if (storeId) {
+        const { code } = await detectClientCountry();
+        await recordStoreVisit(storeId, code);
+      }
     }
     return result;
   }

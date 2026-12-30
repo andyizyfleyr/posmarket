@@ -95,23 +95,6 @@ export async function detectClientCountry(): Promise<ClientCountryResult> {
   return { code: lookup.code, detected: true };
 }
 
-/**
- * Pays du visiteur, lu uniquement sur les en-têtes du proxy.
- *
- * `detectClientCountry` retombe sur un appel externe (ipapi.co) quand aucun
- * en-tête n'est présent : parfait pour un garde-fou de commande, hors de
- * question pour un compteur de statistiques — une requête HTTP tierce à chaque
- * visite, avec quota et latence. Ici : l'en-tête, ou rien.
- */
-export async function countryFromHeaders(): Promise<string | null> {
-  try {
-    return extractCountryHeader(await headers());
-  } catch {
-    // Hors requête (script, build) : pas de pays, pas de compteur.
-    return null;
-  }
-}
-
 export type CountryGate = {
   allowed: boolean;
   checked: boolean;
