@@ -303,21 +303,15 @@ téléchargement — sans qu'un franc soit débité. Trois verrous désormais :
 | Feuille d'achat direct | le premier « Payer » crée la commande **et** ouvre le guichet dans la foulée (phase `gateway`, aucun second bouton) ; le succès, le son et le jeton « acheté » n'arrivent qu'après un `PAID` confirmé par le serveur |
 | `submitCheckoutAction` | `downloads` ne contient que les droits de commandes déjà `PAID` — le serveur ne donne plus de jeton d'avance |
 
-**Le paiement se fait dans la feuille, en un seul geste.** Un achat direct ne
-doit pas faire perdre la fiche du produit : le clic sur « Payer » crée la
-commande et la session, puis la feuille affiche le guichet SasPay en **iframe**
-d'elle-même. La décision est prise par le serveur
-(`saspayCheckoutFramePolicy`), seul à pouvoir lire `X-Frame-Options` et
-`Content-Security-Policy: frame-ancestors` en cross-origin. Si le guichet
-interdit l'encadrement (ou si `APP_URL` manque), la feuille dit pourquoi et
-propose « Ouvrir le paiement » — la fenêtre dédiée s'ouvre sur ce clic, jamais
-une navigation automatique qui remplacerait la page.
-
-Pendant que le guichet est ouvert, la feuille interroge le serveur toutes les
-4 secondes (`refreshStorePaymentAction`) ; dès qu'il répond `PAID`, elle passe
-au succès, récupère le jeton (`loadOwnedDigitalAction`) et affiche le fichier.
-L'acheteur n'a donc ni onglet à retrouver, ni e-mail à chercher : le paiement
-mobile money se valide sur son téléphone, l'écran suit tout seul.
+**Le paiement se fait en un seul geste.** Le clic sur « Payer » crée la
+commande et la session SasPay, puis ouvre la page de paiement dans le même
+onglet : SasPay sert `X-Frame-Options: DENY` sur `checkout.saspay.me` comme sur
+`sandbox-checkout.saspay.me`, donc son guichet ne peut pas vivre dans une
+iframe. L'encadrement a été retiré plutôt que présenté comme une excuse à
+cliquer. Le retour du guichet (`/api/store-payments/saspay/return`) redirige
+vers `/suivi/<jeton>`, où le fichier apparaît dès que le serveur confirme
+`PAID`. Un retour en arrière retrouve la même session (« Rouvrir le
+paiement »), jamais une seconde commande.
 
 Le guichet reste rejoignable après coup : écran de succès du panier
 (« Paiement à finaliser »), page `/suivi/<jeton>`, et retour SasPay qui

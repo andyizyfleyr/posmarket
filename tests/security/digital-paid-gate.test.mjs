@@ -89,31 +89,51 @@ test('rejouer une commande rouvre un guichet SasPay resté sans adresse', () => 
   assert.match(action, /provider: 'saspay'/);
 });
 
-test('le guichet SasPay se paie dans la feuille, pas en quittant la page', () => {
+test('le paiement SasPay s’ouvre dans l’onglet, et le retour ramène à la commande', () => {
+  /*
+   * SasPay sert `X-Frame-Options: DENY` (nginx, `checkout.saspay.me` et
+   * `sandbox-checkout.saspay.me`) : son guichet ne peut pas vivre dans une
+   * iframe. L'encadrement a donc été retiré au lieu de produire un écran
+   * d'excuse. Ce qui compte est que le retour du guichet rende l'acheteur à sa
+   * commande, avec son fichier.
+   */
   const view = readFileSync(path.join(process.cwd(), 'src/views/StorefrontView.tsx'), 'utf8');
-  // Si le guichet accepte l'encadrement, il s'affiche dans la feuille.
-  assert.match(view, /canEmbedSaspayCheckoutAction/);
-  assert.match(view, /src=\{digitalBuyEmbedUrl\}/);
-  // Sinon, fenêtre dédiée : jamais une navigation qui perd l'achat en cours.
-  assert.doesNotMatch(view, /window\.location\.assign\(digitalBuyGatewayUrl\)/);
-  // Le suivi du paiement tourne pendant que le guichet est ouvert.
+  assert.doesNotMatch(view, /<iframe/);
   assert.match(view, /refreshStorePaymentAction\(gateway\.orderId, gateway\.token\)/);
+
+  const route = readFileSync(
+    path.join(process.cwd(), 'src/app/api/store-payments/saspay/return/route.ts'),
+    'utf8',
+  );
+  assert.match(route, /confirmStorePayment/);
+  assert.match(route, /\/suivi\//);
 });
 
-test('le premier « Payer » ouvre le guichet, sans second bouton à presser', () => {
+test('le premier « Payer » ouvre la page de paiement, sans second écran', () => {
   const view = readFileSync(path.join(process.cwd(), 'src/views/StorefrontView.tsx'), 'utf8');
   /*
-   * La commande et la session naissent au même clic : le guichet prend la place
-   * du formulaire dans la même feuille. Un écran « Paiement à finaliser » avec
-   * un second bouton obligeait l'acheteur à payer deux fois le même geste.
+   * La commande et la session naissent au même clic, puis la page SasPay
+   * s'ouvre dans le même onglet. Un écran « Paiement à finaliser » avec un
+   * second bouton obligeait l'acheteur à payer deux fois le même geste.
    */
-  assert.match(view, /void embedDigitalGateway\(unpaidPayment\.checkoutUrl\)/);
+  assert.match(view, /openDigitalGateway\(unpaidPayment\.checkoutUrl\)/);
   // La branche guichet ne rend plus de bouton « Payer <montant> ».
   assert.doesNotMatch(view, /Payer\{" "\}\s*\{formatPriceLabel\(digitalBuyGatewayAmount/);
-  // Le repli (en-têtes qui interdisent l'encadrement) reste un clic explicite,
-  // jamais une navigation automatique.
-  assert.match(view, /openDigitalGatewayExternally/);
-  assert.doesNotMatch(view, /window\.location\.assign\(digitalBuyGatewayUrl\)/);
+  assert.doesNotMatch(view, /Paiement à finaliser<\/p>/);
+  /*
+   * SasPay sert `X-Frame-Options: DENY` : aucune iframe ne peut l'afficher.
+   * On n'essaie donc plus d'encadrer, et on ne présente plus d'écran
+   * « Le guichet ne s'affiche pas ici » : le paiement s'ouvre, point.
+   */
+  assert.doesNotMatch(view, /Le guichet ne s’affiche pas ici/);
+  assert.doesNotMatch(view, /<iframe/);
+  assert.doesNotMatch(view, /canEmbedSaspayCheckoutAction/);
+  const open = view.slice(
+    view.indexOf('const openDigitalGateway'),
+    view.indexOf('const openDigitalGateway') + 700,
+  );
+  assert.match(open, /window\.location\.assign\(clean\)/, 'la page de paiement doit s’ouvrir');
+  assert.doesNotMatch(open, /window\.open\(/, 'pas de fenêtre surgissante : elle serait bloquée');
 });
 
 test('le serveur ne renvoie un jeton de téléchargement que pour une commande payée', () => {
