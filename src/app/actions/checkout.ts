@@ -74,6 +74,7 @@ import {
 } from '@/lib/store-payments'
 import type { Product, ProductOption, WholesaleTier } from '@/types'
 import { refreshTag } from '@/lib/revalidate'
+import { recordStoreOrder } from '@/lib/traffic'
 
 type CheckoutItemInput = {
   product?: { id?: string; price?: number | string } | null
@@ -2218,6 +2219,20 @@ export async function submitCheckoutAction(
           channel: sc.shareCode,
         })
       }
+    }
+
+    /*
+     * D'où vient cette commande : même relevé que la visite, pris au moment où
+     * l'argent est décidé. Le montant permet de classer les pays par ventes et
+     * pas seulement par nombre de commandes.
+     */
+    for (const sc of storeCheckouts) {
+      await recordStoreOrder({
+        storeId: sc.storeId,
+        country: countryGate.code,
+        orderId: sc.orderId,
+        amount: sc.total,
+      })
     }
 
     // --- Ouverture des guichets fournisseurs (après le commit) -----------

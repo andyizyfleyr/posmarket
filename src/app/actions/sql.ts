@@ -3,6 +3,8 @@
 import { runQuery, type QueryScope } from '@/db/query';
 import { QuerySpec } from '@/db/builder';
 import { authorizeSeller, getAuthUserId, getPamAdmin } from '@/lib/authorization';
+import { countryFromHeaders } from '@/lib/geo';
+import { recordStoreVisit } from '@/lib/traffic';
 
 /**
  * Point d'entrée générique vers la base, historiquement utilisé par le shim
@@ -104,7 +106,22 @@ export async function execRpc(name: string, args?: unknown) {
   const rpc = String(name ?? '');
 
   if (PUBLIC_RPCS.has(rpc)) {
-    return runQuery({ table: '', method: 'select', rpc, rpcArgs: args });
+    const result = await runQuery({ table: '', method: 'select', rpc, rpcArgs: args });
+    /*
+     * La visite d'une boutique est le seul moment où l'on voit un visiteur
+     * arriver : on y relève son pays, pour le classement « d'où viennent vos
+     * clients ». Le compteur de vues est déjà limité à une fois par session
+     * côté navigateur, donc une ligne d'événement par visite, pas par page.
+     * Le pays vient de l'en-tête du proxy (aucun appel externe). L'écriture est
+     * attendue : lancée après la réponse, elle peut être coupée avant d'arriver
+     * (constaté sur le compteur de téléchargements) — un aller-retour vaut
+     * mieux qu'une statistique qui n'arrive jamais.
+     */
+    if (rpc === 'increment_store_views') {
+      const storeId = String((args as { p_id?: unknown } | undefined)?.p_id ?? '');
+      if (storeId) await recordStoreVisit(storeId, await countryFromHeaders());
+    }
+    return result;
   }
 
   // Le reste (création de compte staff, résolution d'un id utilisateur) est
