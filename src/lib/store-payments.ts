@@ -1284,6 +1284,18 @@ export async function confirmStorePayment(input: {
           currency: 'XOF',
         })
       ) {
+        /*
+         * Un refus ici laisse la commande « en attente » alors que l'acheteur a
+         * payé : sans trace, on ne peut pas distinguer « le guichet n'a pas
+         * encore encaissé » d'un montant ou d'une devise qui ne concordent pas.
+         * On journalise les faits, jamais la clé.
+         */
+        console.info(
+          `[store-payments] SasPay ${row.providerCheckoutId} non confirmé : ` +
+            `session=${session.status}/${session.transaction_status ?? '—'} ` +
+            `paiement=${payment.status}/${payment.currency} ` +
+            `demandé=${payment.requested_amount ?? '—'} attendu=${Math.round(Number(row.amount))}.00`,
+        );
         return { success: false, status: 'PENDING', error: 'Paiement en attente de confirmation.' };
       }
       await markStorePaymentPaid(row, payment.id);
@@ -1311,6 +1323,45 @@ export async function confirmStorePayment(input: {
           : 'La vérification du paiement a échoué. Réessayez.',
     };
   }
+}
+
+/**
+ * Confirme le paiement en attente d'une commande à partir de son **jeton de
+ * suivi** public.
+ *
+ * Le jeton de suivi ouvre exactement une commande et rien d'autre : c'est la
+ * clé que possède l'acheteur qui a le lien WhatsApp. Elle évite de faire
+ * transiter le jeton de paiement (secret distinct) dans le HTML d'une page
+ * publique, alors que la page de suivi est justement l'endroit où l'acheteur
+ * attend de voir son paiement mobile money se confirmer.
+ */
+export async function confirmStorePaymentByTrackingToken(input: {
+  orderId: string;
+  trackingToken: string;
+}): Promise<{ success: boolean; status?: string; error?: string }> {
+  const orderId = String(input.orderId || '').trim();
+  const trackingToken = String(input.trackingToken || '').trim();
+  if (!orderId || !trackingToken) return { success: false, error: 'Commande introuvable.' };
+
+  const [order] = await db
+    .select({ id: orders.id, paymentStatus: orders.paymentStatus })
+    .from(orders)
+    .where(and(eq(orders.id, orderId), eq(orders.trackingToken, trackingToken)))
+    .limit(1);
+  if (!order) return { success: false, error: 'Commande introuvable.' };
+  if (String(order.paymentStatus || '').toUpperCase() === 'PAID') {
+    return { success: true, status: 'PAID' };
+  }
+
+  const rows = await db
+    .select({ token: orderPayments.token })
+    .from(orderPayments)
+    .where(and(eq(orderPayments.orderId, orderId), eq(orderPayments.status, 'PENDING')))
+    .limit(1);
+  const payment = rows[0];
+  if (!payment) return { success: false, error: 'Aucun paiement en attente.' };
+
+  return confirmStorePayment({ orderId, token: payment.token });
 }
 
 /**

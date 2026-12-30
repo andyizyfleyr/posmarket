@@ -143,3 +143,40 @@ test('le serveur ne renvoie un jeton de téléchargement que pour une commande p
   const download = action.indexOf('digitalEntitlements.token');
   assert.ok(gate > 0 && download > gate, 'le filtre PAID doit précéder la sélection des jetons');
 });
+
+test('une page de suivi ne dit jamais « payez » à quelqu’un qui a payé', () => {
+  /*
+   * Régression du 30/12 : SasPay encaisse, l'acheteur revient sur son suivi,
+   * et la page relisait la base — « Fichier en attente de paiement », « À
+   * régler à la remise », « Payer maintenant ». Le webhook n'était jamais
+   * arrivé. La page redemande donc l'état réel au fournisseur avant de
+   * conclure, et continue de le faire tant que la commande n'est pas réglée.
+   */
+  const page = readFileSync(path.join(process.cwd(), 'src/app/suivi/[token]/page.tsx'), 'utf8');
+  assert.match(page, /confirmStorePaymentByTrackingToken/);
+  // La confirmation précède le verdict « impayé » : second chargement après PAID.
+  assert.match(page, /if \(confirmed\.success[\s\S]{0,120}status[\s\S]{0,120}PAID[\s\S]{0,80}row = await load\(\)/);
+  // Un guichet lent ne retarde pas l'affichage : course bornée à 4 s.
+  assert.match(page, /setTimeout\(\(\) => resolve\(\{ success: false \}\), 4_000\)/);
+
+  const watcher = readFileSync(
+    path.join(process.cwd(), 'src/components/storefront/PaymentConfirmationWatcher.tsx'),
+    'utf8',
+  );
+  assert.match(watcher, /refreshTrackingPaymentAction/);
+  assert.match(watcher, /POLL_MS = 5_000/);
+  assert.match(watcher, /router\.refresh\(\)/);
+
+  // Le jeton de paiement (secret distinct) ne part jamais dans le HTML public.
+  assert.doesNotMatch(page, /orderPayments\.token/);
+
+  // Fichier acheté : la page de suivi donne le lien au lieu de le taire.
+  assert.match(page, /digitalDownloadPath\(item\.token\)/);
+
+  // Filet de dernier recours côté serveur, même sans webhook.
+  const cron = readFileSync(
+    path.join(process.cwd(), 'src/app/api/cron/notifications/route.ts'),
+    'utf8',
+  );
+  assert.match(cron, /reconcilePendingStorePaymentsForProvider\('saspay'/);
+});

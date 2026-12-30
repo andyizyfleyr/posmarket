@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { requireStoreAccess } from '@/lib/authorization';
 import {
   confirmStorePayment,
+  confirmStorePaymentByTrackingToken,
   getEnabledStorePaymentMethods,
   isStorePaymentProvider,
   listStorePaymentMethods,
@@ -120,6 +121,30 @@ export async function refreshStorePaymentAction(
   token: string,
 ): Promise<{ success: boolean; status?: string; error?: string }> {
   return confirmStorePaymentAction(orderId, token);
+}
+
+/**
+ * Même vérification, depuis la page de suivi publique (`/suivi/<jeton>`).
+ *
+ * Un paiement mobile money se valide sur le téléphone de l'acheteur, pas dans
+ * notre onglet : quand le webhook n'arrive pas (URL non configurée chez le
+ * fournisseur, panne réseau), la commande restait « en attente » alors que
+ * l'argent était encaissé. La page de suivi redemande donc l'état réel à
+ * SasPay, avec le seul secret que possède l'acheteur : le jeton de sa commande.
+ */
+export async function refreshTrackingPaymentAction(
+  orderId: string,
+  trackingToken: string,
+): Promise<{ success: boolean; status?: string; error?: string }> {
+  try {
+    return await confirmStorePaymentByTrackingToken({
+      orderId: String(orderId || '').trim(),
+      trackingToken: String(trackingToken || '').trim(),
+    });
+  } catch (error) {
+    console.error('[store-payments] confirm tracking:', error);
+    return { success: false, error: 'La vérification du paiement a échoué.' };
+  }
 }
 
 

@@ -87,6 +87,25 @@ arrière : dès que le serveur confirme `PAID`, la feuille passe au succès et
 récupère le jeton du fichier. Le webhook et la vérification serveur restent
 seuls juges — l'affichage ne fait qu'informer.
 
+## Confirmation sans webhook
+
+Un paiement mobile money s'encaisse sur le téléphone de l'acheteur. Le webhook
+du fournisseur n'arrive pas toujours (URL non déclarée chez lui, panne réseau,
+redéploiement au mauvais moment), et le retour du guichet dépend du navigateur :
+la commande restait alors `PENDING` alors que l'argent était encaissé. Trois
+filets, du plus proche de l'acheteur au plus lointain :
+
+| Moment | Qui vérifie | Effet |
+|---|---|---|
+| Ouverture de `/suivi/<jeton>` | `confirmStorePaymentByTrackingToken` (serveur, borné à 4 s) | la page relit la commande après confirmation, jamais « payez » à qui a payé |
+| Page de suivi laissée ouverte | `PaymentConfirmationWatcher` (toutes les 5 s, 12 min max) | passe au vert toute seule, puis `router.refresh()` |
+| Cron quotidien `/api/cron/notifications` | `reconcilePendingStorePaymentsForProvider('saspay', 25)` | rattrape les commandes que personne n'a rouvertes |
+
+La page de suivi n'expose que le **jeton de suivi** de la commande : le jeton de
+paiement (secret distinct) reste côté serveur. Une vérification ne peut jamais
+marquer payé ce que SasPay ne confirme pas (session `PAID`, transaction
+`SUCCESS`, montant et devise exacts).
+
 ## Rapprochement des webhooks
 
 Le payload SasPay ne contient pas l'identifiant de session. La jointure se fait via `GET /checkout-sessions/?status=PAID&page=1&page_size=100`. Pour rester sous la limite de **300 requêtes/minute** sans jamais servir une liste périmée :

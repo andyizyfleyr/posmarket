@@ -7,6 +7,7 @@ import {
 import { isAuthorizedCronRequest } from '@/lib/cron-auth';
 import { runMarketingJobs } from '@/lib/marketing-server';
 import { runDigitalMaintenance } from '@/lib/digital-fulfilment';
+import { reconcilePendingStorePaymentsForProvider } from '@/lib/store-payments';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
@@ -38,6 +39,15 @@ async function handleCron(request: NextRequest) {
      * c'est le même passage de 8 h qui s'en charge.
      */
     const digital = await runDigitalMaintenance();
+    /*
+     * Paiements en ligne dont le webhook n'est jamais arrivé : le filet de
+     * dernier recours. SasPay est le seul fournisseur qu'on puisse revérifier
+     * sans référence (sa session est stockée) ; les autres exigent une
+     * référence fournie par le widget, donc au moment du paiement.
+     */
+    const storePayments = await reconcilePendingStorePaymentsForProvider('saspay', 25).catch(
+      () => 0,
+    );
     // Chaque job est imbriqué sous son propre nom : un simple spread écrasait
     // les compteurs `sent` les uns par les autres (seul le dernier était lu).
     return NextResponse.json({
@@ -47,6 +57,7 @@ async function handleCron(request: NextRequest) {
       reviewRequests,
       marketing,
       digital,
+      storePayments,
     });
   } catch (e) {
     return NextResponse.json(
