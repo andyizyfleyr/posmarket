@@ -542,7 +542,14 @@ export async function digitalDeliveryAlerts(storeId: string): Promise<DigitalAle
                     eq(digitalEntitlements.storeId, storeId),
                     paid,
                     isNull(digitalEntitlements.revokedAt),
+                    /*
+                     * « Jamais ouvert » se juge sur les deux mesures : un
+                     * acheteur d'accès ou de licence ne télécharge rien, son
+                     * ouverture vit dans le contexte du droit. Ne regarder que
+                     * `download_count` relançait des acheteurs déjà venus.
+                     */
                     eq(digitalEntitlements.downloadCount, 0),
+                    sql`COALESCE(${digitalEntitlements.context} ->> 'opens', '0') IN ('0', '')`,
                     sql`${digitalEntitlements.accessEmailSentAt} IS NOT NULL`,
                     lt(orders.date, olderThan48h),
                     gte(orders.date, since30),

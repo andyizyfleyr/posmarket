@@ -426,6 +426,49 @@ Ce que ça change concrètement :
   pas un. Une date de retrait n'est plus posée que sur un fichier ou une
   précommande, et une précommande ou une licence réparée naît `pending`.
 
+### Deux compteurs, deux questions
+
+Le tableau de bord affichait « Ouvertures » en sommant `download_count`, qui
+n'augmente qu'à la fin d'un transfert de fichier. Deux conséquences, toutes
+deux constatées en production :
+
+- un acheteur d'**accès**, de **licence** ou de **rendez-vous** n'a aucun octet
+  à transférer : sa visite ne comptait jamais, la carte restait à zéro et le
+  **taux de récupération** figé ;
+- même pour un fichier, l'incrément était lancé sans être attendu, après la fin
+  du flux : la réponse était déjà partie, l'écriture pouvait ne jamais arriver.
+
+Depuis, la page `/telechargement/<jeton>` compte une **ouverture** à chaque
+visite réelle (droit vérifié, ni préchargement de Next ni aperçu de lien de
+messagerie), et le compteur de retraits reste ce qu'il était — il porte le
+quota, il ne doit pas bouger sur une simple visite.
+
+| Mesure | Où elle vit | Ce qu'elle répond |
+|---|---|---|
+| `download_count` | colonne du droit | « combien de retraits reste-t-il ? » (quota) |
+| `context->>'opens'` | sac `context` du droit | « combien de fois l'acheteur est-il venu ? » (statistiques) |
+
+Le compteur d'ouvertures vit dans `context` **sans migration** : la base de
+production n'est migrée que sur demande, et un `SELECT` sur une colonne absente
+casserait la page de l'acheteur au déploiement suivant. L'incrément est
+atomique (`jsonb_set` + `||`), ne touche pas les autres clés du contexte
+(durée, créneau, montant libre), et il est rejoué par un test dans un
+PostgreSQL jetable — `tests/security/digital-opens-sql.test.mjs`.
+
+Ce que ça change à l'écran :
+
+- **« Ouvertures »** somme les ouvertures sur la période ; **« Taux de
+  récupération »** compte un acheteur récupéré s'il a ouvert son lien **ou**
+  retiré son fichier (les achats antérieurs au compteur restent comptés).
+- **La fiche de commande** affiche « Ouvertures » et « Dernier accès » sur le
+  compteur d'ouvertures ; le badge reste précis par nature — un fichier est
+  « Téléchargé » seulement s'il a été retiré.
+- **La relance « lien reçu, jamais ouvert »** ne vise plus un acheteur d'accès
+  déjà venu.
+- **Le cache des commandes** (`unstable_cache`, 60 s) est invalidé à chaque
+  ouverture et à chaque retrait, et le tableau de bord redemande ses données
+  au retour sur l'onglet.
+
 ## 13. La bibliothèque de l'acheteur
 
 Dernière surface qui parlait fichier à tout le monde : l'onglet « Mes achats »

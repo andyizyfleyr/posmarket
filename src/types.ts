@@ -242,6 +242,9 @@ export interface DigitalAccess {
   token: string;
   downloadCount: number;
   lastDownloadAt?: string | null;
+  /** Ouvertures du lien d'achat, distinctes des retraits (quota). */
+  openCount?: number | null;
+  lastOpenAt?: string | null;
   expiresAt?: string | null;
   revokedAt?: string | null;
   accessEmailSentAt?: string | null;

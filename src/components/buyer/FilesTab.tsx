@@ -144,7 +144,17 @@ export function FilesTab() {
    * consultations de licence ne s'additionnent pas.
    */
   const usage = useMemo(
-    () => digitalUsageSummary(files.map((file) => ({ kind: file.kind, count: file.downloadCount }))),
+    () =>
+      digitalUsageSummary(
+        files.map((file) => ({
+          kind: file.kind,
+          // Un fichier se compte en retraits ; un accès s'ouvre, sans quota.
+          count:
+            file.kind === 'file' || file.kind === 'preorder'
+              ? file.downloadCount
+              : file.openCount,
+        })),
+      ),
     [files],
   );
   const summary = `${totals.count} achat${totals.count > 1 ? 's' : ''}${usage ? ` · ${usage}` : ''}`;

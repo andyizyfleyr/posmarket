@@ -111,6 +111,7 @@ const digitalState = (
     access: {
         kind?: string | null;
         downloadCount?: number;
+        openCount?: number | null;
         revokedAt?: string | null;
         expiresAt?: string | null;
         accessUntil?: string | null;
@@ -130,7 +131,16 @@ const digitalState = (
     } else if (access.expiresAt && new Date(access.expiresAt).getTime() < now) {
         return 'expired';
     }
-    return Number(access.downloadCount) > 0 ? 'downloaded' : 'not-downloaded';
+    /*
+     * « Récupéré » ne veut pas dire la même chose selon la nature : un fichier
+     * est récupéré quand il est retiré (le quota le prouve), un accès quand son
+     * lien est ouvert — il n'a aucun octet à transférer, il ne pouvait donc
+     * jamais sortir de « jamais ouvert » malgré ses visites.
+     */
+    const recovered = isFileKind(kind)
+        ? Number(access.downloadCount) > 0
+        : Number(access.openCount) > 0 || Number(access.downloadCount) > 0;
+    return recovered ? 'downloaded' : 'not-downloaded';
 };
 
 const DIGITAL_STATE_STYLE: Record<DigitalAccessState, { cls: string }> = {
@@ -1035,6 +1045,12 @@ const accessOf = (order: Order) => (order.digitalAccess || []).map(entry => ({
                                                 const slot = formatDigitalMoment(entry.bookingStartsAt, true);
                                                 const untilMoment = formatDigitalMoment(entry.accessUntil, true);
                                                 const expiryMoment = formatDigitalMoment(entry.expiresAt, true);
+                                                /*
+                                                 * « Dernier accès » date l'ouverture du lien, le
+                                                 * retrait date le fichier : deux moments distincts
+                                                 * depuis que les ouvertures sont comptées.
+                                                 */
+                                                const lastOpened = formatDigitalMoment(entry.lastOpenAt, true);
                                                 const lastSeen = formatDigitalMoment(entry.lastDownloadAt, true);
                                                 const detail = fileKind
                                                     ? (entry.fileName || 'Fichier retiré du produit')
@@ -1066,8 +1082,8 @@ const accessOf = (order: Order) => (order.digitalAccess || []).map(entry => ({
                                                             {/* Accès et location : la durée vendue, pas un quota. */}
                                                             {timed && (
                                                                 <>
-                                                                    <p>Ouvertures : <span className="font-semibold text-stone-900">{entry.downloadCount}</span></p>
-                                                                    <p>Dernier accès : <span className="font-semibold text-stone-900">{lastSeen || 'jamais'}</span></p>
+                                                                    <p>Ouvertures : <span className="font-semibold text-stone-900">{entry.openCount ?? 0}</span></p>
+                                                                    <p>Dernier accès : <span className="font-semibold text-stone-900">{lastOpened || lastSeen || 'jamais'}</span></p>
                                                                     <p className="col-span-2">Accès jusqu’au : <span className="font-semibold text-stone-900">{untilMoment || 'sans échéance'}</span></p>
                                                                 </>
                                                             )}

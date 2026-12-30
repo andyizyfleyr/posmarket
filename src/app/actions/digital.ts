@@ -26,6 +26,7 @@ import {
   storeStaff,
 } from '@/db/schema'
 import { and, eq, isNull, or, sql } from 'drizzle-orm'
+import { readDigitalOpenStats } from '@/lib/digital-opens'
 import { createClient } from '@/utils/supabase/server'
 import {
   createDigitalUploadUrl,
@@ -705,6 +706,8 @@ export type BuyerFile = {
     orderId: string;
     token: string;
     downloadCount: number;
+    /** Ouvertures du lien d'achat : la mesure des offres sans fichier. */
+    openCount: number;
     maxDownloads: number | null;
     lastDownloadAt: string | null;
     /** Fin de l'accès acheté (abonnement, location) — distincte du lien. */
@@ -760,6 +763,7 @@ export async function loadMyFilesAction(): Promise<{ success: boolean; files?: B
                 entitlementId: digitalEntitlements.id,
                 token: digitalEntitlements.token,
                 downloadCount: digitalEntitlements.downloadCount,
+                context: digitalEntitlements.context,
                 lastDownloadAt: digitalEntitlements.lastDownloadAt,
                 expiresAt: digitalEntitlements.expiresAt,
                 revokedAt: digitalEntitlements.revokedAt,
@@ -806,6 +810,7 @@ export async function loadMyFilesAction(): Promise<{ success: boolean; files?: B
                 orderId: row.orderId,
                 token: row.token,
                 downloadCount: Number(row.downloadCount) || 0,
+                openCount: readDigitalOpenStats(row.context).opens,
                 maxDownloads: maxDownloads === null ? null : Number(maxDownloads),
                 lastDownloadAt: row.lastDownloadAt ? new Date(row.lastDownloadAt).toISOString() : null,
                 accessUntil: row.accessUntil ? new Date(row.accessUntil).toISOString() : null,

@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { headers } from 'next/headers';
 import { AlertTriangle, ArrowUpRight, CalendarClock, Check, KeyRound, Lock } from 'lucide-react';
-import { digitalAccessMessage, resolveDigitalAccess } from '@/lib/digital-access';
+import { digitalAccessMessage, recordDigitalOpen, resolveDigitalAccess } from '@/lib/digital-access';
 import { digitalDownloadPath } from '@/lib/digital-link';
 import { storeUrl } from '@/lib/store-url';
 import DownloadPanel from '@/components/digital/DownloadPanel';
@@ -105,6 +106,25 @@ export default async function DigitalDownloadPage({ params, searchParams }: Page
         />
       </Shell>
     );
+  }
+
+  /*
+   * L'ouverture est la seule mesure d'un achat sans fichier : un accès, une
+   * licence ou un rendez-vous ne se téléchargent pas, et le compteur de
+   * retraits ne bougeait donc jamais — le tableau de bord restait à zéro et le
+   * taux de récupération figé. On compte aussi les fichiers : un acheteur qui
+   * ouvre sa page a bien récupéré son achat, même s'il télécharge plus tard.
+   *
+   * Deux faux positifs écartés : le préchargement des liens par Next (la même
+   * page arriverait deux fois) et les aperçus de lien des messageries, qui
+   * visitent l'adresse sans qu'aucun acheteur ne l'ait ouverte.
+   */
+  const requestHeaders = await headers();
+  const prefetched = requestHeaders.get('next-router-prefetch') === '1';
+  const previewBot = /bot\b|preview|facebookexternalhit|whatsapp|telegram|slack|discord|curl|wget|python-requests/i
+    .test(requestHeaders.get('user-agent') || '');
+  if (!prefetched && !previewBot) {
+    await recordDigitalOpen({ entitlementId: info.entitlementId, storeId: info.storeId });
   }
 
   const fileName = info.fileName || info.productName;
